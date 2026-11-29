@@ -21,6 +21,7 @@ import {
 } from '@ehans/shared';
 import { OrderChannel } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { SmsService } from '../sms/sms.service.js';
 import { LoginThrottle } from '../auth/login-throttle.js';
 import { CatalogCheckoutService, type ResolvedLine } from '../catalog/catalog-checkout.service.js';
 import { CouponsService } from '../coupons/coupons.service.js';
@@ -89,6 +90,7 @@ export class CheckoutService {
     private readonly incomplete: IncompleteService,
     private readonly coupons: CouponsService,
     private readonly landing: LandingService,
+    private readonly sms: SmsService,
   ) {}
 
   async quote(input: CheckoutQuoteRequest): Promise<CheckoutQuote> {
@@ -214,6 +216,13 @@ export class CheckoutService {
     // the shopper finished: their incomplete-checkout draft is recovered
     await this.incomplete.recoveredBy(input.sessionKey, order.id).catch(() => undefined);
     this.logger.log('order placed', { orderId: order.id, mode: input.mode, total: totals.total });
+    // Settings → SMS: "order received" text (in the background, never blocks the order)
+    void this.sms.orderEvent('placed', {
+      number: order.number,
+      name: input.customerName,
+      phone: input.phone,
+      total: totals.total,
+    });
     // fraud check in the background: the admin list shows it without anyone pressing Check
     if (this.fraud.enabled && rules.autoCheck) {
       void this.fraud

@@ -14,6 +14,7 @@ import { CouponsModule } from './modules/coupons/coupons.module.js';
 import { DashboardModule } from './modules/dashboard/dashboard.module.js';
 import { OrdersModule } from './modules/orders/orders.module.js';
 import { SettingsModule } from './modules/settings/settings.module.js';
+import { SmsModule } from './modules/sms/sms.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 
 @Module({
@@ -37,6 +38,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
     AccountsModule,
     LandingModule,
     ContentModule,
+    SmsModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: AllExceptionsFilter },

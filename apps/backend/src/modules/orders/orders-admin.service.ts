@@ -135,12 +135,14 @@ export class OrdersAdminService {
 
   /** The order page's fulfilment form: status (with stock moves), courier, tracking, note. */
   async update(number: string, input: AdminOrderUpdate, actor: AdminUser): Promise<void> {
-    // status goes through the order panel: stock moves and "handled by" are recorded
-    await this.panel.setStatus(number, input.status, actor);
-    await this.prisma.order.update({
+    // courier first, so a "shipped" SMS carries the tracking number typed in the same save
+    // (updateMany: an unknown number is reported as 404 by setStatus below)
+    await this.prisma.order.updateMany({
       where: { number },
       data: { courier: input.courier, trackingNumber: input.trackingNumber },
     });
+    // status goes through the order panel: stock moves and "handled by" are recorded
+    await this.panel.setStatus(number, input.status, actor);
     if (input.adminNote?.trim()) await this.panel.addNote(number, input.adminNote, actor);
   }
 

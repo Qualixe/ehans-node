@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { SmsModule } from '../sms/sms.module.js';
 import { AuthModule } from '../auth/auth.module.js';
 import { CatalogModule } from '../catalog/catalog.module.js';
 import { AccountsModule } from '../accounts/accounts.module.js';
@@ -38,6 +39,7 @@ import { ReportsService } from './reports.service.js';
 @Module({
   imports: [
     AuthModule,
+    SmsModule,
     CatalogModule,
     FraudModule,
     CouriersModule,

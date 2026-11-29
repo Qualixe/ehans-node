@@ -840,3 +840,25 @@ model BlogComment {
   @@index([approved, createdAt])
   @@map("blog_comments")
 }
+
+/// One SMS sent (or tried) through BulkSMSBD (Settings → SMS); keeps cost and failures visible.
+model SmsMessage {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  /// 8801XXXXXXXXX, as sent to the gateway
+  phone       String   @db.VarChar(20)
+  body        String   @db.VarChar(1000)
+  /// placed / confirmed / shipped / delivered / cancelled / manual / test
+  kind        String   @db.VarChar(20)
+  ok          Boolean
+  error       String?  @db.VarChar(300)
+  /// the gateway's response_code (202 = accepted)
+  code        Int?
+  orderNumber String?  @map("order_number") @db.VarChar(40)
+  sentById    String?  @map("sent_by_id") @db.Uuid
+  sentByName  String?  @map("sent_by_name") @db.VarChar(100)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([createdAt])
+  @@index([orderNumber])
+  @@map("sms_messages")
+}

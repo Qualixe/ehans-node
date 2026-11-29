@@ -24,6 +24,7 @@ import {
   type PanelOrderRow,
   type PanelOrdersPage,
   type PanelTab,
+  type SmsEvent,
   POS_MAX_QUANTITY,
   TO_CONFIRM_STATUSES,
 } from '@ehans/shared';
@@ -33,6 +34,7 @@ import { CatalogCheckoutService, type StockLine } from '../catalog/catalog-check
 import { CouponsService } from '../coupons/coupons.service.js';
 import { FraudService } from '../fraud/fraud.service.js';
 import { SettingsService } from '../settings/settings.service.js';
+import { SmsService } from '../sms/sms.service.js';
 import { orderNumber } from './checkout.service.js';
 import { addDays, startOfDay } from './dhaka-time.js';
 
@@ -42,6 +44,13 @@ const releases = (s: OrderStatusName) => NOT_SALE_STATUSES.includes(s);
 const OPEN_DB = OPEN_STATUSES.map(toDb);
 const SALE_DB = ORDER_STATUSES.filter((s) => !NOT_SALE_STATUSES.includes(s)).map(toDb);
 const label = (s: OrderStatusName) => ORDER_STATUS_LABELS[s];
+/** Status changes that text the customer (Settings → SMS decides which are on). */
+const SMS_FOR_STATUS: Partial<Record<OrderStatusName, SmsEvent>> = {
+  confirmed: 'confirmed',
+  shipped: 'shipped',
+  delivered: 'delivered',
+  cancelled: 'cancelled',
+};
 
 /** "2026-11-23" → midnight of that day in Dhaka. */
 const dhakaDate = (ymd: string) => {
@@ -109,6 +118,7 @@ export class OrderPanelService {
     private readonly fraud: FraudService,
     private readonly settings: SettingsService,
     private readonly coupons: CouponsService,
+    private readonly sms: SmsService,
   ) {}
 
   // ---------------------------------------------------------------- list
@@ -589,7 +599,7 @@ export class OrderPanelService {
     const district = this.district(input.district);
     const lines = await this.priceLines(input.items);
     const totals = this.totals(lines, input);
-    await this.prisma.$transaction(async (tx) => {
+    const statusChanged = await this.prisma.$transaction(async (tx) => {
       const order = await tx.order.findUnique({
         where: { number },
         include: { items: true },
@@ -644,14 +654,49 @@ export class OrderPanelService {
           },
         });
       }
+      return from !== to;
     });
+    if (statusChanged) this.notify(number, input.status);
   }
 
   // ---------------------------------------------------------------- quick actions
 
   /** Status menu / "Confirm" / "Call not received" / "Follow up" / "Ready for delivery". */
   async setStatus(number: string, status: OrderStatusName, actor: AdminUser): Promise<void> {
-    await this.prisma.$transaction((tx) => this.transition(tx, number, status, actor));
+    const changed = await this.prisma.$transaction((tx) =>
+      this.transition(tx, number, status, actor),
+    );
+    if (changed) this.notify(number, status);
+  }
+
+  /** Customer SMS for a status change, sent after the change is saved (never blocks it). */
+  notify(number: string, to: OrderStatusName): void {
+    const event = SMS_FOR_STATUS[to];
+    if (!event) return;
+    void this.prisma.order
+      .findUnique({
+        where: { number },
+        select: {
+          customerName: true,
+          phone: true,
+          total: true,
+          courier: true,
+          trackingNumber: true,
+        },
+      })
+      .then((o) =>
+        o
+          ? this.sms.orderEvent(event, {
+              number,
+              name: o.customerName,
+              phone: o.phone,
+              total: o.total,
+              courier: o.courier,
+              tracking: o.trackingNumber,
+            })
+          : undefined,
+      )
+      .catch(() => undefined);
   }
 
   async bulkStatus(numbers: string[], status: OrderStatusName, actor: AdminUser) {
@@ -675,7 +720,10 @@ export class OrderPanelService {
         const changed = await this.prisma.$transaction((tx) =>
           this.transition(tx, number, status, actor),
         );
-        if (changed) updated++;
+        if (changed) {
+          updated++;
+          this.notify(number, status);
+        }
       } catch (error) {
         if (!(error instanceof ConflictException)) throw error;
         skipped.push(number);

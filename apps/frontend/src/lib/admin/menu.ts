@@ -262,6 +262,7 @@ export function buildMenu(counts: AdminNavigation['counts']): MenuItem[] {
       children: [
         { label: 'Store settings', can: 'settings', href: '/admin/settings' },
         { label: 'Branding', can: 'settings', href: '/admin/settings/branding' },
+        { label: 'SMS', can: 'settings', href: '/admin/settings/sms' },
         { label: 'Staff & permissions', can: 'manage-staff', href: '/admin/staff' },
         { label: 'My account', href: '/admin/account' },
       ],

@@ -35,6 +35,7 @@ import {
   FraudModal,
   NotesModal,
 } from './order-modals';
+import { SmsModal } from './sms-modal';
 import {
   ago,
   Avatar,
@@ -52,7 +53,7 @@ import {
 
 type Modal =
   | { kind: 'edit'; number: string | null; seed: FormSeed; detail: PanelOrderDetail | null }
-  | { kind: 'notes' | 'dups' | 'fraud' | 'block' | 'delete'; order: PanelOrderRow }
+  | { kind: 'notes' | 'dups' | 'fraud' | 'block' | 'delete' | 'sms'; order: PanelOrderRow }
   | { kind: 'courier'; orders: PanelOrderRow[] }
   | null;
 
@@ -234,6 +235,11 @@ function Panel({
           label: 'Fraud check',
           icon: 'shield',
           onSelect: () => setModal({ kind: 'fraud', order: o }),
+        },
+        {
+          label: manage ? 'Send SMS' : 'SMS history',
+          icon: 'message',
+          onSelect: () => setModal({ kind: 'sms', order: o }),
         },
         {
           label: 'Copy order details',
@@ -803,6 +809,9 @@ function Panel({
           onClose={() => setModal(null)}
           onChecked={(c) => setChecks((s) => ({ ...s, [modal.order.phone]: c }))}
         />
+      ) : null}
+      {modal?.kind === 'sms' ? (
+        <SmsModal order={modal.order} manage={manage} onClose={() => setModal(null)} />
       ) : null}
       {modal?.kind === 'block' ? (
         <BlockModal order={modal.order} onClose={() => setModal(null)} onDone={refresh} />

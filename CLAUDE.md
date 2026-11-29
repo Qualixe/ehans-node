@@ -107,6 +107,13 @@ eCommerce **modular monolith** in a pnpm workspace:
   browser-tab icon (square, ≤ 512 KB), saved as `logo`/`favicon` in the store settings, files in `uploads/branding`.
   Pages link the icon as `/brand/icon`, which redirects to the current file (no favicon in `app/`). Colours stay the
   theme's.
+- **Settings → SMS** (`/admin/settings/sms`, section `settings`; `modules/sms`, `SmsService`): BulkSMSBD (`bulksmsbd.ts`:
+  POST `https://bulksmsbd.net/api/smsapi`, `response_code` 202 = accepted; balance `getBalanceApi`). API key + sender ID are
+  saved in app_settings key `sms` (the key is never sent back, only `••••last4`). Order SMS per event (`SMS_EVENTS`: placed
+  = storefront checkout, confirmed / shipped / delivered / cancelled = `OrderPanelService.notify()` after the status change
+  is saved, courier booking = shipped), each on/off with editable text (`{name}` `{order}` `{total}` `{courier}` `{tracking}`
+  `{store_name}` `{phone}`). Sent in the background (`void sms.orderEvent(...)`), never blocks or fails the order. Manual SMS
+  from the order page and the orders list menu (section `orders`). Every attempt is a `sms_messages` row (ok / error).
 - **Accounts** (`/admin/accounts`, section `accounts`; `modules/accounts`, `AccountsService`): money accounts (cash,
   mobile banking, bank; balance = opening + entries), income / expense / transfer entries on a Dhaka calendar day
   (`occurred_on` DATE), categories in `@ehans/shared` `accounts.types.ts` with a `pl` flag (stock purchases, owner

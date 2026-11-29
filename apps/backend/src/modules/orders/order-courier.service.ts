@@ -87,6 +87,8 @@ export class OrderCourierService {
         },
       }),
     ]);
+    // "on the way" SMS with the tracking code (same as setting the status to Shipped)
+    if (status !== 'shipped') this.panel.notify(number, 'shipped');
     this.logger.log('parcel booked', {
       orderId: order.id,
       courier: input.courier,

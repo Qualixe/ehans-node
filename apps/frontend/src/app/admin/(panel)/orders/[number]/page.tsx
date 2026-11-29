@@ -14,6 +14,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ReadOnlyNotice } from '@/components/admin/feedback';
 import { FraudCheck } from '@/components/admin/fraud-check';
+import { SmsBox } from '@/components/admin/sms-box';
 import { AdminIcon } from '@/components/admin/icon';
 import { PageHeader, StatusBadge } from '@/components/admin/ui';
 import { ApiError } from '@/lib/api-client';
@@ -259,6 +260,11 @@ export default async function OrderPage({
               manage={manage}
               open
             />
+          </section>
+
+          <section className="admin-card p-6">
+            <h2 className="mb-3 font-bold text-fg">SMS</h2>
+            <SmsBox number={order.number} phone={order.phone} manage={manage} />
           </section>
 
           <section className="admin-card p-6">
