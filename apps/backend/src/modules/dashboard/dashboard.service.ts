@@ -7,6 +7,7 @@ import {
   type DashboardRange,
   canView,
 } from '@ehans/shared';
+import { MessagesService } from '../content/messages.service.js';
 import { SettingsService } from '../settings/settings.service.js';
 import { ProductsAdminService } from '../catalog/admin/products-admin.service.js';
 import { CatalogStatsService } from '../catalog/catalog-stats.service.js';
@@ -20,6 +21,7 @@ export class DashboardService {
     private readonly catalog: CatalogStatsService,
     private readonly products: ProductsAdminService,
     private readonly settings: SettingsService,
+    private readonly messages: MessagesService,
   ) {}
 
   /** glowy SearchController: products and orders, each only when the admin may open it. */
@@ -51,15 +53,17 @@ export class DashboardService {
   async navigation(admin: AdminUser): Promise<AdminNavigation> {
     const orders = canView(admin, 'orders');
     const products = canView(admin, 'products');
-    const [pendingOrders, lowStock, pendingReviews, notifications] = await Promise.all([
-      orders ? this.orders.pendingCount() : 0,
-      products || canView(admin, 'inventory') ? this.catalog.lowStockCount() : 0,
-      products ? this.catalog.pendingReviewCount() : 0,
-      orders ? this.orders.pendingNotifications() : [],
-    ]);
+    const [pendingOrders, lowStock, pendingReviews, notifications, unreadMessages] =
+      await Promise.all([
+        orders ? this.orders.pendingCount() : 0,
+        products || canView(admin, 'inventory') ? this.catalog.lowStockCount() : 0,
+        products ? this.catalog.pendingReviewCount() : 0,
+        orders ? this.orders.pendingNotifications() : [],
+        canView(admin, 'content') ? this.messages.unreadCount() : 0,
+      ]);
     return {
-      // comments and contact messages arrive with the Content module
-      counts: { pendingOrders, lowStock, pendingReviews, pendingComments: 0, unreadMessages: 0 },
+      // blog comments arrive with the blog
+      counts: { pendingOrders, lowStock, pendingReviews, pendingComments: 0, unreadMessages },
       notifications,
     };
   }

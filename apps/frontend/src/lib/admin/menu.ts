@@ -171,7 +171,7 @@ export function buildMenu(counts: AdminNavigation['counts']): MenuItem[] {
       can: 'content',
       icon: 'edit',
       color: 'text-rose-400',
-      active: [soon('content')],
+      active: ['/admin/messages', soon('content')],
       badge: content ? String(content) : null,
       badgeClass: 'bg-rose-500/15 text-rose-300 ring-rose-500/30',
       children: children('content', [
@@ -182,8 +182,7 @@ export function buildMenu(counts: AdminNavigation['counts']): MenuItem[] {
         'Pages',
         'FAQs',
         'Comments',
-        'Messages',
-      ]),
+      ]).concat({ label: 'Messages', href: '/admin/messages' }),
     },
     {
       label: 'Shipping & Delivery',
@@ -307,7 +306,7 @@ export function adminHomePath(user: AdminUser): string {
     ['products', '/admin/products'],
     ['inventory', '/admin/inventory'],
     ['customers', '/admin/customers'],
-    ['content', soon('content')],
+    ['content', '/admin/messages'],
     ['marketing', '/admin/coupons'],
     ['shipping', soon('shipping')],
     ['settings', '/admin/settings'],

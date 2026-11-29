@@ -61,7 +61,10 @@ eCommerce **modular monolith** in a pnpm workspace:
   `app_settings` key `security` via `SettingsService`: auto-hold below N% → Follow up, max orders per number per day at
   checkout, duplicate window, auto-check on/off; admin sign-ins in `admin_login_events`), `/admin/team` (from
   `order_events` + notes, last 30 days).
-- Contact/newsletter forms validate and then say messaging is "launching soon". **Never fake a success screen** for an action that wasn't performed.
+- **Content → Messages** (`/admin/messages`, section `content`; `modules/content`, `MessagesService`): the contact page form
+  posts to `POST /contact` (5 per 10 min per network) through `lib/contact-actions.ts`; staff mark read/unread, archive,
+  delete; unread count = the Content badge. The newsletter form still says "launching soon". **Never fake a success
+  screen** for an action that wasn't performed.
 
 - **Dashboard + Reports** (demo layout; `ReportsService`, `/admin/reports/dashboard` and `/admin/reports?tab&days`,
   section `analytics`): `/admin` and `/admin/reports` (Daily P&L, Products, Districts, Sources, Couriers, Teams,

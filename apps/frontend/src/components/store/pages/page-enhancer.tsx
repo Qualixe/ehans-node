@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect } from 'react';
-import type { PublicStoreSettings } from '@ehans/shared';
+import type { ContactSubject, PublicStoreSettings } from '@ehans/shared';
+import { sendContactMessage } from '@/lib/contact-actions';
 import { useStoreSettings } from '../providers/store-settings';
 import { useStoreUi } from '../providers/store-ui';
 
@@ -58,7 +59,7 @@ function aboutStats(): Cleanup {
   };
 }
 
-// ---- contact form: template validation; messages module not ported yet ----
+// ---- contact form: template validation, then saved for the team (Content → Messages) ----
 function contactForm(store: PublicStoreSettings): Cleanup {
   const form = document.querySelector<HTMLFormElement>('.contact-form');
   if (!form) return () => undefined;
@@ -82,24 +83,69 @@ function contactForm(store: PublicStoreSettings): Cleanup {
     cleanups.push(on(input, 'blur', () => input.value && validate(input)));
     cleanups.push(on(input, 'input', () => input.closest('.invalid') && validate(input)));
   }
+  const success = form.parentElement?.querySelector<HTMLElement>('.contact-success') ?? null;
+  const button = form.querySelector<HTMLButtonElement>('.contact-submit-btn');
+  const showNote = (text: string | null) => {
+    let note = form.querySelector<HTMLParagraphElement>('.contact-pending-note');
+    if (!text) return note?.remove();
+    if (!note) {
+      note = document.createElement('p');
+      note.className = 'contact-pending-note';
+      note.setAttribute('role', 'alert');
+      button?.insertAdjacentElement('beforebegin', note);
+    }
+    note.textContent = text;
+  };
+  let sending = false;
   cleanups.push(
     on(form, 'submit', (e) => {
       e.preventDefault();
+      if (sending) return;
       const invalid = Object.keys(rules)
         .map(field)
         .filter((i): i is HTMLInputElement => Boolean(i))
         .filter((i) => !validate(i));
       if (invalid.length) return invalid[0]!.focus();
-      let note = form.querySelector<HTMLParagraphElement>('.contact-pending-note');
-      if (!note) {
-        note = document.createElement('p');
-        note.className = 'contact-pending-note';
-        note.setAttribute('role', 'status');
-        form.querySelector('.contact-submit-btn')?.insertAdjacentElement('beforebegin', note);
-      }
-      note.textContent = `Online messages are launching soon. Please call ${store.phone} or email ${store.email} — we reply quickly.`;
+      const value = (name: string) => field(name)?.value.trim() ?? '';
+      sending = true;
+      button?.classList.add('loading');
+      button?.setAttribute('aria-busy', 'true');
+      showNote(null);
+      // saved for the team (admin Content → Messages)
+      void sendContactMessage({
+        name: value('name'),
+        phone: formatPhone(value('phone')),
+        email: value('email') || null,
+        subject: (value('subject') || 'Other') as ContactSubject,
+        message: value('message'),
+      }).then((result) => {
+        sending = false;
+        button?.classList.remove('loading');
+        button?.removeAttribute('aria-busy');
+        if (!result.ok) {
+          showNote(
+            `${result.errors.join(' ')} You can also call ${store.phone} or email ${store.email}.`,
+          );
+          return;
+        }
+        const name = success?.querySelector('.contact-success-name');
+        if (name) name.textContent = value('name').split(/\s+/)[0] ?? '';
+        form.reset();
+        form.hidden = true;
+        if (success) success.hidden = false;
+      });
     }),
   );
+  const again = success?.querySelector<HTMLButtonElement>('.contact-again-btn');
+  if (again && success) {
+    cleanups.push(
+      on(again, 'click', () => {
+        success.hidden = true;
+        form.hidden = false;
+        field('name')?.focus();
+      }),
+    );
+  }
   return () => cleanups.forEach((c) => c());
 }
 

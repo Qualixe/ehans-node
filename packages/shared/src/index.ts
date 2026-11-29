@@ -17,3 +17,4 @@ export * from './types/staff.types.js';
 export * from './types/accounts.types.js';
 export * from './types/tracking.types.js';
 export * from './types/landing.types.js';
+export * from './types/content.types.js';

@@ -730,3 +730,29 @@ model LandingPage {
   @@index([productId])
   @@map("landing_pages")
 }
+
+// =============================================================================
+// Content module (apps/backend/src/modules/content): contact messages (then FAQs, pages,
+// blog, home banners).
+// =============================================================================
+
+/// A message sent from the storefront contact form (Content → Messages).
+model ContactMessage {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  name      String    @db.VarChar(100)
+  /// 01XXXXXXXXX
+  phone     String    @db.VarChar(20)
+  email     String?   @db.VarChar(254)
+  subject   String    @db.VarChar(60)
+  message   String    @db.VarChar(3000)
+  ipAddress String?   @map("ip_address") @db.VarChar(45)
+  /// Set when staff open it; null = unread.
+  readAt    DateTime? @map("read_at") @db.Timestamptz(3)
+  /// Done with: hidden from the inbox, kept in Archived.
+  archived  Boolean   @default(false)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([archived, readAt])
+  @@index([createdAt])
+  @@map("contact_messages")
+}
