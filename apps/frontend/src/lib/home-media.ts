@@ -38,4 +38,4 @@ export const HOME_GRID_BANNERS = [
   },
 ] as const;
 
-export const STORE_LOGO = '/assets/live/brand/ehans-mart-logo.webp';
+// the store logo is a setting now (Settings → Branding; default DEFAULT_LOGO in @ehans/shared)

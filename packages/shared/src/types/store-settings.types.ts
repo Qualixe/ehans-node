@@ -20,7 +20,15 @@ export interface StoreSettings {
   deliveryOutsideDhaka: number;
   /** Average order value target on the dashboard (taka). */
   aovTarget: number;
+  /** Settings → Branding: header/footer/sign-in logo (an /uploads/branding/… path or the bundled one). */
+  logo: string;
+  /** Browser-tab icon, served through /brand/icon. */
+  favicon: string;
 }
+
+/** Branding defaults: the files the shop launched with (bundled in the frontend). */
+export const DEFAULT_LOGO = '/assets/live/brand/ehans-mart-logo.webp';
+export const DEFAULT_FAVICON = '/assets/images/fav.png';
 
 /** What the storefront may read (no internal targets). */
 export type PublicStoreSettings = Omit<StoreSettings, 'aovTarget'>;
@@ -35,6 +43,8 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   deliveryInsideDhaka: 80,
   deliveryOutsideDhaka: 130,
   aovTarget: 1500,
+  logo: DEFAULT_LOGO,
+  favicon: DEFAULT_FAVICON,
 };
 
 export const publicStoreSettings = ({ aovTarget, ...rest }: StoreSettings): PublicStoreSettings => {

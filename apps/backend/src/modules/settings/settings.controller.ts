@@ -1,5 +1,15 @@
-import { Body, Controller, Get, Header, Logger, Put } from '@nestjs/common';
-import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  Body,
+  Controller,
+  Get,
+  Header,
+  Logger,
+  Put,
+  UploadedFiles,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileFieldsInterceptor } from '@nestjs/platform-express';
+import { ApiConsumes, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   type AdminUser,
   type PublicStoreSettings,
@@ -7,7 +17,9 @@ import {
   publicStoreSettings,
 } from '@ehans/shared';
 import { AdminOnly, CurrentAdmin } from '../auth/admin.guard.js';
-import { StoreSettingsDto } from './dto/store-settings.dto.js';
+import { MAX_IMAGE_BYTES, type UploadedImage } from '../uploads/uploads.service.js';
+import { BrandingService } from './branding.service.js';
+import { BrandingDto, StoreSettingsDto } from './dto/store-settings.dto.js';
 import { SettingsService } from './settings.service.js';
 
 @ApiTags('settings')
@@ -15,7 +27,10 @@ import { SettingsService } from './settings.service.js';
 export class SettingsController {
   private readonly logger = new Logger(SettingsController.name);
 
-  constructor(private readonly settings: SettingsService) {}
+  constructor(
+    private readonly settings: SettingsService,
+    private readonly branding: BrandingService,
+  ) {}
 
   @Get('store/settings')
   @Header('Cache-Control', 'public, max-age=60')
@@ -40,8 +55,11 @@ export class SettingsController {
     @Body() body: StoreSettingsDto,
     @CurrentAdmin() admin: AdminUser,
   ): Promise<StoreSettings> {
-    // a plain object with exactly the known fields (saved as JSON)
+    // a plain object with exactly the known fields (saved as JSON); branding is kept as is
+    const current = await this.settings.store();
     const saved = await this.settings.setStore({
+      logo: current.logo,
+      favicon: current.favicon,
       name: body.name,
       phone: body.phone,
       whatsapp: body.whatsapp,
@@ -53,6 +71,38 @@ export class SettingsController {
       aovTarget: body.aovTarget,
     });
     this.logger.log('store settings saved', { staffId: admin.id, status: saved.status });
+    return saved;
+  }
+
+  @Put('admin/settings/branding')
+  @AdminOnly('settings')
+  @UseInterceptors(
+    // a little over the limit so the services answer with their own message
+    FileFieldsInterceptor(
+      [
+        { name: 'logo', maxCount: 1 },
+        { name: 'favicon', maxCount: 1 },
+      ],
+      { limits: { fileSize: MAX_IMAGE_BYTES + 1, files: 2 } },
+    ),
+  )
+  @ApiConsumes('multipart/form-data')
+  @ApiOperation({
+    summary: 'Settings → Branding: upload or reset the logo and the browser-tab icon',
+  })
+  @ApiOkResponse({ description: 'StoreSettings' })
+  async saveBranding(
+    @Body() body: BrandingDto,
+    @UploadedFiles() files: { logo?: UploadedImage[]; favicon?: UploadedImage[] } = {},
+    @CurrentAdmin() admin: AdminUser,
+  ): Promise<StoreSettings> {
+    const saved = await this.branding.update({
+      logo: files.logo?.[0],
+      favicon: files.favicon?.[0],
+      resetLogo: body.resetLogo,
+      resetFavicon: body.resetFavicon,
+    });
+    this.logger.log('branding saved', { staffId: admin.id });
     return saved;
   }
 }

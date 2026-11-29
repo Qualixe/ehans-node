@@ -40,9 +40,6 @@ export const COMING_SOON: Record<string, string> = {
   'auto-dialer': 'Auto Dialer',
   marketing: 'Marketing',
   'modules-tools': 'Modules & Tools',
-  settings: 'Settings',
-  staff: 'Staff & permissions',
-  account: 'My account',
 };
 
 export const soon = (slug: string) => `/admin/modules/${slug}`;
@@ -268,10 +265,10 @@ export function buildMenu(counts: AdminNavigation['counts']): MenuItem[] {
       label: 'Settings',
       icon: 'settings',
       color: 'text-slate-300',
-      active: ['/admin/settings', '/admin/staff', '/admin/account', soon('settings')],
+      active: ['/admin/settings', '/admin/staff', '/admin/account'],
       children: [
         { label: 'Store settings', can: 'settings', href: '/admin/settings' },
-        { label: 'Branding', can: 'settings', href: `${soon('settings')}?view=branding` },
+        { label: 'Branding', can: 'settings', href: '/admin/settings/branding' },
         { label: 'Staff & permissions', can: 'manage-staff', href: '/admin/staff' },
         { label: 'My account', href: '/admin/account' },
       ],

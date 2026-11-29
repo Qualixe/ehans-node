@@ -24,9 +24,17 @@ export function StoreChrome({ children }: { children: React.ReactNode }) {
   return (
     <>
       {/* the header variant depends on the URL; the static shell renders the default one */}
-      <Suspense fallback={<Header variant="default" menus={headerMenus} popups={headerPopups} />}>
-        <HeaderForRoute menus={headerMenus} popups={headerPopups} />
-      </Suspense>
+      <WithStoreSettings
+        render={({ logo }) => (
+          <Suspense
+            fallback={
+              <Header variant="default" menus={headerMenus} popups={headerPopups} logo={logo} />
+            }
+          >
+            <HeaderForRoute menus={headerMenus} popups={headerPopups} logo={logo} />
+          </Suspense>
+        )}
+      />
       {/* Reserve space for the fixed header before first paint (no layout jump).
           The Header effect keeps it in sync afterwards (resize, variant changes). */}
       <script dangerouslySetInnerHTML={{ __html: RESERVE_HEADER_SPACE }} />

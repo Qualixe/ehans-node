@@ -6,7 +6,8 @@ import { Suspense } from 'react';
 import { ApiError, apiFetch } from '@/lib/api-client';
 import { adminHomePath } from '@/lib/admin/menu';
 import { getAdminToken } from '@/lib/admin/session';
-import { HOME_HERO_SLIDES, STORE_LOGO } from '@/lib/home-media';
+import { HOME_HERO_SLIDES } from '@/lib/home-media';
+import { WithStoreSettings } from '@/lib/store-settings';
 import { LoginForm } from './login-form';
 
 export const metadata: Metadata = { title: 'Sign in' };
@@ -45,9 +46,13 @@ export default function AdminLoginPage({ searchParams }: PageProps<'/admin/login
       <div className="auth-panel">
         <div>
           <div className="auth-card">
-            <Link href="/" className="auth-logo" aria-label="Ehans Mart home">
-              <img src={STORE_LOGO} alt="Ehans Mart" width={300} height={71} />
-            </Link>
+            <WithStoreSettings
+              render={(store) => (
+                <Link href="/" className="auth-logo" aria-label={`${store.name} home`}>
+                  <img src={store.logo} alt={store.name} width={300} height={71} />
+                </Link>
+              )}
+            />
             <h1 className="auth-title">Welcome back</h1>
             <p className="auth-subtitle">Sign in to manage orders, products and your store.</p>
             <Suspense fallback={<LoginForm />}>

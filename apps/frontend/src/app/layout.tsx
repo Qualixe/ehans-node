@@ -8,10 +8,8 @@ export const metadata: Metadata = {
   },
   description:
     'ইহান্স মার্ট - আপনার স্মার্ট অনলাইন শপিং পার্টনার। Quality products, honest prices and cash on delivery — anywhere in Bangladesh.',
-  icons: {
-    icon: [{ url: '/assets/images/fav.png', type: 'image/png', sizes: '32x32' }],
-    apple: '/assets/images/fav.png',
-  },
+  // Settings → Branding: /brand/icon redirects to the current icon (the URL itself never changes)
+  icons: { icon: '/brand/icon', apple: '/brand/icon' },
 };
 
 export const viewport: Viewport = {

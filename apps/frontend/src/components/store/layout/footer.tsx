@@ -2,7 +2,6 @@
 
 import type { PublicStoreSettings } from '@ehans/shared';
 import Link from 'next/link';
-import { STORE_LOGO } from '@/lib/home-media';
 import { type ReactNode, useRef, useState } from 'react';
 import { useCurrentYear, useMediaQuery } from '../hooks';
 
@@ -76,7 +75,7 @@ export function Footer({ store }: { store: PublicStoreSettings }) {
         <div className="footer-items">
           <div className="footer-brand">
             <Link href="/" className="footer-logo">
-              <img src={STORE_LOGO} alt={store.name} width={300} height={71} loading="lazy" />
+              <img src={store.logo} alt={store.name} width={300} height={71} loading="lazy" />
             </Link>
             <p className="footer-brand-text">
               ইহান্স মার্ট - আপনার স্মার্ট অনলাইন শপিং পার্টনার। Quality products, honest prices and cash

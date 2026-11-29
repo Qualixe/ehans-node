@@ -1,13 +1,15 @@
 import { Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module.js';
+import { UploadsModule } from '../uploads/uploads.module.js';
+import { BrandingService } from './branding.service.js';
 import { SettingsController } from './settings.controller.js';
 import { SettingsService } from './settings.service.js';
 
 /** Store-wide admin settings: store details + delivery charges, security rules. */
 @Module({
-  imports: [AuthModule],
+  imports: [AuthModule, UploadsModule],
   controllers: [SettingsController],
-  providers: [SettingsService],
+  providers: [SettingsService, BrandingService],
   exports: [SettingsService],
 })
 export class SettingsModule {}

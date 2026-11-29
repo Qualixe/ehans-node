@@ -1,10 +1,12 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import type { StoreSettings, StoreStatus } from '@ehans/shared';
 import { Transform } from 'class-transformer';
 import {
+  IsBoolean,
   IsEmail,
   IsIn,
   IsInt,
+  IsOptional,
   IsString,
   Matches,
   Max,
@@ -15,8 +17,8 @@ import {
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 
-/** Settings → Store settings. */
-export class StoreSettingsDto implements StoreSettings {
+/** Settings → Store settings (the logo and icon are saved separately, under Branding). */
+export class StoreSettingsDto implements Omit<StoreSettings, 'logo' | 'favicon'> {
   @ApiProperty({ example: 'Ehans Mart' })
   @Transform(trim)
   @IsString()
@@ -72,4 +74,21 @@ export class StoreSettingsDto implements StoreSettings {
   @Min(0, { message: 'The order value target can’t be negative.' })
   @Max(10_000_000)
   aovTarget: number;
+}
+
+const flag = ({ value }: { value: unknown }) => value === true || value === '1' || value === 'true';
+
+/** Settings → Branding (multipart: optional `logo` and `favicon` files plus these flags). */
+export class BrandingDto {
+  @ApiPropertyOptional({ description: '1 = back to the bundled logo' })
+  @IsOptional()
+  @Transform(flag)
+  @IsBoolean()
+  resetLogo?: boolean;
+
+  @ApiPropertyOptional({ description: '1 = back to the bundled icon' })
+  @IsOptional()
+  @Transform(flag)
+  @IsBoolean()
+  resetFavicon?: boolean;
 }

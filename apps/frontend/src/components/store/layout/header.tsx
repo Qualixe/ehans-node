@@ -1,7 +1,6 @@
 'use client';
 
 import Link from 'next/link';
-import { STORE_LOGO } from '@/lib/home-media';
 import { usePathname, useRouter } from 'next/navigation';
 import { type ReactNode, useEffect, useRef } from 'react';
 import { useCart } from '../providers/cart-store';
@@ -25,17 +24,20 @@ export function headerVariant(pathname: string): HeaderVariant {
 }
 
 /** Picks the template header variant from the URL (must render inside <Suspense>). */
-export function HeaderForRoute(props: { menus: ReactNode; popups: ReactNode }) {
+export function HeaderForRoute(props: { menus: ReactNode; popups: ReactNode; logo: string }) {
   return <Header {...props} variant={headerVariant(usePathname())} />;
 }
 
 export function Header({
   menus,
   popups,
+  logo,
   variant: kind,
 }: {
   menus: ReactNode;
   popups: ReactNode;
+  /** Settings → Branding */
+  logo: string;
   variant: HeaderVariant;
 }) {
   const router = useRouter();
@@ -116,7 +118,7 @@ export function Header({
             </button>
             <div className="navbar-logo">
               <Link href="/">
-                <img src={STORE_LOGO} alt="ehans-mart-logo" />
+                <img src={logo} alt="ehans-mart-logo" />
               </Link>
             </div>
           </div>
