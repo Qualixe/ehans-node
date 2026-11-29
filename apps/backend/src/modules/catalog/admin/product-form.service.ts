@@ -12,7 +12,7 @@ import {
 } from '../../uploads/uploads.service.js';
 import { slugify } from './categories-admin.service.js';
 import { ProductInputDto } from './dto/product-input.dto.js';
-import { sanitizeHtml } from './html-sanitizer.js';
+import { sanitizeHtml } from '../../../common/html-sanitizer.js';
 
 const DEFAULT_TITLE = 'Default Title';
 const MAX_IMAGES = 20;

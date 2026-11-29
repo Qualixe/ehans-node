@@ -4,6 +4,7 @@ import type { StoreSettings } from '@ehans/shared';
 import { useActionState, useState } from 'react';
 import type { SettingsFormState } from '@/app/admin/(panel)/settings/actions';
 import { FormErrors } from './feedback';
+import { submitKeepingValues } from '@/lib/admin/submit-keeping-values';
 
 function Field({
   id,
@@ -42,7 +43,11 @@ export function StoreSettingsForm({
   return (
     <>
       <FormErrors errors={state.errors} />
-      <form action={formAction} className="grid gap-6 xl:grid-cols-12">
+      <form
+        action={formAction}
+        onSubmit={submitKeepingValues(formAction)}
+        className="grid gap-6 xl:grid-cols-12"
+      >
         <fieldset disabled={readOnly || pending} className="contents">
           <div className="space-y-6 xl:col-span-8">
             <section className="admin-card space-y-4 p-6">

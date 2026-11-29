@@ -5,6 +5,7 @@ import type {
   ProductDetail,
   ProductListResponse,
   ProductSort,
+  PublicLandingPage,
 } from '@ehans/shared';
 import { cacheLife, cacheTag } from 'next/cache';
 import { ApiError, apiFetch } from './api-client';
@@ -86,6 +87,23 @@ export async function getProduct(slug: string): Promise<ProductDetail | null> {
     const details = localProducts as unknown as Record<string, ProductDetail>;
     const local = details[slug];
     return local ? withDefaults(local) : null;
+  }
+}
+
+/**
+ * A live landing page (/lp/<slug>) with its product; null when it doesn't exist, is switched off
+ * or its product is gone. Tagged "catalog" so admin saves (and product edits) refresh it.
+ */
+export async function getLandingPage(slug: string): Promise<PublicLandingPage | null> {
+  'use cache';
+  cacheLife('minutes');
+  cacheTag('catalog', `landing:${slug}`);
+  try {
+    const page = await apiFetch<PublicLandingPage>(`/landing/${encodeURIComponent(slug)}`);
+    return { ...page, product: withDefaults(page.product) };
+  } catch (error) {
+    if (error instanceof ApiError && (error.status === 404 || error.status === 400)) return null;
+    throw error;
   }
 }
 

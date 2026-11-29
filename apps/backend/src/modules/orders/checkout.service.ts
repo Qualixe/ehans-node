@@ -24,6 +24,7 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import { LoginThrottle } from '../auth/login-throttle.js';
 import { CatalogCheckoutService, type ResolvedLine } from '../catalog/catalog-checkout.service.js';
 import { CouponsService } from '../coupons/coupons.service.js';
+import { LandingService } from '../landing/landing.service.js';
 import { FraudService } from '../fraud/fraud.service.js';
 import { SettingsService } from '../settings/settings.service.js';
 import { IncompleteService } from './incomplete.service.js';
@@ -87,6 +88,7 @@ export class CheckoutService {
     private readonly settings: SettingsService,
     private readonly incomplete: IncompleteService,
     private readonly coupons: CouponsService,
+    private readonly landing: LandingService,
   ) {}
 
   async quote(input: CheckoutQuoteRequest): Promise<CheckoutQuote> {
@@ -156,6 +158,8 @@ export class CheckoutService {
     if (!district) throw new BadRequestException(['Please choose your district.']);
     const lines = await this.catalog.resolve(input.items);
     const couponCode = input.couponCode?.trim() || null;
+    // only a live landing page tags the order (a stale or made-up id makes it a plain web order)
+    const landingPageId = await this.landing.liveId(input.landingPageId);
     const token = randomBytes(24).toString('base64url');
 
     const { order, totals } = await this.prisma.$transaction(async (tx) => {
@@ -182,6 +186,8 @@ export class CheckoutService {
           note: input.note?.trim() || null,
           paymentMethod: 'cod',
           channel: OrderChannel.DIRECT,
+          source: landingPageId ? 'Landing page' : 'Website',
+          landingPageId,
           ipAddress: ip?.slice(0, 45) ?? null,
           couponCode: hold?.applied.code ?? null,
           subtotal: totals.subtotal,

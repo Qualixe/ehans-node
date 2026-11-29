@@ -32,7 +32,6 @@ export interface MenuItem {
 /** Modules on the menu that are not ported yet (slug → name). */
 export const COMING_SOON: Record<string, string> = {
   reports: 'Reports',
-  'landing-pages': 'Landing Pages',
   content: 'Content',
   shipping: 'Shipping & Delivery',
   'fraud-security': 'Fraud & Security',
@@ -157,13 +156,13 @@ export function buildMenu(counts: AdminNavigation['counts']): MenuItem[] {
       can: 'marketing',
       icon: 'home',
       color: 'text-yellow-400',
-      active: [soon('landing-pages')],
+      active: ['/admin/landing-pages'],
       children: [
-        { label: 'All landing pages', href: soon('landing-pages') },
+        { label: 'All landing pages', href: '/admin/landing-pages' },
         {
           label: 'Create landing page',
           can: 'marketing.manage',
-          href: `${soon('landing-pages')}?view=create`,
+          href: '/admin/landing-pages/create',
         },
       ],
     },

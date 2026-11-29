@@ -12,6 +12,7 @@ import Link from 'next/link';
 import { useActionState, useState } from 'react';
 import type { AccountsFormState } from '@/app/admin/(panel)/accounts/actions';
 import { FormErrors } from './feedback';
+import { submitKeepingValues } from '@/lib/admin/submit-keeping-values';
 
 type Action = (prev: AccountsFormState, form: FormData) => Promise<AccountsFormState>;
 
@@ -27,7 +28,11 @@ export function MoneyAccountForm({
   return (
     <>
       <FormErrors errors={state.errors} />
-      <form action={formAction} className="admin-card max-w-2xl space-y-4 p-6">
+      <form
+        action={formAction}
+        onSubmit={submitKeepingValues(formAction)}
+        className="admin-card max-w-2xl space-y-4 p-6"
+      >
         <fieldset disabled={pending} className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
@@ -156,7 +161,11 @@ export function TransactionForm({
   return (
     <>
       <FormErrors errors={state.errors} />
-      <form action={formAction} className="admin-card max-w-2xl space-y-4 p-6">
+      <form
+        action={formAction}
+        onSubmit={submitKeepingValues(formAction)}
+        className="admin-card max-w-2xl space-y-4 p-6"
+      >
         <fieldset disabled={pending} className="space-y-4">
           <input type="hidden" name="type" value={type} />
           <div className="inline-flex rounded-lg bg-ink-800 p-0.5 text-sm" role="tablist">

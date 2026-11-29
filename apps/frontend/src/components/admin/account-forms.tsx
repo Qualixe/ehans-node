@@ -4,6 +4,7 @@ import { ADMIN_PASSWORD_MIN, type AdminUser } from '@ehans/shared';
 import { useActionState } from 'react';
 import type { AccountFormState } from '@/app/admin/(panel)/account/actions';
 import { FormErrors } from './feedback';
+import { submitKeepingValues } from '@/lib/admin/submit-keeping-values';
 
 type Action = (prev: AccountFormState, form: FormData) => Promise<AccountFormState>;
 
@@ -14,7 +15,7 @@ export function ProfileForm({ user, action }: { user: AdminUser; action: Action 
     <section className="admin-card space-y-4 p-6">
       <h2 className="font-bold text-fg">Your details</h2>
       <FormErrors errors={state.errors} />
-      <form action={formAction} className="space-y-4">
+      <form action={formAction} onSubmit={submitKeepingValues(formAction)} className="space-y-4">
         <fieldset disabled={pending} className="space-y-4">
           <div>
             <label htmlFor="name" className="admin-label">
@@ -67,7 +68,7 @@ export function PasswordForm({ action }: { action: Action }) {
         </p>
       </div>
       <FormErrors errors={state.errors} />
-      <form action={formAction}>
+      <form action={formAction} onSubmit={submitKeepingValues(formAction)}>
         <fieldset disabled={pending} className="space-y-4">
           <div>
             <label htmlFor="currentPassword" className="admin-label">

@@ -4,6 +4,8 @@ import {
   type AdminSearchResults,
   type DashboardMetrics,
   type DashboardRange,
+  type LandingStats,
+  NOT_SALE_STATUSES,
   ORDER_CHANNEL_INFO,
   ORDER_CHANNELS,
   type OrderChannelName,
@@ -45,6 +47,25 @@ type OrderMetrics = Omit<DashboardMetrics, 'storeStatus' | 'aov' | 'lowStock'> &
 @Injectable()
 export class OrderStatsService {
   constructor(private readonly prisma: PrismaService) {}
+
+  /** Landing Pages list: orders per landing page (all time). */
+  async landingStats(): Promise<Record<string, LandingStats>> {
+    const rows = await this.prisma.order.groupBy({
+      by: ['landingPageId', 'status'],
+      where: { landingPageId: { not: null } },
+      _count: { _all: true },
+      _sum: { total: true },
+    });
+    const out: Record<string, LandingStats> = {};
+    for (const r of rows) {
+      const s = (out[r.landingPageId!] ??= { orders: 0, delivered: 0, value: 0 });
+      const status = r.status.toLowerCase() as OrderStatusName;
+      s.orders += r._count._all;
+      if (status === 'delivered' || status === 'partial') s.delivered += r._count._all;
+      if (!NOT_SALE_STATUSES.includes(status)) s.value += r._sum.total ?? 0;
+    }
+    return out;
+  }
 
   async dashboard(range: DashboardRange, now = new Date()): Promise<OrderMetrics> {
     const [start, bucket] =

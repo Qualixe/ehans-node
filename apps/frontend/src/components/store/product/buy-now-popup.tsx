@@ -52,7 +52,8 @@ function remembered(): Values {
  * Ehans colours. Totals come from the API; the order is placed there too.
  */
 export function BuyNowPopup() {
-  const { product, variant, unit, bundleQty, buyNowOpen, setBuyNowOpen } = useProduct();
+  const { product, variant, unit, bundleQty, buyNowOpen, setBuyNowOpen, landingPageId } =
+    useProduct();
   const router = useRouter();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [values, setValues] = useState<Values>(EMPTY);
@@ -171,6 +172,7 @@ export function BuyNowPopup() {
         district: values.district,
         // only a code the quote accepted; the API checks it again
         couponCode: quote?.coupon?.code ?? null,
+        landingPageId,
         sessionKey: checkoutSessionKey() || null,
       });
       if ('errors' in result) {

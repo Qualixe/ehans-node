@@ -98,9 +98,19 @@ eCommerce **modular monolith** in a pnpm workspace:
   go into a script). The storefront loads only the configured ones (`components/store/tracking`) and sends events via
   `lib/tracking.ts`: PageView, ViewContent (product page), AddToCart, InitiateCheckout (first quote in checkout / Buy
   now), Purchase (confirmation page, once per order, event id = order number; TikTok `PlaceAnOrder`).
+- Admin forms submit with `onSubmit={submitKeepingValues(formAction)}` (`lib/admin/submit-keeping-values.ts`): React 19
+  otherwise empties the form after the action even when the save failed. `adminApi()` awaits `connection()` itself.
+- Don't run `pnpm build` while `pnpm dev` is running: both write `apps/frontend/.next` and the dev server then
+  reloads pages in a loop (stop dev, build, delete `.next` if it loops, restart dev).
 - `getStoreSettings()` / `getTrackingSettings()` are short-lived caches: call them after `await connection()` (or
   through `<WithStoreSettings>`), never during a prerender, or the dev server loops on "Date.now() while prerendering".
-- **Next (agreed order):** Growth (delayed purchase events, landing pages, content, …). Finance needs "cost per item" on
+- **Landing pages** (`/admin/landing-pages`, section `marketing`; `modules/landing`, `LandingService`; public
+  `GET /landing/:slug`, storefront `/lp/<slug>`): one product per page with headline, subheadline, optional hero image
+  (`uploads/landing`), highlights, sanitized body HTML (`common/html-sanitizer.ts`, shared with products), FAQs, order
+  button text. The page reuses the product's gallery/offer box and Buy now popup (`ProductProvider landingPageId`);
+  checkout tags orders `source = "Landing page"` + `orders.landing_page_id` (only for a live page,
+  `LandingService.liveId`). Per-page order counts: `GET /admin/landing-stats` (orders module).
+- **Next (agreed order):** Growth (delayed purchase events, content, …). Finance needs "cost per item" on
   products for real profit (missing costs are counted and flagged).
 
 ## Hard rules

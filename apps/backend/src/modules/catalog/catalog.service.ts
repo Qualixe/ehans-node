@@ -194,6 +194,38 @@ export class CatalogService {
     return toProductDetail(product, related.map(toProductCard));
   }
 
+  /** Product detail by id (landing pages store the id); null when missing or inactive. */
+  async productById(id: string): Promise<ProductDetail | null> {
+    const row = await this.prisma.product.findFirst({
+      where: { id, isActive: true },
+      select: { slug: true },
+    });
+    return row ? this.productBySlug(row.slug) : null;
+  }
+
+  /** Every product for the admin's "which product" pickers (active first, then by name). */
+  async productChoices(): Promise<
+    { id: string; name: string; slug: string; image: string | null; isActive: boolean }[]
+  > {
+    const rows = await this.prisma.product.findMany({
+      orderBy: [{ isActive: 'desc' }, { name: 'asc' }],
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+        isActive: true,
+        images: { orderBy: { position: 'asc' }, take: 1, select: { path: true } },
+      },
+    });
+    return rows.map((p) => ({
+      id: p.id,
+      name: p.name,
+      slug: p.slug,
+      image: p.images[0]?.path ?? null,
+      isActive: p.isActive,
+    }));
+  }
+
   /** Filters shared by list, search and the price-range aggregate. */
   private async baseFilter(
     query: Pick<ListProductsQueryDto, 'category' | 'q' | 'inStock'>,

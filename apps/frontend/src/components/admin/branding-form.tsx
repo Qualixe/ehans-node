@@ -4,6 +4,7 @@ import { DEFAULT_FAVICON, DEFAULT_LOGO } from '@ehans/shared';
 import { useActionState, useState } from 'react';
 import type { SettingsFormState } from '@/app/admin/(panel)/settings/actions';
 import { FormErrors } from './feedback';
+import { submitKeepingValues } from '@/lib/admin/submit-keeping-values';
 
 const FILE_INPUT =
   'admin-input file:mr-3 file:rounded-md file:border-0 file:bg-ink-700 file:px-3 file:py-1 file:text-slate-200';
@@ -84,7 +85,7 @@ export function BrandingForm({
   return (
     <>
       <FormErrors errors={state.errors} />
-      <form action={formAction} className="space-y-6">
+      <form action={formAction} onSubmit={submitKeepingValues(formAction)} className="space-y-6">
         <fieldset disabled={readOnly || pending} className="grid gap-6 lg:grid-cols-2">
           <ImageField
             name="logo"

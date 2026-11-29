@@ -39,7 +39,7 @@ export class UploadsService {
 
   async storeImage(
     file: UploadedImage,
-    folder: 'categories' | 'products' | 'branding',
+    folder: 'categories' | 'products' | 'branding' | 'landing',
     maxBytes = MAX_IMAGE_BYTES,
   ): Promise<StoredImage> {
     if (file.size > maxBytes) {

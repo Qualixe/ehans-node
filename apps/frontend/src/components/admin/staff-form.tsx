@@ -12,6 +12,7 @@ import Link from 'next/link';
 import { useActionState, useState } from 'react';
 import type { StaffFormState } from '@/app/admin/(panel)/staff/actions';
 import { FormErrors } from './feedback';
+import { submitKeepingValues } from '@/lib/admin/submit-keeping-values';
 
 type Level = AccessLevel | 'none';
 const LEVELS: [Level, string][] = [
@@ -44,7 +45,11 @@ export function StaffForm({
   return (
     <>
       <FormErrors errors={state.errors} />
-      <form action={formAction} className="grid gap-6 xl:grid-cols-12">
+      <form
+        action={formAction}
+        onSubmit={submitKeepingValues(formAction)}
+        className="grid gap-6 xl:grid-cols-12"
+      >
         <fieldset disabled={pending} className="contents">
           <section className="admin-card space-y-4 p-6 xl:col-span-4 xl:self-start">
             <h2 className="font-bold text-fg">Account</h2>

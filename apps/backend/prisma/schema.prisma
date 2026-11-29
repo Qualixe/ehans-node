@@ -86,18 +86,19 @@ model Product {
   createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt            DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  category    Category          @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  images      ProductImage[]
-  options     ProductOption[]
-  variants    ProductVariant[]
-  bundles     ProductBundle[]
-  relations   ProductRelation[] @relation("ProductRelationSource")
-  relatedTo   ProductRelation[] @relation("ProductRelationTarget")
+  category     Category          @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  images       ProductImage[]
+  options      ProductOption[]
+  variants     ProductVariant[]
+  bundles      ProductBundle[]
+  relations    ProductRelation[] @relation("ProductRelationSource")
+  relatedTo    ProductRelation[] @relation("ProductRelationTarget")
   /// Collection memberships (many-to-many, like Shopify collections). `categoryId` is the
   /// primary category (breadcrumbs); listings filter by membership.
-  collections ProductCategory[]
-  orderItems  OrderItem[]
-  reviews     Review[]
+  collections  ProductCategory[]
+  orderItems   OrderItem[]
+  reviews      Review[]
+  landingPages LandingPage[]
 
   @@index([isActive, categoryId, price])
   @@index([isActive, isFeatured])
@@ -374,6 +375,8 @@ model Order {
   assignedToId     String?      @map("assigned_to_id") @db.Uuid
   /// Staff member who created it by hand (POS / phone / WhatsApp); null for web orders.
   createdById      String?      @map("created_by_id") @db.Uuid
+  /// Placed from this landing page (/lp/<slug>); null for other orders.
+  landingPageId    String?      @map("landing_page_id") @db.Uuid
   /// The incomplete checkout this order was recovered from.
   recoveredFromId  String?      @unique @map("recovered_from_id") @db.Uuid
   ipAddress        String?      @map("ip_address") @db.VarChar(45)
@@ -404,6 +407,7 @@ model Order {
   assignedTo    User?               @relation("OrderAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
   createdBy     User?               @relation("OrderCreator", fields: [createdById], references: [id], onDelete: SetNull)
   recoveredFrom IncompleteCheckout? @relation(fields: [recoveredFromId], references: [id], onDelete: SetNull)
+  landingPage   LandingPage?        @relation(fields: [landingPageId], references: [id], onDelete: SetNull)
   items         OrderItem[]
   notes         OrderNote[]
   events        OrderEvent[]
@@ -417,6 +421,7 @@ model Order {
   @@index([status, createdAt])
   @@index([createdAt])
   @@index([courierService, consignmentId])
+  @@index([landingPageId])
   @@map("orders")
 }
 
@@ -692,4 +697,36 @@ model AccountTransaction {
   @@index([toAccountId])
   @@index([type, category, occurredOn])
   @@map("account_transactions")
+}
+
+// =============================================================================
+// Landing module (apps/backend/src/modules/landing): single-product sales pages at /lp/<slug>.
+// =============================================================================
+
+model LandingPage {
+  id              String   @id @default(uuid(7)) @db.Uuid
+  slug            String   @unique @db.VarChar(80)
+  /// Admin list name and the browser title.
+  title           String   @db.VarChar(120)
+  /// The product sold on the page; null if it was deleted (the page then shows 404).
+  productId       String?  @map("product_id") @db.Uuid
+  headline        String   @db.VarChar(200)
+  subheadline     String?  @db.VarChar(400)
+  heroImage       String?  @map("hero_image")
+  /// Sanitized HTML (same allowlist as product descriptions).
+  bodyHtml        String?  @map("body_html")
+  highlights      String[] @default([])
+  /// [{ question, answer }]
+  faqs            Json     @default("[]")
+  ctaText         String   @map("cta_text") @db.VarChar(60)
+  metaDescription String?  @map("meta_description") @db.VarChar(320)
+  isActive        Boolean  @default(true) @map("is_active")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  product Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  orders  Order[]
+
+  @@index([productId])
+  @@map("landing_pages")
 }

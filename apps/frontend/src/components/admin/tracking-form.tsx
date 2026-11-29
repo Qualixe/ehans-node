@@ -4,6 +4,7 @@ import type { TrackingSettings } from '@ehans/shared';
 import { useActionState } from 'react';
 import type { TrackingFormState } from '@/app/admin/(panel)/marketing/tracking/actions';
 import { FormErrors } from './feedback';
+import { submitKeepingValues } from '@/lib/admin/submit-keeping-values';
 
 const FIELDS: {
   name: keyof TrackingSettings;
@@ -45,7 +46,11 @@ export function TrackingForm({
   return (
     <>
       <FormErrors errors={state.errors} />
-      <form action={formAction} className="admin-card space-y-5 p-6">
+      <form
+        action={formAction}
+        onSubmit={submitKeepingValues(formAction)}
+        className="admin-card space-y-5 p-6"
+      >
         <fieldset disabled={readOnly || pending} className="space-y-5">
           {FIELDS.map((f) => (
             <div key={f.name}>

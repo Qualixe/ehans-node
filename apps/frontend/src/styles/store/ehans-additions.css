@@ -319,3 +319,51 @@ html.quick-checkout-open { overflow: hidden; }
 .coupon-box-applied strong { letter-spacing: .04em; }
 .coupon-box-remove { flex: none; font-size: 13px; font-weight: 600; color: var(--muted); text-decoration: underline; }
 .coupon-box-remove:hover { color: var(--black); }
+
+/* Landing pages (/lp/<slug>): single-product sales pages (the theme has no such page) */
+.lp-hero { padding: 40px 0 24px; background: linear-gradient(180deg, var(--section-bg-start, #fff6f5) 0%, #fff 100%); }
+.lp-hero-inner { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px; align-items: center; }
+.lp-hero-media img { width: 100%; max-height: 560px; border-radius: 16px; object-fit: cover; box-shadow: 0 18px 40px #0000001a; }
+.lp-headline { font-family: var(--heading-font); font-size: clamp(26px, 3.4vw, 42px); font-weight: 800; line-height: 1.2; color: var(--black); }
+.lp-subheadline { margin-top: 12px; font-size: 17px; line-height: 1.6; color: var(--paragraph-text-color, #555); }
+.lp-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; margin-top: 18px; }
+.lp-price-now { font-family: var(--heading-font); font-size: 32px; font-weight: 800; color: var(--brand-color); }
+.lp-price-was { font-size: 18px; color: var(--muted, #888); }
+.lp-price-save { padding: 3px 10px; border-radius: 999px; background: var(--product-green, #1a9b55); font-size: 13px; font-weight: 700; color: #fff; }
+.lp-highlights { display: grid; gap: 10px; margin: 20px 0 0; padding: 0; list-style: none; }
+.lp-highlights li { position: relative; padding-left: 30px; font-size: 16px; line-height: 1.5; color: var(--black); }
+.lp-highlights li::before { position: absolute; top: 1px; left: 0; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--product-green, #1a9b55); content: "✓"; font-size: 12px; font-weight: 700; color: #fff; }
+.lp-cta-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 24px; }
+.lp-cta-row .lp-cta { grid-column: 1 / -1; }
+.lp-cta-row .btn { width: 100%; }
+/* the page's main action: solid brand colour (the theme's primary-btn is outlined) */
+.btn.lp-cta { display: inline-flex; align-items: center; justify-content: center; min-height: 56px; padding: 0 32px; border-color: var(--brand-color); background: var(--brand-color); font-size: 18px; font-weight: 700; color: #fff; }
+.btn.lp-cta:hover:not(:disabled) { border-color: var(--black); background: var(--black); color: #fff; }
+.lp-cta:disabled { opacity: .6; cursor: not-allowed; }
+.lp-call, .lp-whatsapp { display: inline-flex; align-items: center; justify-content: center; min-height: 50px; padding: 0 20px; border: 1px solid var(--border-color2, #e6e6e6); background: #fff; font-weight: 600; color: var(--black); }
+.lp-whatsapp { border-color: #25d366; color: #128c4a; }
+.lp-cod { margin-top: 12px; font-size: 14px; color: var(--muted, #777); }
+.lp-offer { padding-top: 32px; }
+.lp-body { padding: 24px 0 40px; }
+.lp-body-content { max-width: 860px; margin: 0 auto; font-size: 17px; line-height: 1.75; color: var(--paragraph-text-color, #444); }
+.lp-body-content img { max-width: 100%; height: auto; margin: 16px auto; border-radius: 12px; }
+.lp-body-content h2, .lp-body-content h3 { margin: 24px 0 10px; font-family: var(--heading-font); color: var(--black); }
+.lp-body-content ul, .lp-body-content ol { margin: 12px 0; padding-left: 22px; }
+.lp-body-content ul { list-style: disc; }
+.lp-body-content ol { list-style: decimal; }
+.lp-faq { padding: 24px 0 40px; }
+.lp-faq .faq-items { max-width: 860px; margin: 0 auto; }
+.lp-closing { padding: 40px 0 120px; background: var(--section-bg-start, #fff6f5); text-align: center; }
+.lp-closing .lp-price { justify-content: center; }
+.lp-closing .lp-cta { margin-top: 16px; }
+.lp-closing-title { font-family: var(--heading-font); font-size: clamp(22px, 2.6vw, 32px); font-weight: 800; color: var(--black); }
+.lp-sticky { display: none; }
+@media only screen and (max-width: 767px) {
+  .lp-hero { padding-top: 20px; }
+  .lp-hero-inner { grid-template-columns: 1fr; gap: 20px; }
+  .lp-sticky { position: fixed; right: 0; bottom: 0; left: 0; z-index: 50; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border-top: 1px solid var(--border-color2, #e6e6e6); background: #fff; box-shadow: 0 -6px 20px #00000014; }
+  .lp-sticky .lp-price { margin: 0; }
+  .lp-sticky .lp-price-now { font-size: 22px; }
+  .lp-sticky .lp-price-was, .lp-sticky .lp-price-save { display: none; }
+  .lp-sticky .btn.lp-cta { min-height: 46px; padding: 0 20px; font-size: 15px; }
+}

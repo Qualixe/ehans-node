@@ -69,6 +69,8 @@ export interface PlaceOrderRequest {
   district: string;
   note?: string | null;
   couponCode?: string | null;
+  /** Placed from a landing page (/lp/<slug>): source "Landing page" + the page's id. */
+  landingPageId?: string | null;
   /** The browser's incomplete-checkout draft, marked recovered by this order */
   sessionKey?: string | null;
 }

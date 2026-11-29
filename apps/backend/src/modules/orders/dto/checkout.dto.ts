@@ -135,6 +135,11 @@ export class PlaceOrderDto implements PlaceOrderRequest {
   @MaxLength(40)
   couponCode?: string | null;
 
+  @ApiPropertyOptional({ description: 'Placed from this landing page (/lp/<slug>)' })
+  @IsOptional()
+  @IsUUID()
+  landingPageId?: string | null;
+
   @ApiPropertyOptional({ description: "This browser's incomplete-checkout draft" })
   @IsOptional()
   @Matches(/^[A-Za-z0-9_-]{16,64}$/)

@@ -50,6 +50,8 @@ interface ProductState {
   extraItems: Omit<CartItem, 'qty'>[];
   buyNowOpen: boolean;
   setBuyNowOpen: (open: boolean) => void;
+  /** Set on a landing page (/lp/<slug>): its orders are tagged with the page. */
+  landingPageId: string | null;
 }
 
 const ProductContext = createContext<ProductState | null>(null);
@@ -91,9 +93,11 @@ export function crossSellLine(
 
 export function ProductProvider({
   product,
+  landingPageId = null,
   children,
 }: {
   product: ProductDetail;
+  landingPageId?: string | null;
   children: ReactNode;
 }) {
   const defaultBundle = product.bundles.find((b) => b.isDefault)?.quantity ?? 1;
@@ -170,8 +174,9 @@ export function ProductProvider({
         .map((p) => crossSellLine(p, pickVariant(p, chosen[p.id]))),
       buyNowOpen,
       setBuyNowOpen,
+      landingPageId,
     };
-  }, [product, hasOptions, variantId, bundleQty, buyWith, chosen, buyNowOpen]);
+  }, [product, hasOptions, variantId, bundleQty, buyWith, chosen, buyNowOpen, landingPageId]);
 
   return <ProductContext.Provider value={value}>{children}</ProductContext.Provider>;
 }

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useActionState, useState } from 'react';
 import type { CouponFormState } from '@/app/admin/(panel)/coupons/actions';
 import { FormErrors } from './feedback';
+import { submitKeepingValues } from '@/lib/admin/submit-keeping-values';
 
 /** ISO → "YYYY-MM-DDTHH:mm" in Dhaka time, for <input type="datetime-local">. */
 function dhakaLocal(iso: string | null): string {
@@ -30,7 +31,11 @@ export function CouponForm({
   return (
     <>
       <FormErrors errors={state.errors} />
-      <form action={formAction} className="grid gap-6 xl:grid-cols-12">
+      <form
+        action={formAction}
+        onSubmit={submitKeepingValues(formAction)}
+        className="grid gap-6 xl:grid-cols-12"
+      >
         <fieldset disabled={readOnly || pending} className="contents">
           <div className="space-y-6 xl:col-span-8">
             <section className="admin-card space-y-4 p-6">

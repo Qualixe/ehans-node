@@ -2,6 +2,7 @@ import 'server-only';
 import type { AdminUser } from '@ehans/shared';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
+import { connection } from 'next/server';
 import { cache } from 'react';
 import { ApiError, apiFetch } from '../api-client';
 
@@ -17,6 +18,8 @@ export async function getAdminToken(): Promise<string | null> {
  * the session token never reaches browser JavaScript. No session or an expired one → sign-in page.
  */
 export async function adminApi<T>(path: string, init: RequestInit = {}): Promise<T> {
+  // admin data is per request (the session); never let Next.js try to prerender it
+  await connection();
   const token = await getAdminToken();
   if (!token) redirect('/admin/login');
   let expired = false;

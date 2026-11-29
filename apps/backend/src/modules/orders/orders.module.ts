@@ -3,6 +3,7 @@ import { AuthModule } from '../auth/auth.module.js';
 import { CatalogModule } from '../catalog/catalog.module.js';
 import { AccountsModule } from '../accounts/accounts.module.js';
 import { CouponsModule } from '../coupons/coupons.module.js';
+import { LandingModule } from '../landing/landing.module.js';
 import { CouriersModule } from '../couriers/couriers.module.js';
 import { FraudModule } from '../fraud/fraud.module.js';
 import { SettingsModule } from '../settings/settings.module.js';
@@ -24,6 +25,7 @@ import { OrdersAdminController } from './orders-admin.controller.js';
 import { OrdersAdminService } from './orders-admin.service.js';
 import { PosAdminController } from './pos-admin.controller.js';
 import { PosAdminService } from './pos-admin.service.js';
+import { LandingStatsController } from './landing-stats.controller.js';
 import { ProfitLossController } from './profit-loss.controller.js';
 import { ReportsController } from './reports.controller.js';
 import { ReportsService } from './reports.service.js';
@@ -42,6 +44,7 @@ import { ReportsService } from './reports.service.js';
     SettingsModule,
     CouponsModule,
     AccountsModule,
+    LandingModule,
   ],
   controllers: [
     CheckoutController,
@@ -54,6 +57,7 @@ import { ReportsService } from './reports.service.js';
     PosAdminController,
     ReportsController,
     ProfitLossController,
+    LandingStatsController,
   ],
   providers: [
     OrderStatsService,
