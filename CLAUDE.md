@@ -63,7 +63,10 @@ eCommerce **modular monolith** in a pnpm workspace:
   `order_events` + notes, last 30 days).
 - **Content → Messages** (`/admin/messages`, section `content`; `modules/content`, `MessagesService`): the contact page form
   posts to `POST /contact` (5 per 10 min per network) through `lib/contact-actions.ts`; staff mark read/unread, archive,
-  delete; unread count = the Content badge. The newsletter form still says "launching soon". **Never fake a success
+  delete; unread count = the Content badge. **Content → FAQs** (`/admin/faqs`, `FaqsService`, public `GET /faqs`): questions
+  per tab (`FAQ_CATEGORIES`), reorder, hide; plain-text answers with `{phone}` `{email}` `{delivery_inside}`
+  `{delivery_outside}` filled from Store settings. The FAQ page reads them via `lib/content.ts` (tag `catalog`); the
+  launch questions were copied in by the `faqs` migration. The newsletter form still says "launching soon". **Never fake a success
   screen** for an action that wasn't performed.
 
 - **Dashboard + Reports** (demo layout; `ReportsService`, `/admin/reports/dashboard` and `/admin/reports?tab&days`,

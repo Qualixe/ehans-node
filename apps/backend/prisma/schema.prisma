@@ -756,3 +756,21 @@ model ContactMessage {
   @@index([createdAt])
   @@map("contact_messages")
 }
+
+/// A question on the storefront FAQ page (Content → FAQs).
+model Faq {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  /// FAQ_CATEGORIES key: order | delivery | payment | return | product
+  category  String   @db.VarChar(20)
+  question  String   @db.VarChar(300)
+  /// Plain text; blank line = new paragraph; {phone} {email} {delivery_inside} {delivery_outside}.
+  answer    String   @db.VarChar(3000)
+  /// Order inside its category (lowest first).
+  position  Int      @default(0)
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([isActive, category, position])
+  @@map("faqs")
+}
