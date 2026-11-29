@@ -444,7 +444,7 @@ function Topbar({
             <p className="truncate text-xs text-slate-400">{user.email}</p>
           </div>
           <Link
-            href="/admin/modules/account"
+            href="/admin/account"
             className="flex items-center gap-2 px-4 py-2 text-sm text-slate-300 hover:bg-ink-800 hover:text-fg"
           >
             <AdminIcon name="settings" className="size-4" /> My account

@@ -1,7 +1,9 @@
+import { ADMIN_PASSWORD_MIN } from '@ehans/shared';
 import { hashPassword } from '../modules/auth/password.js';
 import { UserRole, type PrismaClient } from '../generated/prisma/client.js';
 
-export const MIN_ADMIN_PASSWORD_LENGTH = 10;
+/** Same rule as the admin screens (Staff & permissions, My account). */
+export const MIN_ADMIN_PASSWORD_LENGTH = ADMIN_PASSWORD_MIN;
 
 /**
  * Creates the store owner, or resets the name/password of an existing account with that email

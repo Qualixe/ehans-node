@@ -1,0 +1,191 @@
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
+import type {
+  AdminPasswordInput,
+  AdminPermissions,
+  AdminProfileInput,
+  AdminUser,
+  StaffInput,
+  StaffMember,
+} from '@ehans/shared';
+import { Prisma, UserRole } from '../../generated/prisma/client.js';
+import { PrismaService } from '../../prisma/prisma.service.js';
+import { hashToken } from './auth.service.js';
+import { hashPassword, verifyPassword } from './password.js';
+import { effectivePermissions } from './permissions.js';
+
+/** Keeps only granted sections, so the stored map stays small and clean. */
+const cleanPermissions = (map: AdminPermissions): AdminPermissions =>
+  Object.fromEntries(
+    Object.entries(map).filter(([, level]) => level === 'view' || level === 'manage'),
+  );
+
+/**
+ * Settings → Staff & permissions (owner only: add, edit, reset password, sign out, remove staff)
+ * and My account (any admin: own name, email, password). Permissions are read from the database
+ * on every request, so changes apply at once.
+ */
+@Injectable()
+export class StaffService {
+  private readonly logger = new Logger(StaffService.name);
+
+  constructor(private readonly prisma: PrismaService) {}
+
+  async list(): Promise<StaffMember[]> {
+    const rows = await this.prisma.user.findMany({
+      where: { isAdmin: true, role: { not: null } },
+      // the owner first, then staff by name
+      orderBy: [{ role: 'asc' }, { name: 'asc' }],
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        isAdmin: true,
+        role: true,
+        permissions: true,
+        lastLoginAt: true,
+        createdAt: true,
+        _count: { select: { sessions: { where: { expiresAt: { gt: new Date() } } } } },
+      },
+    });
+    return rows.map((u) => ({
+      id: u.id,
+      name: u.name,
+      email: u.email,
+      role: u.role === UserRole.OWNER ? 'owner' : 'staff',
+      permissions: effectivePermissions(u),
+      lastLoginAt: u.lastLoginAt?.toISOString() ?? null,
+      activeSessions: u._count.sessions,
+      createdAt: u.createdAt.toISOString(),
+    }));
+  }
+
+  async get(id: string): Promise<StaffMember> {
+    const member = (await this.list()).find((m) => m.id === id);
+    if (!member) throw new NotFoundException('Staff member not found');
+    return member;
+  }
+
+  async create(input: StaffInput, owner: AdminUser): Promise<StaffMember> {
+    if (!input.password) {
+      throw new BadRequestException(['Set a password for the new staff member.']);
+    }
+    await this.refuseTakenEmail(input.email);
+    const user = await this.prisma.user.create({
+      data: {
+        name: input.name,
+        email: input.email,
+        passwordHash: await hashPassword(input.password),
+        isAdmin: true,
+        role: UserRole.STAFF,
+        permissions: cleanPermissions(input.permissions) as Prisma.InputJsonValue,
+      },
+      select: { id: true },
+    });
+    this.logger.log('staff member added', { staffId: user.id, ownerId: owner.id });
+    return this.get(user.id);
+  }
+
+  /** Name, email, permissions; a new password signs the member out everywhere. */
+  async update(id: string, input: StaffInput, owner: AdminUser): Promise<StaffMember> {
+    const member = await this.staffRow(id);
+    await this.refuseTakenEmail(input.email, member.id);
+    await this.prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id },
+        data: {
+          name: input.name,
+          email: input.email,
+          permissions: cleanPermissions(input.permissions) as Prisma.InputJsonValue,
+          ...(input.password ? { passwordHash: await hashPassword(input.password) } : {}),
+        },
+      });
+      if (input.password) await tx.session.deleteMany({ where: { userId: id } });
+    });
+    this.logger.log('staff member updated', {
+      staffId: id,
+      ownerId: owner.id,
+      passwordReset: Boolean(input.password),
+    });
+    return this.get(id);
+  }
+
+  /** Ends every session of a staff member (lost phone, left the job). */
+  async signOut(id: string, owner: AdminUser): Promise<number> {
+    await this.staffRow(id);
+    const { count } = await this.prisma.session.deleteMany({ where: { userId: id } });
+    this.logger.log('staff signed out', { staffId: id, ownerId: owner.id, sessions: count });
+    return count;
+  }
+
+  /**
+   * Removes a staff account. Their order notes and history keep the name they were written
+   * under; orders assigned to them become unassigned.
+   */
+  async remove(id: string, owner: AdminUser): Promise<void> {
+    await this.staffRow(id);
+    await this.prisma.user.delete({ where: { id } });
+    this.logger.log('staff member removed', { staffId: id, ownerId: owner.id });
+  }
+
+  // ---------------------------------------------------------------- my account
+
+  async updateProfile(admin: AdminUser, input: AdminProfileInput): Promise<void> {
+    await this.refuseTakenEmail(input.email, admin.id);
+    await this.prisma.user.update({
+      where: { id: admin.id },
+      data: { name: input.name, email: input.email },
+    });
+    this.logger.log('admin profile updated', { userId: admin.id });
+  }
+
+  /** Needs the current password; signs out every other device (this one stays signed in). */
+  async changePassword(admin: AdminUser, input: AdminPasswordInput, token: string): Promise<void> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: admin.id },
+      select: { passwordHash: true },
+    });
+    if (!user || !(await verifyPassword(input.currentPassword, user.passwordHash))) {
+      throw new BadRequestException(['Your current password is not correct.']);
+    }
+    if (input.currentPassword === input.newPassword) {
+      throw new BadRequestException(['Choose a new password different from the current one.']);
+    }
+    const passwordHash = await hashPassword(input.newPassword);
+    await this.prisma.$transaction([
+      this.prisma.user.update({ where: { id: admin.id }, data: { passwordHash } }),
+      this.prisma.session.deleteMany({
+        where: { userId: admin.id, tokenHash: { not: hashToken(token) } },
+      }),
+    ]);
+    this.logger.log('admin password changed', { userId: admin.id });
+  }
+
+  // ---------------------------------------------------------------- helpers
+
+  /** A staff account (never the owner: the owner manages themself under My account). */
+  private async staffRow(id: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id },
+      select: { id: true, isAdmin: true, role: true },
+    });
+    if (!user?.isAdmin || !user.role) throw new NotFoundException('Staff member not found');
+    if (user.role === UserRole.OWNER) {
+      throw new ForbiddenException(['The owner account is changed under My account.']);
+    }
+    return user;
+  }
+
+  private async refuseTakenEmail(email: string, exceptId?: string): Promise<void> {
+    const other = await this.prisma.user.findUnique({ where: { email }, select: { id: true } });
+    if (other && other.id !== exceptId) {
+      throw new ConflictException(['Another account already uses this email.']);
+    }
+  }
+}

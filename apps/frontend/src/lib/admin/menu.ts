@@ -268,12 +268,12 @@ export function buildMenu(counts: AdminNavigation['counts']): MenuItem[] {
       label: 'Settings',
       icon: 'settings',
       color: 'text-slate-300',
-      active: ['/admin/settings', soon('settings'), soon('staff'), soon('account')],
+      active: ['/admin/settings', '/admin/staff', '/admin/account', soon('settings')],
       children: [
         { label: 'Store settings', can: 'settings', href: '/admin/settings' },
         { label: 'Branding', can: 'settings', href: `${soon('settings')}?view=branding` },
-        { label: 'Staff & permissions', can: 'manage-staff', href: soon('staff') },
-        { label: 'My account', href: soon('account') },
+        { label: 'Staff & permissions', can: 'manage-staff', href: '/admin/staff' },
+        { label: 'My account', href: '/admin/account' },
       ],
     },
   ];

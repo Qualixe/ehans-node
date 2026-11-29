@@ -16,6 +16,7 @@ import type { Request } from 'express';
 import { AuthService } from './auth.service.js';
 
 const SECTION_KEY = 'admin:section';
+const OWNER_KEY = 'admin:owner';
 
 export type AdminRequest = Request & { admin?: AdminUser; adminToken?: string };
 
@@ -46,6 +47,13 @@ export class AdminGuard implements CanActivate {
       context.getHandler(),
       context.getClass(),
     ]);
+    const ownerOnly = this.reflector.getAllAndOverride<boolean | undefined>(OWNER_KEY, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+    if (ownerOnly && admin.role !== 'owner') {
+      throw new ForbiddenException('Only the store owner can do this.');
+    }
     if (section) {
       const safe = req.method === 'GET' || req.method === 'HEAD';
       const allowed = safe ? canView(admin, section) : canManage(admin, section);
@@ -66,6 +74,11 @@ export function AdminOnly(section?: AdminSection) {
     ApiUnauthorizedResponse({ description: 'Not signed in' }),
     ApiForbiddenResponse({ description: 'No access to this section' }),
   );
+}
+
+/** Owner only (glowy's manage-staff gate): staff accounts and their permissions. */
+export function OwnerOnly() {
+  return applyDecorators(SetMetadata(OWNER_KEY, true), AdminOnly());
 }
 
 /** The signed-in admin (set by AdminGuard). */

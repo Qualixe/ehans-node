@@ -79,7 +79,11 @@ eCommerce **modular monolith** in a pnpm workspace:
 - **Settings → Store settings** (`/admin/settings`, section `settings`; `SettingsService.store()`, app_settings key
   `store`; public `GET /store/settings`): name, phone, WhatsApp, email, address, online ordering live/paused (checkout
   refuses orders when paused), delivery charges per zone, dashboard AOV target.
-- **Next (agreed order):** rest of Settings (staff & permissions, my account, branding); then Finance (needs product cost); then Growth.
+- **Settings → Staff & permissions** (`/admin/staff`, owner only: `@OwnerOnly()`, `StaffService`): add staff (email +
+  password + per-section view/manage), edit, reset password (signs them out), sign out everywhere, remove. **My account**
+  (`/admin/account`, any admin): own name/email, password change (needs the current one; other devices signed out).
+  Admin passwords: `ADMIN_PASSWORD_MIN` (10).
+- **Next (agreed order):** Settings → Branding; then Finance (needs product cost); then Growth.
 
 ## Hard rules
 

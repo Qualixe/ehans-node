@@ -5,14 +5,16 @@ import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
 import { CustomerAuthService } from './customer-auth.service.js';
 import { CustomerGuard } from './customer.guard.js';
+import { AdminAccountController, StaffController } from './staff.controller.js';
+import { StaffService } from './staff.service.js';
 
 /**
  * Users and sessions: staff (admin sign-in, @AdminOnly()) and storefront customer accounts
  * (/account, CustomerGuard). Other modules use the exported services and guards.
  */
 @Module({
-  controllers: [AuthController, AccountController],
-  providers: [AuthService, AdminGuard, CustomerAuthService, CustomerGuard],
+  controllers: [AuthController, AccountController, StaffController, AdminAccountController],
+  providers: [AuthService, AdminGuard, CustomerAuthService, CustomerGuard, StaffService],
   exports: [AuthService, AdminGuard, CustomerAuthService, CustomerGuard],
 })
 export class AuthModule {}

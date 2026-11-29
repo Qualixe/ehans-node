@@ -33,7 +33,7 @@ function NoAccess({ name }: { name: string }) {
         Your account doesn&apos;t have access to any section yet. Ask the store owner to give you
         permissions under <em>Settings → Staff &amp; permissions</em>.
       </p>
-      <Link href="/admin/modules/account" className="admin-btn-secondary mt-6">
+      <Link href="/admin/account" className="admin-btn-secondary mt-6">
         My account
       </Link>
     </div>
