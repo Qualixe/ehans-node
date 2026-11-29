@@ -7,6 +7,7 @@ import {
   type DashboardRange,
   canView,
 } from '@ehans/shared';
+import { BlogService } from '../content/blog.service.js';
 import { MessagesService } from '../content/messages.service.js';
 import { SettingsService } from '../settings/settings.service.js';
 import { ProductsAdminService } from '../catalog/admin/products-admin.service.js';
@@ -22,6 +23,7 @@ export class DashboardService {
     private readonly products: ProductsAdminService,
     private readonly settings: SettingsService,
     private readonly messages: MessagesService,
+    private readonly blog: BlogService,
   ) {}
 
   /** glowy SearchController: products and orders, each only when the admin may open it. */
@@ -53,17 +55,24 @@ export class DashboardService {
   async navigation(admin: AdminUser): Promise<AdminNavigation> {
     const orders = canView(admin, 'orders');
     const products = canView(admin, 'products');
-    const [pendingOrders, lowStock, pendingReviews, notifications, unreadMessages] =
-      await Promise.all([
-        orders ? this.orders.pendingCount() : 0,
-        products || canView(admin, 'inventory') ? this.catalog.lowStockCount() : 0,
-        products ? this.catalog.pendingReviewCount() : 0,
-        orders ? this.orders.pendingNotifications() : [],
-        canView(admin, 'content') ? this.messages.unreadCount() : 0,
-      ]);
+    const content = canView(admin, 'content');
+    const [
+      pendingOrders,
+      lowStock,
+      pendingReviews,
+      notifications,
+      unreadMessages,
+      pendingComments,
+    ] = await Promise.all([
+      orders ? this.orders.pendingCount() : 0,
+      products || canView(admin, 'inventory') ? this.catalog.lowStockCount() : 0,
+      products ? this.catalog.pendingReviewCount() : 0,
+      orders ? this.orders.pendingNotifications() : [],
+      content ? this.messages.unreadCount() : 0,
+      content ? this.blog.pendingCommentCount() : 0,
+    ]);
     return {
-      // blog comments arrive with the blog
-      counts: { pendingOrders, lowStock, pendingReviews, pendingComments: 0, unreadMessages },
+      counts: { pendingOrders, lowStock, pendingReviews, pendingComments, unreadMessages },
       notifications,
     };
   }

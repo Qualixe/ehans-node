@@ -70,7 +70,11 @@ eCommerce **modular monolith** in a pnpm workspace:
   pages with sanitized HTML; live pages are the sections of `/policies/privacy-policy` (anchors `#<slug>`, the menu and
   footer link to shipping/refund/exchange/privacy/terms) and each stands alone at `/pages/<slug>`. FAQ answers and pages
   share `STORE_PLACEHOLDERS` / `fillStorePlaceholders()` (`{store_name}` `{phone}` `{email}` `{delivery_inside}`
-  `{delivery_outside}`); the `pages` migration copied in the launch policy text. The newsletter form still says "launching soon". **Never fake a success
+  `{delivery_outside}`); the `pages` migration copied in the launch policy text. **Content → Blog posts / Comments** (`/admin/blog`,
+  `/admin/comments`, `BlogService`; public `GET /blog`, `GET /blog/:slug`, `POST /blog/:slug/comments` 3 per 10 min): articles with
+  category (`BLOG_CATEGORIES`), summary, cover (`uploads/blog`), sanitized body (each h2 → "In this article"), optional
+  "used in this article" product, featured flag, draft/published; comments show once approved (pending count = part of
+  the Content badge). The `blog` migration copied in the one complete template article; the template's demo cards are gone. The newsletter form still says "launching soon". **Never fake a success
   screen** for an action that wasn't performed.
 
 - **Dashboard + Reports** (demo layout; `ReportsService`, `/admin/reports/dashboard` and `/admin/reports?tab&days`,

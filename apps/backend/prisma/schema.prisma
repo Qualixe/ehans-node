@@ -99,6 +99,7 @@ model Product {
   orderItems   OrderItem[]
   reviews      Review[]
   landingPages LandingPage[]
+  blogPosts    BlogPost[]
 
   @@index([isActive, categoryId, price])
   @@index([isActive, isFeatured])
@@ -792,4 +793,50 @@ model Page {
 
   @@index([isActive, position])
   @@map("pages")
+}
+
+/// A blog article (Content → Blog posts), at /blog/<slug>.
+model BlogPost {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  slug        String    @unique @db.VarChar(120)
+  title       String    @db.VarChar(200)
+  /// BLOG_CATEGORIES key: baby | kitchen | beauty | guide
+  category    String    @db.VarChar(20)
+  excerpt     String    @db.VarChar(400)
+  /// Sanitized HTML.
+  bodyHtml    String    @map("body_html")
+  /// An /uploads/blog/… path (or a bundled asset for the launch article).
+  coverImage  String?   @map("cover_image")
+  highlights  String[]  @default([])
+  /// "Used in this article" product; null if none or deleted.
+  productId   String?   @map("product_id") @db.Uuid
+  isFeatured  Boolean   @default(false) @map("is_featured")
+  /// null = draft.
+  publishedAt DateTime? @map("published_at") @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  product  Product?      @relation(fields: [productId], references: [id], onDelete: SetNull)
+  comments BlogComment[]
+
+  @@index([publishedAt])
+  @@index([productId])
+  @@map("blog_posts")
+}
+
+/// A reader's comment under a blog post; shown once staff approve it (Content → Comments).
+model BlogComment {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  postId    String   @map("post_id") @db.Uuid
+  name      String   @db.VarChar(100)
+  body      String   @db.VarChar(2000)
+  approved  Boolean  @default(false)
+  ipAddress String?  @map("ip_address") @db.VarChar(45)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  post BlogPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@index([postId, approved])
+  @@index([approved, createdAt])
+  @@map("blog_comments")
 }

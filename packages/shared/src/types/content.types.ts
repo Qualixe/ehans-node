@@ -135,3 +135,94 @@ export interface PublicPage {
 }
 
 export const PAGE_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+// ---------------------------------------------------------------- blog
+
+/** The blog's category tabs (and the article page's "Categories" box). */
+export const BLOG_CATEGORIES = {
+  baby: 'Baby Care',
+  kitchen: 'Home & Kitchen',
+  beauty: 'Beauty & Lifestyle',
+  guide: 'Buying Guide',
+} as const;
+export type BlogCategory = keyof typeof BLOG_CATEGORIES;
+export const BLOG_CATEGORY_KEYS = Object.keys(BLOG_CATEGORIES) as BlogCategory[];
+
+export const BLOG_LIMITS = { highlights: 5, highlight: 120, comment: 2000 } as const;
+
+/** What the admin saves (the cover image is uploaded alongside). */
+export interface BlogPostInput {
+  title: string;
+  /** /blog/<slug> */
+  slug: string;
+  category: BlogCategory;
+  /** Card and featured-article text. */
+  excerpt: string;
+  /** Sanitized HTML; each heading (h2) becomes an entry of "In this article". */
+  bodyHtml: string;
+  /** Up to 5 short points shown when the post is the featured article. */
+  highlights: string[];
+  /** "Used in this article" product card. */
+  productId: string | null;
+  isFeatured: boolean;
+  /** false = draft (only staff see it in the admin). */
+  published: boolean;
+}
+
+export interface AdminBlogPost extends BlogPostInput {
+  id: string;
+  coverImage: string | null;
+  publishedAt: string | null;
+  readMinutes: number;
+  comments: { approved: number; pending: number };
+  product: { id: string; name: string } | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface BlogCard {
+  slug: string;
+  title: string;
+  category: BlogCategory;
+  excerpt: string;
+  highlights: string[];
+  coverImage: string | null;
+  publishedAt: string;
+  readMinutes: number;
+  isFeatured: boolean;
+}
+
+export interface PublicBlogComment {
+  id: string;
+  name: string;
+  body: string;
+  createdAt: string;
+}
+
+export interface PublicBlogPost extends BlogCard {
+  /** with id="section-N" on every h2 (the table of contents links to them) */
+  bodyHtml: string;
+  toc: { id: string; text: string }[];
+  product: { name: string; slug: string; image: string | null; price: number } | null;
+  previous: Pick<BlogCard, 'slug' | 'title'> | null;
+  next: Pick<BlogCard, 'slug' | 'title'> | null;
+  comments: PublicBlogComment[];
+}
+
+export interface BlogCommentInput {
+  name: string;
+  body: string;
+}
+
+export type CommentFilter = 'pending' | 'approved' | 'all';
+
+export interface AdminBlogComment extends PublicBlogComment {
+  approved: boolean;
+  post: { slug: string; title: string };
+}
+
+export interface CommentsPage extends AdminPage<AdminBlogComment> {
+  counts: { pending: number; approved: number };
+}
+
+export const BLOG_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;

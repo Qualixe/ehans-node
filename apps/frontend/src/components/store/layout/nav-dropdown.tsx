@@ -12,14 +12,8 @@ interface NavItem {
 
 const PAGES: NavItem[] = [
   { label: 'About Us', href: '/about' },
-  {
-    label: 'Blog',
-    href: '/blog',
-    children: [
-      { label: 'Blog Page', href: '/blog' },
-      { label: 'Blog Details', href: '/blog/sample-post' },
-    ],
-  },
+  // the template's demo "Blog Details" link is gone: articles come from Content → Blog posts
+  { label: 'Blog', href: '/blog' },
   {
     label: 'Help Center',
     href: '/faq',
