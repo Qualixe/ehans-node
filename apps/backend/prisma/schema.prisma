@@ -284,6 +284,7 @@ model User {
   orderEvents      OrderEvent[]
   blockedContacts  BlockedContact[]
   handledCheckouts IncompleteCheckout[]
+  accountEntries   AccountTransaction[]
 
   @@map("users")
 }
@@ -623,4 +624,72 @@ model CouponRedemption {
   @@index([couponId, releasedAt])
   @@index([couponId, phone])
   @@map("coupon_redemptions")
+}
+
+// =============================================================================
+// Accounts module (apps/backend/src/modules/accounts): money accounts, income, expenses,
+// transfers. Profit & loss = order profit (orders module) − P&L expenses + other income.
+// =============================================================================
+
+enum MoneyAccountKind {
+  CASH
+  MOBILE
+  BANK
+
+  @@map("money_account_kind")
+}
+
+model MoneyAccount {
+  id             String           @id @default(uuid(7)) @db.Uuid
+  name           String           @unique @db.VarChar(60)
+  kind           MoneyAccountKind
+  note           String?          @db.VarChar(200)
+  /// Balance before the first recorded transaction (taka, may be negative for a loan).
+  openingBalance Int              @default(0) @map("opening_balance")
+  /// Off: hidden from the forms, kept with its history.
+  isActive       Boolean          @default(true) @map("is_active")
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  transactions AccountTransaction[] @relation("AccountTxFrom")
+  transfersIn  AccountTransaction[] @relation("AccountTxTo")
+
+  @@map("money_accounts")
+}
+
+enum TransactionType {
+  INCOME
+  EXPENSE
+  TRANSFER
+
+  @@map("transaction_type")
+}
+
+model AccountTransaction {
+  id            String          @id @default(uuid(7)) @db.Uuid
+  type          TransactionType
+  /// The account money comes into (income), goes out of (expense / transfer source).
+  accountId     String          @map("account_id") @db.Uuid
+  /// Transfers: the receiving account.
+  toAccountId   String?         @map("to_account_id") @db.Uuid
+  /// Always positive (taka); the type says the direction.
+  amount        Int
+  /// Key of EXPENSE_CATEGORIES / INCOME_CATEGORIES (@ehans/shared); null for transfers.
+  category      String?         @db.VarChar(30)
+  note          String?         @db.VarChar(300)
+  /// The Dhaka calendar day it happened (may be back-dated).
+  occurredOn    DateTime        @map("occurred_on") @db.Date
+  createdById   String?         @map("created_by_id") @db.Uuid
+  createdByName String?         @map("created_by_name") @db.VarChar(100)
+  createdAt     DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  account   MoneyAccount  @relation("AccountTxFrom", fields: [accountId], references: [id], onDelete: Restrict)
+  toAccount MoneyAccount? @relation("AccountTxTo", fields: [toAccountId], references: [id], onDelete: Restrict)
+  createdBy User?         @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([occurredOn])
+  @@index([accountId, occurredOn])
+  @@index([toAccountId])
+  @@index([type, category, occurredOn])
+  @@map("account_transactions")
 }

@@ -20,9 +20,10 @@ export interface ProfitDay {
   productCost: number;
   courier: number;
   returnLoss: number;
-  /** null until Accounts (expenses, ad spend) is built: shown as "not tracked", never invented */
-  ads: null;
-  expenses: null;
+  /** Accounts: "Ads & marketing" expenses dated that day */
+  ads: number;
+  /** Accounts: other profit-and-loss expenses that day, less other income */
+  expenses: number;
   profit: number;
 }
 
@@ -36,8 +37,11 @@ export interface DashboardAlert {
 export interface DashboardOverview {
   kpis: PanelKpis;
   finance: {
+    /** net: order profit − ads − expenses + other income */
     profit7: number;
     revenue7: number;
+    /** Accounts: ads & marketing spend, last 7 days */
+    ads7: number;
     /** money with couriers: COD on parcels in transit + delivered COD not paid out yet (after fees) */
     withCouriers: number;
     readyForPayout: number;

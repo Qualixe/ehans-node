@@ -1,0 +1,100 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Post,
+  Put,
+  Query,
+} from '@nestjs/common';
+import { ApiNoContentResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import type {
+  AccountTransaction,
+  AccountsOverview,
+  AdminUser,
+  MoneyAccount,
+  TransactionsPage,
+} from '@ehans/shared';
+import { AdminOnly, CurrentAdmin } from '../auth/admin.guard.js';
+import { AccountsService } from './accounts.service.js';
+import {
+  AccountIdParamDto,
+  MoneyAccountDto,
+  TransactionDto,
+  TransactionFiltersDto,
+} from './dto/accounts.dto.js';
+
+@ApiTags('admin: accounts')
+@AdminOnly('accounts')
+@Controller('admin/accounts')
+export class AccountsController {
+  constructor(private readonly accounts: AccountsService) {}
+
+  @Get('overview')
+  @ApiOperation({ summary: 'Balances, this month’s income and expenses, recent entries' })
+  @ApiOkResponse({ description: 'AccountsOverview' })
+  overview(): Promise<AccountsOverview> {
+    return this.accounts.overview();
+  }
+
+  @Get('money')
+  @ApiOkResponse({ description: 'MoneyAccount[]' })
+  list(): Promise<MoneyAccount[]> {
+    return this.accounts.accounts();
+  }
+
+  @Post('money')
+  @ApiOperation({ summary: 'Add a money account (cash, mobile banking, bank)' })
+  @ApiOkResponse({ description: 'MoneyAccount' })
+  create(@Body() body: MoneyAccountDto, @CurrentAdmin() admin: AdminUser): Promise<MoneyAccount> {
+    return this.accounts.createAccount(body, admin);
+  }
+
+  @Put('money/:id')
+  @ApiOkResponse({ description: 'MoneyAccount' })
+  update(
+    @Param() { id }: AccountIdParamDto,
+    @Body() body: MoneyAccountDto,
+    @CurrentAdmin() admin: AdminUser,
+  ): Promise<MoneyAccount> {
+    return this.accounts.updateAccount(id, body, admin);
+  }
+
+  @Delete('money/:id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiNoContentResponse()
+  @ApiOperation({ summary: 'Delete an account that has no transactions' })
+  async remove(
+    @Param() { id }: AccountIdParamDto,
+    @CurrentAdmin() admin: AdminUser,
+  ): Promise<void> {
+    await this.accounts.removeAccount(id, admin);
+  }
+
+  @Get('transactions')
+  @ApiOperation({ summary: 'Income, expenses and transfers, newest first, 25 per page' })
+  @ApiOkResponse({ description: 'TransactionsPage' })
+  transactions(@Query() filters: TransactionFiltersDto): Promise<TransactionsPage> {
+    return this.accounts.transactions(filters);
+  }
+
+  @Post('transactions')
+  @ApiOperation({ summary: 'Record income, an expense or a transfer' })
+  @ApiOkResponse({ description: 'AccountTransaction' })
+  add(@Body() body: TransactionDto, @CurrentAdmin() admin: AdminUser): Promise<AccountTransaction> {
+    return this.accounts.addTransaction(body, admin);
+  }
+
+  @Delete('transactions/:id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiNoContentResponse()
+  async removeTransaction(
+    @Param() { id }: AccountIdParamDto,
+    @CurrentAdmin() admin: AdminUser,
+  ): Promise<void> {
+    await this.accounts.removeTransaction(id, admin);
+  }
+}

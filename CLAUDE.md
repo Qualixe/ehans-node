@@ -66,8 +66,8 @@ eCommerce **modular monolith** in a pnpm workspace:
 - **Dashboard + Reports** (demo layout; `ReportsService`, `/admin/reports/dashboard` and `/admin/reports?tab&days`,
   section `analytics`): `/admin` and `/admin/reports` (Daily P&L, Products, Districts, Sources, Couriers, Teams,
   Status; 7/30/90/365 days; Copy CSV). Realised profit per order is `orderProfit()` (product cost = variant
-  `cost_per_item`, courier = booked fee else delivery fee, 1% COD, returns lose 1.5× the fee). Ads/expenses are
-  `null` ("not tracked") until Accounts exists; never fill them with sample numbers. Products missing a cost are
+  `cost_per_item`, courier = booked fee else delivery fee, 1% COD, returns lose 1.5× the fee). Ads/expenses come
+  from Accounts (dated entries); never fill them with sample numbers. Products missing a cost are
   counted and flagged on both screens.
 - **Coupons** (Marketing → Coupons, section `marketing`; `modules/coupons`, `/admin/coupons`): percent (optional taka
   cap), fixed taka or free delivery; minimum products total, total and per-phone limits, start/end dates (Dhaka time),
@@ -87,7 +87,14 @@ eCommerce **modular monolith** in a pnpm workspace:
   browser-tab icon (square, ≤ 512 KB), saved as `logo`/`favicon` in the store settings, files in `uploads/branding`.
   Pages link the icon as `/brand/icon`, which redirects to the current file (no favicon in `app/`). Colours stay the
   theme's.
-- **Next (agreed order):** Finance (needs product cost); then Growth.
+- **Accounts** (`/admin/accounts`, section `accounts`; `modules/accounts`, `AccountsService`): money accounts (cash,
+  mobile banking, bank; balance = opening + entries), income / expense / transfer entries on a Dhaka calendar day
+  (`occurred_on` DATE), categories in `@ehans/shared` `accounts.types.ts` with a `pl` flag (stock purchases, owner
+  withdrawals, COD payouts and investment are not profit). Profit & loss (`ReportsService.profitAndLoss`,
+  `/admin/accounts/profit-loss`) = realised order profit − P&L expenses + other income; Reports' Daily P&L and the
+  dashboard's ad spend read `AccountsService.dailyMoney`. Accounts with entries can't be deleted, only switched off.
+- **Next (agreed order):** Growth (marketing pixels, landing pages, content, …). Finance needs "cost per item" on
+  products for real profit (missing costs are counted and flagged).
 
 ## Hard rules
 

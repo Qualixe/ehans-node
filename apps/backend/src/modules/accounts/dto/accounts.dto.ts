@@ -1,0 +1,150 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import {
+  MONEY_ACCOUNT_KINDS,
+  type MoneyAccountInput,
+  type MoneyAccountKind,
+  PL_PERIODS,
+  type PlPeriod,
+  TRANSACTION_TYPES,
+  type TransactionFilters,
+  type TransactionInput,
+  type TransactionType,
+} from '@ehans/shared';
+import { Transform, Type } from 'class-transformer';
+import {
+  IsBoolean,
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+  MinLength,
+} from 'class-validator';
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
+const blankToNull = ({ value }: { value: unknown }) =>
+  typeof value === 'string' && value.trim() === '' ? null : value;
+
+export class MoneyAccountDto implements MoneyAccountInput {
+  @ApiProperty({ example: 'bKash (merchant)' })
+  @Transform(trim)
+  @IsString()
+  @MinLength(1, { message: 'Enter the account name.' })
+  @MaxLength(60)
+  name: string;
+
+  @ApiProperty({ enum: MONEY_ACCOUNT_KINDS })
+  @IsIn(MONEY_ACCOUNT_KINDS)
+  kind: MoneyAccountKind;
+
+  @ApiPropertyOptional({ nullable: true, example: '01XXXXXXXXX' })
+  @IsOptional()
+  @Transform(blankToNull)
+  @IsString()
+  @MaxLength(200)
+  note: string | null;
+
+  @ApiProperty({ description: 'Taka before the first recorded transaction' })
+  @IsInt({ message: 'The opening balance is whole taka.' })
+  @Min(-100_000_000)
+  @Max(100_000_000)
+  openingBalance: number;
+
+  @ApiProperty()
+  @IsBoolean()
+  isActive: boolean;
+}
+
+export class TransactionDto implements TransactionInput {
+  @ApiProperty({ enum: TRANSACTION_TYPES })
+  @IsIn(TRANSACTION_TYPES)
+  type: TransactionType;
+
+  @ApiProperty({ example: '2026-11-29', description: 'Dhaka calendar day' })
+  @Matches(DAY, { message: 'Choose a date.' })
+  date: string;
+
+  @ApiProperty({ minimum: 1 })
+  @IsInt({ message: 'The amount is whole taka.' })
+  @Min(1, { message: 'The amount must be at least ৳1.' })
+  @Max(100_000_000)
+  amount: number;
+
+  @ApiProperty()
+  @IsUUID('all', { message: 'Choose an account.' })
+  accountId: string;
+
+  @ApiPropertyOptional({ nullable: true, description: 'Transfers: the receiving account' })
+  @IsOptional()
+  @Transform(blankToNull)
+  @IsUUID('all', { message: 'Choose the account the money goes to.' })
+  toAccountId: string | null;
+
+  @ApiPropertyOptional({ nullable: true, example: 'ads' })
+  @IsOptional()
+  @Transform(blankToNull)
+  @IsString()
+  @MaxLength(30)
+  category: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @Transform(blankToNull)
+  @IsString()
+  @MaxLength(300)
+  note: string | null;
+}
+
+export class TransactionFiltersDto implements TransactionFilters {
+  @ApiPropertyOptional({ enum: TRANSACTION_TYPES })
+  @IsOptional()
+  @IsIn(TRANSACTION_TYPES)
+  type?: TransactionType;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID()
+  accountId?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(30)
+  category?: string;
+
+  @ApiPropertyOptional({ example: '2026-11-01' })
+  @IsOptional()
+  @Matches(DAY)
+  from?: string;
+
+  @ApiPropertyOptional({ example: '2026-11-30' })
+  @IsOptional()
+  @Matches(DAY)
+  to?: string;
+
+  @ApiPropertyOptional({ minimum: 1 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(10_000)
+  page?: number;
+}
+
+export class PlQueryDto {
+  @ApiPropertyOptional({ enum: Object.keys(PL_PERIODS) })
+  @IsOptional()
+  @IsIn(Object.keys(PL_PERIODS))
+  period?: PlPeriod;
+}
+
+export class AccountIdParamDto {
+  @ApiProperty()
+  @IsUUID()
+  id: string;
+}

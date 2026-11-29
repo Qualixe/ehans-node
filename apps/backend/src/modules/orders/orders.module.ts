@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module.js';
 import { CatalogModule } from '../catalog/catalog.module.js';
+import { AccountsModule } from '../accounts/accounts.module.js';
 import { CouponsModule } from '../coupons/coupons.module.js';
 import { CouriersModule } from '../couriers/couriers.module.js';
 import { FraudModule } from '../fraud/fraud.module.js';
@@ -23,6 +24,7 @@ import { OrdersAdminController } from './orders-admin.controller.js';
 import { OrdersAdminService } from './orders-admin.service.js';
 import { PosAdminController } from './pos-admin.controller.js';
 import { PosAdminService } from './pos-admin.service.js';
+import { ProfitLossController } from './profit-loss.controller.js';
 import { ReportsController } from './reports.controller.js';
 import { ReportsService } from './reports.service.js';
 
@@ -32,7 +34,15 @@ import { ReportsService } from './reports.service.js';
  * POS (in-store and phone sales). Couriers come next.
  */
 @Module({
-  imports: [AuthModule, CatalogModule, FraudModule, CouriersModule, SettingsModule, CouponsModule],
+  imports: [
+    AuthModule,
+    CatalogModule,
+    FraudModule,
+    CouriersModule,
+    SettingsModule,
+    CouponsModule,
+    AccountsModule,
+  ],
   controllers: [
     CheckoutController,
     AccountOrdersController,
@@ -43,6 +53,7 @@ import { ReportsService } from './reports.service.js';
     CustomersAdminController,
     PosAdminController,
     ReportsController,
+    ProfitLossController,
   ],
   providers: [
     OrderStatsService,

@@ -1,6 +1,8 @@
 /** "৳1,250": glowy's Money::format (whole taka). */
 export function money(amount: number): string {
-  return `৳${Math.round(amount).toLocaleString('en-US')}`;
+  const n = Math.round(amount);
+  // "−৳1,250" (minus sign before the taka sign), not "৳-1,250"
+  return `${n < 0 ? '−' : ''}৳${Math.abs(n).toLocaleString('en-US')}`;
 }
 
 export function number(value: number): string {
@@ -27,3 +29,8 @@ export function timeAgo(iso: string, now = Date.now()): string {
 }
 
 export const plural = (word: string, count: number) => (count === 1 ? word : `${word}s`);
+
+/** Today on the shop's clock (Asia/Dhaka, UTC+6, no daylight saving): "2026-11-29". */
+export function dhakaToday(now: Date = new Date()): string {
+  return new Date(now.getTime() + 6 * 3600_000).toISOString().slice(0, 10);
+}

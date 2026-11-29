@@ -1,5 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import {
+  categoryLabel,
+  EXPENSE_CATEGORIES,
+  type ExpenseCategory,
+  INCOME_CATEGORIES,
+  type IncomeCategory,
+  type PlPeriod,
+  type ProfitAndLoss,
   type DashboardAlert,
   type DashboardOverview,
   NOT_SALE_STATUSES,
@@ -16,8 +23,16 @@ import type { OrderStatus } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { CatalogCheckoutService, type ProductFacts } from '../catalog/catalog-checkout.service.js';
 import { CatalogStatsService } from '../catalog/catalog-stats.service.js';
+import { AccountsService } from '../accounts/accounts.service.js';
 import { FraudService } from '../fraud/fraud.service.js';
-import { addDays, bucketKey, bucketLabel, startOfDay } from './dhaka-time.js';
+import {
+  addDays,
+  addMonths,
+  bucketKey,
+  bucketLabel,
+  startOfDay,
+  startOfMonth,
+} from './dhaka-time.js';
 import { OpsService } from './ops.service.js';
 import { OrderPanelService } from './order-panel.service.js';
 
@@ -133,6 +148,8 @@ interface Costed {
     cost: number;
   }[];
   pl: OrderProfit | null;
+  /** sold lines without a cost per item */
+  missing: number;
 }
 
 const COURIER_NAMES: Record<string, string> = {
@@ -152,6 +169,7 @@ export class ReportsService {
     private readonly fraud: FraudService,
     private readonly panel: OrderPanelService,
     private readonly ops: OpsService,
+    private readonly accounts: AccountsService,
   ) {}
 
   /** Orders placed since `from`, with product cost and realised profit. */
@@ -171,12 +189,16 @@ export class ReportsService {
     let missingCost = 0;
     const orders = rows.map((o) => {
       const status = fromDb(o.status);
+      let missing = 0;
       const items = o.items.map((i) => {
         const f = i.productId ? facts.get(i.productId) : undefined;
         const unit = f
           ? ((i.variantId ? f.variantCost.get(i.variantId) : undefined) ?? f.defaultCost)
           : null;
-        if (unit === null && isSale(status)) missingCost++;
+        if (unit === null && isSale(status)) {
+          missingCost++;
+          missing++;
+        }
         return {
           productId: i.productId,
           name: f?.name ?? i.productName,
@@ -196,12 +218,21 @@ export class ReportsService {
         createdAt: o.createdAt,
         items,
         pl: orderProfit({ ...o, status, cost }),
+        missing,
       };
     });
     return { orders, facts, missingCost };
   }
 
-  private profitDays(orders: Costed[], days: number, now: Date): ProfitDay[] {
+  /**
+   * The daily profit statement: realised order profit, minus ads and other expenses recorded in
+   * Accounts that day, plus other income.
+   */
+  private async profitDays(orders: Costed[], days: number, now: Date): Promise<ProfitDay[]> {
+    const money = await this.accounts.dailyMoney(
+      bucketKey(addDays(now, -(days - 1)), 'day'),
+      bucketKey(now, 'day'),
+    );
     const out = new Map<string, ProfitDay>();
     for (let d = days - 1; d >= 0; d--) {
       const day = bucketKey(addDays(now, -d), 'day');
@@ -213,8 +244,8 @@ export class ReportsService {
         productCost: 0,
         courier: 0,
         returnLoss: 0,
-        ads: null,
-        expenses: null,
+        ads: 0,
+        expenses: 0,
         profit: 0,
       });
     }
@@ -228,6 +259,14 @@ export class ReportsService {
       row.courier += o.pl.courier;
       row.returnLoss += o.pl.returnLoss;
       row.profit += o.pl.profit;
+    }
+    for (const [day, m] of money) {
+      const row = out.get(day);
+      if (!row) continue;
+      row.ads = m.ads;
+      // other income lowers the expenses column (it is shown as one "Expenses" figure)
+      row.expenses = m.expenses - m.otherIncome;
+      row.profit -= row.ads + row.expenses;
     }
     return [...out.values()];
   }
@@ -243,7 +282,7 @@ export class ReportsService {
       this.prisma.order.findMany({ where: { status: 'PENDING' }, select: { phone: true } }),
     ]);
     const saved = await this.fraud.saved(pending.map((p) => p.phone));
-    const f7 = this.profitDays(orders, 7, now);
+    const f7 = await this.profitDays(orders, 7, now);
     const payout = ship.payouts.reduce((n, p) => n + p.net, 0);
 
     const days = f7.map(({ day }) => {
@@ -308,6 +347,7 @@ export class ReportsService {
       finance: {
         profit7: f7.reduce((n, d) => n + d.profit, 0),
         revenue7: f7.reduce((n, d) => n + d.revenue, 0),
+        ads7: f7.reduce((n, d) => n + d.ads, 0),
         withCouriers: ship.couriers.reduce((n, c) => n + c.inTransitCod, 0) + payout,
         readyForPayout: payout,
         unchecked: pending.filter((p) => !saved[p.phone]).length,
@@ -329,9 +369,94 @@ export class ReportsService {
     };
   }
 
+  /**
+   * Accounts → Profit & loss for a period: realised order profit (delivered / returned orders
+   * placed in the period), the profit-and-loss expenses and other income recorded in Accounts,
+   * and what was recorded but isn't profit (stock purchases, withdrawals, payouts, investment).
+   */
+  async profitAndLoss(period: PlPeriod, now = new Date()): Promise<ProfitAndLoss> {
+    const today = startOfDay(now);
+    let fromDate: Date;
+    let toDate: Date = today;
+    if (period === 'this_month') fromDate = startOfMonth(now);
+    else if (period === 'last_month') {
+      fromDate = addMonths(now, -1);
+      toDate = addDays(startOfMonth(now), -1);
+    } else fromDate = addDays(today, -(Number(period) - 1));
+    const from = bucketKey(fromDate, 'day');
+    const to = bucketKey(toDate, 'day');
+
+    const [{ orders }, totals] = await Promise.all([
+      this.orders(fromDate),
+      this.accounts.categoryTotals(from, to),
+    ]);
+    const o = {
+      delivered: 0,
+      returned: 0,
+      revenue: 0,
+      productCost: 0,
+      courier: 0,
+      returnLoss: 0,
+      grossProfit: 0,
+    };
+    let missingCost = 0;
+    for (const order of orders) {
+      if (bucketKey(order.createdAt, 'day') > to) continue;
+      missingCost += order.missing;
+      if (!order.pl) continue;
+      if (order.status === 'returned') o.returned++;
+      else o.delivered++;
+      o.revenue += order.pl.revenue;
+      o.productCost += order.pl.productCost;
+      o.courier += order.pl.courier;
+      o.returnLoss += order.pl.returnLoss;
+      o.grossProfit += order.pl.profit;
+    }
+
+    const expenses = (Object.keys(EXPENSE_CATEGORIES) as ExpenseCategory[])
+      .filter((k) => EXPENSE_CATEGORIES[k].pl)
+      .map((category) => ({
+        category,
+        label: EXPENSE_CATEGORIES[category].label,
+        amount: totals
+          .filter((t) => t.type === 'expense' && t.category === category)
+          .reduce((n, t) => n + t.amount, 0),
+      }))
+      .filter((e) => e.amount > 0)
+      .sort((a, b) => b.amount - a.amount);
+    const totalExpenses = expenses.reduce((n, e) => n + e.amount, 0);
+    const otherIncome = totals
+      .filter((t) => t.type === 'income' && t.category === 'other')
+      .reduce((n, t) => n + t.amount, 0);
+    const notInProfit = totals
+      .filter((t) =>
+        t.type === 'expense'
+          ? !EXPENSE_CATEGORIES[t.category as ExpenseCategory]?.pl
+          : !INCOME_CATEGORIES[t.category as IncomeCategory]?.pl,
+      )
+      .map((t) => ({
+        label: `${categoryLabel(t.type, t.category)} (${t.type === 'expense' ? 'out' : 'in'})`,
+        amount: t.amount,
+      }))
+      .filter((t) => t.amount > 0);
+
+    return {
+      period,
+      from,
+      to,
+      orders: o,
+      expenses,
+      totalExpenses,
+      otherIncome,
+      netProfit: o.grossProfit - totalExpenses + otherIncome,
+      notInProfit,
+      missingCost,
+    };
+  }
+
   async report(tab: ReportTab, days: ReportPeriod, now = new Date()): Promise<ReportPage> {
     const { orders, facts, missingCost } = await this.orders(addDays(startOfDay(now), -(days - 1)));
-    const daily = this.profitDays(orders, days, now);
+    const daily = await this.profitDays(orders, days, now);
     const sum = (k: 'revenue' | 'delivered' | 'profit' | 'returned') =>
       daily.reduce((n, d) => n + d[k], 0);
     const base = {
@@ -381,7 +506,7 @@ export class ReportsService {
             d.expenses,
             d.profit,
           ]),
-        note: 'Grouped by the day the order was placed. Ads and expenses appear once Accounts is set up.',
+        note: 'Orders are grouped by the day they were placed; ads and expenses by the date recorded in Accounts (other income lowers Expenses).',
       };
     }
 

@@ -237,10 +237,10 @@ export function DashboardView({ d, ordersHref }: { d: DashboardOverview; ordersH
           color={f.profit7 >= 0 ? C.ok : C.bad}
         />
         <Tile
-          href="/admin/modules/accounts"
+          href="/admin/accounts/transactions?type=expense&category=ads"
           label="Ad spend · 7 days"
-          value="Not tracked"
-          hint="Add ad costs in Accounts (coming soon)"
+          value={tk(f.ads7)}
+          hint="Ads & marketing expenses in Accounts"
         />
         <Tile
           href="/admin/shipments"

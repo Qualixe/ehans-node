@@ -31,7 +31,6 @@ export interface MenuItem {
 
 /** Modules on the menu that are not ported yet (slug → name). */
 export const COMING_SOON: Record<string, string> = {
-  accounts: 'Accounts',
   reports: 'Reports',
   'landing-pages': 'Landing Pages',
   content: 'Content',
@@ -104,15 +103,12 @@ export function buildMenu(counts: AdminNavigation['counts']): MenuItem[] {
       can: 'accounts',
       icon: 'wallet',
       color: 'text-emerald-400',
-      active: [soon('accounts')],
+      active: ['/admin/accounts'],
       children: [
-        ...children('accounts', ['Overview', 'Transactions']),
-        {
-          label: 'Add expense',
-          can: 'accounts.manage',
-          href: `${soon('accounts')}?view=add-expense`,
-        },
-        { label: 'Profit & loss', href: `${soon('accounts')}?view=profit-loss` },
+        { label: 'Overview', href: '/admin/accounts' },
+        { label: 'Transactions', href: '/admin/accounts/transactions' },
+        { label: 'Add expense', can: 'accounts.manage', href: '/admin/accounts/new?type=expense' },
+        { label: 'Profit & loss', href: '/admin/accounts/profit-loss' },
       ],
     },
     {
