@@ -1,7 +1,8 @@
+import type { PublicStoreSettings } from '@ehans/shared';
 // Generated from design/ehans-mart/about.html (markup kept verbatim). Edit freely.
 import Link from 'next/link';
 
-export function AboutContent() {
+export function AboutContent({ store }: { store: PublicStoreSettings }) {
   return (
     <>
       <section className="about-hero-section about-hero-compact">
@@ -281,13 +282,13 @@ export function AboutContent() {
               </h2>
               <ul className="about-cta-contact">
                 <li>
-                  <strong>Address:</strong> Kaunia, Rangpur 5400, Bangladesh
+                  <strong>Address:</strong> {store.address}
                 </li>
                 <li>
-                  <strong>Phone:</strong> <a href="tel:+8801841650668">+8801841650668</a>
+                  <strong>Phone:</strong> <a href={`tel:${store.phone}`}>{store.phone}</a>
                 </li>
                 <li>
-                  <strong>Email:</strong> <a href="mailto:info@ehansmart.com">info@ehansmart.com</a>
+                  <strong>Email:</strong> <a href={`mailto:${store.email}`}>{store.email}</a>
                 </li>
               </ul>
             </div>

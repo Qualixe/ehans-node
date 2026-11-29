@@ -9,7 +9,7 @@ import {
   signIn,
   updateProfile,
 } from '@/lib/account/actions';
-import { STORE } from '@/lib/store-config';
+import { useStoreSettings } from '../providers/store-settings';
 import { DistrictPicker } from '../checkout/district-picker';
 import { QcIcon } from '../checkout/qc-icons';
 
@@ -78,6 +78,7 @@ const EMPTY: FormState = { values: {}, errors: [] };
 
 /** glowy account/login */
 export function LoginForm({ next }: { next: string }) {
+  const store = useStoreSettings();
   const [state, action, pending] = useActionState(signIn, EMPTY);
   return (
     <form action={action} className="account-card account-narrow" noValidate>
@@ -125,7 +126,7 @@ export function LoginForm({ next }: { next: string }) {
         </Link>
       </p>
       <p className="account-links">
-        Forgot your password? Call us at <a href={`tel:${STORE.phone}`}>{STORE.phone}</a> and we
+        Forgot your password? Call us at <a href={`tel:${store.phone}`}>{store.phone}</a> and we
         will reset it for you.
       </p>
     </form>

@@ -1,8 +1,12 @@
 import { Module } from '@nestjs/common';
+import { AuthModule } from '../auth/auth.module.js';
+import { SettingsController } from './settings.controller.js';
 import { SettingsService } from './settings.service.js';
 
-/** Store-wide admin settings (security rules today; store details and more later). */
+/** Store-wide admin settings: store details + delivery charges, security rules. */
 @Module({
+  imports: [AuthModule],
+  controllers: [SettingsController],
   providers: [SettingsService],
   exports: [SettingsService],
 })

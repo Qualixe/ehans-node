@@ -7,7 +7,7 @@ import {
   type DashboardRange,
   canView,
 } from '@ehans/shared';
-import { STORE_SETTINGS } from '../../config/store-settings.js';
+import { SettingsService } from '../settings/settings.service.js';
 import { ProductsAdminService } from '../catalog/admin/products-admin.service.js';
 import { CatalogStatsService } from '../catalog/catalog-stats.service.js';
 import { OrderStatsService } from '../orders/order-stats.service.js';
@@ -19,6 +19,7 @@ export class DashboardService {
     private readonly orders: OrderStatsService,
     private readonly catalog: CatalogStatsService,
     private readonly products: ProductsAdminService,
+    private readonly settings: SettingsService,
   ) {}
 
   /** glowy SearchController: products and orders, each only when the admin may open it. */
@@ -33,14 +34,15 @@ export class DashboardService {
   }
 
   async metrics(range: DashboardRange): Promise<DashboardMetrics> {
-    const [orders, lowStock] = await Promise.all([
+    const [orders, lowStock, store] = await Promise.all([
       this.orders.dashboard(range),
       this.catalog.lowStock(),
+      this.settings.store(),
     ]);
     return {
       ...orders,
-      storeStatus: STORE_SETTINGS.status,
-      aov: { ...orders.aov, target: STORE_SETTINGS.aovTarget },
+      storeStatus: store.status,
+      aov: { ...orders.aov, target: store.aovTarget },
       lowStock,
     };
   }

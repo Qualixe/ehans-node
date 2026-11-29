@@ -1,4 +1,6 @@
 import { Suspense } from 'react';
+import { WithStoreSettings } from '@/lib/store-settings';
+import { StoreSettingsSync } from '../providers/store-settings';
 import { CartDrawer } from './cart-drawer';
 import { Footer } from './footer';
 import { Header, HeaderForRoute } from './header';
@@ -33,7 +35,14 @@ export function StoreChrome({ children }: { children: React.ReactNode }) {
         <QuickView />
         <CartDrawer />
       </main>
-      <Footer />
+      <WithStoreSettings
+        render={(store) => (
+          <>
+            <Footer store={store} />
+            <StoreSettingsSync value={store} />
+          </>
+        )}
+      />
     </>
   );
 }

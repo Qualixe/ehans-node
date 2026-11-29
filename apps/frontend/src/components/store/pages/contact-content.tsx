@@ -1,6 +1,8 @@
+import type { PublicStoreSettings } from '@ehans/shared';
+import { whatsappUrl } from '@/lib/whatsapp';
 // Generated from design/ehans-mart/contact.html (markup kept verbatim). Edit freely.
 
-export function ContactContent() {
+export function ContactContent({ store }: { store: PublicStoreSettings }) {
   return (
     <>
       <section className="about-hero-section about-hero-compact contact-hero-section">
@@ -15,7 +17,7 @@ export function ContactContent() {
       <section className="contact-info-section">
         <div className="container">
           <div className="contact-info-items">
-            <a href="tel:+8801841650668" className="contact-info-item">
+            <a href={`tel:${store.phone}`} className="contact-info-item">
               <span className="contact-info-icon">
                 <svg
                   viewBox="0 0 24 24"
@@ -30,11 +32,11 @@ export function ContactContent() {
                 </svg>
               </span>
               <p className="contact-info-title">Call Us</p>
-              <p className="contact-info-text">+8801841650668</p>
+              <p className="contact-info-text">{store.phone}</p>
               <span className="contact-info-link">call now →</span>
             </a>{' '}
             <a
-              href="https://wa.me/8801841650668"
+              href={whatsappUrl(store)}
               className="contact-info-item"
               target="_blank"
               rel="noopener"
@@ -57,7 +59,7 @@ export function ContactContent() {
               <p className="contact-info-text">Chat with our team</p>
               <span className="contact-info-link">start chat →</span>
             </a>{' '}
-            <a href="mailto:info@ehansmart.com" className="contact-info-item">
+            <a href={`mailto:${store.email}`} className="contact-info-item">
               <span className="contact-info-icon">
                 <svg
                   viewBox="0 0 24 24"
@@ -73,11 +75,11 @@ export function ContactContent() {
                 </svg>
               </span>
               <p className="contact-info-title">Email Us</p>
-              <p className="contact-info-text">info@ehansmart.com</p>
+              <p className="contact-info-text">{store.email}</p>
               <span className="contact-info-link">send email →</span>
             </a>{' '}
             <a
-              href="https://maps.google.com/?q=Kaunia,+Rangpur+5400,+Bangladesh"
+              href={`https://maps.google.com/?q=${encodeURIComponent(store.address)}`}
               className="contact-info-item"
               target="_blank"
               rel="noopener"
@@ -97,7 +99,7 @@ export function ContactContent() {
                 </svg>
               </span>
               <p className="contact-info-title">Visit Us</p>
-              <p className="contact-info-text">Kaunia, Rangpur 5400, Bangladesh</p>
+              <p className="contact-info-text">{store.address}</p>
               <span className="contact-info-link">get directions →</span>
             </a>
           </div>
@@ -209,8 +211,8 @@ export function ContactContent() {
                     <strong>within 24 hours</strong>
                   </li>
                 </ul>
-                <a href="tel:+8801841650668" className="contact-side-phone">
-                  +8801841650668
+                <a href={`tel:${store.phone}`} className="contact-side-phone">
+                  {store.phone}
                 </a>
               </div>
               <div className="contact-side-box">
@@ -342,8 +344,8 @@ export function ContactContent() {
         <div className="container">
           <div className="contact-map">
             <iframe
-              title="Ehans Mart location — Kaunia, Rangpur"
-              src="https://maps.google.com/maps?q=Kaunia,%20Rangpur%205400,%20Bangladesh&z=13&output=embed"
+              title={`${store.name} location — ${store.address}`}
+              src={`https://maps.google.com/maps?q=${encodeURIComponent(store.address)}&z=13&output=embed`}
               loading="lazy"
               referrerPolicy="no-referrer-when-downgrade"
             ></iframe>

@@ -3,7 +3,8 @@ import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { PrintButton } from '../invoice/[number]/print-button';
 import { adminApi } from '@/lib/admin/session';
-import { STORE } from '@/lib/store-config';
+import type { PublicStoreSettings } from '@ehans/shared';
+import { getStoreSettings } from '@/lib/store-settings';
 
 export const metadata: Metadata = { title: 'Print', robots: { index: false } };
 
@@ -53,7 +54,7 @@ const CSS = `
 @media print{.pr{background:#fff;padding:0}.pr .bar{display:none}.pr .inv{padding:0;border-radius:0}.pr .slips{gap:6px}}
 `;
 
-function Invoice({ o }: { o: PanelOrderDetail }) {
+function Invoice({ o, store }: { o: PanelOrderDetail; store: PublicStoreSettings }) {
   const date = new Date(o.createdAt).toLocaleDateString('en-US', {
     timeZone: 'Asia/Dhaka',
     month: 'long',
@@ -64,9 +65,9 @@ function Invoice({ o }: { o: PanelOrderDetail }) {
     <div className="inv">
       <header>
         <div>
-          <h1>{STORE.name}</h1>
+          <h1>{store.name}</h1>
           <p className="muted">
-            {STORE.phone} · {STORE.email}
+            {store.phone} · {store.email}
           </p>
         </div>
         <div style={{ textAlign: 'right' }}>
@@ -159,17 +160,17 @@ function Invoice({ o }: { o: PanelOrderDetail }) {
         ) : null}
       </div>
       <p className="muted" style={{ marginTop: 32, textAlign: 'center' }}>
-        Thank you for shopping with {STORE.name}!
+        Thank you for shopping with {store.name}!
       </p>
     </div>
   );
 }
 
-function Slip({ o }: { o: PanelOrderDetail }) {
+function Slip({ o, store }: { o: PanelOrderDetail; store: PublicStoreSettings }) {
   return (
     <div className="slip">
       <div className="sl-top">
-        <b>{STORE.name}</b>
+        <b>{store.name}</b>
         <span>#{o.number}</span>
         <span>
           {new Date(o.createdAt).toLocaleDateString('en-GB', {
@@ -208,7 +209,7 @@ function Slip({ o }: { o: PanelOrderDetail }) {
         </span>
         <b>COD {tk(o.due)}</b>
       </div>
-      <div className="sl-foot">{STORE.phone} · পণ্য দেখে টাকা দিন</div>
+      <div className="sl-foot">{store.phone} · পণ্য দেখে টাকা দিন</div>
     </div>
   );
 }
@@ -219,6 +220,7 @@ async function Sheets({
   searchParams: PageProps<'/admin/print'>['searchParams'];
 }) {
   const sp = await searchParams;
+  const store = await getStoreSettings();
   const type = sp.type === 'slip' ? 'slip' : 'invoice';
   const size: Size = typeof sp.size === 'string' && sp.size in SIZES ? (sp.size as Size) : '4x3';
   const numbers = String(sp.numbers ?? '')
@@ -254,11 +256,11 @@ async function Sheets({
         </p>
       ) : null}
       {type === 'invoice' ? (
-        orders.map((o) => <Invoice key={o.number} o={o} />)
+        orders.map((o) => <Invoice key={o.number} o={o} store={store} />)
       ) : (
         <div className={`slips sz-${size}`}>
           {orders.map((o) => (
-            <Slip key={o.number} o={o} />
+            <Slip key={o.number} o={o} store={store} />
           ))}
         </div>
       )}

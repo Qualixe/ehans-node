@@ -1,5 +1,6 @@
 'use client';
 
+import type { PublicStoreSettings } from '@ehans/shared';
 import Link from 'next/link';
 import { STORE_LOGO } from '@/lib/home-media';
 import { type ReactNode, useRef, useState } from 'react';
@@ -54,7 +55,7 @@ function FooterItem({
 }
 
 /** Live ehansmart.com footer with the template's mobile accordion (≤ 992px, one section open at a time). */
-export function Footer() {
+export function Footer({ store }: { store: PublicStoreSettings }) {
   const mobile = useMediaQuery(BREAKPOINT);
   const [openIndex, setOpenIndex] = useState<number | null>(null);
   const [lastMobile, setLastMobile] = useState(mobile);
@@ -75,7 +76,7 @@ export function Footer() {
         <div className="footer-items">
           <div className="footer-brand">
             <Link href="/" className="footer-logo">
-              <img src={STORE_LOGO} alt="Ehans Mart" width={300} height={71} loading="lazy" />
+              <img src={STORE_LOGO} alt={store.name} width={300} height={71} loading="lazy" />
             </Link>
             <p className="footer-brand-text">
               ইহান্স মার্ট - আপনার স্মার্ট অনলাইন শপিং পার্টনার। Quality products, honest prices and cash
@@ -157,7 +158,7 @@ export function Footer() {
                   <path d="M12 21s-7-6.1-7-11.5a7 7 0 0 1 14 0C19 14.9 12 21 12 21Z"></path>
                   <circle cx="12" cy="9.5" r="2.5"></circle>
                 </svg>{' '}
-                <span>Kaunia, Rangpur 5400, Bangladesh</span>
+                <span>{store.address}</span>
               </li>
               <li>
                 <svg
@@ -171,7 +172,7 @@ export function Footer() {
                 >
                   <path d="M6.6 3.5 9 3l2 4-2 1.5a13 13 0 0 0 6.5 6.5L17 13l4 2-.5 2.4a3 3 0 0 1-3.2 2.4C10.4 19 5 13.6 4.2 6.7A3 3 0 0 1 6.6 3.5Z"></path>
                 </svg>{' '}
-                <a href="tel:+8801841650668">+8801841650668</a>
+                <a href={`tel:${store.phone}`}>{store.phone}</a>
               </li>
               <li>
                 <svg
@@ -186,7 +187,7 @@ export function Footer() {
                   <rect x="3" y="5" width="18" height="14" rx="2"></rect>
                   <path d="m3 7 9 6 9-6"></path>
                 </svg>{' '}
-                <a href="mailto:info@ehansmart.com">info@ehansmart.com</a>
+                <a href={`mailto:${store.email}`}>{store.email}</a>
               </li>
               <li>
                 <svg
@@ -213,7 +214,7 @@ export function Footer() {
             <p className="copyright-text">
               © <span className="copyright-year">{year}</span>{' '}
               <Link href="/">
-                <strong>Ehans Mart</strong>
+                <strong>{store.name}</strong>
               </Link>
               . All rights reserved. Made By{' '}
               <a href="https://qualixe.com/" target="_blank" rel="noopener">

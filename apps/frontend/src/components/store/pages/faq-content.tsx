@@ -1,7 +1,9 @@
+import type { PublicStoreSettings } from '@ehans/shared';
+import { whatsappUrl } from '@/lib/whatsapp';
 // Generated from design/ehans-mart/faq.html (markup kept verbatim). Edit freely.
 import Link from 'next/link';
 
-export function FaqContent() {
+export function FaqContent({ store }: { store: PublicStoreSettings }) {
   return (
     <>
       <section className="about-hero-section about-hero-compact faq-hero-section">
@@ -67,7 +69,7 @@ export function FaqContent() {
                 <p>
                   Open the product, choose the option or pack you want and click{' '}
                   <strong>Buy Now</strong>. Give your name, phone number and full address, then
-                  confirm the order. You can also call or WhatsApp us at +8801841650668 to order.
+                  confirm the order. You can also call or WhatsApp us at {store.phone} to order.
                 </p>
               </div>
             </details>
@@ -282,7 +284,7 @@ export function FaqContent() {
                 Try another word, or ask us directly — we reply fast.
               </p>
               <a
-                href="https://wa.me/8801841650668"
+                href={whatsappUrl(store)}
                 className="btn faq-empty-btn"
                 target="_blank"
                 rel="noopener"
@@ -305,10 +307,10 @@ export function FaqContent() {
               </h2>
               <ul className="about-cta-contact">
                 <li>
-                  <strong>Phone:</strong> <a href="tel:+8801841650668">+8801841650668</a>
+                  <strong>Phone:</strong> <a href={`tel:${store.phone}`}>{store.phone}</a>
                 </li>
                 <li>
-                  <strong>Email:</strong> <a href="mailto:info@ehansmart.com">info@ehansmart.com</a>
+                  <strong>Email:</strong> <a href={`mailto:${store.email}`}>{store.email}</a>
                 </li>
                 <li>
                   <strong>Open:</strong> 24 hours a day, 7 days a week
@@ -320,7 +322,7 @@ export function FaqContent() {
                 contact us
               </Link>{' '}
               <a
-                href="https://wa.me/8801841650668"
+                href={whatsappUrl(store)}
                 className="btn about-btn-outline"
                 target="_blank"
                 rel="noopener"

@@ -10,6 +10,7 @@ import { CatalogModule } from './modules/catalog/catalog.module.js';
 import { CouponsModule } from './modules/coupons/coupons.module.js';
 import { DashboardModule } from './modules/dashboard/dashboard.module.js';
 import { OrdersModule } from './modules/orders/orders.module.js';
+import { SettingsModule } from './modules/settings/settings.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 
 @Module({
@@ -29,6 +30,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
     OrdersModule,
     DashboardModule,
     CouponsModule,
+    SettingsModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: AllExceptionsFilter },

@@ -3,6 +3,8 @@ import { Suspense } from 'react';
 import { AdminShell } from '@/components/admin/admin-shell';
 import { adminApi, getCurrentAdmin } from '@/lib/admin/session';
 import { readFlash } from '@/lib/admin/flash';
+import { getStoreSettings } from '@/lib/store-settings';
+import { StoreSettingsSync } from '@/components/store/providers/store-settings';
 import { buildMenu, visibleMenu } from '@/lib/admin/menu';
 
 // Every admin screen reads the session (and redirects without one), so the panel can't have a
@@ -11,10 +13,11 @@ export const instant = false;
 
 /** Signed-in chrome: the session is read at request time, so it streams in behind Suspense. */
 async function Chrome({ children }: { children: React.ReactNode }) {
-  const [user, navigation, flash] = await Promise.all([
+  const [user, navigation, flash, store] = await Promise.all([
     getCurrentAdmin(),
     adminApi<AdminNavigation>('/navigation'),
     readFlash(),
+    getStoreSettings(),
   ]);
   return (
     <AdminShell
@@ -23,6 +26,8 @@ async function Chrome({ children }: { children: React.ReactNode }) {
       flash={flash}
       menu={visibleMenu(buildMenu(navigation.counts), user)}
     >
+      {/* delivery charges etc. for the order forms (Settings → Store settings) */}
+      <StoreSettingsSync value={store} />
       {children}
     </AdminShell>
   );

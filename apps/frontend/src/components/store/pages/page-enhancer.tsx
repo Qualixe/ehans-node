@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect } from 'react';
-import { STORE } from '@/lib/store-config';
+import type { PublicStoreSettings } from '@ehans/shared';
+import { useStoreSettings } from '../providers/store-settings';
 import { useStoreUi } from '../providers/store-ui';
 
 type Kind = 'about' | 'contact' | 'faq' | 'policy' | 'blog' | 'blog-details' | 'not-found';
@@ -58,7 +59,7 @@ function aboutStats(): Cleanup {
 }
 
 // ---- contact form: template validation; messages module not ported yet ----
-function contactForm(): Cleanup {
+function contactForm(store: PublicStoreSettings): Cleanup {
   const form = document.querySelector<HTMLFormElement>('.contact-form');
   if (!form) return () => undefined;
   const rules: Record<string, (v: string) => boolean> = {
@@ -96,7 +97,7 @@ function contactForm(): Cleanup {
         note.setAttribute('role', 'status');
         form.querySelector('.contact-submit-btn')?.insertAdjacentElement('beforebegin', note);
       }
-      note.textContent = `Online messages are launching soon. Please call ${STORE.phone} or email ${STORE.email} — we reply quickly.`;
+      note.textContent = `Online messages are launching soon. Please call ${store.phone} or email ${store.email} — we reply quickly.`;
     }),
   );
   return () => cleanups.forEach((c) => c());
@@ -380,12 +381,13 @@ function notFound(openSearch: (q?: string) => void): Cleanup {
  */
 export function PageEnhancer({ kind }: { kind: Kind }) {
   const { openSearch } = useStoreUi();
+  const store = useStoreSettings();
   useEffect(() => {
     switch (kind) {
       case 'about':
         return aboutStats();
       case 'contact':
-        return contactForm();
+        return contactForm(store);
       case 'faq':
         return faq();
       case 'policy':
@@ -397,6 +399,6 @@ export function PageEnhancer({ kind }: { kind: Kind }) {
       case 'not-found':
         return notFound(openSearch);
     }
-  }, [kind, openSearch]);
+  }, [kind, openSearch, store]);
   return null;
 }

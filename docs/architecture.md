@@ -134,7 +134,7 @@ apps/frontend/src
 ├── styles/store/             # template CSS, verbatim (index.css = fixed load order)
 ├── styles/admin.tailwind.css # Tailwind entry for the admin (only *.tailwind.css uses Tailwind)
 ├── lib/catalog.ts            # 'use cache' catalog fetchers (runtime only, tagged for revalidation)
-├── lib/env.ts, api-client.ts, format.ts, store-config.ts, utils.ts
+├── lib/env.ts, api-client.ts, format.ts, store-settings.tsx, whatsapp.ts, utils.ts
 └── instrumentation.ts        # validates server env once at startup
 ```
 

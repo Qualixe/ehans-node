@@ -5,7 +5,7 @@ import { Suspense } from 'react';
 import { ApiError } from '@/lib/api-client';
 import { money } from '@/lib/admin/format';
 import { adminApi } from '@/lib/admin/session';
-import { STORE } from '@/lib/store-config';
+import { getStoreSettings } from '@/lib/store-settings';
 import { PrintButton } from './print-button';
 
 export const metadata: Metadata = { title: 'Invoice', robots: { index: false } };
@@ -35,6 +35,7 @@ const CSS = `
 
 async function Invoice({ params }: { params: PageProps<'/admin/invoice/[number]'>['params'] }) {
   const { number } = await params;
+  const store = await getStoreSettings();
   if (!/^[A-Z]{2}\d{6}[A-Z0-9]{5}$/.test(number)) notFound();
   let order: AdminOrderDetail;
   try {
@@ -58,9 +59,9 @@ async function Invoice({ params }: { params: PageProps<'/admin/invoice/[number]'
       <div className="sheet">
         <header>
           <div>
-            <h1>{STORE.name}</h1>
+            <h1>{store.name}</h1>
             <p className="muted">
-              {STORE.phone} · {STORE.email}
+              {store.phone} · {store.email}
             </p>
           </div>
           <div style={{ textAlign: 'right' }}>
@@ -146,7 +147,7 @@ async function Invoice({ params }: { params: PageProps<'/admin/invoice/[number]'
         </div>
 
         <p className="muted" style={{ marginTop: 40, textAlign: 'center' }}>
-          Thank you for shopping with {STORE.name}!
+          Thank you for shopping with {store.name}!
         </p>
       </div>
     </div>

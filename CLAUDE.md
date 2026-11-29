@@ -25,8 +25,8 @@ eCommerce **modular monolith** in a pnpm workspace:
   public `GET /api/v1/catalog/*`), and the full storefront design (home, collections, product,
   cart, about, contact, FAQ, policies, blog, 404) with a browser cart (localStorage).
 - **Checkout (glowy port, cash on delivery):** Buy-now popup and `/checkout` (cart) place real orders via
-  `POST /api/v1/orders`; prices, bundle discounts and delivery (district → zone: ৳80 inside Dhaka, ৳130
-  outside, `@ehans/shared` `delivery.ts`) are computed by the API (`POST /checkout/quote`), never the browser.
+  `POST /api/v1/orders`; prices, bundle discounts and delivery (district → zone → the charge set in Settings → Store settings,
+  default ৳80 inside Dhaka / ৳130 outside) are computed by the API (`POST /checkout/quote`), never the browser.
   Stock is reserved in the order transaction (`CatalogCheckoutService`). Confirmation: `/orders/<number>?t=<token>`
   (secret link, 30 days).
 - **Customer accounts (glowy "customer" guard):** `/account/login`, `/account/register` (mobile + password),
@@ -76,7 +76,10 @@ eCommerce **modular monolith** in a pnpm workspace:
   `orders.discount` = bundle + coupon, `orders.coupon_code` keeps the code. Each use is a `coupon_redemptions` row,
   released while the order is cancelled/returned/fake (follows the stock in `OrderPanelService.transition`/`update`).
   Used coupons can't be deleted, only switched off.
-- **Next (agreed order):** Settings; then Finance (needs product cost); then Growth.
+- **Settings → Store settings** (`/admin/settings`, section `settings`; `SettingsService.store()`, app_settings key
+  `store`; public `GET /store/settings`): name, phone, WhatsApp, email, address, online ordering live/paused (checkout
+  refuses orders when paused), delivery charges per zone, dashboard AOV target.
+- **Next (agreed order):** rest of Settings (staff & permissions, my account, branding); then Finance (needs product cost); then Growth.
 
 ## Hard rules
 
@@ -166,8 +169,10 @@ Run the full verification line before saying a change is done.
 - Data comes from the catalog API (`src/lib/catalog.ts`, `'use cache'` functions). Anything reading
   runtime data, `params`/`searchParams` or `usePathname()` must sit inside `<Suspense>` (Cache Components).
 - The browser cart is `components/store/providers/cart-store.ts` (localStorage key `ehans-mart-cart`).
-- Store contact details/shipping options: `src/lib/store-config.ts`; menus, search words and category groups:
-  `src/lib/store-nav.ts` (both move to admin Settings later).
+- Store name, contact details and delivery charges come from Settings → Store settings: server components use
+  `getStoreSettings()` / `<WithStoreSettings render>` (`src/lib/store-settings.tsx`, tag `store-settings`), client
+  components `useStoreSettings()` (`components/store/providers/store-settings.tsx`). Never hard-code them.
+  Menus, search words and category groups: `src/lib/store-nav.ts` (moves to admin later).
 - Listings filter by collection **membership** (`product_categories`); `sort=manual` = the collection's own order.
 - `<img>` is used on purpose in store components (template markup); the lint rule is disabled there.
 

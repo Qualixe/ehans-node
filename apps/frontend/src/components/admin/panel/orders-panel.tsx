@@ -24,6 +24,7 @@ import {
   syncCourier,
 } from '@/app/admin/(panel)/orders/panel-actions';
 import { runFraudCheck } from '@/app/admin/(panel)/orders/actions';
+import { useStoreSettings } from '@/components/store/providers/store-settings';
 import { AdminIcon } from '../icon';
 import { OrderFormModal, seedFromOrder, emptySeed, type FormSeed } from './order-form-modal';
 import {
@@ -115,6 +116,7 @@ function Panel({
   manage: boolean;
   perPage: number;
 }) {
+  const store = useStoreSettings();
   const router = useRouter();
   const toast = useToast();
   const copy = useCopy();
@@ -377,7 +379,7 @@ function Panel({
             type="button"
             className="admin-btn-primary"
             onClick={() =>
-              setModal({ kind: 'edit', number: null, seed: emptySeed(), detail: null })
+              setModal({ kind: 'edit', number: null, seed: emptySeed(store), detail: null })
             }
           >
             <AdminIcon name="plus" className="size-4" /> Manual order

@@ -1,5 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import { DEFAULT_SECURITY, type SecuritySettings } from '@ehans/shared';
+import {
+  DEFAULT_SECURITY,
+  DEFAULT_STORE_SETTINGS,
+  type SecuritySettings,
+  type StoreSettings,
+} from '@ehans/shared';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 
@@ -41,5 +46,14 @@ export class SettingsService {
 
   setSecurity(value: SecuritySettings): Promise<SecuritySettings> {
     return this.set('security', value);
+  }
+
+  /** Contact details, online ordering switch, delivery charges (Settings → Store settings). */
+  store(): Promise<StoreSettings> {
+    return this.get('store', DEFAULT_STORE_SETTINGS);
+  }
+
+  setStore(value: StoreSettings): Promise<StoreSettings> {
+    return this.set('store', value);
   }
 }

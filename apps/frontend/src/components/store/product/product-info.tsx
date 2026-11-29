@@ -2,7 +2,8 @@
 
 import { useRef, useState } from 'react';
 import { formatPrice } from '@/lib/format';
-import { STORE, whatsappOrderUrl } from '@/lib/store-config';
+import { whatsappUrl } from '@/lib/whatsapp';
+import { useStoreSettings } from '../providers/store-settings';
 import { addButtonProps, useAddToCart } from '../providers/use-add-to-cart';
 import type { CrossSellCard } from '@ehans/shared';
 import { LiveViewers } from './live-viewers';
@@ -121,6 +122,7 @@ export function ProductInfo() {
     setBuyNowOpen,
   } = useProduct();
   const { state, add } = useAddToCart();
+  const store = useStoreSettings();
   const [tab, setTab] = useState<'description' | 'specification'>('description');
   const btn = addButtonProps(
     state,
@@ -346,7 +348,7 @@ export function ProductInfo() {
           </button>
         </div>
         <div className="product-contact-btn-wrap">
-          <a href={`tel:${STORE.phone}`} className="btn product-call-btn">
+          <a href={`tel:${store.phone}`} className="btn product-call-btn">
             <svg
               width="20"
               height="20"
@@ -365,7 +367,7 @@ export function ProductInfo() {
             call now
           </a>{' '}
           <a
-            href={whatsappOrderUrl(product.name)}
+            href={whatsappUrl(store, `Hi, I want to order: ${product.name}`)}
             className="btn product-whatsapp-btn"
             target="_blank"
             rel="noopener"

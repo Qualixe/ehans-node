@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
+import { getStoreSettings } from '@/lib/store-settings';
 import { PageEnhancer } from '@/components/store/pages/page-enhancer';
 import { PolicyContent } from '@/components/store/pages/policy-content';
 
@@ -17,9 +18,10 @@ export function generateStaticParams() {
 async function Content({ params }: { params: PageProps<'/policies/[slug]'>['params'] }) {
   const { slug } = await params;
   if (!POLICIES.includes(slug)) notFound();
+  const store = await getStoreSettings();
   return (
     <>
-      <PolicyContent />
+      <PolicyContent store={store} />
       <PageEnhancer kind="policy" />
     </>
   );

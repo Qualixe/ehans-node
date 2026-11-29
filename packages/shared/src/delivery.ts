@@ -4,10 +4,19 @@
  */
 
 export const SHIPPING_ZONES = {
-  inside_dhaka: { label: 'Inside Dhaka', fee: 80 },
-  outside_dhaka: { label: 'Outside Dhaka', fee: 130 },
+  inside_dhaka: { label: 'Inside Dhaka' },
+  outside_dhaka: { label: 'Outside Dhaka' },
 } as const;
 export type ShippingZone = keyof typeof SHIPPING_ZONES;
+
+/** The delivery charges set in Settings → Store settings (taka per zone). */
+export interface DeliveryFees {
+  deliveryInsideDhaka: number;
+  deliveryOutsideDhaka: number;
+}
+
+export const deliveryFee = (zone: ShippingZone, fees: DeliveryFees): number =>
+  zone === 'inside_dhaka' ? fees.deliveryInsideDhaka : fees.deliveryOutsideDhaka;
 
 export interface District {
   key: string;

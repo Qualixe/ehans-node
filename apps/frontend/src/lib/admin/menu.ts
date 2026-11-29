@@ -268,9 +268,9 @@ export function buildMenu(counts: AdminNavigation['counts']): MenuItem[] {
       label: 'Settings',
       icon: 'settings',
       color: 'text-slate-300',
-      active: [soon('settings'), soon('staff'), soon('account')],
+      active: ['/admin/settings', soon('settings'), soon('staff'), soon('account')],
       children: [
-        { label: 'Store settings', can: 'settings', href: soon('settings') },
+        { label: 'Store settings', can: 'settings', href: '/admin/settings' },
         { label: 'Branding', can: 'settings', href: `${soon('settings')}?view=branding` },
         { label: 'Staff & permissions', can: 'manage-staff', href: soon('staff') },
         { label: 'My account', href: soon('account') },
@@ -318,7 +318,7 @@ export function adminHomePath(user: AdminUser): string {
     ['content', soon('content')],
     ['marketing', '/admin/coupons'],
     ['shipping', soon('shipping')],
-    ['settings', soon('settings')],
+    ['settings', '/admin/settings'],
   ];
   return sections.find(([section]) => canView(user, section))?.[1] ?? '/admin';
 }

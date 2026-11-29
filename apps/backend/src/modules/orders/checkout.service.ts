@@ -15,10 +15,10 @@ import {
   type OrderStatusName,
   type PlacedOrder,
   type PlaceOrderRequest,
-  SHIPPING_ZONES,
+  type DeliveryFees,
+  deliveryFee,
   districtByKey,
 } from '@ehans/shared';
-import { STORE_SETTINGS } from '../../config/store-settings.js';
 import { OrderChannel } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { LoginThrottle } from '../auth/login-throttle.js';
@@ -52,6 +52,7 @@ export const merchandiseOf = (lines: ResolvedLine[]) =>
 export function totalsFor(
   lines: ResolvedLine[],
   district: string | null | undefined,
+  fees: DeliveryFees,
   coupon: AppliedCoupon | null = null,
 ) {
   const subtotal = lines.reduce((n, l) => n + l.lineSubtotal, 0);
@@ -59,7 +60,7 @@ export function totalsFor(
   const discount = bundleDiscount + (coupon?.discount ?? 0);
   const freeShipping = lines.some((l) => l.freeDelivery) || Boolean(coupon?.freeShipping);
   const zone = district ? (districtByKey(district)?.zone ?? null) : null;
-  const shipping = freeShipping || !zone ? 0 : SHIPPING_ZONES[zone].fee;
+  const shipping = freeShipping || !zone ? 0 : deliveryFee(zone, fees);
   return {
     subtotal,
     discount,
@@ -107,7 +108,7 @@ export class CheckoutService {
         void freeDelivery;
         return rest;
       }),
-      ...totalsFor(lines, input.district, coupon),
+      ...totalsFor(lines, input.district, await this.settings.store(), coupon),
       coupon,
       couponError,
     };
@@ -118,9 +119,10 @@ export class CheckoutService {
     ip: string | undefined,
     userId: string | null = null,
   ): Promise<PlacedOrder> {
-    if (STORE_SETTINGS.status !== 'live') {
+    const store = await this.settings.store();
+    if (store.status !== 'live') {
       throw new BadRequestException([
-        'Online ordering is paused right now. Please call us to order.',
+        `Online ordering is paused right now. Please call ${store.phone} to order.`,
       ]);
     }
     const key = ip ?? 'unknown';
@@ -162,7 +164,7 @@ export class CheckoutService {
       const hold = couponCode
         ? await this.coupons.apply(tx, couponCode, merchandiseOf(lines), input.phone)
         : null;
-      const totals = totalsFor(lines, district.key, hold?.applied ?? null);
+      const totals = totalsFor(lines, district.key, store, hold?.applied ?? null);
       let number = orderNumber();
       while (await tx.order.findUnique({ where: { number }, select: { id: true } })) {
         number = orderNumber();

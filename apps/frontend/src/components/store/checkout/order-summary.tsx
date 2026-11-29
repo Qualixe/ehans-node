@@ -1,12 +1,13 @@
 import { type OrderConfirmation, POS_PAYMENT_METHODS } from '@ehans/shared';
 import Link from 'next/link';
 import { formatPrice } from '@/lib/format';
-import { STORE } from '@/lib/store-config';
+import { getStoreSettings } from '@/lib/store-settings';
 
 const PAYMENT: Record<string, string> = POS_PAYMENT_METHODS;
 
 /** Delivery details + items and totals: the order confirmation and "My orders" order pages. */
-export function OrderSummary({ order }: { order: OrderConfirmation }) {
+export async function OrderSummary({ order }: { order: OrderConfirmation }) {
+  const store = await getStoreSettings();
   return (
     <div className="cart-wrapper">
       <div className="cart-content-wrap">
@@ -88,7 +89,7 @@ export function OrderSummary({ order }: { order: OrderConfirmation }) {
           </Link>
         </div>
         <p className="checkout-terms">
-          Questions? Call <a href={`tel:${STORE.phone}`}>{STORE.phone}</a>.
+          Questions? Call <a href={`tel:${store.phone}`}>{store.phone}</a>.
         </p>
       </aside>
     </div>

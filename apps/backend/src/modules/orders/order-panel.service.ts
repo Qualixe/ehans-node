@@ -25,7 +25,6 @@ import {
   type PanelOrdersPage,
   type PanelTab,
   POS_MAX_QUANTITY,
-  SHIPPING_ZONES,
   TO_CONFIRM_STATUSES,
 } from '@ehans/shared';
 import { OrderChannel, OrderStatus, Prisma } from '../../generated/prisma/client.js';
@@ -1053,10 +1052,5 @@ export class OrderPanelService {
     const o = await this.prisma.order.findUnique({ where: { number }, select: { id: true } });
     if (!o) throw new NotFoundException('Order not found');
     return o;
-  }
-
-  /** Inside / outside Dhaka delivery charges, for the forms. */
-  static fees() {
-    return { inside: SHIPPING_ZONES.inside_dhaka.fee, outside: SHIPPING_ZONES.outside_dhaka.fee };
   }
 }

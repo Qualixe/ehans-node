@@ -12,6 +12,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState, useTransition } from 'react';
 import { customerHint, savePanelOrder } from '@/app/admin/(panel)/orders/panel-actions';
+import { useStoreSettings } from '@/components/store/providers/store-settings';
 import { AdminIcon } from '../icon';
 import { CustomerHintLine, feeFor } from './order-form-modal';
 import { tk, ToastProvider, useToast } from './panel-ui';
@@ -62,6 +63,7 @@ function Screen({
   me: string;
   manage: boolean;
 }) {
+  const store = useStoreSettings();
   const router = useRouter();
   const toast = useToast();
   const [q, setQ] = useState('');
@@ -102,7 +104,7 @@ function Screen({
     const p = byId.get(l.productId);
     return p ? n + unitOf(p, l.variantId).price * l.quantity : n;
   }, 0);
-  const delivery = feeFor(f.district);
+  const delivery = feeFor(f.district, store);
   const total = Math.max(0, sub + delivery - f.discount);
   const due = Math.max(0, total - f.advance);
   const count = cart.reduce((n, l) => n + l.quantity, 0);

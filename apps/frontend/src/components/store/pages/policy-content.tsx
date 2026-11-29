@@ -1,7 +1,9 @@
+import type { PublicStoreSettings } from '@ehans/shared';
+import { whatsappUrl } from '@/lib/whatsapp';
 // Generated from design/ehans-mart/policy.html (markup kept verbatim). Edit freely.
 import Link from 'next/link';
 
-export function PolicyContent() {
+export function PolicyContent({ store }: { store: PublicStoreSettings }) {
   return (
     <>
       <section className="about-hero-section about-hero-compact policy-hero-section">
@@ -37,7 +39,7 @@ export function PolicyContent() {
                 </a>
               </nav>
               <Link href="/contact" className="policy-nav-help">
-                <strong>Need help?</strong> <span>Call +8801841650668</span>
+                <strong>Need help?</strong> <span>Call {store.phone}</span>
               </Link>
             </aside>
             <div className="policy-content">
@@ -203,10 +205,10 @@ export function PolicyContent() {
               </h2>
               <ul className="about-cta-contact">
                 <li>
-                  <strong>Phone:</strong> <a href="tel:+8801841650668">+8801841650668</a>
+                  <strong>Phone:</strong> <a href={`tel:${store.phone}`}>{store.phone}</a>
                 </li>
                 <li>
-                  <strong>Email:</strong> <a href="mailto:info@ehansmart.com">info@ehansmart.com</a>
+                  <strong>Email:</strong> <a href={`mailto:${store.email}`}>{store.email}</a>
                 </li>
                 <li>
                   <strong>Open:</strong> 24 hours a day, 7 days a week
@@ -218,7 +220,7 @@ export function PolicyContent() {
                 contact us
               </Link>{' '}
               <a
-                href="https://wa.me/8801841650668"
+                href={whatsappUrl(store)}
                 className="btn about-btn-outline"
                 target="_blank"
                 rel="noopener"

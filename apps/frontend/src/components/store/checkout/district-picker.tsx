@@ -1,8 +1,9 @@
 'use client';
 
-import { DISTRICTS, SHIPPING_ZONES } from '@ehans/shared';
+import { DISTRICTS, deliveryFee } from '@ehans/shared';
 import { type KeyboardEvent, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { formatTaka } from '@/lib/format';
+import { useStoreSettings } from '../providers/store-settings';
 import { QcIcon } from './qc-icons';
 
 const SORTED = [...DISTRICTS].sort((a, b) => a.name.localeCompare(b.name));
@@ -25,6 +26,7 @@ export function DistrictPicker({
   onChange: (key: string) => void;
 }) {
   const listId = useId();
+  const store = useStoreSettings();
   const [open, setOpen] = useState(false);
   const [term, setTerm] = useState('');
   const [active, setActive] = useState(0);
@@ -184,7 +186,7 @@ export function DistrictPicker({
                 <span>
                   {d.name} <small>{d.bn}</small>
                 </span>
-                <em>{formatTaka(SHIPPING_ZONES[d.zone].fee)}</em>
+                <em>{formatTaka(deliveryFee(d.zone, store))}</em>
               </li>
             ))}
           </ul>

@@ -12,6 +12,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { incompleteCalled, incompleteDelete } from '@/app/admin/(panel)/orders/panel-actions';
+import { useStoreSettings } from '@/components/store/providers/store-settings';
 import { AdminIcon } from '../icon';
 import { emptySeed, feeFor, OrderFormModal } from './order-form-modal';
 import { ConfirmModal } from './order-modals';
@@ -57,6 +58,7 @@ function Panel({
   staff: PanelStaff[];
   manage: boolean;
 }) {
+  const store = useStoreSettings();
   const router = useRouter();
   const toast = useToast();
   const copy = useCopy();
@@ -385,12 +387,12 @@ function Panel({
         <OrderFormModal
           number={null}
           staff={staff}
-          seed={emptySeed({
+          seed={emptySeed(store, {
             customerName: making.name ?? making.pastName ?? '',
             phone: making.phone,
             address: making.address ?? '',
             district: making.district ?? 'dhaka',
-            delivery: feeFor(making.district ?? 'dhaka'),
+            delivery: feeFor(making.district ?? 'dhaka', store),
             source: 'Phone call',
             status: 'confirmed',
             recoveredFromId: making.id,

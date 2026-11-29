@@ -11,7 +11,8 @@ import {
   type PanelOrderDetail,
   type PanelStaff,
   type PosCatalog,
-  SHIPPING_ZONES,
+  type DeliveryFees,
+  deliveryFee,
   districtByKey,
 } from '@ehans/shared';
 import { useEffect, useMemo, useState, useTransition } from 'react';
@@ -20,6 +21,7 @@ import {
   panelProducts,
   savePanelOrder,
 } from '@/app/admin/(panel)/orders/panel-actions';
+import { useStoreSettings } from '@/components/store/providers/store-settings';
 import { AdminIcon } from '../icon';
 import { clock, Modal, tk, useToast } from './panel-ui';
 
@@ -52,9 +54,9 @@ export interface FormSeed {
 }
 
 const SORTED = [...DISTRICTS].sort((a, b) => a.name.localeCompare(b.name));
-const FEE = { inside: SHIPPING_ZONES.inside_dhaka.fee, outside: SHIPPING_ZONES.outside_dhaka.fee };
-export const feeFor = (district: string) =>
-  districtByKey(district)?.zone === 'inside_dhaka' ? FEE.inside : FEE.outside;
+/** Delivery charge for a district, from Settings → Store settings. */
+export const feeFor = (district: string, fees: DeliveryFees) =>
+  deliveryFee(districtByKey(district)?.zone ?? 'outside_dhaka', fees);
 
 export function seedFromOrder(o: PanelOrderDetail): FormSeed {
   return {
@@ -84,7 +86,7 @@ export function seedFromOrder(o: PanelOrderDetail): FormSeed {
   };
 }
 
-export const emptySeed = (over: Partial<FormSeed> = {}): FormSeed => ({
+export const emptySeed = (fees: DeliveryFees, over: Partial<FormSeed> = {}): FormSeed => ({
   customerName: '',
   phone: '',
   altPhone: '',
@@ -95,7 +97,7 @@ export const emptySeed = (over: Partial<FormSeed> = {}): FormSeed => ({
   source: 'Phone call',
   payment: 'Cash on delivery',
   items: [],
-  delivery: FEE.inside,
+  delivery: fees.deliveryInsideDhaka,
   discount: 0,
   advance: 0,
   ...over,
@@ -118,6 +120,8 @@ export function OrderFormModal({
   onClose: () => void;
   onSaved: (number: string) => void;
 }) {
+  const store = useStoreSettings();
+  const fee = { inside: store.deliveryInsideDhaka, outside: store.deliveryOutsideDhaka };
   const toast = useToast();
   const [f, setF] = useState<FormSeed>(seed);
   const [note, setNote] = useState('');
@@ -336,7 +340,7 @@ export function OrderFormModal({
                     setF((s) => ({
                       ...s,
                       district: e.target.value,
-                      delivery: feeFor(e.target.value),
+                      delivery: feeFor(e.target.value, store),
                     }))
                   }
                 >
@@ -583,8 +587,8 @@ export function OrderFormModal({
                       <button
                         key={z}
                         type="button"
-                        className={`rounded-md px-2 py-0.5 font-semibold ${f.delivery === FEE[z] ? 'bg-white text-fg shadow dark:bg-ink-600' : 'text-slate-400'}`}
-                        onClick={() => set('delivery', FEE[z])}
+                        className={`rounded-md px-2 py-0.5 font-semibold ${f.delivery === fee[z] ? 'bg-white text-fg shadow dark:bg-ink-600' : 'text-slate-400'}`}
+                        onClick={() => set('delivery', fee[z])}
                       >
                         {z === 'inside' ? 'Inside Dhaka' : 'Outside'}
                       </button>

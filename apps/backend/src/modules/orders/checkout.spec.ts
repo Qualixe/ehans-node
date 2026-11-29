@@ -17,10 +17,18 @@ const line = (over: Partial<ResolvedLine> = {}): ResolvedLine => ({
   ...over,
 });
 
+const FEES = { deliveryInsideDhaka: 80, deliveryOutsideDhaka: 130 };
+
 describe('totalsFor', () => {
+  it('uses the delivery charges from store settings', () => {
+    const fees = { deliveryInsideDhaka: 60, deliveryOutsideDhaka: 150 };
+    expect(totalsFor([line()], 'dhaka', fees)).toMatchObject({ shipping: 60, total: 690 });
+    expect(totalsFor([line()], 'rangpur', fees)).toMatchObject({ shipping: 150, total: 780 });
+  });
+
   it('charges the Dhaka fee inside Dhaka and the outside fee elsewhere', () => {
-    expect(totalsFor([line()], 'dhaka')).toMatchObject({ shipping: 80, total: 710 });
-    expect(totalsFor([line()], 'rangpur')).toMatchObject({
+    expect(totalsFor([line()], 'dhaka', FEES)).toMatchObject({ shipping: 80, total: 710 });
+    expect(totalsFor([line()], 'rangpur', FEES)).toMatchObject({
       zone: 'outside_dhaka',
       shipping: 130,
       total: 760,
@@ -28,11 +36,11 @@ describe('totalsFor', () => {
   });
 
   it('charges nothing for delivery until a district is chosen', () => {
-    expect(totalsFor([line()], null)).toMatchObject({ zone: null, shipping: 0, total: 630 });
+    expect(totalsFor([line()], null, FEES)).toMatchObject({ zone: null, shipping: 0, total: 630 });
   });
 
   it('gives free delivery when any line has a free-delivery bundle', () => {
-    const t = totalsFor([line(), line({ freeDelivery: true })], 'rangpur');
+    const t = totalsFor([line(), line({ freeDelivery: true })], 'rangpur', FEES);
     expect(t).toMatchObject({ freeShipping: true, shipping: 0, subtotal: 1400, total: 1260 });
   });
 });
@@ -46,7 +54,7 @@ describe('totalsFor with a coupon', () => {
       freeShipping: false,
       label: '10% off',
     };
-    expect(totalsFor([line()], 'dhaka', coupon)).toMatchObject({
+    expect(totalsFor([line()], 'dhaka', FEES, coupon)).toMatchObject({
       bundleDiscount: 70,
       discount: 133,
       shipping: 80,
@@ -62,7 +70,7 @@ describe('totalsFor with a coupon', () => {
       freeShipping: true,
       label: 'Free delivery',
     };
-    expect(totalsFor([line()], 'rangpur', coupon)).toMatchObject({
+    expect(totalsFor([line()], 'rangpur', FEES, coupon)).toMatchObject({
       freeShipping: true,
       shipping: 0,
       total: 630,
