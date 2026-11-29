@@ -7,6 +7,7 @@ import { myCheckoutDetails } from '@/lib/account/actions';
 import { checkoutSessionKey, resetCheckoutSession, saveDraft } from '../checkout/incomplete';
 import { placeOrder, quoteCheckout } from '@/lib/checkout-actions';
 import { formatTaka } from '@/lib/format';
+import { trackEvent } from '@/lib/tracking';
 import { CouponBox } from '../checkout/coupon-box';
 import { DistrictPicker } from '../checkout/district-picker';
 import {
@@ -62,6 +63,8 @@ export function BuyNowPopup() {
   // the coupon code the last finished quote was for ("Checking…" until it catches up)
   const [quotedCode, setQuotedCode] = useState<string | null>(null);
   const [placing, startPlacing] = useTransition();
+  // InitiateCheckout once per opening, with the first priced total
+  const checkoutTracked = useRef(false);
   const [shown, setShown] = useState(false);
   const quantity = Math.min(bundleQty, MAX_QUANTITY_PER_ITEM);
 
@@ -82,6 +85,7 @@ export function BuyNowPopup() {
         }));
       });
       setAlert(null);
+      checkoutTracked.current = false;
       dialog.showModal();
       document.documentElement.classList.add('quick-checkout-open');
       requestAnimationFrame(() => setShown(true));
@@ -117,6 +121,14 @@ export function BuyNowPopup() {
       if (cancelled) return;
       setQuotedCode(couponCode);
       if ('quote' in result) {
+        if (!checkoutTracked.current) {
+          checkoutTracked.current = true;
+          trackEvent('InitiateCheckout', {
+            value: result.quote.total,
+            contentIds: result.quote.lines.map((l) => l.productId),
+            numItems: result.quote.lines.reduce((n, l) => n + l.quantity, 0),
+          });
+        }
         setQuote(result.quote);
         setAlert(null);
       } else {

@@ -3,12 +3,13 @@
 import { type CheckoutItemInput, type CheckoutQuote, SHIPPING_ZONES } from '@ehans/shared';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { type FormEvent, useEffect, useState, useTransition } from 'react';
+import { type FormEvent, useEffect, useRef, useState, useTransition } from 'react';
 import { myCheckoutDetails } from '@/lib/account/actions';
 import { CouponBox } from './coupon-box';
 import { checkoutSessionKey, resetCheckoutSession, saveDraft } from './incomplete';
 import { placeOrder, quoteCheckout } from '@/lib/checkout-actions';
 import { formatPrice } from '@/lib/format';
+import { trackEvent } from '@/lib/tracking';
 import { useIsClient } from '../hooks';
 import { useCart } from '../providers/cart-store';
 import { DistrictOptions } from './district-select';
@@ -57,6 +58,8 @@ export function CheckoutView() {
   // the coupon code the last finished quote was for ("Checking…" until it catches up)
   const [quotedCode, setQuotedCode] = useState<string | null>(null);
   const [placing, startPlacing] = useTransition();
+  // InitiateCheckout once, with the first priced total
+  const checkoutTracked = useRef(false);
   const [placed, setPlaced] = useState(false);
 
   // carts from before checkout existed have no product ids: those lines must be added again
@@ -97,6 +100,14 @@ export function CheckoutView() {
       if (cancelled) return;
       setQuotedCode(couponCode);
       if ('quote' in result) {
+        if (!checkoutTracked.current) {
+          checkoutTracked.current = true;
+          trackEvent('InitiateCheckout', {
+            value: result.quote.total,
+            contentIds: result.quote.lines.map((l) => l.productId),
+            numItems: result.quote.lines.reduce((n, l) => n + l.quantity, 0),
+          });
+        }
         setQuote(result.quote);
         setErrors([]);
       } else {

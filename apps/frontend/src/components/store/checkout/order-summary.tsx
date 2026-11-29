@@ -1,4 +1,5 @@
 import { type OrderConfirmation, POS_PAYMENT_METHODS } from '@ehans/shared';
+import { connection } from 'next/server';
 import Link from 'next/link';
 import { formatPrice } from '@/lib/format';
 import { getStoreSettings } from '@/lib/store-settings';
@@ -7,6 +8,7 @@ const PAYMENT: Record<string, string> = POS_PAYMENT_METHODS;
 
 /** Delivery details + items and totals: the order confirmation and "My orders" order pages. */
 export async function OrderSummary({ order }: { order: OrderConfirmation }) {
+  await connection(); // request time: the store settings cache is short-lived
   const store = await getStoreSettings();
   return (
     <div className="cart-wrapper">

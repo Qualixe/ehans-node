@@ -93,7 +93,14 @@ eCommerce **modular monolith** in a pnpm workspace:
   withdrawals, COD payouts and investment are not profit). Profit & loss (`ReportsService.profitAndLoss`,
   `/admin/accounts/profit-loss`) = realised order profit − P&L expenses + other income; Reports' Daily P&L and the
   dashboard's ad spend read `AccountsService.dailyMoney`. Accounts with entries can't be deleted, only switched off.
-- **Next (agreed order):** Growth (marketing pixels, landing pages, content, …). Finance needs "cost per item" on
+- **Marketing → Pixels & tracking** (`/admin/marketing/tracking`, section `marketing`; app_settings key `tracking`,
+  public `GET /store/tracking`): Meta Pixel, Google tag (G-/AW-) and TikTok pixel IDs (format-checked again before they
+  go into a script). The storefront loads only the configured ones (`components/store/tracking`) and sends events via
+  `lib/tracking.ts`: PageView, ViewContent (product page), AddToCart, InitiateCheckout (first quote in checkout / Buy
+  now), Purchase (confirmation page, once per order, event id = order number; TikTok `PlaceAnOrder`).
+- `getStoreSettings()` / `getTrackingSettings()` are short-lived caches: call them after `await connection()` (or
+  through `<WithStoreSettings>`), never during a prerender, or the dev server loops on "Date.now() while prerendering".
+- **Next (agreed order):** Growth (delayed purchase events, landing pages, content, …). Finance needs "cost per item" on
   products for real profit (missing costs are counted and flagged).
 
 ## Hard rules

@@ -92,6 +92,8 @@ export interface OrderConfirmation {
   note: string | null;
   couponCode: string | null;
   items: {
+    /** null when the product was deleted since */
+    productId: string | null;
     name: string;
     variantTitle: string | null;
     image: string | null;

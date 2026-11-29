@@ -2,8 +2,10 @@ import { Injectable } from '@nestjs/common';
 import {
   DEFAULT_SECURITY,
   DEFAULT_STORE_SETTINGS,
+  DEFAULT_TRACKING,
   type SecuritySettings,
   type StoreSettings,
+  type TrackingSettings,
 } from '@ehans/shared';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
@@ -55,5 +57,14 @@ export class SettingsService {
 
   setStore(value: StoreSettings): Promise<StoreSettings> {
     return this.set('store', value);
+  }
+
+  /** Marketing → Pixels & tracking (public IDs only). */
+  tracking(): Promise<TrackingSettings> {
+    return this.get('tracking', DEFAULT_TRACKING);
+  }
+
+  setTracking(value: TrackingSettings): Promise<TrackingSettings> {
+    return this.set('tracking', value);
   }
 }

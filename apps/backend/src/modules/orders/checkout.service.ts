@@ -256,6 +256,7 @@ export class CheckoutService {
       note: order.note,
       couponCode: order.couponCode,
       items: order.items.map((i) => ({
+        productId: i.productId,
         name: i.productName,
         variantTitle: i.variantTitle,
         image: i.productId ? (images.get(i.productId) ?? null) : null,

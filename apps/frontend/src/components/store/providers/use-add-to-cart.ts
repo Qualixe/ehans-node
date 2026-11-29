@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { flyToCart } from '../fly-to-cart';
+import { trackEvent } from '@/lib/tracking';
 import { type CartItem, cartActions } from './cart-store';
 
 export type AddState = 'idle' | 'loading' | 'added';
@@ -29,6 +30,12 @@ export function useAddToCart() {
       if (state === 'loading' || !lines.length) return;
       flyToCart(options.flyFrom, lines[0]!.item.img, { fromImage: options.fromImage });
       lines.forEach(({ item, qty }) => cartActions.add(item, qty ?? 1));
+      trackEvent('AddToCart', {
+        value: lines.reduce((n, { item, qty }) => n + item.price * (qty ?? 1), 0),
+        contentIds: lines.map(({ item }) => item.productId ?? item.id),
+        contentName: lines[0]!.item.title,
+        numItems: lines.reduce((n, { qty }) => n + (qty ?? 1), 0),
+      });
       setState('added');
       window.clearTimeout(timer.current);
       timer.current = window.setTimeout(() => setState('idle'), 1800);

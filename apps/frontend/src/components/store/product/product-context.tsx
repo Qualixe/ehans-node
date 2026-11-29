@@ -7,8 +7,9 @@ import type {
   ProductDetail,
   ProductVariantDto,
 } from '@ehans/shared';
-import { createContext, type ReactNode, useContext, useMemo, useState } from 'react';
+import { createContext, type ReactNode, useContext, useEffect, useMemo, useState } from 'react';
 import { productUrl } from '@/lib/format';
+import { trackEvent } from '@/lib/tracking';
 import type { CartItem } from '../providers/cart-store';
 
 export interface BundleOffer {
@@ -100,6 +101,15 @@ export function ProductProvider({
   const [buyWith, setBuyWith] = useState<Set<string>>(new Set());
   const [chosen, setChosen] = useState<Record<string, string>>({});
   const [buyNowOpen, setBuyNowOpen] = useState(false);
+
+  // Marketing → Pixels & tracking: the product page was viewed
+  useEffect(() => {
+    trackEvent('ViewContent', {
+      value: product.price,
+      contentIds: [product.id],
+      contentName: product.name,
+    });
+  }, [product.id, product.price, product.name]);
   const hasOptions = product.options.length > 0 && product.variants.length > 0;
   const [variantId, setVariantId] = useState<string | null>(
     () => (product.variants.find((v) => v.stock > 0) ?? product.variants[0])?.id ?? null,

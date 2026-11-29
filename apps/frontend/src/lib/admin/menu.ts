@@ -238,11 +238,11 @@ export function buildMenu(counts: AdminNavigation['counts']): MenuItem[] {
       can: 'marketing',
       icon: 'megaphone',
       color: 'text-pink-400',
-      active: ['/admin/coupons', soon('marketing')],
+      active: ['/admin/coupons', '/admin/marketing', soon('marketing')],
       children: [
         { label: 'Coupons', href: '/admin/coupons' },
         { label: 'Create coupon', can: 'marketing.manage', href: '/admin/coupons/create' },
-        { label: 'Pixels & tracking', href: `${soon('marketing')}?view=pixels-tracking` },
+        { label: 'Pixels & tracking', href: '/admin/marketing/tracking' },
         {
           label: 'Delayed purchase events',
           href: `${soon('marketing')}?view=delayed-purchase-events`,

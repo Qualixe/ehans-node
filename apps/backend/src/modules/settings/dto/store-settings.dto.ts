@@ -1,5 +1,12 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import type { StoreSettings, StoreStatus } from '@ehans/shared';
+import {
+  FACEBOOK_PIXEL_ID,
+  GOOGLE_TAG_ID,
+  type StoreSettings,
+  type StoreStatus,
+  TIKTOK_PIXEL_ID,
+  type TrackingSettings,
+} from '@ehans/shared';
 import { Transform } from 'class-transformer';
 import {
   IsBoolean,
@@ -91,4 +98,34 @@ export class BrandingDto {
   @Transform(flag)
   @IsBoolean()
   resetFavicon?: boolean;
+}
+
+const blankToNull = ({ value }: { value: unknown }) =>
+  typeof value === 'string' ? value.trim() || null : value;
+
+/** Marketing → Pixels & tracking. */
+export class TrackingSettingsDto implements TrackingSettings {
+  @ApiPropertyOptional({ nullable: true, example: '123456789012345' })
+  @IsOptional()
+  @Transform(blankToNull)
+  @Matches(FACEBOOK_PIXEL_ID, { message: 'The Facebook Pixel ID is 10 to 20 digits.' })
+  facebookPixelId: string | null;
+
+  @ApiPropertyOptional({ nullable: true, example: 'G-ABC123XYZ' })
+  @IsOptional()
+  @Transform(({ value }) =>
+    typeof value === 'string' ? value.trim().toUpperCase() || null : value,
+  )
+  @Matches(GOOGLE_TAG_ID, {
+    message: 'The Google tag ID looks like G-XXXXXXX (Analytics) or AW-123456789 (Ads).',
+  })
+  googleTagId: string | null;
+
+  @ApiPropertyOptional({ nullable: true, example: 'C1ABCDEF2GHIJKLMN3OP' })
+  @IsOptional()
+  @Transform(({ value }) =>
+    typeof value === 'string' ? value.trim().toUpperCase() || null : value,
+  )
+  @Matches(TIKTOK_PIXEL_ID, { message: 'The TikTok Pixel ID is 15 to 25 letters and digits.' })
+  tiktokPixelId: string | null;
 }

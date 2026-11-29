@@ -1,4 +1,5 @@
 import type { AdminNavigation } from '@ehans/shared';
+import { connection } from 'next/server';
 import { Suspense } from 'react';
 import { AdminShell } from '@/components/admin/admin-shell';
 import { adminApi, getCurrentAdmin } from '@/lib/admin/session';
@@ -13,6 +14,9 @@ export const instant = false;
 
 /** Signed-in chrome: the session is read at request time, so it streams in behind Suspense. */
 async function Chrome({ children }: { children: React.ReactNode }) {
+  // request time first: the store settings are a short-lived cache, which may not run while
+  // Next.js prerenders the shell (it would loop the dev overlay on "Date.now() while prerendering")
+  await connection();
   const [user, navigation, flash, store] = await Promise.all([
     getCurrentAdmin(),
     adminApi<AdminNavigation>('/navigation'),

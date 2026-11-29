@@ -1,4 +1,5 @@
 import { type AdminOrderDetail, POS_PAYMENT_METHODS } from '@ehans/shared';
+import { connection } from 'next/server';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
@@ -35,6 +36,7 @@ const CSS = `
 
 async function Invoice({ params }: { params: PageProps<'/admin/invoice/[number]'>['params'] }) {
   const { number } = await params;
+  await connection(); // request time: the store settings cache is short-lived
   const store = await getStoreSettings();
   if (!/^[A-Z]{2}\d{6}[A-Z0-9]{5}$/.test(number)) notFound();
   let order: AdminOrderDetail;

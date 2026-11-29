@@ -8,6 +8,7 @@ import { HeaderMenus } from './header-menus';
 import { MobileMenu } from './mobile-menu';
 import { SearchBar } from './search-bar';
 import { QuickView } from '../quick-view';
+import { TrackingScripts } from '../tracking/tracking-scripts';
 
 /** Same measurement the template's sticky-header script does, run inline while the HTML parses. */
 const RESERVE_HEADER_SPACE = `(function(){var h=document.querySelector('.header');if(!h)return;var a=document.querySelector('.announcebar-section'),r=document.documentElement,b=document.body,ah=a?a.offsetHeight:0,hh=h.offsetHeight;r.style.setProperty('--announce-h',ah+'px');r.style.setProperty('--header-h',hh+'px');b.style.transition='all ease 2s, padding-top 0s';b.style.paddingTop=(ah+hh)+'px';})();`;
@@ -51,6 +52,8 @@ export function StoreChrome({ children }: { children: React.ReactNode }) {
           </>
         )}
       />
+      {/* Marketing → Pixels & tracking */}
+      <TrackingScripts />
     </>
   );
 }

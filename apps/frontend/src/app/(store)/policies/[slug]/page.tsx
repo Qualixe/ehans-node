@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { connection } from 'next/server';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import { getStoreSettings } from '@/lib/store-settings';
@@ -18,6 +19,7 @@ export function generateStaticParams() {
 async function Content({ params }: { params: PageProps<'/policies/[slug]'>['params'] }) {
   const { slug } = await params;
   if (!POLICIES.includes(slug)) notFound();
+  await connection(); // request time: the store settings cache is short-lived
   const store = await getStoreSettings();
   return (
     <>

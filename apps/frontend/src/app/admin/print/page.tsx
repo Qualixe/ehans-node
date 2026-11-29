@@ -1,4 +1,5 @@
 import { type PanelOrderDetail, POS_PAYMENT_METHODS } from '@ehans/shared';
+import { connection } from 'next/server';
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { PrintButton } from '../invoice/[number]/print-button';
@@ -220,6 +221,7 @@ async function Sheets({
   searchParams: PageProps<'/admin/print'>['searchParams'];
 }) {
   const sp = await searchParams;
+  await connection(); // request time: the store settings cache is short-lived
   const store = await getStoreSettings();
   const type = sp.type === 'slip' ? 'slip' : 'invoice';
   const size: Size = typeof sp.size === 'string' && sp.size in SIZES ? (sp.size as Size) : '4x3';

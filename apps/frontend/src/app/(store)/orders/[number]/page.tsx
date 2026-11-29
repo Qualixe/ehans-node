@@ -5,6 +5,7 @@ import { connection } from 'next/server';
 import { Suspense } from 'react';
 import { ApiError, apiFetch } from '@/lib/api-client';
 import { OrderSummary } from '@/components/store/checkout/order-summary';
+import { TrackPurchase } from '@/components/store/tracking/track-purchase';
 
 export const metadata: Metadata = { title: 'Order confirmed', robots: { index: false } };
 
@@ -46,6 +47,12 @@ async function Confirmation({
         </div>
 
         <OrderSummary order={order} />
+        <TrackPurchase
+          number={order.number}
+          total={order.total}
+          productIds={order.items.map((i) => i.productId).filter((id): id is string => id !== null)}
+          items={order.items.reduce((n, i) => n + i.quantity, 0)}
+        />
       </div>
     </section>
   );
