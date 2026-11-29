@@ -1,8 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import {
+  DEFAULT_FOOTER,
+  DEFAULT_HOME_CONTENT,
   DEFAULT_SECURITY,
   DEFAULT_STORE_SETTINGS,
   DEFAULT_TRACKING,
+  type FooterContent,
+  type HomeContent,
   type SecuritySettings,
   type StoreSettings,
   type TrackingSettings,
@@ -66,5 +70,23 @@ export class SettingsService {
 
   setTracking(value: TrackingSettings): Promise<TrackingSettings> {
     return this.set('tracking', value);
+  }
+
+  /** Content → Home banners / Featured collections. */
+  homeContent(): Promise<HomeContent> {
+    return this.get('home', DEFAULT_HOME_CONTENT);
+  }
+
+  setHomeContent(value: HomeContent): Promise<HomeContent> {
+    return this.set('home', value);
+  }
+
+  /** Content → Footer. */
+  footer(): Promise<FooterContent> {
+    return this.get('footer', DEFAULT_FOOTER);
+  }
+
+  setFooter(value: FooterContent): Promise<FooterContent> {
+    return this.set('footer', value);
   }
 }

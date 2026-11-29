@@ -1,4 +1,13 @@
-import type { BlogCard, PublicBlogPost, PublicFaq, PublicPage } from '@ehans/shared';
+import {
+  type BlogCard,
+  DEFAULT_FOOTER,
+  DEFAULT_HOME_CONTENT,
+  type FooterContent,
+  type HomeContent,
+  type PublicBlogPost,
+  type PublicFaq,
+  type PublicPage,
+} from '@ehans/shared';
 import { cacheLife, cacheTag } from 'next/cache';
 import { ApiError, apiFetch } from './api-client';
 
@@ -51,5 +60,29 @@ export async function getBlogPost(slug: string): Promise<PublicBlogPost | null> 
   } catch (error) {
     if (error instanceof ApiError && (error.status === 404 || error.status === 400)) return null;
     throw error;
+  }
+}
+
+/** Content → Home banners / Featured collections (defaults when the API is unreachable). */
+export async function getHomeContent(): Promise<HomeContent> {
+  'use cache';
+  cacheLife('minutes');
+  cacheTag('store-settings', 'home-content');
+  try {
+    return await apiFetch<HomeContent>('/store/home-content');
+  } catch {
+    return DEFAULT_HOME_CONTENT;
+  }
+}
+
+/** Content → Footer (defaults when the API is unreachable). */
+export async function getFooterContent(): Promise<FooterContent> {
+  'use cache';
+  cacheLife('minutes');
+  cacheTag('store-settings', 'footer');
+  try {
+    return await apiFetch<FooterContent>('/store/footer');
+  } catch {
+    return DEFAULT_FOOTER;
   }
 }

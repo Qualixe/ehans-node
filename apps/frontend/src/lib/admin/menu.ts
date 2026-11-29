@@ -32,7 +32,6 @@ export interface MenuItem {
 /** Modules on the menu that are not ported yet (slug → name). */
 export const COMING_SOON: Record<string, string> = {
   reports: 'Reports',
-  content: 'Content',
   shipping: 'Shipping & Delivery',
   'fraud-security': 'Fraud & Security',
   'auto-dialer': 'Auto Dialer',
@@ -41,15 +40,6 @@ export const COMING_SOON: Record<string, string> = {
 };
 
 export const soon = (slug: string) => `/admin/modules/${slug}`;
-
-const children = (slug: string, labels: string[]): MenuChild[] =>
-  labels.map((label, i) => ({
-    label,
-    href:
-      i === 0
-        ? soon(slug)
-        : `${soon(slug)}?view=${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
-  }));
 
 export function buildMenu(counts: AdminNavigation['counts']): MenuItem[] {
   const content = counts.unreadMessages + counts.pendingComments;
@@ -177,17 +167,21 @@ export function buildMenu(counts: AdminNavigation['counts']): MenuItem[] {
         '/admin/pages',
         '/admin/blog',
         '/admin/comments',
-        soon('content'),
+        '/admin/home-content',
+        '/admin/footer',
       ],
       badge: content ? String(content) : null,
       badgeClass: 'bg-rose-500/15 text-rose-300 ring-rose-500/30',
-      children: children('content', ['Home banners', 'Featured collections', 'Footer']).concat(
+      children: [
+        { label: 'Home banners', href: '/admin/home-content' },
+        { label: 'Featured collections', href: '/admin/home-content#featured' },
+        { label: 'Footer', href: '/admin/footer' },
         { label: 'Blog posts', href: '/admin/blog' },
         { label: 'Pages', href: '/admin/pages' },
         { label: 'Comments', href: '/admin/comments' },
         { label: 'FAQs', href: '/admin/faqs' },
         { label: 'Messages', href: '/admin/messages' },
-      ),
+      ],
     },
     {
       label: 'Shipping & Delivery',

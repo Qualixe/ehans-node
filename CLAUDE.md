@@ -19,8 +19,9 @@ eCommerce **modular monolith** in a pnpm workspace:
 
 - **Dev data:** `pnpm db:seed` loads the live ehansmart.com catalog (33 collections with group parents, 46 products,
   collection memberships in live order); home media (hero, banners, logo, collection/product images) are local
-  copies in `public/assets/live` (`src/lib/home-media.ts`). The home page mirrors the live site: hero, category
-  row, grid banners, "Trending Items" grid (collection `trendy-items`, manual order, Show more).
+  copies in `public/assets/live` (the launch defaults are `DEFAULT_HOME_CONTENT` in `@ehans/shared`). The home page
+  mirrors the live site: hero, category row, grid banners, "Trending Items" grid (collection `trendy-items`, manual
+  order, Show more); hero, banners and the grid's collection/title are edited in Content → Home banners.
 - **Built:** catalog backend (categories, products, images, options/variants, bundles, cross-sells;
   public `GET /api/v1/catalog/*`), and the full storefront design (home, collections, product,
   cart, about, contact, FAQ, policies, blog, 404) with a browser cart (localStorage).
@@ -74,7 +75,12 @@ eCommerce **modular monolith** in a pnpm workspace:
   `/admin/comments`, `BlogService`; public `GET /blog`, `GET /blog/:slug`, `POST /blog/:slug/comments` 3 per 10 min): articles with
   category (`BLOG_CATEGORIES`), summary, cover (`uploads/blog`), sanitized body (each h2 → "In this article"), optional
   "used in this article" product, featured flag, draft/published; comments show once approved (pending count = part of
-  the Content badge). The `blog` migration copied in the one complete template article; the template's demo cards are gone. The newsletter form still says "launching soon". **Never fake a success
+  the Content badge). The `blog` migration copied in the one complete template article; the template's demo cards are gone. The newsletter form still says "launching soon". **Content → Home banners / Featured collections / Footer** (`/admin/home-content`, `/admin/footer`;
+  `HomeContentController`, app_settings keys `home` / `footer` via `SettingsService`; public `GET /store/home-content`,
+  `GET /store/footer`): hero slides (1–8, desktop + optional phone image in `uploads/home`), up to 3 grid banners, the
+  home grid's collection (any collection, menu or not) and title (`CatalogService.home()`), footer text and its three
+  link columns ("Get In Touch" stays Store settings). Images no longer used are deleted on save. Defaults:
+  `DEFAULT_HOME_CONTENT` / `DEFAULT_FOOTER`; the storefront reads them through `lib/content.ts` (tags `store-settings`, `home-content`, `footer`). **Never fake a success
   screen** for an action that wasn't performed.
 
 - **Dashboard + Reports** (demo layout; `ReportsService`, `/admin/reports/dashboard` and `/admin/reports?tab&days`,

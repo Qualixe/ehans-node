@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { HOME_GRID_COLLECTION, HOME_GRID_PAGE_SIZE, HOME_GRID_TITLE } from '@ehans/shared';
+import { HOME_GRID_PAGE_SIZE } from '@ehans/shared';
 import type {
   CategoryNode,
   HomeCatalog,
@@ -9,6 +9,7 @@ import type {
 } from '@ehans/shared';
 import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { SettingsService } from '../settings/settings.service.js';
 import {
   categorySummarySelect,
   productCardInclude,
@@ -33,7 +34,10 @@ const ORDER_BY: Record<string, Prisma.ProductOrderByWithRelationInput[]> = {
 
 @Injectable()
 export class CatalogService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly settings: SettingsService,
+  ) {}
 
   /** Top-level categories with their sub-categories and active product counts. */
   async categoryTree(): Promise<CategoryNode[]> {
@@ -68,7 +72,14 @@ export class CatalogService {
     }));
   }
 
+  /** Any collection, shown in the menu or not (Content → Featured collections). */
+  async collectionExists(slug: string): Promise<boolean> {
+    return (await this.prisma.category.count({ where: { slug } })) > 0;
+  }
+
   async home(): Promise<HomeCatalog> {
+    // Content → Featured collections: which collection fills the home grid, and its title
+    const { featured } = await this.settings.homeContent();
     const [categories, popular, trending] = await Promise.all([
       this.prisma.category.findMany({
         where: { homePosition: { not: null } },
@@ -82,7 +93,7 @@ export class CatalogService {
         include: productCardInclude,
       }),
       this.listProducts({
-        category: HOME_GRID_COLLECTION,
+        category: featured.collection,
         sort: 'manual',
         pageSize: HOME_GRID_PAGE_SIZE,
       }).catch((error: unknown) => {
@@ -93,7 +104,7 @@ export class CatalogService {
 
     const gridCategory = trending
       ? await this.prisma.category.findUnique({
-          where: { slug: HOME_GRID_COLLECTION },
+          where: { slug: featured.collection },
           select: categorySummarySelect,
         })
       : null;
@@ -103,7 +114,7 @@ export class CatalogService {
       trending:
         trending && gridCategory
           ? {
-              title: HOME_GRID_TITLE,
+              title: featured.title,
               category: gridCategory,
               items: trending.items,
               total: trending.total,

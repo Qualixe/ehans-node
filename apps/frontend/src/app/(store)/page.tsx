@@ -1,4 +1,4 @@
-import type { HomeCatalog } from '@ehans/shared';
+import { DEFAULT_HOME_CONTENT, type HomeCatalog } from '@ehans/shared';
 import type { Metadata } from 'next';
 import { connection } from 'next/server';
 import { Suspense } from 'react';
@@ -8,6 +8,7 @@ import { GridBannerSection } from '@/components/store/home/grid-banner-section';
 import { HeroSection } from '@/components/store/home/hero-section';
 import { TrendingGrid } from '@/components/store/home/trending-grid';
 import { getHomeCatalog } from '@/lib/catalog';
+import { getHomeContent } from '@/lib/content';
 
 export const metadata: Metadata = { title: 'Home' };
 
@@ -20,14 +21,22 @@ async function loadHome(): Promise<HomeCatalog | null> {
   }
 }
 
+async function loadContent() {
+  await connection();
+  return getHomeContent();
+}
+
+async function HomeHero() {
+  return <HeroSection slides={(await loadContent()).heroSlides} />;
+}
+
 async function HomeCategories() {
   const home = await loadHome();
   return home ? <CategorySlider categories={home.categories} /> : null;
 }
 
 async function HomeBanners() {
-  const home = await loadHome();
-  return <GridBannerSection categorySlugs={home?.categories.map((c) => c.slug) ?? []} />;
+  return <GridBannerSection banners={(await loadContent()).gridBanners} />;
 }
 
 async function HomeTrending() {
@@ -35,15 +44,21 @@ async function HomeTrending() {
   return home?.trending ? <TrendingGrid grid={home.trending} /> : null;
 }
 
-/** Same sections, in the same order, as the live ehansmart.com home page. */
+/**
+ * Same sections, in the same order, as the live ehansmart.com home page. Hero and banners come
+ * from Content → Home banners (the static shell shows the launch ones while they load); the grid
+ * is the collection chosen in Content → Featured collections.
+ */
 export default function HomePage() {
   return (
     <>
-      <HeroSection />
+      <Suspense fallback={<HeroSection slides={DEFAULT_HOME_CONTENT.heroSlides} />}>
+        <HomeHero />
+      </Suspense>
       <Suspense fallback={<CategoryRowSkeleton />}>
         <HomeCategories />
       </Suspense>
-      <Suspense fallback={<GridBannerSection />}>
+      <Suspense fallback={<GridBannerSection banners={DEFAULT_HOME_CONTENT.gridBanners} />}>
         <HomeBanners />
       </Suspense>
       <Suspense fallback={<TrendingGridSkeleton />}>

@@ -226,3 +226,128 @@ export interface CommentsPage extends AdminPage<AdminBlogComment> {
 }
 
 export const BLOG_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+// ---------------------------------------------------------------- home page + footer
+
+/**
+ * Content → Home banners / Featured collections (app_settings "home"). Images are /uploads/home/…
+ * paths (or the bundled launch files). Links: a store path ("/collections/baby-care") or https URL.
+ */
+export interface HeroSlide {
+  desktop: string;
+  /** null = the desktop image on phones too */
+  mobile: string | null;
+  heading: string;
+  href: string;
+}
+
+export interface GridBanner {
+  desktop: string;
+  mobile: string | null;
+  title: string;
+  text: string;
+  href: string;
+}
+
+export interface HomeContent {
+  heroSlides: HeroSlide[];
+  /** The theme's banner grid has up to 3 places. */
+  gridBanners: GridBanner[];
+  /** The product grid under the banners ("Trending Items"): a collection, in its manual order. */
+  featured: { collection: string; title: string };
+}
+
+export const HOME_LIMITS = { heroSlides: 8, gridBanners: 3 } as const;
+
+export const DEFAULT_HOME_CONTENT: HomeContent = {
+  heroSlides: [
+    {
+      desktop: '/assets/live/hero/hero-1.webp',
+      mobile: '/assets/live/hero/hero-1-mobile.webp',
+      heading: 'Bangladeshi fast-growing e-commerce brand',
+      href: '/collections',
+    },
+  ],
+  gridBanners: [
+    {
+      desktop: '/assets/live/banners/banner-1.webp',
+      mobile: '/assets/live/banners/banner-1-mobile.webp',
+      title: 'Women’s Essentials',
+      text: 'Beauty, care & style picks for every day',
+      href: '/collections/women-s-essentials',
+    },
+    {
+      desktop: '/assets/live/banners/banner-2.webp',
+      mobile: '/assets/live/banners/banner-2-mobile.webp',
+      title: 'Home & Kitchen',
+      text: 'Cook, serve & live better',
+      href: '/collections/home-kitchen',
+    },
+    {
+      desktop: '/assets/live/banners/banner-3.webp',
+      mobile: '/assets/live/banners/banner-3-mobile.webp',
+      title: 'Man’s Essentials',
+      text: 'Grooming & style for him',
+      href: '/collections/man-s-essentials',
+    },
+  ],
+  featured: { collection: 'trendy-items', title: 'Trending Items' },
+};
+
+/** Content → Footer (app_settings "footer"). "Get In Touch" comes from Store settings. */
+export interface FooterLink {
+  label: string;
+  href: string;
+}
+export interface FooterColumn {
+  title: string;
+  links: FooterLink[];
+}
+export interface FooterContent {
+  aboutText: string;
+  /** The theme's three link columns. */
+  columns: [FooterColumn, FooterColumn, FooterColumn];
+}
+
+export const FOOTER_LIMITS = { links: 10, label: 60 } as const;
+
+export const DEFAULT_FOOTER: FooterContent = {
+  aboutText:
+    'ইহান্স মার্ট - আপনার স্মার্ট অনলাইন শপিং পার্টনার। Quality products, honest prices and cash on delivery — anywhere in Bangladesh.',
+  columns: [
+    {
+      title: 'Shop',
+      links: [
+        { label: 'Baby Care', href: '/collections/baby-care' },
+        { label: 'Women’s Essentials', href: '/collections/women-s-essentials' },
+        { label: 'Man’s Essentials', href: '/collections/man-s-essentials' },
+        { label: 'Lifestyle', href: '/collections/lifestyle' },
+      ],
+    },
+    {
+      title: 'Quick Links',
+      links: [
+        { label: 'Home', href: '/' },
+        { label: 'All products', href: '/collections' },
+        { label: 'About us', href: '/about' },
+        { label: 'Blogs', href: '/blog' },
+        { label: 'Contact us', href: '/contact' },
+        { label: 'FAQ', href: '/faq' },
+        { label: 'My cart', href: '/cart' },
+      ],
+    },
+    {
+      title: 'Customer Care',
+      links: [
+        { label: 'Shipping Policy', href: '/policies/privacy-policy#shipping' },
+        { label: 'Return Policy', href: '/policies/privacy-policy#refund' },
+        { label: 'Exchange Policy', href: '/policies/privacy-policy#exchange' },
+        { label: 'Privacy Policy', href: '/policies/privacy-policy#privacy' },
+        { label: 'Terms Of Service', href: '/policies/privacy-policy#terms' },
+      ],
+    },
+  ],
+};
+
+/** A link the admin may set: a store path or an http(s) URL. */
+export const CONTENT_HREF = /^(\/(?!\/)[^\s]*|https?:\/\/[^\s]+)$/;

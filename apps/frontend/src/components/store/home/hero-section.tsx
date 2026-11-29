@@ -1,5 +1,5 @@
+import type { HeroSlide } from '@ehans/shared';
 import Link from 'next/link';
-import { HOME_HERO_SLIDES } from '@/lib/home-media';
 import { Slider, type SliderOptions } from '../slider';
 
 const HERO_OPTIONS: SliderOptions = {
@@ -14,23 +14,17 @@ const HERO_OPTIONS: SliderOptions = {
   breakpoints: { 1: { spaceBetween: 0 }, 993: { spaceBetween: 16 } },
 };
 
-// Live ehansmart.com hero (local copies, see lib/home-media.ts)
-const SLIDES = HOME_HERO_SLIDES.map((s) => ({
-  ...s,
-  // Shopify's "all products" collection is /collections here
-  href: s.href === '/collections/all' ? '/collections' : s.href,
-}));
-// loop/autoplay only make sense with more than one slide
-const OPTIONS: SliderOptions =
-  SLIDES.length > 1 ? HERO_OPTIONS : { ...HERO_OPTIONS, loop: false, autoplay: false };
-
-export function HeroSection() {
+/** Content → Home banners: the hero slides (launch default: the live ehansmart.com hero). */
+export function HeroSection({ slides }: { slides: HeroSlide[] }) {
+  // loop/autoplay only make sense with more than one slide
+  const options: SliderOptions =
+    slides.length > 1 ? HERO_OPTIONS : { ...HERO_OPTIONS, loop: false, autoplay: false };
   return (
     <section className="hero-section">
       <div className="container">
         <Slider
           className="swiper hero-slider"
-          options={OPTIONS}
+          options={options}
           controls={
             <>
               <div className="swiper-pagination hero-pagination"></div>
@@ -39,21 +33,27 @@ export function HeroSection() {
             </>
           }
         >
-          {SLIDES.map((s, i) => (
-            <div key={s.desktop} className="swiper-slide">
+          {slides.map((s, i) => (
+            <div key={`${s.desktop}-${i}`} className="swiper-slide">
               <Link href={s.href} className="slider-hero-item">
                 <img
                   src={s.desktop}
-                  alt={s.alt}
+                  alt={s.heading}
                   className="desktop-img"
                   fetchPriority={i === 0 ? 'high' : undefined}
                 />
-                <img src={s.mobile} alt={s.alt} className="mobile-img" />
+                <img src={s.mobile ?? s.desktop} alt={s.heading} className="mobile-img" />
                 <div className="slider-hero-overlay">
                   <div className="container">
                     <div className="hero-content-inner">
                       <div className="hero-content">
-                        <h1 className="hero-content-heading">{s.heading}</h1>
+                        {s.heading ? (
+                          i === 0 ? (
+                            <h1 className="hero-content-heading">{s.heading}</h1>
+                          ) : (
+                            <p className="hero-content-heading">{s.heading}</p>
+                          )
+                        ) : null}
                       </div>
                     </div>
                   </div>

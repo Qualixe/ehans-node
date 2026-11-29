@@ -1,6 +1,6 @@
 'use client';
 
-import type { PublicStoreSettings } from '@ehans/shared';
+import type { FooterContent, FooterLink, PublicStoreSettings } from '@ehans/shared';
 import Link from 'next/link';
 import { type ReactNode, useRef, useState } from 'react';
 import { useCurrentYear, useMediaQuery } from '../hooks';
@@ -53,8 +53,26 @@ function FooterItem({
   );
 }
 
+/** Store pages use client navigation; a full https:// link opens normally. */
+function FooterAnchor({ link }: { link: FooterLink }) {
+  return link.href.startsWith('/') ? (
+    <Link href={link.href}>{link.label}</Link>
+  ) : (
+    <a href={link.href} target="_blank" rel="noopener">
+      {link.label}
+    </a>
+  );
+}
+
 /** Live ehansmart.com footer with the template's mobile accordion (≤ 992px, one section open at a time). */
-export function Footer({ store }: { store: PublicStoreSettings }) {
+export function Footer({
+  store,
+  footer,
+}: {
+  store: PublicStoreSettings;
+  /** Content → Footer: about text and the three link columns */
+  footer: FooterContent;
+}) {
   const mobile = useMediaQuery(BREAKPOINT);
   const [openIndex, setOpenIndex] = useState<number | null>(null);
   const [lastMobile, setLastMobile] = useState(mobile);
@@ -77,72 +95,20 @@ export function Footer({ store }: { store: PublicStoreSettings }) {
             <Link href="/" className="footer-logo">
               <img src={store.logo} alt={store.name} width={300} height={71} loading="lazy" />
             </Link>
-            <p className="footer-brand-text">
-              ইহান্স মার্ট - আপনার স্মার্ট অনলাইন শপিং পার্টনার। Quality products, honest prices and cash
-              on delivery — anywhere in Bangladesh.
-            </p>
+            <p className="footer-brand-text">{footer.aboutText}</p>
           </div>
-          <FooterItem title="Shop" index={0} {...item}>
-            <ul className="footer-list">
-              <li>
-                <Link href="/collections/baby-care">Baby Care</Link>
-              </li>
-              <li>
-                <Link href="/collections/women-s-essentials">Women’s Essentials</Link>
-              </li>
-              <li>
-                <Link href="/collections/man-s-essentials">Man’s Essentials</Link>
-              </li>
-              <li>
-                <Link href="/collections/lifestyle">Lifestyle</Link>
-              </li>
-            </ul>
-          </FooterItem>
-          <FooterItem title="Quick Links" index={1} {...item}>
-            <ul className="footer-list">
-              <li>
-                <Link href="/">Home</Link>
-              </li>
-              <li>
-                <Link href="/collections">All products</Link>
-              </li>
-              <li>
-                <Link href="/about">About us</Link>
-              </li>
-              <li>
-                <Link href="/blog">Blogs</Link>
-              </li>
-              <li>
-                <Link href="/contact">Contact us</Link>
-              </li>
-              <li>
-                <Link href="/faq">FAQ</Link>
-              </li>
-              <li>
-                <Link href="/cart">My cart</Link>
-              </li>
-            </ul>
-          </FooterItem>
-          <FooterItem title="Customer Care" index={2} {...item}>
-            <ul className="footer-list">
-              <li>
-                <Link href="/policies/privacy-policy#shipping">Shipping Policy</Link>
-              </li>
-              <li>
-                <Link href="/policies/privacy-policy#refund">Return Policy</Link>
-              </li>
-              <li>
-                <Link href="/policies/privacy-policy#exchange">Exchange Policy</Link>
-              </li>
-              <li>
-                <Link href="/policies/privacy-policy#privacy">Privacy Policy</Link>
-              </li>
-              <li>
-                <Link href="/policies/privacy-policy#terms">Terms Of Service</Link>
-              </li>
-            </ul>
-          </FooterItem>
-          <FooterItem title="Get In Touch" index={3} {...item}>
+          {footer.columns.map((col, index) => (
+            <FooterItem key={index} title={col.title} index={index} {...item}>
+              <ul className="footer-list">
+                {col.links.map((l) => (
+                  <li key={`${l.label}${l.href}`}>
+                    <FooterAnchor link={l} />
+                  </li>
+                ))}
+              </ul>
+            </FooterItem>
+          ))}
+          <FooterItem title="Get In Touch" index={footer.columns.length} {...item}>
             <ul className="footer-contact">
               <li>
                 <svg

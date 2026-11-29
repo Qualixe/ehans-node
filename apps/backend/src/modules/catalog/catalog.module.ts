@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module.js';
+import { SettingsModule } from '../settings/settings.module.js';
 import { UploadsModule } from '../uploads/uploads.module.js';
 import { CategoriesAdminController } from './admin/categories-admin.controller.js';
 import { CategoriesAdminService } from './admin/categories-admin.service.js';
@@ -20,7 +21,7 @@ import { CatalogStatsService } from './catalog-stats.service.js';
  * the admin catalog screens (products, categories, reviews, inventory) and dashboard figures.
  */
 @Module({
-  imports: [AuthModule, UploadsModule],
+  imports: [AuthModule, UploadsModule, SettingsModule],
   controllers: [
     CatalogController,
     CategoriesAdminController,

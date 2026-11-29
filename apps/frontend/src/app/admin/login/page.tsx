@@ -6,7 +6,7 @@ import { Suspense } from 'react';
 import { ApiError, apiFetch } from '@/lib/api-client';
 import { adminHomePath } from '@/lib/admin/menu';
 import { getAdminToken } from '@/lib/admin/session';
-import { HOME_HERO_SLIDES } from '@/lib/home-media';
+import { DEFAULT_HOME_CONTENT } from '@ehans/shared';
 import { WithStoreSettings } from '@/lib/store-settings';
 import { LoginForm } from './login-form';
 
@@ -41,7 +41,7 @@ export default function AdminLoginPage({ searchParams }: PageProps<'/admin/login
   return (
     <main className="auth-page">
       <div className="auth-bg" aria-hidden="true">
-        <img src={HOME_HERO_SLIDES[0].desktop} alt="" />
+        <img src={DEFAULT_HOME_CONTENT.heroSlides[0]!.desktop} alt="" />
       </div>
       <div className="auth-panel">
         <div>
