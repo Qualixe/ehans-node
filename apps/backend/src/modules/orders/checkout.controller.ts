@@ -42,7 +42,7 @@ export class CheckoutController {
   })
   @ApiOkResponse({ description: 'CheckoutQuote' })
   quote(@Body() body: CheckoutQuoteDto): Promise<CheckoutQuote> {
-    return this.checkout.quote(body.items, body.district);
+    return this.checkout.quote(body);
   }
 
   @Post('checkout/incomplete')

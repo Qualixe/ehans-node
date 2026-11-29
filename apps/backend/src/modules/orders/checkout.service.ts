@@ -8,8 +8,9 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
-  type CheckoutItemInput,
+  type AppliedCoupon,
   type CheckoutQuote,
+  type CheckoutQuoteRequest,
   type OrderConfirmation,
   type OrderStatusName,
   type PlacedOrder,
@@ -22,6 +23,7 @@ import { OrderChannel } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { LoginThrottle } from '../auth/login-throttle.js';
 import { CatalogCheckoutService, type ResolvedLine } from '../catalog/catalog-checkout.service.js';
+import { CouponsService } from '../coupons/coupons.service.js';
 import { FraudService } from '../fraud/fraud.service.js';
 import { SettingsService } from '../settings/settings.service.js';
 import { IncompleteService } from './incomplete.service.js';
@@ -39,16 +41,29 @@ export function orderNumber(now = new Date()): string {
   return `EH${ymd}${[...bytes].map((b) => NUMBER_ALPHABET[b % NUMBER_ALPHABET.length]).join('')}`;
 }
 
-/** Totals for priced lines (glowy QuickCheckout::totals, with ehans' bundle discounts). */
-export function totalsFor(lines: ResolvedLine[], district: string | null | undefined) {
+/** Products total after bundle discounts: what coupons are measured and taken off against. */
+export const merchandiseOf = (lines: ResolvedLine[]) =>
+  lines.reduce((n, l) => n + l.lineSubtotal - l.lineDiscount, 0);
+
+/**
+ * Totals for priced lines (glowy QuickCheckout::totals, with ehans' bundle discounts and an
+ * optional coupon, applied after the bundles).
+ */
+export function totalsFor(
+  lines: ResolvedLine[],
+  district: string | null | undefined,
+  coupon: AppliedCoupon | null = null,
+) {
   const subtotal = lines.reduce((n, l) => n + l.lineSubtotal, 0);
-  const discount = lines.reduce((n, l) => n + l.lineDiscount, 0);
-  const freeShipping = lines.some((l) => l.freeDelivery);
+  const bundleDiscount = lines.reduce((n, l) => n + l.lineDiscount, 0);
+  const discount = bundleDiscount + (coupon?.discount ?? 0);
+  const freeShipping = lines.some((l) => l.freeDelivery) || Boolean(coupon?.freeShipping);
   const zone = district ? (districtByKey(district)?.zone ?? null) : null;
   const shipping = freeShipping || !zone ? 0 : SHIPPING_ZONES[zone].fee;
   return {
     subtotal,
     discount,
+    bundleDiscount,
     freeShipping,
     zone,
     shipping,
@@ -70,17 +85,31 @@ export class CheckoutService {
     private readonly panel: OrderPanelService,
     private readonly settings: SettingsService,
     private readonly incomplete: IncompleteService,
+    private readonly coupons: CouponsService,
   ) {}
 
-  async quote(items: CheckoutItemInput[], district?: string | null): Promise<CheckoutQuote> {
-    const lines = await this.catalog.resolve(items);
+  async quote(input: CheckoutQuoteRequest): Promise<CheckoutQuote> {
+    const lines = await this.catalog.resolve(input.items);
+    let coupon: AppliedCoupon | null = null;
+    let couponError: string | null = null;
+    if (input.couponCode?.trim()) {
+      const result = await this.coupons.check(
+        input.couponCode,
+        merchandiseOf(lines),
+        input.phone ?? null,
+      );
+      if ('applied' in result) coupon = result.applied;
+      else couponError = result.error;
+    }
     return {
       lines: lines.map((line) => {
         const { freeDelivery, ...rest } = line;
         void freeDelivery;
         return rest;
       }),
-      ...totalsFor(lines, district),
+      ...totalsFor(lines, input.district, coupon),
+      coupon,
+      couponError,
     };
   }
 
@@ -124,16 +153,21 @@ export class CheckoutService {
     const district = districtByKey(input.district);
     if (!district) throw new BadRequestException(['Please choose your district.']);
     const lines = await this.catalog.resolve(input.items);
-    const totals = totalsFor(lines, district.key);
+    const couponCode = input.couponCode?.trim() || null;
     const token = randomBytes(24).toString('base64url');
 
-    const order = await this.prisma.$transaction(async (tx) => {
+    const { order, totals } = await this.prisma.$transaction(async (tx) => {
       await this.catalog.reserve(tx, lines);
+      // checked again under a lock: the last use of a coupon goes to one order only
+      const hold = couponCode
+        ? await this.coupons.apply(tx, couponCode, merchandiseOf(lines), input.phone)
+        : null;
+      const totals = totalsFor(lines, district.key, hold?.applied ?? null);
       let number = orderNumber();
       while (await tx.order.findUnique({ where: { number }, select: { id: true } })) {
         number = orderNumber();
       }
-      return tx.order.create({
+      const created = await tx.order.create({
         data: {
           number,
           accessToken: token,
@@ -147,6 +181,7 @@ export class CheckoutService {
           paymentMethod: 'cod',
           channel: OrderChannel.DIRECT,
           ipAddress: ip?.slice(0, 45) ?? null,
+          couponCode: hold?.applied.code ?? null,
           subtotal: totals.subtotal,
           discount: totals.discount,
           shippingFee: totals.shipping,
@@ -165,6 +200,8 @@ export class CheckoutService {
         },
         select: { id: true, number: true },
       });
+      if (hold) await this.coupons.record(tx, hold, created.id, input.phone);
+      return { order: created, totals };
     });
     // the shopper finished: their incomplete-checkout draft is recovered
     await this.incomplete.recoveredBy(input.sessionKey, order.id).catch(() => undefined);
@@ -215,6 +252,7 @@ export class CheckoutService {
       city: order.city,
       paymentMethod: order.paymentMethod,
       note: order.note,
+      couponCode: order.couponCode,
       items: order.items.map((i) => ({
         name: i.productName,
         variantTitle: i.variantTitle,

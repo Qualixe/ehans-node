@@ -7,6 +7,7 @@ import { myCheckoutDetails } from '@/lib/account/actions';
 import { checkoutSessionKey, resetCheckoutSession, saveDraft } from '../checkout/incomplete';
 import { placeOrder, quoteCheckout } from '@/lib/checkout-actions';
 import { formatTaka } from '@/lib/format';
+import { CouponBox } from '../checkout/coupon-box';
 import { DistrictPicker } from '../checkout/district-picker';
 import {
   ORDER_FIELDS,
@@ -57,6 +58,9 @@ export function BuyNowPopup() {
   const [errors, setErrors] = useState<Partial<Record<OrderField, string>>>({});
   const [alert, setAlert] = useState<string | null>(null);
   const [quote, setQuote] = useState<CheckoutQuote | null>(null);
+  const [couponCode, setCouponCode] = useState<string | null>(null);
+  // the coupon code the last finished quote was for ("Checking…" until it catches up)
+  const [quotedCode, setQuotedCode] = useState<string | null>(null);
   const [placing, startPlacing] = useTransition();
   const [shown, setShown] = useState(false);
   const quantity = Math.min(bundleQty, MAX_QUANTITY_PER_ITEM);
@@ -97,12 +101,21 @@ export function BuyNowPopup() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- items is rebuilt each render
   }, [buyNowOpen, values, product.id, variant?.id, quantity]);
   const itemsKey = JSON.stringify(items);
+  // the per-customer coupon limit needs the phone, once it's a valid number
+  const couponPhone =
+    couponCode && ORDER_RULES.phone(values.phone) ? normalizePhone(values.phone) : null;
   useEffect(() => {
     if (!buyNowOpen) return;
     let cancelled = false;
     const t = window.setTimeout(async () => {
-      const result = await quoteCheckout(JSON.parse(itemsKey), values.district || null);
+      const result = await quoteCheckout(
+        JSON.parse(itemsKey),
+        values.district || null,
+        couponCode,
+        couponPhone,
+      );
       if (cancelled) return;
+      setQuotedCode(couponCode);
       if ('quote' in result) {
         setQuote(result.quote);
         setAlert(null);
@@ -115,7 +128,7 @@ export function BuyNowPopup() {
       cancelled = true;
       window.clearTimeout(t);
     };
-  }, [buyNowOpen, itemsKey, values.district]);
+  }, [buyNowOpen, itemsKey, values.district, couponCode, couponPhone]);
 
   const set = (field: OrderField, v: string) => {
     setValues((s) => ({ ...s, [field]: v }));
@@ -144,6 +157,8 @@ export function BuyNowPopup() {
         phone: normalizePhone(values.phone),
         address: values.address.trim(),
         district: values.district,
+        // only a code the quote accepted; the API checks it again
+        couponCode: quote?.coupon?.code ?? null,
         sessionKey: checkoutSessionKey() || null,
       });
       if ('errors' in result) {
@@ -258,6 +273,16 @@ export function BuyNowPopup() {
             maxLength: 500,
           })}
 
+          <CouponBox
+            look="qc"
+            code={couponCode}
+            applied={quote?.coupon ?? null}
+            error={quote?.couponError ?? null}
+            checking={couponCode !== null && quotedCode !== couponCode}
+            onApply={setCouponCode}
+            onRemove={() => setCouponCode(null)}
+          />
+
           <div className="qc-summary" aria-live="polite">
             {quote && line ? (
               <>
@@ -283,10 +308,16 @@ export function BuyNowPopup() {
                     <dt>Subtotal</dt>
                     <dd>{formatTaka(quote.subtotal)}</dd>
                   </div>
-                  {quote.discount > 0 ? (
+                  {quote.bundleDiscount > 0 ? (
                     <div className="qc-discount">
                       <dt>Bundle discount ({line.discountPercent}%)</dt>
-                      <dd>−{formatTaka(quote.discount)}</dd>
+                      <dd>−{formatTaka(quote.bundleDiscount)}</dd>
+                    </div>
+                  ) : null}
+                  {quote.coupon?.discount ? (
+                    <div className="qc-discount">
+                      <dt>Coupon ({quote.coupon.code})</dt>
+                      <dd>−{formatTaka(quote.coupon.discount)}</dd>
                     </div>
                   ) : null}
                   <div>

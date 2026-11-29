@@ -22,15 +22,20 @@ const messages = (error: unknown, fallback: string): string[] => {
   return [fallback];
 };
 
-/** Prices and totals from the API (the browser never decides prices). */
+/**
+ * Prices and totals from the API (the browser never decides prices). A coupon code that doesn't
+ * apply comes back as `quote.couponError`, not as an error.
+ */
 export async function quoteCheckout(
   items: CheckoutItemInput[],
   district: string | null,
+  couponCode: string | null = null,
+  phone: string | null = null,
 ): Promise<QuoteResult> {
   try {
     const quote = await apiFetch<CheckoutQuote>('/checkout/quote', {
       method: 'POST',
-      body: JSON.stringify({ items, district }),
+      body: JSON.stringify({ items, district, couponCode, phone }),
       cache: 'no-store',
     });
     return { quote };

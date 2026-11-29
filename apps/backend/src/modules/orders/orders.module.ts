@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module.js';
 import { CatalogModule } from '../catalog/catalog.module.js';
+import { CouponsModule } from '../coupons/coupons.module.js';
 import { CouriersModule } from '../couriers/couriers.module.js';
 import { FraudModule } from '../fraud/fraud.module.js';
 import { SettingsModule } from '../settings/settings.module.js';
@@ -31,7 +32,7 @@ import { ReportsService } from './reports.service.js';
  * POS (in-store and phone sales). Couriers come next.
  */
 @Module({
-  imports: [AuthModule, CatalogModule, FraudModule, CouriersModule, SettingsModule],
+  imports: [AuthModule, CatalogModule, FraudModule, CouriersModule, SettingsModule, CouponsModule],
   controllers: [
     CheckoutController,
     AccountOrdersController,

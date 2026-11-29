@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ResolvedLine } from '../catalog/catalog-checkout.service.js';
-import { orderNumber, totalsFor } from './checkout.service.js';
+import { merchandiseOf, orderNumber, totalsFor } from './checkout.service.js';
 
 const line = (over: Partial<ResolvedLine> = {}): ResolvedLine => ({
   productId: 'p',
@@ -34,6 +34,45 @@ describe('totalsFor', () => {
   it('gives free delivery when any line has a free-delivery bundle', () => {
     const t = totalsFor([line(), line({ freeDelivery: true })], 'rangpur');
     expect(t).toMatchObject({ freeShipping: true, shipping: 0, subtotal: 1400, total: 1260 });
+  });
+});
+
+describe('totalsFor with a coupon', () => {
+  it('takes the coupon off after the bundle discount and reports both', () => {
+    const coupon = {
+      code: 'EID10',
+      kind: 'percent' as const,
+      discount: 63,
+      freeShipping: false,
+      label: '10% off',
+    };
+    expect(totalsFor([line()], 'dhaka', coupon)).toMatchObject({
+      bundleDiscount: 70,
+      discount: 133,
+      shipping: 80,
+      total: 647,
+    });
+  });
+
+  it('drops the delivery charge for a free-delivery coupon', () => {
+    const coupon = {
+      code: 'FREESHIP',
+      kind: 'free_shipping' as const,
+      discount: 0,
+      freeShipping: true,
+      label: 'Free delivery',
+    };
+    expect(totalsFor([line()], 'rangpur', coupon)).toMatchObject({
+      freeShipping: true,
+      shipping: 0,
+      total: 630,
+    });
+  });
+});
+
+describe('merchandiseOf', () => {
+  it('is the products total after bundle discounts', () => {
+    expect(merchandiseOf([line(), line({ lineSubtotal: 300, lineDiscount: 0 })])).toBe(930);
   });
 });
 

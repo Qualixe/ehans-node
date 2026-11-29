@@ -31,6 +31,7 @@ import {
 import { OrderChannel, OrderStatus, Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { CatalogCheckoutService, type StockLine } from '../catalog/catalog-checkout.service.js';
+import { CouponsService } from '../coupons/coupons.service.js';
 import { FraudService } from '../fraud/fraud.service.js';
 import { SettingsService } from '../settings/settings.service.js';
 import { orderNumber } from './checkout.service.js';
@@ -108,6 +109,7 @@ export class OrderPanelService {
     private readonly catalog: CatalogCheckoutService,
     private readonly fraud: FraudService,
     private readonly settings: SettingsService,
+    private readonly coupons: CouponsService,
   ) {}
 
   // ---------------------------------------------------------------- list
@@ -599,6 +601,9 @@ export class OrderPanelService {
       // stock follows the order: put the old lines back, take the new ones
       if (!releases(from)) await this.catalog.release(tx, this.stockLines(order.items));
       if (!releases(to)) await this.reserve(tx, lines);
+      // the coupon use follows the status like the stock does
+      if (releases(from) !== releases(to))
+        await this.coupons.setReleased(tx, order.id, releases(to));
 
       await tx.orderItem.deleteMany({ where: { orderId: order.id } });
       await tx.order.update({
@@ -913,6 +918,8 @@ export class OrderPanelService {
     const lines = this.stockLines(order.items);
     if (!releases(from) && releases(to)) await this.catalog.release(tx, lines);
     if (releases(from) && !releases(to)) await this.reserve(tx, lines);
+    // cancelled / returned / fake orders give their coupon use back; reopening takes it again
+    if (releases(from) !== releases(to)) await this.coupons.setReleased(tx, order.id, releases(to));
     await tx.order.update({
       where: { id: order.id },
       data: {

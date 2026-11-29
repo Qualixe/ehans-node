@@ -245,13 +245,16 @@ export function buildMenu(counts: AdminNavigation['counts']): MenuItem[] {
       can: 'marketing',
       icon: 'megaphone',
       color: 'text-pink-400',
-      active: [soon('marketing')],
-      children: children('marketing', [
-        'Coupons',
-        'Create coupon',
-        'Pixels & tracking',
-        'Delayed purchase events',
-      ]),
+      active: ['/admin/coupons', soon('marketing')],
+      children: [
+        { label: 'Coupons', href: '/admin/coupons' },
+        { label: 'Create coupon', can: 'marketing.manage', href: '/admin/coupons/create' },
+        { label: 'Pixels & tracking', href: `${soon('marketing')}?view=pixels-tracking` },
+        {
+          label: 'Delayed purchase events',
+          href: `${soon('marketing')}?view=delayed-purchase-events`,
+        },
+      ],
     },
     {
       label: 'Modules & Tools',
@@ -313,7 +316,7 @@ export function adminHomePath(user: AdminUser): string {
     ['inventory', '/admin/inventory'],
     ['customers', '/admin/customers'],
     ['content', soon('content')],
-    ['marketing', soon('marketing')],
+    ['marketing', '/admin/coupons'],
     ['shipping', soon('shipping')],
     ['settings', soon('settings')],
   ];

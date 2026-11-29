@@ -26,6 +26,9 @@ import {
 } from 'class-validator';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
+/** 01XXXXXXXXX whatever was typed (+88 / spaces / dashes). */
+const phone = ({ value }: { value: unknown }) =>
+  typeof value === 'string' ? value.replace(/[\s-]/g, '').replace(/^\+?88(?=01)/, '') : value;
 
 export class CheckoutItemDto implements CheckoutItemInput {
   @ApiProperty()
@@ -61,6 +64,20 @@ export class CheckoutQuoteDto implements CheckoutQuoteRequest {
   @IsString()
   @MaxLength(40)
   district?: string | null;
+
+  @ApiPropertyOptional({ example: 'EID10' })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(40)
+  couponCode?: string | null;
+
+  @ApiPropertyOptional({ description: 'Shopper phone, for the per-customer coupon limit' })
+  @IsOptional()
+  @Transform(phone)
+  @IsString()
+  @MaxLength(20)
+  phone?: string | null;
 }
 
 /** glowy QuickCheckoutRequest / StoreCheckoutRequest (cash on delivery). */
@@ -86,9 +103,7 @@ export class PlaceOrderDto implements PlaceOrderRequest {
 
   @ApiProperty({ example: '01712345678' })
   // stored as 01XXXXXXXXX whatever the shopper typed (+88 / spaces / dashes)
-  @Transform(({ value }) =>
-    typeof value === 'string' ? value.replace(/[\s-]/g, '').replace(/^\+?88(?=01)/, '') : value,
-  )
+  @Transform(phone)
   @IsString()
   @Matches(BD_MOBILE, { message: 'Please enter a valid Bangladeshi mobile number (01XXXXXXXXX).' })
   phone: string;
@@ -112,6 +127,13 @@ export class PlaceOrderDto implements PlaceOrderRequest {
   @IsString()
   @MaxLength(500)
   note?: string | null;
+
+  @ApiPropertyOptional({ example: 'EID10' })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(40)
+  couponCode?: string | null;
 
   @ApiPropertyOptional({ description: "This browser's incomplete-checkout draft" })
   @IsOptional()

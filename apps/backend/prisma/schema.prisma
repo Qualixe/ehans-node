@@ -406,6 +406,8 @@ model Order {
   items         OrderItem[]
   notes         OrderNote[]
   events        OrderEvent[]
+  /// The coupon use this order holds (coupons module).
+  redemption    CouponRedemption?
 
   @@index([phone])
   @@index([ipAddress])
@@ -561,4 +563,64 @@ model AdminLoginEvent {
 
   @@index([createdAt])
   @@map("admin_login_events")
+}
+
+// =============================================================================
+// Coupons module (apps/backend/src/modules/coupons): discount codes typed at checkout.
+// =============================================================================
+
+enum CouponKind {
+  PERCENT
+  FIXED
+  FREE_SHIPPING
+
+  @@map("coupon_kind")
+}
+
+model Coupon {
+  id               String     @id @default(uuid(7)) @db.Uuid
+  /// Upper-case, unique ("EID10").
+  code             String     @unique @db.VarChar(30)
+  description      String?    @db.VarChar(200)
+  kind             CouponKind
+  /// PERCENT: 1-100; FIXED: taka; FREE_SHIPPING: 0.
+  value            Int        @default(0)
+  /// Products total (after bundle discounts) the order needs; 0 = any.
+  minSubtotal      Int        @default(0) @map("min_subtotal")
+  /// PERCENT only: most taka taken off; null = no cap.
+  maxDiscount      Int?       @map("max_discount")
+  /// Uses across all customers; null = unlimited.
+  usageLimit       Int?       @map("usage_limit")
+  /// Uses per phone number; null = unlimited.
+  perCustomerLimit Int?       @map("per_customer_limit")
+  startsAt         DateTime?  @map("starts_at") @db.Timestamptz(3)
+  endsAt           DateTime?  @map("ends_at") @db.Timestamptz(3)
+  isActive         Boolean    @default(true) @map("is_active")
+  createdAt        DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  redemptions CouponRedemption[]
+
+  @@index([isActive])
+  @@map("coupons")
+}
+
+/// One order's use of a coupon. Released (not counted) while the order is cancelled, returned or fake.
+model CouponRedemption {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  couponId   String    @map("coupon_id") @db.Uuid
+  orderId    String    @unique @map("order_id") @db.Uuid
+  /// 01XXXXXXXXX, for the per-customer limit.
+  phone      String    @db.VarChar(30)
+  /// Taka the coupon took off this order (0 for free delivery).
+  discount   Int       @default(0)
+  releasedAt DateTime? @map("released_at") @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  coupon Coupon @relation(fields: [couponId], references: [id], onDelete: Cascade)
+  order  Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([couponId, releasedAt])
+  @@index([couponId, phone])
+  @@map("coupon_redemptions")
 }

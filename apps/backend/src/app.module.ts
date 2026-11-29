@@ -7,6 +7,7 @@ import { validateEnv } from './config/env.schema.js';
 import { HealthModule } from './health/health.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { CatalogModule } from './modules/catalog/catalog.module.js';
+import { CouponsModule } from './modules/coupons/coupons.module.js';
 import { DashboardModule } from './modules/dashboard/dashboard.module.js';
 import { OrdersModule } from './modules/orders/orders.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
@@ -27,6 +28,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
     AuthModule,
     OrdersModule,
     DashboardModule,
+    CouponsModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: AllExceptionsFilter },

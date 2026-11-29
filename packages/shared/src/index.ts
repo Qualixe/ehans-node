@@ -11,3 +11,4 @@ export * from './types/account.types.js';
 export * from './types/order-panel.types.js';
 export * from './types/ops.types.js';
 export * from './types/reports.types.js';
+export * from './types/coupons.types.js';

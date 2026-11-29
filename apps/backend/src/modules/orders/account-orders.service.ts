@@ -80,6 +80,7 @@ export class AccountOrdersService {
       city: order.city,
       paymentMethod: order.paymentMethod,
       note: order.note,
+      couponCode: order.couponCode,
       items: order.items.map((i) => ({
         name: i.productName,
         variantTitle: i.variantTitle,

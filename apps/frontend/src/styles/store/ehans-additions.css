@@ -303,3 +303,19 @@ html.quick-checkout-open { overflow: hidden; }
 .qc-input:has(.qc-input-toggle) input { padding-right: 72px; }
 .qc-input-toggle { position: absolute; top: 50%; right: 6px; padding: 6px 10px; transform: translateY(-50%); font-size: 11px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--qc-muted, #6f6f6f); }
 .qc-input-toggle:hover, .qc-input-toggle:focus-visible { color: var(--qc-ink, var(--black)); }
+
+/* Coupon code at checkout and in the Buy now popup (the theme has no coupon field) */
+.coupon-box-toggle { align-self: flex-start; padding: 0; font-size: 14px; font-weight: 600; color: var(--brand-color); text-decoration: underline; text-underline-offset: 3px; }
+.coupon-box-row { display: flex; gap: 8px; }
+.coupon-box-input { flex: 1; min-width: 0; }
+.coupon-box-input input { width: 100%; text-transform: uppercase; letter-spacing: .04em; }
+.qc-input.coupon-box-input input { padding-left: 14px; }
+.coupon-box-apply { flex: none; padding: 0 18px; border-radius: 8px; background: var(--black); font-size: 14px; font-weight: 600; color: var(--white); transition: background-color .2s ease; }
+.qc-field .coupon-box-apply { border-radius: 2px; }
+.coupon-box-apply:hover:not(:disabled) { background: var(--brand-color); }
+.coupon-box-apply:disabled { opacity: .55; cursor: not-allowed; }
+.coupon-box .buy-now-popup-error { display: block; }
+.coupon-box-applied { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px dashed var(--product-green); border-radius: 8px; background: #f2faf5; font-size: 14px; }
+.coupon-box-applied strong { letter-spacing: .04em; }
+.coupon-box-remove { flex: none; font-size: 13px; font-weight: 600; color: var(--muted); text-decoration: underline; }
+.coupon-box-remove:hover { color: var(--black); }

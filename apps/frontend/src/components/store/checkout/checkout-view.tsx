@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useEffect, useState, useTransition } from 'react';
 import { myCheckoutDetails } from '@/lib/account/actions';
+import { CouponBox } from './coupon-box';
 import { checkoutSessionKey, resetCheckoutSession, saveDraft } from './incomplete';
 import { placeOrder, quoteCheckout } from '@/lib/checkout-actions';
 import { formatPrice } from '@/lib/format';
@@ -52,6 +53,9 @@ export function CheckoutView() {
   const [invalid, setInvalid] = useState<Set<OrderField>>(new Set());
   const [errors, setErrors] = useState<string[]>([]);
   const [quote, setQuote] = useState<CheckoutQuote | null>(null);
+  const [couponCode, setCouponCode] = useState<string | null>(null);
+  // the coupon code the last finished quote was for ("Checking…" until it catches up)
+  const [quotedCode, setQuotedCode] = useState<string | null>(null);
   const [placing, startPlacing] = useTransition();
   const [placed, setPlaced] = useState(false);
 
@@ -80,13 +84,18 @@ export function CheckoutView() {
     };
   }, []);
 
+  // the per-customer coupon limit needs the phone, once it's a valid number
+  const couponPhone =
+    couponCode && ORDER_RULES.phone(values.phone) ? normalizePhone(values.phone) : null;
+
   useEffect(() => {
     const list = JSON.parse(itemsKey) as CheckoutItemInput[];
     if (!list.length) return;
     let cancelled = false;
     const t = window.setTimeout(async () => {
-      const result = await quoteCheckout(list, values.district || null);
+      const result = await quoteCheckout(list, values.district || null, couponCode, couponPhone);
       if (cancelled) return;
+      setQuotedCode(couponCode);
       if ('quote' in result) {
         setQuote(result.quote);
         setErrors([]);
@@ -99,7 +108,7 @@ export function CheckoutView() {
       cancelled = true;
       window.clearTimeout(t);
     };
-  }, [itemsKey, values.district]);
+  }, [itemsKey, values.district, couponCode, couponPhone]);
 
   const validate = (field: OrderField, value = values[field]) => {
     const ok = ORDER_RULES[field](value);
@@ -130,6 +139,8 @@ export function CheckoutView() {
         address: values.address.trim(),
         district: values.district,
         note: values.note.trim() || null,
+        // only a code the quote accepted; the API checks it again
+        couponCode: quote?.coupon?.code ?? null,
         sessionKey: checkoutSessionKey() || null,
       });
       if ('errors' in result) {
@@ -275,15 +286,30 @@ export function CheckoutView() {
                 </p>
               ))}
             </div>
+            <CouponBox
+              look="checkout"
+              code={couponCode}
+              applied={quote?.coupon ?? null}
+              error={quote?.couponError ?? null}
+              checking={couponCode !== null && quotedCode !== couponCode}
+              onApply={setCouponCode}
+              onRemove={() => setCouponCode(null)}
+            />
             <div className="cart-summary-items">
               <div className="cart-summary-item">
                 <p className="title">Subtotal:</p>
                 <p className="price">{quote ? formatPrice(quote.subtotal) : '…'}</p>
               </div>
-              {quote?.discount ? (
+              {quote?.bundleDiscount ? (
                 <div className="cart-summary-item">
-                  <p className="title">Discount:</p>
-                  <p className="price">- {formatPrice(quote.discount)}</p>
+                  <p className="title">Bundle discount:</p>
+                  <p className="price">- {formatPrice(quote.bundleDiscount)}</p>
+                </div>
+              ) : null}
+              {quote?.coupon?.discount ? (
+                <div className="cart-summary-item">
+                  <p className="title">Coupon ({quote.coupon.code}):</p>
+                  <p className="price">- {formatPrice(quote.coupon.discount)}</p>
                 </div>
               ) : null}
               <div className="cart-summary-item">

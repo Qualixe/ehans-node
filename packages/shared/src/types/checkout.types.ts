@@ -1,5 +1,6 @@
 import type { ShippingZone } from '../delivery.js';
 import type { OrderStatusName } from './admin.types.js';
+import type { AppliedCoupon } from './coupons.types.js';
 
 /**
  * Storefront checkout contracts (glowy QuickCheckout + Checkout).
@@ -35,8 +36,15 @@ export interface CheckoutLine {
 export interface CheckoutQuote {
   lines: CheckoutLine[];
   subtotal: number;
+  /** All discounts: bundle tiers + the coupon. */
   discount: number;
-  /** A bundle tier with free delivery applies. */
+  /** Taka off from Bundle & Save tiers. */
+  bundleDiscount: number;
+  /** The coupon applied, or null (none sent, or it doesn't apply: see couponError). */
+  coupon: AppliedCoupon | null;
+  /** Why the code sent doesn't apply ("This code has expired."), null otherwise. */
+  couponError: string | null;
+  /** Delivery is free (a bundle tier or a free-delivery coupon). */
   freeShipping: boolean;
   /** null until a district is chosen. */
   zone: ShippingZone | null;
@@ -47,6 +55,9 @@ export interface CheckoutQuote {
 export interface CheckoutQuoteRequest {
   items: CheckoutItemInput[];
   district?: string | null;
+  couponCode?: string | null;
+  /** Lets the per-customer coupon limit be checked before ordering. */
+  phone?: string | null;
 }
 
 export interface PlaceOrderRequest {
@@ -57,6 +68,7 @@ export interface PlaceOrderRequest {
   address: string;
   district: string;
   note?: string | null;
+  couponCode?: string | null;
   /** The browser's incomplete-checkout draft, marked recovered by this order */
   sessionKey?: string | null;
 }
@@ -78,6 +90,7 @@ export interface OrderConfirmation {
   city: string;
   paymentMethod: string;
   note: string | null;
+  couponCode: string | null;
   items: {
     name: string;
     variantTitle: string | null;

@@ -67,7 +67,9 @@ export function OrderSummary({ order }: { order: OrderConfirmation }) {
           </div>
           {order.discount ? (
             <div className="cart-summary-item">
-              <p className="title">Discount:</p>
+              <p className="title">
+                Discount{order.couponCode ? ` (coupon ${order.couponCode})` : ''}:
+              </p>
               <p className="price">- {formatPrice(order.discount)}</p>
             </div>
           ) : null}

@@ -69,7 +69,14 @@ eCommerce **modular monolith** in a pnpm workspace:
   `cost_per_item`, courier = booked fee else delivery fee, 1% COD, returns lose 1.5× the fee). Ads/expenses are
   `null` ("not tracked") until Accounts exists; never fill them with sample numbers. Products missing a cost are
   counted and flagged on both screens.
-- **Next (agreed order):** Discounts & coupons, Settings; then Finance (needs product cost); then Growth.
+- **Coupons** (Marketing → Coupons, section `marketing`; `modules/coupons`, `/admin/coupons`): percent (optional taka
+  cap), fixed taka or free delivery; minimum products total, total and per-phone limits, start/end dates (Dhaka time),
+  on/off. The shopper types the code in the cart checkout or Buy now popup; `POST /checkout/quote` returns `coupon` /
+  `couponError` and the order re-checks it under a row lock (`CouponsService.apply`). Applied after bundle discounts;
+  `orders.discount` = bundle + coupon, `orders.coupon_code` keeps the code. Each use is a `coupon_redemptions` row,
+  released while the order is cancelled/returned/fake (follows the stock in `OrderPanelService.transition`/`update`).
+  Used coupons can't be deleted, only switched off.
+- **Next (agreed order):** Settings; then Finance (needs product cost); then Growth.
 
 ## Hard rules
 
