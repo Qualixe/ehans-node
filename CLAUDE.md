@@ -66,7 +66,11 @@ eCommerce **modular monolith** in a pnpm workspace:
   delete; unread count = the Content badge. **Content → FAQs** (`/admin/faqs`, `FaqsService`, public `GET /faqs`): questions
   per tab (`FAQ_CATEGORIES`), reorder, hide; plain-text answers with `{phone}` `{email}` `{delivery_inside}`
   `{delivery_outside}` filled from Store settings. The FAQ page reads them via `lib/content.ts` (tag `catalog`); the
-  launch questions were copied in by the `faqs` migration. The newsletter form still says "launching soon". **Never fake a success
+  launch questions were copied in by the `faqs` migration. **Content → Pages** (`/admin/pages`, `PagesService`, public `GET /pages`): ordered
+  pages with sanitized HTML; live pages are the sections of `/policies/privacy-policy` (anchors `#<slug>`, the menu and
+  footer link to shipping/refund/exchange/privacy/terms) and each stands alone at `/pages/<slug>`. FAQ answers and pages
+  share `STORE_PLACEHOLDERS` / `fillStorePlaceholders()` (`{store_name}` `{phone}` `{email}` `{delivery_inside}`
+  `{delivery_outside}`); the `pages` migration copied in the launch policy text. The newsletter form still says "launching soon". **Never fake a success
   screen** for an action that wasn't performed.
 
 - **Dashboard + Reports** (demo layout; `ReportsService`, `/admin/reports/dashboard` and `/admin/reports?tab&days`,

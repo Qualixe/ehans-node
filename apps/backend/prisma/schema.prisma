@@ -774,3 +774,22 @@ model Faq {
   @@index([isActive, category, position])
   @@map("faqs")
 }
+
+/// A policy-style page (Content → Pages): a section of /policies/privacy-policy and /pages/<slug>.
+model Page {
+  id              String   @id @default(uuid(7)) @db.Uuid
+  /// Anchor on the Policies page and the /pages/<slug> address.
+  slug            String   @unique @db.VarChar(80)
+  title           String   @db.VarChar(120)
+  /// Sanitized HTML; may use {store_name} {phone} {email} {delivery_inside} {delivery_outside}.
+  bodyHtml        String   @map("body_html")
+  metaDescription String?  @map("meta_description") @db.VarChar(320)
+  /// Order on the Policies page (lowest first).
+  position        Int      @default(0)
+  isActive        Boolean  @default(true) @map("is_active")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([isActive, position])
+  @@map("pages")
+}

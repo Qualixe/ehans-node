@@ -1,17 +1,12 @@
-import { FAQ_CATEGORIES, type PublicFaq, type PublicStoreSettings } from '@ehans/shared';
+import {
+  FAQ_CATEGORIES,
+  type PublicFaq,
+  type PublicStoreSettings,
+  fillStorePlaceholders,
+} from '@ehans/shared';
 import { whatsappUrl } from '@/lib/whatsapp';
 // Generated from design/ehans-mart/faq.html (markup kept verbatim); the questions come from Content → FAQs.
 import Link from 'next/link';
-
-/** {phone}, {email} and the delivery charges in an answer, from Settings → Store settings. */
-function fillPlaceholders(text: string, store: PublicStoreSettings): string {
-  const taka = (n: number) => `৳${n.toLocaleString('en-US')}`;
-  return text
-    .replaceAll('{phone}', store.phone)
-    .replaceAll('{email}', store.email)
-    .replaceAll('{delivery_inside}', taka(store.deliveryInsideDhaka))
-    .replaceAll('{delivery_outside}', taka(store.deliveryOutsideDhaka));
-}
 
 export function FaqContent({ store, faqs }: { store: PublicStoreSettings; faqs: PublicFaq[] }) {
   return (
@@ -78,7 +73,7 @@ export function FaqContent({ store, faqs }: { store: PublicStoreSettings; faqs: 
                   {f.question}
                 </summary>
                 <div className="faq-item-answer">
-                  {fillPlaceholders(f.answer, store)
+                  {fillStorePlaceholders(f.answer, store)
                     .split(/\n\s*\n/)
                     .map((p) => (
                       <p key={p}>{p}</p>

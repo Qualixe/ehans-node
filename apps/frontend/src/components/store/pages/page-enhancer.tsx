@@ -151,7 +151,10 @@ function contactForm(store: PublicStoreSettings): Cleanup {
 
 // ---- policy: side nav smooth scroll + highlight section in view ----
 function policyNav(): Cleanup {
-  const links = [...document.querySelectorAll<HTMLAnchorElement>('.policy-nav-link')];
+  // only in-page links (#shipping); on /pages/<slug> the nav links to other pages
+  const links = [...document.querySelectorAll<HTMLAnchorElement>('.policy-nav-link')].filter((l) =>
+    l.getAttribute('href')?.startsWith('#'),
+  );
   if (!links.length) return () => undefined;
   const items = links
     .map((l) => document.querySelector<HTMLElement>(l.getAttribute('href') ?? ''))

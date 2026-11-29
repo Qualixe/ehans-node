@@ -50,15 +50,41 @@ export type FaqCategory = keyof typeof FAQ_CATEGORIES;
 export const FAQ_CATEGORY_KEYS = Object.keys(FAQ_CATEGORIES) as FaqCategory[];
 
 /**
- * Answers are plain text (blank line = new paragraph). These words are replaced with the store
- * settings when the page is shown, so answers stay right when the settings change.
+ * Store details that FAQ answers and pages may contain as placeholders; they are filled from
+ * Settings → Store settings when the page is shown, so the text stays right when settings change.
  */
-export const FAQ_PLACEHOLDERS = {
+export const STORE_PLACEHOLDERS = {
+  '{store_name}': 'Store name',
   '{phone}': 'Store phone',
   '{email}': 'Store email',
   '{delivery_inside}': 'Delivery charge inside Dhaka',
   '{delivery_outside}': 'Delivery charge outside Dhaka',
 } as const;
+
+const escapeHtml = (s: string) =>
+  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/** Fills STORE_PLACEHOLDERS in a text (or, with html: true, in sanitized HTML: values escaped). */
+export function fillStorePlaceholders(
+  text: string,
+  store: {
+    name: string;
+    phone: string;
+    email: string;
+    deliveryInsideDhaka: number;
+    deliveryOutsideDhaka: number;
+  },
+  { html = false }: { html?: boolean } = {},
+): string {
+  const v = (s: string) => (html ? escapeHtml(s) : s);
+  const taka = (n: number) => `৳${n.toLocaleString('en-US')}`;
+  return text
+    .replaceAll('{store_name}', v(store.name))
+    .replaceAll('{phone}', v(store.phone))
+    .replaceAll('{email}', v(store.email))
+    .replaceAll('{delivery_inside}', taka(store.deliveryInsideDhaka))
+    .replaceAll('{delivery_outside}', taka(store.deliveryOutsideDhaka));
+}
 
 export interface FaqInput {
   category: FaqCategory;
@@ -78,3 +104,34 @@ export interface PublicFaq {
   question: string;
   answer: string;
 }
+
+// ---------------------------------------------------------------- pages
+
+/**
+ * Content → Pages: policy-style pages (shipping, returns, privacy, terms, …). Live pages are the
+ * sections of the Policies page (/policies/privacy-policy#<slug>) and also stand alone at
+ * /pages/<slug>. The body is sanitized HTML and may use STORE_PLACEHOLDERS.
+ */
+export interface PageInput {
+  title: string;
+  slug: string;
+  bodyHtml: string;
+  metaDescription: string | null;
+  isActive: boolean;
+}
+
+export interface AdminContentPage extends PageInput {
+  id: string;
+  position: number;
+  updatedAt: string;
+}
+
+export interface PublicPage {
+  slug: string;
+  title: string;
+  bodyHtml: string;
+  metaDescription: string | null;
+  updatedAt: string;
+}
+
+export const PAGE_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;

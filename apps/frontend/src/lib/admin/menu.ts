@@ -171,7 +171,7 @@ export function buildMenu(counts: AdminNavigation['counts']): MenuItem[] {
       can: 'content',
       icon: 'edit',
       color: 'text-rose-400',
-      active: ['/admin/messages', '/admin/faqs', soon('content')],
+      active: ['/admin/messages', '/admin/faqs', '/admin/pages', soon('content')],
       badge: content ? String(content) : null,
       badgeClass: 'bg-rose-500/15 text-rose-300 ring-rose-500/30',
       children: children('content', [
@@ -179,9 +179,9 @@ export function buildMenu(counts: AdminNavigation['counts']): MenuItem[] {
         'Featured collections',
         'Footer',
         'Blog posts',
-        'Pages',
         'Comments',
       ]).concat(
+        { label: 'Pages', href: '/admin/pages' },
         { label: 'FAQs', href: '/admin/faqs' },
         { label: 'Messages', href: '/admin/messages' },
       ),

@@ -2,12 +2,13 @@ import type { Metadata } from 'next';
 import { connection } from 'next/server';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
+import { getPages } from '@/lib/content';
 import { getStoreSettings } from '@/lib/store-settings';
 import { PageEnhancer } from '@/components/store/pages/page-enhancer';
 import { PolicyContent } from '@/components/store/pages/policy-content';
 
-// One combined policies page (shipping, refund, exchange, privacy, terms) as in the template.
-// Per-policy CMS pages arrive with the glowy "Pages" admin module.
+// One combined policies page as in the template: every live page from Content → Pages is a
+// section (#shipping, #refund, …). Each page also stands alone at /pages/<slug>.
 const POLICIES = ['privacy-policy'];
 
 export const metadata: Metadata = { title: 'Policies' };
@@ -20,10 +21,10 @@ async function Content({ params }: { params: PageProps<'/policies/[slug]'>['para
   const { slug } = await params;
   if (!POLICIES.includes(slug)) notFound();
   await connection(); // request time: the store settings cache is short-lived
-  const store = await getStoreSettings();
+  const [store, pages] = await Promise.all([getStoreSettings(), getPages()]);
   return (
     <>
-      <PolicyContent store={store} />
+      <PolicyContent store={store} pages={pages} />
       <PageEnhancer kind="policy" />
     </>
   );

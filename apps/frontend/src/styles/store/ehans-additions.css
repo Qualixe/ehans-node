@@ -367,3 +367,8 @@ html.quick-checkout-open { overflow: hidden; }
   .lp-sticky .lp-price-was, .lp-sticky .lp-price-save { display: none; }
   .lp-sticky .btn.lp-cta { min-height: 46px; padding: 0 20px; font-size: 15px; }
 }
+
+/* Content → Pages: tables in a policy section (the theme's table was div-based) */
+.policy-item table { width: 100%; margin: 16px 0; border-collapse: collapse; border: 1px solid var(--border-color2, #e6e6e6); font-size: 15px; }
+.policy-item th, .policy-item td { padding: 10px 14px; border-bottom: 1px solid var(--border-color2, #e6e6e6); text-align: left; }
+.policy-item th { background: var(--section-bg-start, #fff6f5); font-weight: 700; color: var(--black); }

@@ -1,4 +1,4 @@
-import type { PublicFaq } from '@ehans/shared';
+import type { PublicFaq, PublicPage } from '@ehans/shared';
 import { cacheLife, cacheTag } from 'next/cache';
 import { apiFetch } from './api-client';
 
@@ -12,6 +12,18 @@ export async function getFaqs(): Promise<PublicFaq[]> {
   cacheTag('catalog', 'faqs');
   try {
     return await apiFetch<PublicFaq[]>('/faqs');
+  } catch {
+    return [];
+  }
+}
+
+/** Content → Pages: live pages in Policies-page order. */
+export async function getPages(): Promise<PublicPage[]> {
+  'use cache';
+  cacheLife('minutes');
+  cacheTag('catalog', 'pages');
+  try {
+    return await apiFetch<PublicPage[]>('/pages');
   } catch {
     return [];
   }

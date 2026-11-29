@@ -1,6 +1,11 @@
 'use client';
 
-import { type AdminFaq, FAQ_CATEGORIES, FAQ_CATEGORY_KEYS, FAQ_PLACEHOLDERS } from '@ehans/shared';
+import {
+  type AdminFaq,
+  FAQ_CATEGORIES,
+  FAQ_CATEGORY_KEYS,
+  STORE_PLACEHOLDERS,
+} from '@ehans/shared';
 import Link from 'next/link';
 import { useActionState } from 'react';
 import type { FaqFormState } from '@/app/admin/(panel)/faqs/actions';
@@ -87,7 +92,7 @@ export function FaqForm({
                 Type these and the FAQ page shows the current value from Store settings:
               </p>
               <ul className="space-y-1 text-sm">
-                {Object.entries(FAQ_PLACEHOLDERS).map(([token, label]) => (
+                {Object.entries(STORE_PLACEHOLDERS).map(([token, label]) => (
                   <li key={token} className="flex justify-between gap-3">
                     <code className="text-blue-300">{token}</code>
                     <span className="text-slate-400">{label}</span>
