@@ -456,11 +456,17 @@ html.quick-checkout-open { overflow: hidden; }
 .ck-totals { gap: 14px; font-size: 16px; }
 .ck-place { min-height: 54px; font-size: 16px; letter-spacing: 0.02em; }
 
+/* tablets and phones: one column (after the desktop rule above, so it wins) */
+@media only screen and (max-width: 992px) {
+  .ck-grid { grid-template-columns: 1fr; }
+}
+
 @media only screen and (max-width: 767px) {
   .ck-section { padding-bottom: 100px; }
   .ck-head { margin-bottom: 14px; }
   .ck-account { flex-direction: column; justify-content: center; text-align: center; }
   .ck-grid, .ck-col { gap: 16px; }
+  .ck-item-row { flex-wrap: wrap; }
   .ck-card { padding: 20px 16px; border-radius: 14px; }
   .ck-collapse { padding: 16px; }
   .ck-coupon { padding: 14px 16px 18px; }
