@@ -20,15 +20,26 @@ const rowSelect = {
   isFeatured: true,
   category: { select: { name: true } },
   images: { orderBy: { position: 'asc' }, take: 1, select: { path: true } },
+  variants: {
+    orderBy: [{ price: 'asc' }, { position: 'asc' }],
+    take: 1,
+    select: { id: true, costPerItem: true },
+  },
   _count: { select: { variants: true } },
 } as const satisfies Prisma.ProductSelect;
 
 type Row = Prisma.ProductGetPayload<{ select: typeof rowSelect }>;
 
-const toRow = ({ category, images, _count, ...p }: Row): AdminProductRow => ({
+const toRow = ({ category, images, variants, _count, ...p }: Row): AdminProductRow => ({
   ...p,
   categoryName: category?.name ?? null,
+  costPerItem: variants[0]?.costPerItem ?? null,
   variantCount: _count.variants,
+  stockLine: variants[0]
+    ? _count.variants === 1
+      ? { kind: 'variant', id: variants[0].id }
+      : null
+    : { kind: 'product', id: p.id },
   image: images[0]?.path ?? null,
 });
 

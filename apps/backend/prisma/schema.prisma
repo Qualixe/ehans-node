@@ -744,9 +744,10 @@ model LandingPage {
   createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  product Product? @relation("LandingProduct", fields: [productId], references: [id], onDelete: SetNull)
-  upsell  Product? @relation("LandingUpsell", fields: [upsellProductId], references: [id], onDelete: SetNull)
-  orders  Order[]
+  product   Product?     @relation("LandingProduct", fields: [productId], references: [id], onDelete: SetNull)
+  upsell    Product?     @relation("LandingUpsell", fields: [upsellProductId], references: [id], onDelete: SetNull)
+  orders    Order[]
+  campaigns AdCampaign[]
 
   @@index([productId])
   @@index([upsellProductId])
@@ -882,4 +883,51 @@ model SmsMessage {
   @@index([createdAt])
   @@index([orderNumber])
   @@map("sms_messages")
+}
+
+// =============================================================================
+// Marketing module (apps/backend/src/modules/marketing): ad campaigns the team records by hand
+// and SMS campaigns sent through the SMS module.
+// =============================================================================
+
+model AdCampaign {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  name          String   @db.VarChar(120)
+  /// The landing page the ad leads to: its orders are counted for the campaign.
+  landingPageId String?  @map("landing_page_id") @db.Uuid
+  isActive      Boolean  @default(true) @map("is_active")
+  /// Taka per day.
+  dailyBudget   Int      @default(0) @map("daily_budget")
+  /// Last 7 days, typed from Ads Manager.
+  spend         Int      @default(0)
+  clicks        Int      @default(0)
+  /// Typed; used only when no landing page is linked.
+  orders        Int      @default(0)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  landingPage LandingPage? @relation(fields: [landingPageId], references: [id], onDelete: SetNull)
+
+  @@index([landingPageId])
+  @@map("ad_campaigns")
+}
+
+model SmsCampaign {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  /// all | delivered | incomplete | returning
+  audience      String    @db.VarChar(20)
+  message       String    @db.VarChar(1000)
+  total         Int
+  sent          Int       @default(0)
+  failed        Int       @default(0)
+  /// sending | done | stopped
+  state         String    @default("sending") @db.VarChar(10)
+  /// Why it stopped early.
+  error         String?   @db.VarChar(300)
+  createdByName String?   @map("created_by_name") @db.VarChar(100)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  finishedAt    DateTime? @map("finished_at") @db.Timestamptz(3)
+
+  @@index([createdAt])
+  @@map("sms_campaigns")
 }

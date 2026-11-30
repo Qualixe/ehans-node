@@ -275,7 +275,7 @@ export interface InventoryPage extends AdminPage<InventoryRow> {
 }
 
 export interface StockAdjustment {
-  mode: 'set' | 'add';
+  mode: 'set' | 'add' | 'remove';
   quantity: number;
 }
 
@@ -291,8 +291,12 @@ export interface AdminProductRow {
   categoryName: string | null;
   price: number;
   compareAtPrice: number | null;
+  /** Cost per item of the cheapest variant (the one `price` comes from); null when not entered. */
+  costPerItem: number | null;
   stock: number;
   variantCount: number;
+  /** The only stock line of the product (quick stock buttons); null with several variants. */
+  stockLine: { kind: 'variant' | 'product'; id: string } | null;
   soldCount: number;
   isActive: boolean;
   isFeatured: boolean;

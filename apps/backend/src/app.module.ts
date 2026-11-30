@@ -9,6 +9,7 @@ import { AccountsModule } from './modules/accounts/accounts.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { ContentModule } from './modules/content/content.module.js';
 import { LandingModule } from './modules/landing/landing.module.js';
+import { MarketingModule } from './modules/marketing/marketing.module.js';
 import { CatalogModule } from './modules/catalog/catalog.module.js';
 import { CouponsModule } from './modules/coupons/coupons.module.js';
 import { DashboardModule } from './modules/dashboard/dashboard.module.js';
@@ -37,6 +38,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
     SettingsModule,
     AccountsModule,
     LandingModule,
+    MarketingModule,
     ContentModule,
     SmsModule,
   ],

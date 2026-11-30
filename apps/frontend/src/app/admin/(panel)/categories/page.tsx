@@ -1,15 +1,16 @@
 import { type AdminCategoryTree, canManage } from '@ehans/shared';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { DeleteButton, ReadOnlyNotice } from '@/components/admin/feedback';
-import { AdminIcon } from '@/components/admin/icon';
-import { PageHeader } from '@/components/admin/ui';
+import { Icon } from '@/components/admin/demo-icon';
+import { ReadOnlyNotice } from '@/components/admin/feedback';
+import { Head } from '@/components/admin/panel/ops-pages';
+import { RemoveButton, Thumb } from '@/components/admin/products/list-ui';
 import { adminApi, getCurrentAdmin } from '@/lib/admin/session';
 import { deleteCategory } from './actions';
 
 export const metadata: Metadata = { title: 'Categories' };
 
-/** glowy admin/categories/index: departments with their sub-categories. */
+/** Departments with their sub-categories (demo look). */
 export default async function CategoriesPage() {
   const [user, tree] = await Promise.all([
     getCurrentAdmin(),
@@ -21,20 +22,17 @@ export default async function CategoriesPage() {
   return (
     <>
       {manage ? null : <ReadOnlyNotice />}
-      <PageHeader
-        title="Categories"
-        description="Departments and sub-categories shown in the store menu."
-      >
-        {manage ? (
-          <Link href="/admin/categories/create" className="admin-btn-primary">
-            <AdminIcon name="plus" className="size-4" /> Add category
+      {manage ? (
+        <Head>
+          <Link href="/admin/categories/create" className="btn primary">
+            <Icon name="plus" />
+            Add category
           </Link>
-        ) : null}
-      </PageHeader>
-
-      <div className="admin-card overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="admin-table">
+        </Head>
+      ) : null}
+      <div className="card">
+        <div className="tbl-wrap">
+          <table className="simple" style={{ minWidth: 760 }}>
             <thead>
               <tr>
                 <th>Name</th>
@@ -42,75 +40,64 @@ export default async function CategoriesPage() {
                 <th>Products</th>
                 <th>Menu</th>
                 <th>Home tile</th>
-                <th className="text-right">Actions</th>
+                <th></th>
               </tr>
             </thead>
             <tbody>
-              {rows.length ? (
-                rows.map((c) => (
-                  <tr key={c.id}>
-                    <td>
-                      <div className={`flex items-center gap-3 ${c.parentId ? 'pl-8' : ''}`}>
-                        {c.image ? (
-                          <img src={c.image} alt="" className="size-9 rounded-lg object-cover" />
-                        ) : (
-                          <span className="grid size-9 place-items-center rounded-lg bg-ink-800 text-slate-500">
-                            <AdminIcon name="tag" className="size-4" />
-                          </span>
-                        )}
-                        <Link
-                          href={`/admin/categories/${c.id}/edit`}
-                          className={`${c.parentId ? 'text-slate-300' : 'font-semibold text-fg'} hover:text-blue-300`}
-                        >
-                          {c.name}
-                        </Link>
-                      </div>
-                    </td>
-                    <td className="font-mono text-xs text-slate-500">{c.slug}</td>
-                    <td className="text-slate-300">{c.productCount}</td>
-                    <td>
-                      {c.showInMenu ? (
-                        <span className="text-emerald-400">Yes</span>
-                      ) : (
-                        <span className="text-slate-500">No</span>
-                      )}
-                    </td>
-                    <td className="text-slate-400">
-                      {c.homePosition ? `#${c.homePosition}` : '—'}
-                    </td>
-                    <td>
-                      <div className="flex items-center justify-end gap-1">
-                        <a
-                          href={`/collections/${c.slug}`}
-                          target="_blank"
-                          rel="noopener"
-                          className="grid size-8 place-items-center rounded-lg text-slate-400 hover:bg-ink-700 hover:text-fg"
-                          title="View"
-                        >
-                          <AdminIcon name="eye" className="size-4" />
-                        </a>
-                        <Link
-                          href={`/admin/categories/${c.id}/edit`}
-                          className="grid size-8 place-items-center rounded-lg text-slate-400 hover:bg-ink-700 hover:text-fg"
-                          title="Edit"
-                        >
-                          <AdminIcon name="edit" className="size-4" />
-                        </Link>
-                        {manage ? (
-                          <DeleteButton
-                            action={deleteCategory.bind(null, c.id)}
-                            iconOnly
-                            confirm={`Delete category “${c.name}”?`}
-                          />
-                        ) : null}
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              ) : (
+              {rows.map((c) => (
+                <tr key={c.id}>
+                  <td>
+                    <div className="row" style={c.parentId ? { paddingLeft: 32 } : undefined}>
+                      <Thumb src={c.image} icon="tag" />
+                      <Link href={`/admin/categories/${c.id}/edit`}>
+                        {c.parentId ? c.name : <b>{c.name}</b>}
+                      </Link>
+                    </div>
+                  </td>
+                  <td className="small muted">{c.slug}</td>
+                  <td className="num">{c.productCount}</td>
+                  <td>
+                    <span className={`pill ${c.showInMenu ? 't-confirmed' : 't-returned'}`}>
+                      <span className="dot"></span>
+                      {c.showInMenu ? 'Shown' : 'Not in menu'}
+                    </span>
+                  </td>
+                  <td className="num muted">{c.homePosition ? `#${c.homePosition}` : '—'}</td>
+                  <td>
+                    <div className="acts">
+                      <a
+                        className="ibtn"
+                        href={`/collections/${c.slug}`}
+                        target="_blank"
+                        rel="noopener"
+                        title="View in store"
+                        aria-label="View in store"
+                      >
+                        <Icon name="globe" />
+                      </a>
+                      <Link
+                        className="ibtn"
+                        href={`/admin/categories/${c.id}/edit`}
+                        title="Edit"
+                        aria-label="Edit"
+                      >
+                        <Icon name="edit" />
+                      </Link>
+                      {manage ? (
+                        <RemoveButton
+                          action={deleteCategory.bind(null, c.id)}
+                          title="Delete category?"
+                          text={`Delete category “${c.name}”? This cannot be undone.`}
+                        />
+                      ) : null}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+              {rows.length ? null : (
                 <tr>
-                  <td colSpan={6} className="py-12 text-center text-slate-500">
-                    No categories yet.
+                  <td colSpan={6}>
+                    <div className="empty">No categories yet.</div>
                   </td>
                 </tr>
               )}

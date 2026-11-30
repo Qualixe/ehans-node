@@ -1,7 +1,7 @@
 import type { AdminNavigation } from '@ehans/shared';
 import { connection } from 'next/server';
 import { Suspense } from 'react';
-import { AdminShell } from '@/components/admin/admin-shell';
+import { AdminShell, SideLogo } from '@/components/admin/admin-shell';
 import { adminApi, getCurrentAdmin } from '@/lib/admin/session';
 import { readFlash } from '@/lib/admin/flash';
 import { getStoreSettings } from '@/lib/store-settings';
@@ -25,6 +25,8 @@ async function Chrome({ children }: { children: React.ReactNode }) {
   ]);
   return (
     <AdminShell
+      logo={store.logo}
+      storeName={store.name}
       user={user}
       navigation={navigation}
       flash={flash}
@@ -43,13 +45,7 @@ function ShellFallback() {
     <div className="ehd admin-ui" aria-busy="true">
       <div className="app">
         <aside className="side">
-          <div className="logo">
-            <div className="logo-mark">E</div>
-            <div>
-              <b>Ehans Mart</b>
-              <small>ইহান্স মার্ট · Admin</small>
-            </div>
-          </div>
+          <SideLogo />
         </aside>
         <div className="main">
           <header className="top" style={{ minHeight: 64 }}></header>

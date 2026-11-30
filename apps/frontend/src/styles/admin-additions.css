@@ -156,3 +156,41 @@
 :where(.ehd) .pf-hero {
   overflow: hidden;
 }
+
+/* sidebar top: the store logo (Settings → Branding) instead of the demo's "E" mark */
+:where(.ehd) a.logo {
+  text-decoration: none;
+  min-height: 74px;
+}
+
+:where(.ehd) .logo .logo-full {
+  display: block;
+  max-width: 170px;
+  max-height: 42px;
+  object-fit: contain;
+  object-position: left center;
+}
+
+:where(.ehd) .logo .logo-icon {
+  display: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  object-fit: contain;
+}
+
+/* collapsed sidebar (rail): just the icon */
+:where(.ehd) .app:is(.rail, :where(html.sidebar-collapsed) *) .logo .logo-full {
+  display: none;
+}
+
+:where(.ehd) .app:is(.rail, :where(html.sidebar-collapsed) *) .logo .logo-icon {
+  display: block;
+}
+
+/* dark theme: a dark logo stays readable on a light tile */
+:where(html.dark) .ehd .logo .logo-full {
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: #fff;
+}

@@ -1,4 +1,4 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import {
   type InventoryPage,
   type InventoryRow,
@@ -114,30 +114,44 @@ export class InventoryAdminService {
     };
   }
 
-  /** Sets or adds stock; a variant change also refreshes the product total (glowy refreshCaches). */
+  /**
+   * Sets, adds or removes stock; a variant change also refreshes the product total (glowy
+   * refreshCaches). Add and remove are done by the database, so an order placed at the same
+   * moment is not overwritten.
+   */
   async adjust(
     kind: 'variant' | 'product',
     id: string,
     { mode, quantity }: StockAdjustment,
   ): Promise<{ name: string; stock: number }> {
+    const data = {
+      stock:
+        mode === 'set'
+          ? quantity
+          : mode === 'add'
+            ? { increment: quantity }
+            : { decrement: quantity },
+    };
+    // never below zero
+    const where = mode === 'remove' ? { id, stock: { gte: quantity } } : { id };
     const result = await this.prisma.$transaction(async (tx) => {
       if (kind === 'product') {
+        const { count } = await tx.product.updateMany({ where, data });
         const product = await tx.product.findUnique({
           where: { id },
           select: { name: true, stock: true },
         });
         if (!product) throw new NotFoundException('Product not found');
-        const stock = mode === 'add' ? product.stock + quantity : quantity;
-        await tx.product.update({ where: { id }, data: { stock } });
-        return { name: product.name, stock };
+        if (!count) throw new ConflictException(`Only ${product.stock} left in stock.`);
+        return { name: product.name, stock: product.stock };
       }
+      const { count } = await tx.productVariant.updateMany({ where, data });
       const variant = await tx.productVariant.findUnique({
         where: { id },
         select: { stock: true, title: true, productId: true, product: { select: { name: true } } },
       });
       if (!variant) throw new NotFoundException('Variant not found');
-      const stock = mode === 'add' ? variant.stock + quantity : quantity;
-      await tx.productVariant.update({ where: { id }, data: { stock } });
+      if (!count) throw new ConflictException(`Only ${variant.stock} left in stock.`);
       const sum = await tx.productVariant.aggregate({
         where: { productId: variant.productId },
         _sum: { stock: true },
@@ -149,7 +163,7 @@ export class InventoryAdminService {
       const isDefault = variant.title === 'Default Title';
       return {
         name: `${variant.product.name}${isDefault ? '' : ` (${variant.title})`}`,
-        stock,
+        stock: variant.stock,
       };
     });
     this.logger.log('stock adjusted', { kind, id, mode, quantity, stock: result.stock });

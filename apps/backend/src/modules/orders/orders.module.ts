@@ -14,6 +14,7 @@ import { CheckoutController } from './checkout.controller.js';
 import { CheckoutService } from './checkout.service.js';
 import { CustomersAdminController } from './customers-admin.controller.js';
 import { CustomersAdminService } from './customers-admin.service.js';
+import { OrderAudienceService } from './order-audience.service.js';
 import { OrderStatsService } from './order-stats.service.js';
 import { IncompleteAdminController } from './incomplete-admin.controller.js';
 import { IncompleteService } from './incomplete.service.js';
@@ -63,6 +64,7 @@ import { ReportsService } from './reports.service.js';
     LandingStatsController,
   ],
   providers: [
+    OrderAudienceService,
     OrderStatsService,
     CheckoutService,
     OrdersAdminService,
@@ -75,6 +77,6 @@ import { ReportsService } from './reports.service.js';
     AccountOrdersService,
     ReportsService,
   ],
-  exports: [OrderStatsService],
+  exports: [OrderAudienceService, OrderStatsService],
 })
 export class OrdersModule {}

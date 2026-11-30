@@ -1,10 +1,11 @@
 'use client';
 
 import type { TrackingSettings } from '@ehans/shared';
-import { useActionState } from 'react';
-import type { TrackingFormState } from '@/app/admin/(panel)/marketing/tracking/actions';
-import { FormErrors } from './feedback';
-import { submitKeepingValues } from '@/lib/admin/submit-keeping-values';
+import { useRouter } from 'next/navigation';
+import { useState, useTransition } from 'react';
+import { saveTracking } from '@/app/admin/(panel)/settings/tracking/actions';
+import { Icon } from './demo-icon';
+import { ToastProvider, useToast } from './panel/panel-ui';
 
 const FIELDS: {
   name: keyof TrackingSettings;
@@ -32,56 +33,88 @@ const FIELDS: {
   },
 ];
 
-/** Marketing → Pixels & tracking. */
-export function TrackingForm({
-  settings,
-  action,
-  readOnly,
-}: {
-  settings: TrackingSettings;
-  action: (prev: TrackingFormState, form: FormData) => Promise<TrackingFormState>;
-  readOnly: boolean;
-}) {
-  const [state, formAction, pending] = useActionState(action, {});
+/** Settings → Pixels & tracking (demo settings card). */
+export function TrackingForm(props: { settings: TrackingSettings; readOnly: boolean }) {
   return (
-    <>
-      <FormErrors errors={state.errors} />
-      <form
-        action={formAction}
-        onSubmit={submitKeepingValues(formAction)}
-        className="admin-card space-y-5 p-6"
-      >
-        <fieldset disabled={readOnly || pending} className="space-y-5">
-          {FIELDS.map((f) => (
-            <div key={f.name}>
-              <label htmlFor={f.name} className="admin-label flex items-center gap-2">
-                {f.title}
-                {settings[f.name] ? (
-                  <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-400 ring-1 ring-emerald-500/30">
-                    ON
-                  </span>
-                ) : null}
-              </label>
-              <input
-                id={f.name}
-                name={f.name}
-                defaultValue={settings[f.name] ?? ''}
-                placeholder={f.placeholder}
-                maxLength={30}
-                autoComplete="off"
-                spellCheck={false}
-                className="admin-input font-mono"
-              />
-              <p className="mt-1 text-xs text-slate-500">{f.hint} Leave empty to turn it off.</p>
-            </div>
-          ))}
-          {readOnly ? null : (
-            <button type="submit" className="admin-btn-primary" aria-busy={pending}>
-              {pending ? 'Saving…' : 'Save pixels'}
-            </button>
-          )}
-        </fieldset>
-      </form>
-    </>
+    <ToastProvider>
+      <Form {...props} />
+    </ToastProvider>
+  );
+}
+
+function Form({ settings, readOnly }: { settings: TrackingSettings; readOnly: boolean }) {
+  const router = useRouter();
+  const toast = useToast();
+  const [pending, start] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const [v, setV] = useState({
+    facebookPixelId: settings.facebookPixelId ?? '',
+    googleTagId: settings.googleTagId ?? '',
+    tiktokPixelId: settings.tiktokPixelId ?? '',
+  });
+  const save = () => {
+    setError(null);
+    start(async () => {
+      const r = await saveTracking({
+        facebookPixelId: v.facebookPixelId.trim() || null,
+        googleTagId: v.googleTagId.trim() || null,
+        tiktokPixelId: v.tiktokPixelId.trim() || null,
+      });
+      if (!r.ok) return setError(r.error);
+      toast('Pixels saved');
+      router.refresh();
+    });
+  };
+  return (
+    <div className="card set-card" style={{ alignSelf: 'start' }}>
+      <h2 className="section-title">
+        <Icon name="pulse" /> Ad pixels
+      </h2>
+      {FIELDS.map((f) => (
+        <label key={f.name} className="fl">
+          <span>
+            {f.title}
+            <span className={settings[f.name] ? 'pill t-confirmed' : 'pill t-returned'}>
+              {settings[f.name] ? 'Connected' : 'Not set'}
+            </span>
+          </span>
+          <input
+            className="inp"
+            maxLength={30}
+            autoComplete="off"
+            spellCheck={false}
+            disabled={readOnly || pending}
+            placeholder={f.placeholder}
+            value={v[f.name]}
+            onChange={(e) => setV({ ...v, [f.name]: e.target.value })}
+          />
+          <span className="small muted" style={{ fontWeight: 500 }}>
+            {f.hint} Leave empty to turn it off.
+          </span>
+        </label>
+      ))}
+      {error ? (
+        <div
+          className="cust-hint"
+          role="alert"
+          style={{ background: 'var(--bad-soft)', color: 'var(--bad)' }}
+        >
+          <Icon name="alert" />
+          <span>{error}</span>
+        </div>
+      ) : null}
+      {readOnly ? null : (
+        <button
+          type="button"
+          className="btn primary"
+          style={{ alignSelf: 'flex-start' }}
+          disabled={pending}
+          onClick={save}
+        >
+          <Icon name="check" />
+          {pending ? 'Saving…' : 'Save pixels'}
+        </button>
+      )}
+    </div>
   );
 }

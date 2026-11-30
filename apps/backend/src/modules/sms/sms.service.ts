@@ -172,6 +172,23 @@ export class SmsService {
     return this.send(input.phone, body, kind, input.orderNumber ?? null, actor);
   }
 
+  /** Whether the gateway key and sender ID are saved. */
+  async ready(): Promise<boolean> {
+    const s = await this.stored();
+    return !!s.apiKey && !!s.senderId;
+  }
+
+  /** One message of a marketing campaign (the text is already filled in). */
+  sendCampaign(phone: string, body: string, actor: AdminUser): Promise<SmsSendResult> {
+    return this.send(phone, body, 'campaign', null, actor);
+  }
+
+  /** {store_name} and {phone} in a marketing message. */
+  async fillStore(text: string): Promise<string> {
+    const store = await this.settings.store();
+    return fillSms(text.trim(), { store_name: store.name, phone: store.phone });
+  }
+
   /**
    * Automatic order SMS. Never throws and never holds the caller up: call it with `void` after
    * the order is saved. Skipped when order SMS are off or this message is switched off.

@@ -16,6 +16,7 @@ const KIND: Record<string, string> = {
   cancelled: 'Cancelled',
   manual: 'Manual',
   test: 'Test',
+  campaign: 'SMS campaign',
 };
 
 const when = (iso: string) =>

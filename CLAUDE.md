@@ -120,11 +120,17 @@ eCommerce **modular monolith** in a pnpm workspace:
   withdrawals, COD payouts and investment are not profit). Profit & loss (`ReportsService.profitAndLoss`,
   `/admin/accounts/profit-loss`) = realised order profit − P&L expenses + other income; Reports' Daily P&L and the
   dashboard's ad spend read `AccountsService.dailyMoney`. Accounts with entries can't be deleted, only switched off.
-- **Marketing → Pixels & tracking** (`/admin/marketing/tracking`, section `marketing`; app_settings key `tracking`,
+- **Marketing** (`/admin/marketing`, section `marketing`; `modules/marketing`, demo pageMarketing): KPIs (ads from Accounts, orders
+  from ad sources), `ad_campaigns` recorded by hand (Meta Ads is not connected; orders counted from the linked landing page) and
+  `sms_campaigns` really sent through BulkSMSBD in the background (one at a time, confirmed count, blocked numbers skipped).
+- **Settings → Pixels & tracking** (`/admin/settings/tracking`, section `marketing`; app_settings key `tracking`,
   public `GET /store/tracking`): Meta Pixel, Google tag (G-/AW-) and TikTok pixel IDs (format-checked again before they
   go into a script). The storefront loads only the configured ones (`components/store/tracking`) and sends events via
   `lib/tracking.ts`: PageView, ViewContent (product page), AddToCart, InitiateCheckout (first quote in checkout / Buy
   now), Purchase (confirmation page, once per order, event id = order number; TikTok `PlaceAnOrder`).
+- **Products & stock** (demo pageProducts): Products list shows buy price (`cost_per_item` of the cheapest variant), margin,
+  sold and stock with −1/+10/+50 (`PATCH /admin/inventory/:kind/:id`, mode `add`/`remove`/`set`; add/remove are atomic
+  in the database and remove never goes below zero). Stock levels, Categories and Reviews use the demo list style.
 - Admin forms submit with `onSubmit={submitKeepingValues(formAction)}` (`lib/admin/submit-keeping-values.ts`): React 19
   otherwise empties the form after the action even when the save failed. `adminApi()` awaits `connection()` itself.
 - Don't run `pnpm build` while `pnpm dev` is running: both write `apps/frontend/.next` and the dev server then

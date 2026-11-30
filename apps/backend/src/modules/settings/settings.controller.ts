@@ -155,7 +155,7 @@ export class SettingsController {
 
   @Put('admin/settings/tracking')
   @AdminOnly('marketing')
-  @ApiOperation({ summary: 'Save Marketing → Pixels & tracking' })
+  @ApiOperation({ summary: 'Save Settings → Pixels & tracking' })
   @ApiOkResponse({ description: 'TrackingSettings' })
   async saveTracking(
     @Body() body: TrackingSettingsDto,

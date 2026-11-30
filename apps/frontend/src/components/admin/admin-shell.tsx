@@ -44,6 +44,16 @@ export function ShellAvatar({ name, size = 32 }: { name: string; size?: number }
   );
 }
 
+/** Sidebar top: the store logo (Settings → Branding); its icon when the sidebar is a rail. */
+export function SideLogo({ logo = LOGO, name = 'Ehans Mart' }: { logo?: string; name?: string }) {
+  return (
+    <Link href="/admin" className="logo" aria-label={`${name} admin`}>
+      <img className="logo-full" src={logo} alt={name} />
+      <img className="logo-icon" src="/brand/icon" alt="" />
+    </Link>
+  );
+}
+
 /** Account menu under the sidebar footer (demo .pop). */
 function AccountMenu({ user }: { user: AdminUser }) {
   const [open, setOpen] = useState(false);
@@ -114,10 +124,15 @@ export function AdminShell({
   menu,
   readOnly = false,
   flash = null,
+  logo = LOGO,
+  storeName = 'Ehans Mart',
   children,
 }: {
   user: AdminUser;
   navigation: AdminNavigation;
+  /** Settings → Branding logo (the icon is served at /brand/icon) */
+  logo?: string;
+  storeName?: string;
   menu: MenuItem[];
   readOnly?: boolean;
   flash?: FlashMessage | null;
@@ -167,13 +182,7 @@ export function AdminShell({
     <div className="ehd admin-ui">
       <div className="app">
         <aside className={sideOpen ? 'side open' : 'side'} id="side">
-          <div className="logo">
-            <div className="logo-mark">E</div>
-            <div>
-              <b>Ehans Mart</b>
-              <small>ইহান্স মার্ট · Admin</small>
-            </div>
-          </div>
+          <SideLogo logo={logo} name={storeName} />
           <nav className="nav" aria-label="Admin">
             {nav}
           </nav>
