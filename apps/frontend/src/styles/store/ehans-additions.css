@@ -484,3 +484,10 @@ html.quick-checkout-open { overflow: hidden; }
   .ck-account-btns { gap: 8px; }
   .ck-account .ck-btn { padding: 4px 14px; font-size: 13px; }
 }
+
+/* phones: the account bar is one line ("Have an account?" + the two buttons) */
+@media only screen and (max-width: 767px) {
+  .ck-account { flex-direction: row; flex-wrap: nowrap; justify-content: space-between; text-align: left; }
+  .ck-account p { white-space: nowrap; }
+  .ck-account-more { display: none; }
+}

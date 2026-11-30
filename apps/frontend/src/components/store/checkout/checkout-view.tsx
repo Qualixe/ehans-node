@@ -306,7 +306,10 @@ export function CheckoutView() {
         <div hidden={empty || !ready}>
           {signedIn === false ? (
             <div className="ck-account">
-              <p>Have an account? Log in or register to save your address.</p>
+              <p>
+                Have an account?
+                <span className="ck-account-more"> Log in or register to save your address.</span>
+              </p>
               <div className="ck-account-btns">
                 <Link className="ck-btn ck-btn-outline" href="/account/login?next=/checkout">
                   Login
