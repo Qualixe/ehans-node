@@ -12,6 +12,7 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsEmail,
   IsIn,
   IsInt,
   IsOptional,
@@ -22,6 +23,7 @@ import {
   MaxLength,
   Min,
   MinLength,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 
@@ -112,6 +114,16 @@ export class PlaceOrderDto implements PlaceOrderRequest {
   @IsString()
   @Matches(BD_MOBILE, { message: 'Please enter a valid Bangladeshi mobile number (01XXXXXXXXX).' })
   phone: string;
+
+  @ApiPropertyOptional({ maxLength: 254 })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim().toLowerCase() || null : value,
+  )
+  @ValidateIf((_, v) => v !== null)
+  @IsEmail({}, { message: 'Please enter a valid email address.' })
+  @MaxLength(254)
+  email?: string | null;
 
   @ApiProperty({ maxLength: 500 })
   @Transform(trim)

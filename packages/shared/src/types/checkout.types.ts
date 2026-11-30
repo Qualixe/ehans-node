@@ -67,6 +67,8 @@ export interface PlaceOrderRequest {
   items: CheckoutItemInput[];
   customerName: string;
   phone: string;
+  /** Optional (checkout page). */
+  email?: string | null;
   address: string;
   district: string;
   note?: string | null;

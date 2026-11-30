@@ -209,6 +209,7 @@ export class CheckoutService {
           userId,
           customerName: input.customerName.trim(),
           phone: input.phone,
+          email: input.email || null,
           address: input.address.trim(),
           city: district.name,
           shippingZone: district.zone,

@@ -1,6 +1,13 @@
 'use client';
 
-import { type CheckoutItemInput, type CheckoutQuote, SHIPPING_ZONES } from '@ehans/shared';
+import {
+  type CheckoutItemInput,
+  type CheckoutQuote,
+  DISTRICTS,
+  guessDistrict,
+  SHIPPING_ZONES,
+  THANAS,
+} from '@ehans/shared';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useEffect, useRef, useState, useTransition } from 'react';
@@ -12,7 +19,6 @@ import { formatPrice } from '@/lib/format';
 import { trackEvent } from '@/lib/tracking';
 import { useIsClient } from '../hooks';
 import { useCart } from '../providers/cart-store';
-import { DistrictOptions } from './district-select';
 import {
   ORDER_FIELDS,
   ORDER_RULES,
@@ -21,44 +27,56 @@ import {
   normalizePhone,
 } from './order-form';
 
-type Values = Record<OrderField | 'note', string>;
+type Values = Record<OrderField | 'note' | 'email' | 'thana', string>;
 
-const FIELDS: Record<Exclude<OrderField, 'district'>, [string, string, string, string, string]> = {
-  // label, type, placeholder, error, autocomplete
-  name: ['Name*', 'text', 'Your full name', 'Please enter your name', 'name'],
-  phone: ['Phone*', 'tel', '01XXXXXXXXX', 'Enter a valid 11-digit mobile number', 'tel'],
-  address: [
-    'Address*',
-    'text',
-    'House, road, area, thana',
-    'Please enter your full address',
-    'street-address',
-  ],
+const SORTED = [...DISTRICTS].sort((a, b) => a.name.localeCompare(b.name));
+const NOTE_MAX = 500;
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const ERRORS: Record<OrderField, string> = {
+  name: 'Please enter your name',
+  phone: 'Enter a valid 11-digit mobile number',
+  district: 'Please choose your district',
+  address: 'Please enter your full address',
+};
+
+/** The address sent with the order: what was typed, plus the chosen thana if it isn't in it. */
+const fullAddress = (v: Values) => {
+  const address = v.address.trim();
+  return v.thana && !address.toLowerCase().includes(v.thana.toLowerCase())
+    ? `${address}, ${v.thana}`
+    : address;
 };
 
 /**
- * Cart checkout (glowy checkout/create): delivery details, cash on delivery, and the order
- * summary priced by the API. Built from the template's cart and buy-now popup classes.
+ * Cart checkout: order review, shipping address (district and thana filled in from the
+ * address as the shopper types), cash on delivery, coupon, totals priced by the API, notes and
+ * the store policies.
  */
 export function CheckoutView() {
-  const { items, count, clear } = useCart();
+  const { items, count, clear, setQty, remove } = useCart();
   const ready = useIsClient();
   const router = useRouter();
   const [values, setValues] = useState<Values>({
     name: '',
     phone: '',
-    district: '',
+    email: '',
     address: '',
+    district: '',
+    thana: '',
     note: '',
   });
-  const [invalid, setInvalid] = useState<Set<OrderField>>(new Set());
+  const [invalid, setInvalid] = useState<Set<OrderField | 'email' | 'terms'>>(new Set());
   const [errors, setErrors] = useState<string[]>([]);
   const [quote, setQuote] = useState<CheckoutQuote | null>(null);
   const [couponCode, setCouponCode] = useState<string | null>(null);
-  // the coupon code the last finished quote was for ("Checking…" until it catches up)
   const [quotedCode, setQuotedCode] = useState<string | null>(null);
+  const [couponOpen, setCouponOpen] = useState(true);
+  const [agreed, setAgreed] = useState(true);
+  // the district / thana came from the address (typing more may change them again)
+  const [autoFilled, setAutoFilled] = useState(false);
+  const [signedIn, setSignedIn] = useState<boolean | null>(null);
   const [placing, startPlacing] = useTransition();
-  // InitiateCheckout once, with the first priced total
   const checkoutTracked = useRef(false);
   const [placed, setPlaced] = useState(false);
 
@@ -73,7 +91,9 @@ export function CheckoutView() {
   useEffect(() => {
     let cancelled = false;
     void myCheckoutDetails().then((d) => {
-      if (!d || cancelled) return;
+      if (cancelled) return;
+      setSignedIn(Boolean(d));
+      if (!d) return;
       setValues((v) => ({
         ...v,
         name: v.name || d.name,
@@ -87,7 +107,6 @@ export function CheckoutView() {
     };
   }, []);
 
-  // the per-customer coupon limit needs the phone, once it's a valid number
   const couponPhone =
     couponCode && ORDER_RULES.phone(values.phone) ? normalizePhone(values.phone) : null;
 
@@ -121,8 +140,7 @@ export function CheckoutView() {
     };
   }, [itemsKey, values.district, couponCode, couponPhone]);
 
-  const validate = (field: OrderField, value = values[field]) => {
-    const ok = ORDER_RULES[field](value);
+  const mark = (field: OrderField | 'email' | 'terms', ok: boolean) => {
     setInvalid((s) => {
       const next = new Set(s);
       if (ok) next.delete(field);
@@ -131,15 +149,20 @@ export function CheckoutView() {
     });
     return ok;
   };
+  const validate = (field: OrderField, value = values[field]) =>
+    mark(field, ORDER_RULES[field](value));
+  const emailOk = (v = values.email) => !v.trim() || EMAIL.test(v.trim());
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
     const bad = ORDER_FIELDS.filter((f) => !validate(f));
-    if (bad.length) {
-      document.getElementById(`checkout_${bad[0]}`)?.focus();
+    const badEmail = !mark('email', emailOk());
+    const badTerms = !mark('terms', agreed);
+    if (bad.length || badEmail) {
+      document.getElementById(`checkout_${bad[0] ?? 'email'}`)?.focus();
       return;
     }
-    if (stale.length) return;
+    if (badTerms || stale.length) return;
     setErrors([]);
     startPlacing(async () => {
       const result = await placeOrder({
@@ -147,10 +170,10 @@ export function CheckoutView() {
         items: orderItems,
         customerName: values.name.trim(),
         phone: normalizePhone(values.phone),
-        address: values.address.trim(),
+        email: values.email.trim() || null,
+        address: fullAddress(values),
         district: values.district,
         note: values.note.trim() || null,
-        // only a code the quote accepted; the API checks it again
         couponCode: quote?.coupon?.code ?? null,
         sessionKey: checkoutSessionKey() || null,
       });
@@ -167,52 +190,71 @@ export function CheckoutView() {
 
   // a valid phone saves the draft for the order panel's "Incomplete orders"
   useEffect(() => {
-    if (!placed) saveDraft({ ...values, items: JSON.parse(itemsKey) as CheckoutItemInput[] });
+    if (placed) return;
+    saveDraft({
+      name: values.name,
+      phone: values.phone,
+      address: fullAddress(values),
+      district: values.district,
+      items: JSON.parse(itemsKey) as CheckoutItemInput[],
+    });
   }, [values, itemsKey, placed]);
 
   const set = (field: keyof Values, v: string) => {
     setValues((s) => ({ ...s, [field]: v }));
-    if (field !== 'note' && (field === 'district' || invalid.has(field))) validate(field, v);
+    if (field in ORDER_RULES && (field === 'district' || invalid.has(field as OrderField))) {
+      validate(field as OrderField, v);
+    }
+    if (field === 'email' && invalid.has('email')) mark('email', emailOk(v));
   };
 
-  const input = (name: Exclude<OrderField, 'district'>) => {
-    const [label, type, placeholder, error, autoComplete] = FIELDS[name];
-    return (
-      <div className={`buy-now-popup-field${invalid.has(name) ? ' invalid' : ''}`}>
-        <label htmlFor={`checkout_${name}`}>{label}</label>
-        <input
-          id={`checkout_${name}`}
-          name={name}
-          type={type}
-          placeholder={placeholder}
-          autoComplete={autoComplete}
-          inputMode={name === 'phone' ? 'numeric' : undefined}
-          maxLength={name === 'address' ? 500 : 100}
-          value={values[name]}
-          onChange={(e) => set(name, e.target.value)}
-          onBlur={() => values[name] && validate(name)}
-        />
-        <p className="buy-now-popup-error">{error}</p>
-      </div>
-    );
+  // typing the address fills in the district and thana (until the shopper picks one by hand)
+  const onAddress = (address: string) => {
+    set('address', address);
+    if (values.district && !autoFilled) return;
+    const guess = guessDistrict(address);
+    if (!guess) return;
+    setValues((s) => ({ ...s, address, district: guess.district.key, thana: guess.thana ?? '' }));
+    setAutoFilled(true);
+    mark('district', true);
   };
+
+  const pickDistrict = (key: string) => {
+    setAutoFilled(false);
+    setValues((s) => ({
+      ...s,
+      district: key,
+      thana: THANAS[key]?.includes(s.thana) ? s.thana : '',
+    }));
+    validate('district', key);
+  };
+
+  const field = (name: OrderField | 'email') => (invalid.has(name) ? ' invalid' : '');
+  const linePrice = (productId: string | undefined, variantId: string | undefined) =>
+    quote?.lines.find((l) => l.productId === productId && (l.variantId ?? undefined) === variantId);
 
   const empty = ready && items.length === 0 && !placed;
   const zone = quote?.zone ? SHIPPING_ZONES[quote.zone].label : null;
-  const shipping = !quote
+  const delivery = !quote
     ? '…'
     : quote.freeShipping
       ? 'Free'
       : quote.zone
         ? formatPrice(quote.shipping)
-        : 'Select your district';
+        : 'Select district';
+  const thanas = THANAS[values.district] ?? [];
 
   return (
-    <section className="cart-section checkout-section">
+    <section className="ck-section">
+      <div className="ck-head">
+        <h1 className="ck-title">Checkout</h1>
+        <nav className="ck-crumbs" aria-label="Breadcrumb">
+          <Link href="/">Home</Link>
+          <span aria-hidden="true">›</span>
+          <span aria-current="page">Checkout</span>
+        </nav>
+      </div>
       <div className="container">
-        <div className="section-heading-wrapper">
-          <h1 className="section-heading">Checkout</h1>
-        </div>
         <div className="cart-page-empty" hidden={!empty}>
           <p className="cart-page-empty-title">Your cart is empty</p>
           <p className="cart-page-empty-text">Add something to your cart to check out.</p>
@@ -220,130 +262,340 @@ export function CheckoutView() {
             continue shopping
           </Link>
         </div>
-        <form className="cart-wrapper" hidden={empty || !ready} noValidate onSubmit={onSubmit}>
-          <div className="cart-content-wrap">
-            <div className="buy-now-popup-card checkout-card">
-              <p className="cart-summary-title">Delivery details</p>
-              {input('name')}
-              {input('phone')}
-              <div className={`buy-now-popup-field${invalid.has('district') ? ' invalid' : ''}`}>
-                <label htmlFor="checkout_district">District*</label>
-                <select
-                  id="checkout_district"
-                  name="district"
-                  value={values.district}
-                  onChange={(e) => set('district', e.target.value)}
-                >
-                  <DistrictOptions />
-                </select>
-                <p className="buy-now-popup-error">Please choose your district</p>
+
+        <div hidden={empty || !ready}>
+          {signedIn === false ? (
+            <div className="ck-account">
+              <p>Have an account? Log in or register to save your address.</p>
+              <div className="ck-account-btns">
+                <Link className="ck-btn ck-btn-outline" href="/account/login?next=/checkout">
+                  Login
+                </Link>
+                <Link className="ck-btn" href="/account/register?next=/checkout">
+                  Register
+                </Link>
               </div>
-              {input('address')}
-              <p className="cart-summary-title">Payment method</p>
-              <label className="buy-now-popup-shipping">
-                <input type="radio" name="payment_method" value="cod" defaultChecked />
-                <span>
-                  Cash on delivery
-                  <br />
-                  <small>Pay when you receive your order</small>
-                </span>
-              </label>
-              <div className="buy-now-popup-field">
-                <label htmlFor="checkout_note">Order note (optional)</label>
+            </div>
+          ) : null}
+
+          <form className="ck-grid" noValidate onSubmit={onSubmit}>
+            <div className="ck-col">
+              <div className="ck-card">
+                <h2 className="ck-card-title">Order review</h2>
+                <div className="ck-items">
+                  {items.map((i) => {
+                    const line = linePrice(i.productId, i.variantId);
+                    return (
+                      <div key={i.id} className="ck-item">
+                        <Link href={i.url} className="ck-item-img">
+                          {i.img ? <img src={i.img} alt="" /> : null}
+                        </Link>
+                        <div className="ck-item-info">
+                          <Link href={i.url} className="ck-item-name">
+                            {i.title}
+                          </Link>
+                          {line?.discountPercent ? (
+                            <p className="ck-item-offer">
+                              Bundle offer · Save {line.discountPercent}%
+                            </p>
+                          ) : null}
+                          <div className="ck-item-row">
+                            <span>Qty:</span>
+                            <div className="ck-qty">
+                              <button
+                                type="button"
+                                aria-label="Decrease quantity"
+                                disabled={i.qty <= 1}
+                                onClick={() => setQty(i.id, i.qty - 1)}
+                              >
+                                −
+                              </button>
+                              <span aria-live="polite">{i.qty}</span>
+                              <button
+                                type="button"
+                                aria-label="Increase quantity"
+                                onClick={() => setQty(i.id, i.qty + 1)}
+                              >
+                                +
+                              </button>
+                            </div>
+                            <b className="ck-item-price">
+                              {formatPrice(
+                                line ? line.lineSubtotal - line.lineDiscount : i.price * i.qty,
+                              )}
+                            </b>
+                          </div>
+                          {!i.productId ? (
+                            <p className="ck-error-text">
+                              Needs to be added to your cart again.{' '}
+                              <Link href={i.url}>Open product</Link>
+                            </p>
+                          ) : null}
+                        </div>
+                        <button
+                          type="button"
+                          className="ck-item-remove"
+                          aria-label={`Remove ${i.title}`}
+                          onClick={() => remove(i.id)}
+                        >
+                          <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M9 3h6l1 2h4v2H4V5h4l1-2Zm-3 6h12l-1 12H7L6 9Z" />
+                          </svg>
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="ck-card">
+                <h2 className="ck-card-title">Shipping address</h2>
+                <div className="ck-fields">
+                  <div className={`ck-field${field('name')}`}>
+                    <label htmlFor="checkout_name" className="ck-sr">
+                      Full name
+                    </label>
+                    <input
+                      id="checkout_name"
+                      autoComplete="name"
+                      maxLength={100}
+                      placeholder="Your full name *"
+                      value={values.name}
+                      onChange={(e) => set('name', e.target.value)}
+                      onBlur={() => values.name && validate('name')}
+                    />
+                    <p className="ck-error-text">{ERRORS.name}</p>
+                  </div>
+                  <div className={`ck-field${field('phone')}`}>
+                    <label htmlFor="checkout_phone" className="ck-sr">
+                      Mobile number
+                    </label>
+                    <div className="ck-phone">
+                      <span className="ck-phone-code">88</span>
+                      <input
+                        id="checkout_phone"
+                        type="tel"
+                        inputMode="numeric"
+                        autoComplete="tel-national"
+                        maxLength={20}
+                        placeholder="01XXXXXXXXX *"
+                        value={values.phone}
+                        onChange={(e) => set('phone', e.target.value)}
+                        onBlur={() => values.phone && validate('phone')}
+                      />
+                    </div>
+                    <p className="ck-error-text">{ERRORS.phone}</p>
+                  </div>
+                  <div className={`ck-field ck-wide${field('email')}`}>
+                    <label htmlFor="checkout_email" className="ck-sr">
+                      Email (optional)
+                    </label>
+                    <input
+                      id="checkout_email"
+                      type="email"
+                      autoComplete="email"
+                      maxLength={254}
+                      placeholder="example@gmail.com (optional)"
+                      value={values.email}
+                      onChange={(e) => set('email', e.target.value)}
+                      onBlur={() => mark('email', emailOk())}
+                    />
+                    <p className="ck-error-text">Please enter a valid email address</p>
+                  </div>
+                  <div className={`ck-field ck-wide${field('address')}`}>
+                    <label htmlFor="checkout_address" className="ck-sr">
+                      Address
+                    </label>
+                    <input
+                      id="checkout_address"
+                      autoComplete="street-address"
+                      maxLength={450}
+                      placeholder="House no. / building / street / area *"
+                      value={values.address}
+                      onChange={(e) => onAddress(e.target.value)}
+                      onBlur={() => values.address && validate('address')}
+                    />
+                    <p className="ck-error-text">{ERRORS.address}</p>
+                  </div>
+                  <div className={`ck-field${field('district')}`}>
+                    <label htmlFor="checkout_district" className="ck-sr">
+                      District
+                    </label>
+                    <select
+                      id="checkout_district"
+                      value={values.district}
+                      onChange={(e) => pickDistrict(e.target.value)}
+                    >
+                      <option value="">Select district *</option>
+                      {SORTED.map((d) => (
+                        <option key={d.key} value={d.key}>
+                          {d.name} — {d.bn}
+                        </option>
+                      ))}
+                    </select>
+                    <p className="ck-error-text">{ERRORS.district}</p>
+                  </div>
+                  <div className="ck-field">
+                    <label htmlFor="checkout_thana" className="ck-sr">
+                      Thana (optional)
+                    </label>
+                    <select
+                      id="checkout_thana"
+                      value={values.thana}
+                      disabled={!thanas.length}
+                      onChange={(e) => {
+                        setAutoFilled(false);
+                        set('thana', e.target.value);
+                      }}
+                    >
+                      <option value="">Select thana (optional)</option>
+                      {[...thanas].sort().map((t) => (
+                        <option key={t} value={t}>
+                          {t}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+                {autoFilled && values.district ? (
+                  <p className="ck-hint" aria-live="polite">
+                    District{values.thana ? ' and thana' : ''} filled in from your address
+                    {zone ? ` · ${zone}` : ''}. Change {values.thana ? 'them' : 'it'} if needed.
+                  </p>
+                ) : null}
+              </div>
+            </div>
+
+            <div className="ck-col">
+              <div className="ck-card">
+                <h2 className="ck-card-title">Payment method</h2>
+                <div className="ck-pay">
+                  <label className="ck-pay-option on">
+                    <input type="radio" name="payment_method" value="cod" defaultChecked />
+                    <span className="ck-pay-icon" aria-hidden="true">
+                      ৳
+                    </span>
+                    Cash on delivery
+                    <span className="ck-pay-check" aria-hidden="true">
+                      ✓
+                    </span>
+                  </label>
+                </div>
+              </div>
+
+              <div className="ck-card ck-card-flush">
+                <button
+                  type="button"
+                  className="ck-collapse"
+                  aria-expanded={couponOpen}
+                  onClick={() => setCouponOpen((o) => !o)}
+                >
+                  Have any coupon or gift voucher?
+                  <span aria-hidden="true">{couponOpen ? '︿' : '﹀'}</span>
+                </button>
+                {couponOpen ? (
+                  <div className="ck-coupon">
+                    <CouponBox
+                      look="checkout"
+                      code={couponCode}
+                      applied={quote?.coupon ?? null}
+                      error={quote?.couponError ?? null}
+                      checking={couponCode !== null && quotedCode !== couponCode}
+                      onApply={setCouponCode}
+                      onRemove={() => setCouponCode(null)}
+                    />
+                  </div>
+                ) : null}
+              </div>
+
+              <div className="ck-card ck-totals">
+                <div className="ck-total-row">
+                  <span>Sub total ({count})</span>
+                  <span>{quote ? formatPrice(quote.subtotal) : '…'}</span>
+                </div>
+                {quote?.bundleDiscount ? (
+                  <div className="ck-total-row">
+                    <span>Bundle discount</span>
+                    <span>- {formatPrice(quote.bundleDiscount)}</span>
+                  </div>
+                ) : null}
+                {quote?.coupon?.discount ? (
+                  <div className="ck-total-row">
+                    <span>Coupon ({quote.coupon.code})</span>
+                    <span>- {formatPrice(quote.coupon.discount)}</span>
+                  </div>
+                ) : null}
+                <div className="ck-total-row">
+                  <span>Delivery cost{zone ? ` (${zone})` : ''}</span>
+                  <span>{delivery}</span>
+                </div>
+                <div className="ck-total-row ck-grand">
+                  <span>Total</span>
+                  <span>{quote ? formatPrice(quote.total) : '…'}</span>
+                </div>
+              </div>
+
+              <div className="ck-card">
+                <h2 className="ck-card-title">
+                  <label htmlFor="checkout_note">
+                    Special notes <small>(optional)</small>
+                  </label>
+                </h2>
                 <textarea
                   id="checkout_note"
-                  name="note"
+                  className="ck-note"
                   rows={3}
-                  maxLength={500}
+                  maxLength={NOTE_MAX}
                   placeholder="Delivery instructions, preferred time, etc."
                   value={values.note}
                   onChange={(e) => set('note', e.target.value)}
                 />
-              </div>
-            </div>
-          </div>
-          <aside className="cart-summary" aria-label="Order summary">
-            <p className="cart-summary-title">Your order ({count})</p>
-            <div className="checkout-items">
-              {(quote?.lines ?? []).map((line) => (
-                <div
-                  key={`${line.productId}:${line.variantId ?? ''}`}
-                  className="buy-now-popup-product"
-                >
-                  <div className="buy-now-popup-product-img">
-                    {line.image ? <img src={line.image} alt={line.name} /> : null}
-                    <span className="buy-now-popup-qty-badge">{line.quantity}</span>
-                  </div>
-                  <div className="buy-now-popup-product-info">
-                    <p className="buy-now-popup-product-title">
-                      {line.name}
-                      {line.variantTitle ? ` (${line.variantTitle})` : ''}
-                    </p>
-                    {line.discountPercent ? (
-                      <p className="buy-now-popup-product-offer">
-                        Bundle offer · Save {line.discountPercent}%
-                      </p>
-                    ) : null}
-                  </div>
-                  <p className="buy-now-popup-product-price">
-                    {formatPrice(line.lineSubtotal - line.lineDiscount)}
-                  </p>
-                </div>
-              ))}
-              {stale.map((i) => (
-                <p key={i.id} className="buy-now-popup-error checkout-alert">
-                  “{i.title}” needs to be added to your cart again.{' '}
-                  <Link href={i.url}>Open product</Link>
+                <p className="ck-count">
+                  {values.note.length} / {NOTE_MAX} characters
                 </p>
-              ))}
-            </div>
-            <CouponBox
-              look="checkout"
-              code={couponCode}
-              applied={quote?.coupon ?? null}
-              error={quote?.couponError ?? null}
-              checking={couponCode !== null && quotedCode !== couponCode}
-              onApply={setCouponCode}
-              onRemove={() => setCouponCode(null)}
-            />
-            <div className="cart-summary-items">
-              <div className="cart-summary-item">
-                <p className="title">Subtotal:</p>
-                <p className="price">{quote ? formatPrice(quote.subtotal) : '…'}</p>
               </div>
-              {quote?.bundleDiscount ? (
-                <div className="cart-summary-item">
-                  <p className="title">Bundle discount:</p>
-                  <p className="price">- {formatPrice(quote.bundleDiscount)}</p>
+
+              <label className={`ck-terms${invalid.has('terms') ? ' invalid' : ''}`}>
+                <input
+                  type="checkbox"
+                  checked={agreed}
+                  onChange={(e) => {
+                    setAgreed(e.target.checked);
+                    if (e.target.checked) mark('terms', true);
+                  }}
+                />
+                <span>
+                  I have read and agree to the{' '}
+                  <Link href="/policies/privacy-policy#terms" target="_blank">
+                    Terms and Conditions
+                  </Link>
+                  ,{' '}
+                  <Link href="/policies/privacy-policy#privacy" target="_blank">
+                    Privacy Policy
+                  </Link>{' '}
+                  &amp;{' '}
+                  <Link href="/policies/privacy-policy#refund" target="_blank">
+                    Refund and Return Policy
+                  </Link>
+                  .
+                </span>
+              </label>
+              {invalid.has('terms') ? (
+                <p className="ck-error-text ck-show">Please agree to the store policies.</p>
+              ) : null}
+
+              {errors.length ? (
+                <div role="alert">
+                  {errors.map((m) => (
+                    <p key={m} className="ck-error-text ck-show">
+                      {m}
+                    </p>
+                  ))}
                 </div>
               ) : null}
-              {quote?.coupon?.discount ? (
-                <div className="cart-summary-item">
-                  <p className="title">Coupon ({quote.coupon.code}):</p>
-                  <p className="price">- {formatPrice(quote.coupon.discount)}</p>
-                </div>
-              ) : null}
-              <div className="cart-summary-item">
-                <p className="title">Shipping{zone ? ` (${zone})` : ''}:</p>
-                <p className="price">{shipping}</p>
-              </div>
-              <div className="cart-summary-item summary-total">
-                <p className="title">Total:</p>
-                <p className="price">{quote ? formatPrice(quote.total) : '…'}</p>
-              </div>
-            </div>
-            {errors.length ? (
-              <div role="alert">
-                {errors.map((m) => (
-                  <p key={m} className="buy-now-popup-error checkout-alert">
-                    {m}
-                  </p>
-                ))}
-              </div>
-            ) : null}
-            <div className="cart-summary-btn">
+
               <button
-                className="btn primary-btn"
+                className="ck-place"
                 type="submit"
                 disabled={placing || placed || stale.length > 0 || !quote}
                 aria-busy={placing}
@@ -353,12 +605,8 @@ export function CheckoutView() {
                   : `Place order${quote ? ` · ${formatPrice(quote.total)}` : ''}`}
               </button>
             </div>
-            <p className="checkout-terms">
-              By placing your order you agree to our{' '}
-              <Link href="/policies/privacy-policy">store policies</Link>.
-            </p>
-          </aside>
-        </form>
+          </form>
+        </div>
       </div>
     </section>
   );

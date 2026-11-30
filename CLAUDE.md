@@ -30,6 +30,10 @@ eCommerce **modular monolith** in a pnpm workspace:
   default ৳80 inside Dhaka / ৳130 outside) are computed by the API (`POST /checkout/quote`), never the browser.
   Stock is reserved in the order transaction (`CatalogCheckoutService`). Confirmation: `/orders/<number>?t=<token>`
   (secret link, 30 days).
+  The `/checkout` page (layout the owner chose from a reference site, styles `ck-*` in `ehans-additions.css`): order review
+  with quantities, name / 88-phone / optional email / address / district / optional thana, COD only, coupon, totals,
+  notes, policies checkbox. Typing the address fills district + thana (`guessDistrict()` / `THANAS` in `@ehans/shared`);
+  the thana is appended to the saved address. `orders.email` is filled from the optional email.
 - **Customer accounts (glowy "customer" guard):** `/account/login`, `/account/register` (mobile + password),
   `/account` (my orders = orders placed while signed in), `/account/orders/<n>`, `/account/profile` (default address,
   password). Customers are `users` with `isAdmin=false`; the API refuses customer tokens on admin routes and vice
