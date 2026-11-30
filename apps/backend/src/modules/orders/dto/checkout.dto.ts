@@ -87,6 +87,29 @@ export class CheckoutQuoteDto implements CheckoutQuoteRequest {
   landingPageId?: string | null;
 }
 
+/** Checkout "Billing address" (optional). */
+export class BillingAddressDto {
+  @ApiProperty({ maxLength: 100 })
+  @Transform(trim)
+  @IsString()
+  @MinLength(1, { message: 'Please enter the billing name.' })
+  @MaxLength(100)
+  name: string;
+
+  @ApiProperty({ example: '01712345678' })
+  @Transform(phone)
+  @IsString()
+  @Matches(BD_MOBILE, { message: 'Please enter a valid billing mobile number (01XXXXXXXXX).' })
+  phone: string;
+
+  @ApiProperty({ maxLength: 500 })
+  @Transform(trim)
+  @IsString()
+  @MinLength(1, { message: 'Please enter the billing address.' })
+  @MaxLength(500)
+  address: string;
+}
+
 /** glowy QuickCheckoutRequest / StoreCheckoutRequest (cash on delivery). */
 export class PlaceOrderDto implements PlaceOrderRequest {
   @ApiProperty({ enum: ['buy_now', 'cart'] })
@@ -131,6 +154,12 @@ export class PlaceOrderDto implements PlaceOrderRequest {
   @MinLength(1, { message: 'Please enter your delivery address.' })
   @MaxLength(500)
   address: string;
+
+  @ApiPropertyOptional({ type: BillingAddressDto })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => BillingAddressDto)
+  billing?: BillingAddressDto | null;
 
   @ApiProperty({ description: 'District key' })
   @IsString()

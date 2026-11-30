@@ -77,6 +77,8 @@ export interface AdminOrdersPage extends AdminPage<AdminOrderRow> {
 /** The admin order page (glowy admin/orders/show). */
 export interface AdminOrderDetail extends Omit<AdminOrderRow, 'items' | 'quantity'> {
   shippingZone: string;
+  /** Billing address the customer gave at checkout (null = same as delivery). */
+  billing: { name: string; phone: string; address: string } | null;
   paymentReference: string | null;
   paymentAccount: string | null;
   couponCode: string | null;

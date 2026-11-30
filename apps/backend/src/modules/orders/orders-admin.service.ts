@@ -100,6 +100,10 @@ export class OrdersAdminService {
     return {
       ...this.base(o),
       shippingZone: o.shippingZone,
+      billing:
+        o.billingName && o.billingPhone && o.billingAddress
+          ? { name: o.billingName, phone: o.billingPhone, address: o.billingAddress }
+          : null,
       paymentReference: o.paymentReference,
       paymentAccount: o.paymentAccount,
       couponCode: o.couponCode,

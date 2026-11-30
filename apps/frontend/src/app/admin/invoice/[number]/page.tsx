@@ -81,11 +81,19 @@ async function Invoice({ params }: { params: PageProps<'/admin/invoice/[number]'
             <p className="muted" style={{ margin: '0 0 4px' }}>
               Bill to
             </p>
-            <strong>{order.customerName}</strong>
+            <strong>{order.billing?.name ?? order.customerName}</strong>
             <br />
-            {order.phone}
+            {order.billing?.phone ?? order.phone}
             <br />
-            {order.address}, {order.city}
+            {order.billing?.address ?? `${order.address}, ${order.city}`}
+            {order.billing ? (
+              <>
+                <br />
+                <span className="muted">
+                  Ship to: {order.customerName}, {order.address}, {order.city}
+                </span>
+              </>
+            ) : null}
           </div>
           <div style={{ textAlign: 'right' }}>
             <p className="muted" style={{ margin: '0 0 4px' }}>

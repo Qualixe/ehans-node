@@ -420,3 +420,9 @@ html.quick-checkout-open { overflow: hidden; }
   .ck-card { padding: 16px 14px; }
   .ck-title { font-size: 24px; }
 }
+.ck-billing-toggle { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; }
+.ck-billing-toggle .ck-card-title { margin-bottom: 0; }
+.ck-radio { flex: none; width: 20px; height: 20px; border: 2px solid var(--brand-color); border-radius: 50%; }
+.ck-radio.on { background: radial-gradient(circle, var(--brand-color) 0 5px, transparent 6px); }
+.ck-billing { margin-top: 16px; }
+.ck-billing-note { font-size: 13px; color: #6f6f6f; }

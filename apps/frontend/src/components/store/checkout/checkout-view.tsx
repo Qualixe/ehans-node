@@ -41,6 +41,14 @@ const ERRORS: Record<OrderField, string> = {
   address: 'Please enter your full address',
 };
 
+/** Billing card fields: key, placeholder, full width. */
+const BILLING_FIELDS: [OrderField, string, boolean][] = [
+  ['name', 'Billing name *', false],
+  ['phone', '01XXXXXXXXX *', false],
+  ['address', 'House no. / building / street / area *', true],
+  ['district', 'District', false],
+];
+
 /** The address sent with the order: what was typed, plus the chosen thana if it isn't in it. */
 const fullAddress = (v: Values) => {
   const address = v.address.trim();
@@ -76,6 +84,21 @@ export function CheckoutView() {
   const [agreed, setAgreed] = useState(true);
   // the district / thana came from the address (typing more may change them again)
   const [autoFilled, setAutoFilled] = useState(false);
+  // "Billing address": a different name / phone / address for the bill (optional)
+  const [billingOn, setBillingOn] = useState(false);
+  const [billing, setBilling] = useState<Record<OrderField, string>>({
+    name: '',
+    phone: '',
+    address: '',
+    district: '',
+  });
+  const [billingBad, setBillingBad] = useState<Set<OrderField>>(new Set());
+  const setBill = (key: OrderField, v: string) => {
+    setBilling((b) => ({ ...b, [key]: v }));
+    if (billingBad.has(key) && ORDER_RULES[key](v)) {
+      setBillingBad((s) => new Set([...s].filter((k) => k !== key)));
+    }
+  };
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
   const [placing, startPlacing] = useTransition();
   const checkoutTracked = useRef(false);
@@ -166,6 +189,12 @@ export function CheckoutView() {
       document.getElementById(`checkout_${bad[0] ?? 'email'}`)?.focus();
       return;
     }
+    const badBilling = billingOn ? ORDER_FIELDS.filter((f) => !ORDER_RULES[f](billing[f])) : [];
+    setBillingBad(new Set(badBilling));
+    if (badBilling.length) {
+      document.getElementById(`billing_${badBilling[0]}`)?.focus();
+      return;
+    }
     if (badTerms || stale.length) return;
     setErrors([]);
     startPlacing(async () => {
@@ -176,6 +205,13 @@ export function CheckoutView() {
         phone: normalizePhone(values.phone),
         email: values.email.trim() || null,
         address: fullAddress(values),
+        billing: billingOn
+          ? {
+              name: billing.name.trim(),
+              phone: normalizePhone(billing.phone),
+              address: `${billing.address.trim()}, ${DISTRICTS.find((d) => d.key === billing.district)?.name ?? ''}`,
+            }
+          : null,
         district: values.district,
         note: values.note.trim() || null,
         couponCode: quote?.coupon?.code ?? null,
@@ -466,6 +502,73 @@ export function CheckoutView() {
                     District{values.thana ? ' and thana' : ''} filled in from your address
                     {zone ? ` · ${zone}` : ''}. Change {values.thana ? 'them' : 'it'} if needed.
                   </p>
+                ) : null}
+              </div>
+
+              <div className="ck-card">
+                <button
+                  type="button"
+                  className="ck-billing-toggle"
+                  aria-expanded={billingOn}
+                  aria-controls="checkout_billing"
+                  onClick={() => setBillingOn((o) => !o)}
+                >
+                  <span className="ck-card-title">Billing address</span>
+                  <span className={`ck-radio${billingOn ? ' on' : ''}`} aria-hidden="true"></span>
+                </button>
+                {billingOn ? (
+                  <div id="checkout_billing" className="ck-fields ck-billing">
+                    <p className="ck-wide ck-billing-note">
+                      Only if the bill should go to someone else. The order is still delivered to
+                      the shipping address.
+                    </p>
+                    {BILLING_FIELDS.map(([key, placeholder, wide]) => (
+                      <div
+                        key={key}
+                        className={`ck-field${wide ? ' ck-wide' : ''}${billingBad.has(key) ? ' invalid' : ''}`}
+                      >
+                        <label htmlFor={`billing_${key}`} className="ck-sr">
+                          {placeholder}
+                        </label>
+                        {key === 'district' ? (
+                          <select
+                            id="billing_district"
+                            value={billing.district}
+                            onChange={(e) => setBill('district', e.target.value)}
+                          >
+                            <option value="">Select district *</option>
+                            {SORTED.map((d) => (
+                              <option key={d.key} value={d.key}>
+                                {d.name} — {d.bn}
+                              </option>
+                            ))}
+                          </select>
+                        ) : key === 'phone' ? (
+                          <div className="ck-phone">
+                            <span className="ck-phone-code">88</span>
+                            <input
+                              id="billing_phone"
+                              type="tel"
+                              inputMode="numeric"
+                              maxLength={20}
+                              placeholder={placeholder}
+                              value={billing.phone}
+                              onChange={(e) => setBill('phone', e.target.value)}
+                            />
+                          </div>
+                        ) : (
+                          <input
+                            id={`billing_${key}`}
+                            maxLength={key === 'name' ? 100 : 400}
+                            placeholder={placeholder}
+                            value={billing[key]}
+                            onChange={(e) => setBill(key, e.target.value)}
+                          />
+                        )}
+                        <p className="ck-error-text">{ERRORS[key]}</p>
+                      </div>
+                    ))}
+                  </div>
                 ) : null}
               </div>
             </div>

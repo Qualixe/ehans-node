@@ -307,6 +307,16 @@ export default async function OrderPage({
                   {order.address}, {order.city}
                 </dd>
               </div>
+              {order.billing ? (
+                <div>
+                  <dt className="text-xs text-slate-500">Billing address</dt>
+                  <dd className="text-slate-200">
+                    {order.billing.name} · {order.billing.phone}
+                    <br />
+                    {order.billing.address}
+                  </dd>
+                </div>
+              ) : null}
               {order.ipAddress ? (
                 <div>
                   <dt className="text-xs text-slate-500">IP address</dt>

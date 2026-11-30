@@ -33,7 +33,8 @@ eCommerce **modular monolith** in a pnpm workspace:
   The `/checkout` page (layout the owner chose from a reference site, styles `ck-*` in `ehans-additions.css`): order review
   with quantities, name / 88-phone / optional email / address / district / optional thana, COD only, coupon, totals,
   notes, policies checkbox. Typing the address fills district + thana (`guessDistrict()` / `THANAS` in `@ehans/shared`);
-  the thana is appended to the saved address. `orders.email` is filled from the optional email.
+  the thana is appended to the saved address. `orders.email` is filled from the optional email. Optional "Billing address" card (name, phone, address +
+  district) → `orders.billing_name/phone/address` (null = same as delivery); shown on the admin order page and invoice.
 - **Customer accounts (glowy "customer" guard):** `/account/login`, `/account/register` (mobile + password),
   `/account` (my orders = orders placed while signed in), `/account/orders/<n>`, `/account/profile` (default address,
   password). Customers are `users` with `isAdmin=false`; the API refuses customer tokens on admin routes and vice

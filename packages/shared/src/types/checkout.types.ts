@@ -62,6 +62,14 @@ export interface CheckoutQuoteRequest {
   landingPageId?: string | null;
 }
 
+/** Checkout "Billing address", when it differs from the delivery address. */
+export interface BillingAddress {
+  name: string;
+  phone: string;
+  /** Address with the district (one line). */
+  address: string;
+}
+
 export interface PlaceOrderRequest {
   mode: CheckoutMode;
   items: CheckoutItemInput[];
@@ -70,6 +78,7 @@ export interface PlaceOrderRequest {
   /** Optional (checkout page). */
   email?: string | null;
   address: string;
+  billing?: BillingAddress | null;
   district: string;
   note?: string | null;
   couponCode?: string | null;
