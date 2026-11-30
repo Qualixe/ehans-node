@@ -194,3 +194,159 @@
   border-radius: 8px;
   background: #fff;
 }
+
+/* top bar notification bell (live: the shell re-checks every 15 s) */
+:where(.ehd) .nb {
+  position: relative;
+}
+
+:where(.ehd) .nb-btn {
+  position: relative;
+}
+
+:where(.ehd) .nb-count {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--brand);
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+  box-shadow: 0 0 0 2px var(--surface);
+}
+
+:where(.ehd) .nb-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 70;
+  width: min(380px, calc(100vw - 24px));
+  border: 1px solid var(--line-2);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+}
+
+:where(.ehd) .nb-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+:where(.ehd) .nb-link {
+  border: 0;
+  background: none;
+  color: var(--brand-deep);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+:where(.ehd) .nb-list {
+  max-height: min(440px, 70vh);
+  overflow-y: auto;
+}
+
+:where(.ehd) .nb-item,
+:where(.ehd) .nb-toast {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 11px 14px;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+:where(.ehd) .nb-item {
+  border-bottom: 1px solid var(--line);
+}
+
+:where(.ehd) .nb-item:last-child {
+  border-bottom: 0;
+}
+
+:where(.ehd) .nb-item:hover {
+  background: var(--surface-2);
+}
+
+:where(.ehd) .nb-item.new {
+  background: color-mix(in srgb, var(--brand) 5%, var(--surface));
+}
+
+:where(.ehd) .nb-ic {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: color-mix(in srgb, currentColor 12%, var(--surface));
+}
+
+:where(.ehd) .nb-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: 13px;
+}
+
+:where(.ehd) .nb-text {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:where(.ehd) .nb-at {
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+:where(.ehd) .nb-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-top: 6px;
+  border-radius: 50%;
+  background: var(--brand);
+}
+
+:where(.ehd) .nb-empty {
+  padding: 30px 16px;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+/* a new order / message arriving while the admin works */
+:where(.ehd) .nb-toast {
+  position: fixed;
+  top: 76px;
+  right: 22px;
+  z-index: 80;
+  width: min(340px, calc(100vw - 24px));
+  border: 1px solid var(--line-2);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+  animation: nb-in 0.25s ease-out;
+}
+
+@keyframes nb-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}

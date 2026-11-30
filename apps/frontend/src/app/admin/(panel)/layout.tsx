@@ -6,7 +6,6 @@ import { adminApi, getCurrentAdmin } from '@/lib/admin/session';
 import { readFlash } from '@/lib/admin/flash';
 import { getStoreSettings } from '@/lib/store-settings';
 import { StoreSettingsSync } from '@/components/store/providers/store-settings';
-import { buildMenu, visibleMenu } from '@/lib/admin/menu';
 
 // Every admin screen reads the session (and redirects without one), so the panel can't have a
 // prerendered instant shell; opt out of instant-navigation validation (Next 16 auth guide).
@@ -30,7 +29,6 @@ async function Chrome({ children }: { children: React.ReactNode }) {
       user={user}
       navigation={navigation}
       flash={flash}
-      menu={visibleMenu(buildMenu(navigation.counts), user)}
     >
       {/* delivery charges etc. for the order forms (Settings → Store settings) */}
       <StoreSettingsSync value={store} />

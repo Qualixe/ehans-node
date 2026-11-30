@@ -136,6 +136,10 @@ eCommerce **modular monolith** in a pnpm workspace:
 - **Products & stock** (demo pageProducts): Products list shows buy price (`cost_per_item` of the cheapest variant), margin,
   sold and stock with −1/+10/+50 (`PATCH /admin/inventory/:kind/:id`, mode `add`/`remove`/`set`; add/remove are atomic
   in the database and remove never goes below zero). Stock levels, Categories and Reviews use the demo list style.
+- **Notification bell** (admin top bar, `NotificationBell`): `GET /admin/navigation` returns the sidebar counts plus a feed
+  (pending orders, unread contact messages, pending reviews and blog comments, by permission). The shell re-reads it
+  every 15 s through the `pollNavigation()` server action (paused while the tab is hidden) and rebuilds the menu from
+  the live counts; "read up to" is kept per admin in localStorage. New items pop up briefly.
 - Admin forms submit with `onSubmit={submitKeepingValues(formAction)}` (`lib/admin/submit-keeping-values.ts`): React 19
   otherwise empties the form after the action even when the save failed. `adminApi()` awaits `connection()` itself.
 - Don't run `pnpm build` while `pnpm dev` is running: both write `apps/frontend/.next` and the dev server then

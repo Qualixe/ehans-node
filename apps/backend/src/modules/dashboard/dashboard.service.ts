@@ -56,21 +56,22 @@ export class DashboardService {
     const orders = canView(admin, 'orders');
     const products = canView(admin, 'products');
     const content = canView(admin, 'content');
-    const [
-      pendingOrders,
-      lowStock,
-      pendingReviews,
-      notifications,
-      unreadMessages,
-      pendingComments,
-    ] = await Promise.all([
-      orders ? this.orders.pendingCount() : 0,
-      products || canView(admin, 'inventory') ? this.catalog.lowStockCount() : 0,
-      products ? this.catalog.pendingReviewCount() : 0,
-      orders ? this.orders.pendingNotifications() : [],
-      content ? this.messages.unreadCount() : 0,
-      content ? this.blog.pendingCommentCount() : 0,
-    ]);
+    const [pendingOrders, lowStock, pendingReviews, unreadMessages, pendingComments, ...feeds] =
+      await Promise.all([
+        orders ? this.orders.pendingCount() : 0,
+        products || canView(admin, 'inventory') ? this.catalog.lowStockCount() : 0,
+        products ? this.catalog.pendingReviewCount() : 0,
+        content ? this.messages.unreadCount() : 0,
+        content ? this.blog.pendingCommentCount() : 0,
+        orders ? this.orders.pendingNotifications() : [],
+        content ? this.messages.unreadNotifications() : [],
+        products ? this.catalog.pendingReviewNotifications() : [],
+        content ? this.blog.pendingCommentNotifications() : [],
+      ]);
+    const notifications = feeds
+      .flat()
+      .sort((a, b) => b.at.localeCompare(a.at))
+      .slice(0, 25);
     return {
       counts: { pendingOrders, lowStock, pendingReviews, pendingComments, unreadMessages },
       notifications,

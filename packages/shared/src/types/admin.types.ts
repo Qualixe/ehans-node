@@ -199,13 +199,21 @@ export interface AdminNavigation {
     pendingComments: number;
     unreadMessages: number;
   };
-  notifications: {
-    id: string;
-    number: string;
-    customerName: string;
-    total: number;
-    createdAt: string;
-  }[];
+  /** Bell feed, newest first: only sections the admin may open. */
+  notifications: AdminNotification[];
+}
+
+export type AdminNotificationKind = 'order' | 'message' | 'review' | 'comment';
+
+/** One entry of the admin bell (new order, contact message, review or blog comment). */
+export interface AdminNotification {
+  /** `<kind>:<row id>` */
+  id: string;
+  kind: AdminNotificationKind;
+  title: string;
+  text: string;
+  href: string;
+  at: string;
 }
 
 // ---------------------------------------------------------------- catalog admin

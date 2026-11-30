@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { type DashboardMetrics, LOW_STOCK_THRESHOLD } from '@ehans/shared';
+import { type AdminNotification, type DashboardMetrics, LOW_STOCK_THRESHOLD } from '@ehans/shared';
 import { PrismaService } from '../../prisma/prisma.service.js';
 
 /** Catalog figures for the admin dashboard and navigation badges. */
@@ -34,6 +34,31 @@ export class CatalogStatsService {
     return this.prisma.product.count({
       where: { isActive: true, stock: { lte: LOW_STOCK_THRESHOLD } },
     });
+  }
+
+  /** Bell feed: reviews waiting for approval, newest first. */
+  async pendingReviewNotifications(limit = 10): Promise<AdminNotification[]> {
+    const rows = await this.prisma.review.findMany({
+      where: { isApproved: false },
+      orderBy: { createdAt: 'desc' },
+      take: limit,
+      select: {
+        id: true,
+        name: true,
+        rating: true,
+        body: true,
+        createdAt: true,
+        product: { select: { name: true } },
+      },
+    });
+    return rows.map((r) => ({
+      id: `review:${r.id}`,
+      kind: 'review',
+      title: `${r.rating}★ review from ${r.name}`,
+      text: `${r.product.name}: ${r.body}`.slice(0, 120),
+      href: '/admin/reviews',
+      at: r.createdAt.toISOString(),
+    }));
   }
 
   pendingReviewCount(): Promise<number> {

@@ -3,12 +3,14 @@
 import type { AdminNavigation, AdminUser } from '@ehans/shared';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { signOut } from '@/lib/admin/actions';
-import { activeChild, activeItem, type MenuItem } from '@/lib/admin/menu';
+import { pollNavigation } from '@/app/admin/(panel)/navigation-actions';
+import { activeChild, activeItem, buildMenu, visibleMenu } from '@/lib/admin/menu';
 import type { FlashMessage } from '@/lib/admin/flash';
 import { Flash } from './feedback';
 import { Icon } from './demo-icon';
+import { NotificationBell } from './notification-bell';
 
 const LOGO = '/assets/live/brand/ehans-mart-logo.webp';
 
@@ -121,7 +123,7 @@ function AccountMenu({ user }: { user: AdminUser }) {
 /** The admin chrome: the Order Panel demo's sidebar, topbar and content area. */
 export function AdminShell({
   user,
-  menu,
+  navigation,
   readOnly = false,
   flash = null,
   logo = LOGO,
@@ -133,12 +135,38 @@ export function AdminShell({
   /** Settings → Branding logo (the icon is served at /brand/icon) */
   logo?: string;
   storeName?: string;
-  menu: MenuItem[];
   readOnly?: boolean;
   flash?: FlashMessage | null;
   children: ReactNode;
 }) {
   const pathname = usePathname();
+  // sidebar counts and the bell, kept up to date while the tab is open (no page reload)
+  const [live, setLive] = useState(navigation);
+  const [lastNav, setLastNav] = useState(navigation);
+  if (lastNav !== navigation) {
+    // a navigation re-rendered the layout with fresh numbers
+    setLastNav(navigation);
+    setLive(navigation);
+  }
+  useEffect(() => {
+    let stopped = false;
+    const check = async () => {
+      if (document.hidden) return;
+      const next = await pollNavigation();
+      if (next && !stopped) setLive(next);
+    };
+    const t = window.setInterval(check, 15_000);
+    const onVisible = () => {
+      if (!document.hidden) void check();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      stopped = true;
+      window.clearInterval(t);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, []);
+  const menu = useMemo(() => visibleMenu(buildMenu(live.counts), user), [live.counts, user]);
   const [sideOpen, setSideOpen] = useState(false);
   const [lastPath, setLastPath] = useState(pathname);
   // close the mobile menu after navigating
@@ -216,6 +244,7 @@ export function AdminShell({
               <div className="sub">{current?.subtitle ?? ''}</div>
             </div>
             <div className="grow"></div>
+            <NotificationBell userId={user.id} items={live.notifications} />
             <button
               type="button"
               className="ibtn"
