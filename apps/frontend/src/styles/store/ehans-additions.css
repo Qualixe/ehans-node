@@ -477,3 +477,10 @@ html.quick-checkout-open { overflow: hidden; }
   /* the order button stays on screen while the shopper scrolls (like the reference) */
   .ck-place { position: fixed; left: 14px; right: 14px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 60; width: auto; border-radius: 6px; box-shadow: 0 6px 20px rgb(0 0 0 / 0.18); }
 }
+
+/* checkout account bar on phones: smaller text and buttons */
+@media only screen and (max-width: 767px) {
+  .ck-account { gap: 8px; margin-bottom: 14px; padding: 10px 12px; font-size: 13px; line-height: 1.4; }
+  .ck-account-btns { gap: 8px; }
+  .ck-account .ck-btn { padding: 4px 14px; font-size: 13px; }
+}
