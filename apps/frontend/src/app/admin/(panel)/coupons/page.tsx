@@ -6,14 +6,17 @@ import {
 } from '@ehans/shared';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { DeleteButton, ReadOnlyNotice } from '@/components/admin/feedback';
-import { AdminIcon } from '@/components/admin/icon';
-import { PageHeader } from '@/components/admin/ui';
-import { money } from '@/lib/admin/format';
+import { Icon } from '@/components/admin/demo-icon';
+import { ReadOnlyNotice } from '@/components/admin/feedback';
+import { Kpi } from '@/components/admin/panel/ops-pages';
+import { tk } from '@/components/admin/panel/fmt';
+import { ToastProvider } from '@/components/admin/panel/panel-ui';
+import { CopyButton } from '@/components/admin/products/copy-button';
+import { RemoveButton, SearchBox } from '@/components/admin/products/list-ui';
 import { adminApi, getCurrentAdmin } from '@/lib/admin/session';
 import { deleteCoupon, setCouponActive } from './actions';
 
-export const metadata: Metadata = { title: 'Coupons' };
+export const metadata: Metadata = { title: 'Discounts & coupons' };
 
 const TABS: [CouponStateFilter, string][] = [
   ['all', 'All'],
@@ -24,191 +27,197 @@ const TABS: [CouponStateFilter, string][] = [
   ['disabled', 'Off'],
 ];
 
-const STATE_BADGES: Record<CouponState, [string, string]> = {
-  active: ['Active', 'bg-emerald-500/10 text-emerald-400 ring-emerald-500/20'],
-  scheduled: ['Scheduled', 'bg-blue-500/10 text-blue-400 ring-blue-500/20'],
-  expired: ['Expired', 'bg-slate-500/10 text-slate-400 ring-slate-500/20'],
-  used_up: ['Used up', 'bg-amber-500/10 text-amber-400 ring-amber-500/20'],
-  disabled: ['Off', 'bg-rose-500/10 text-rose-400 ring-rose-500/20'],
+const STATE_PILL: Record<CouponState, [string, string]> = {
+  active: ['Active', 't-confirmed'],
+  scheduled: ['Scheduled', 't-new'],
+  expired: ['Expired', 't-returned'],
+  used_up: ['Used up', 't-hold'],
+  disabled: ['Paused', 't-cancelled'],
 };
 
-const dhaka = (iso: string) =>
-  new Date(iso).toLocaleString('en-GB', {
+const day = (iso: string) =>
+  new Date(iso).toLocaleDateString('en-GB', {
     timeZone: 'Asia/Dhaka',
     day: 'numeric',
     month: 'short',
     year: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
   });
 
 function discountText(c: AdminCoupon): string {
   if (c.kind === 'percent') {
-    return `${c.value}% off${c.maxDiscount ? ` (up to ${money(c.maxDiscount)})` : ''}`;
+    return `${c.value}% off${c.maxDiscount ? ` (up to ${tk(c.maxDiscount)})` : ''}`;
   }
-  if (c.kind === 'fixed') return `${money(c.value)} off`;
+  if (c.kind === 'fixed') return `${tk(c.value)} off`;
   return 'Free delivery';
 }
 
+/** Module-level helpers: reading the clock is not allowed while rendering. */
+const WEEK = 7 * 86_400_000;
+const endsWithinWeek = (c: AdminCoupon) =>
+  c.state === 'active' && !!c.endsAt && new Date(c.endsAt).getTime() < Date.now() + WEEK;
+
 function datesText(c: AdminCoupon): string {
-  if (!c.startsAt && !c.endsAt) return 'No end date';
-  if (c.startsAt && c.endsAt) return `${dhaka(c.startsAt)} → ${dhaka(c.endsAt)}`;
-  return c.startsAt ? `From ${dhaka(c.startsAt)}` : `Until ${dhaka(c.endsAt!)}`;
+  const now = Date.now();
+  if (c.endsAt)
+    return `${new Date(c.endsAt).getTime() < now ? 'Expired' : 'Ends'} ${day(c.endsAt)}`;
+  if (c.startsAt) return `Starts ${day(c.startsAt)}`;
+  return 'No end date';
 }
 
-/** Marketing → Coupons: discount codes customers type at checkout. */
+/** Demo pageDiscounts → Coupon codes: codes customers type at checkout and in Buy now. */
 export default async function CouponsPage({ searchParams }: PageProps<'/admin/coupons'>) {
   const sp = await searchParams;
   const state = TABS.some(([v]) => v === sp.state) ? (sp.state as CouponStateFilter) : 'all';
-  const q = typeof sp.q === 'string' ? sp.q.slice(0, 60) : '';
-  const query = new URLSearchParams({ state, ...(q ? { q } : {}) });
-  const [user, coupons] = await Promise.all([
+  const q = typeof sp.q === 'string' ? sp.q.trim().slice(0, 60) : '';
+  const [user, all] = await Promise.all([
     getCurrentAdmin(),
-    adminApi<AdminCoupon[]>(`/coupons?${query.toString()}`),
+    adminApi<AdminCoupon[]>(`/coupons?state=all${q ? `&q=${encodeURIComponent(q)}` : ''}`),
   ]);
   const manage = canManage(user, 'marketing');
-  const returnTo = `/admin/coupons?${query.toString()}`;
+  const coupons = state === 'all' ? all : all.filter((c) => c.state === state);
+  const returnTo = `/admin/coupons?state=${state}${q ? `&q=${encodeURIComponent(q)}` : ''}`;
+  const used = all.reduce((n, c) => n + c.used, 0);
+  const given = all.reduce((n, c) => n + c.discountGiven, 0);
+  const expiring = all.filter(endsWithinWeek).length;
+  const tabHref = (s: CouponStateFilter) =>
+    `/admin/coupons?state=${s}${q ? `&q=${encodeURIComponent(q)}` : ''}`;
 
   return (
-    <>
+    <ToastProvider>
       {manage ? null : <ReadOnlyNotice />}
-      <PageHeader
-        title="Coupons"
-        description="Discount codes customers type at checkout and in the Buy now popup."
-      >
-        {manage ? (
-          <Link href="/admin/coupons/create" className="admin-btn-primary">
-            <AdminIcon name="plus" className="size-4" /> Create coupon
-          </Link>
-        ) : null}
-      </PageHeader>
+      <div className="kpis" style={{ gridTemplateColumns: 'repeat(4,minmax(0,1fr))' }}>
+        <Kpi
+          label="Active coupons"
+          icon="check"
+          value={String(all.filter((c) => c.state === 'active').length)}
+          hint={`${all.length} in total`}
+          color="var(--ok)"
+        />
+        <Kpi
+          label="Times used"
+          icon="bag"
+          value={String(used)}
+          hint="Cancelled and returned orders give their use back"
+          color="var(--brand)"
+        />
+        <Kpi
+          label="Avg discount given"
+          icon="cash"
+          value={used ? tk(given / used) : '—'}
+          hint={`${tk(given)} in total`}
+          color="var(--warn)"
+        />
+        <Kpi
+          label="Expiring this week"
+          icon="hist"
+          value={String(expiring)}
+          hint="Extend or replace them"
+          color="var(--info)"
+        />
+      </div>
 
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-2">
+      <div className="toolbar">
+        <div className="tabs" style={{ marginBottom: 0, maxWidth: '100%' }}>
           {TABS.map(([value, label]) => (
             <Link
               key={value}
-              href={`/admin/coupons?state=${value}${q ? `&q=${encodeURIComponent(q)}` : ''}`}
-              className={`rounded-full px-3.5 py-1.5 text-sm font-medium ring-1 ${state === value ? 'bg-blue-600 text-white ring-blue-600' : 'text-slate-300 ring-ink-600 hover:bg-ink-800'}`}
+              href={tabHref(value)}
+              className={state === value ? 'on' : undefined}
+              style={{ textDecoration: 'none' }}
             >
               {label}
+              <span className="c">
+                {value === 'all' ? all.length : all.filter((c) => c.state === value).length}
+              </span>
             </Link>
           ))}
         </div>
-        <form className="flex gap-2" action="/admin/coupons">
+        <form method="get" action="/admin/coupons" className="row" style={{ flex: 1, gap: 8 }}>
           <input type="hidden" name="state" value={state} />
-          <input
-            name="q"
-            defaultValue={q}
+          <SearchBox
+            q={q}
             placeholder="Search code or note"
-            className="admin-input w-56"
-            aria-label="Search coupons"
+            clearHref={tabHref(state).replace(/&q=.*/, '')}
           />
-          <button type="submit" className="admin-btn-secondary">
-            <AdminIcon name="search" className="size-4" />
-            <span className="sr-only">Search</span>
-          </button>
         </form>
+        {manage ? (
+          <Link href="/admin/coupons/create" className="btn primary">
+            <Icon name="plus" />
+            Create coupon
+          </Link>
+        ) : null}
       </div>
 
-      <div className="admin-card overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="admin-table">
-            <thead>
-              <tr>
-                <th>Code</th>
-                <th>Discount</th>
-                <th>Minimum</th>
-                <th>Used</th>
-                <th>Given</th>
-                <th>Dates</th>
-                <th>Status</th>
-                <th className="text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {coupons.length ? (
-                coupons.map((c) => {
-                  const [label, badge] = STATE_BADGES[c.state];
-                  return (
-                    <tr key={c.id}>
-                      <td>
-                        <Link
-                          href={`/admin/coupons/${c.id}/edit`}
-                          className="font-mono font-semibold text-fg hover:text-blue-300"
-                        >
-                          {c.code}
-                        </Link>
-                        {c.description ? (
-                          <p className="mt-0.5 text-xs text-slate-500">{c.description}</p>
-                        ) : null}
-                      </td>
-                      <td className="text-slate-300">{discountText(c)}</td>
-                      <td className="text-slate-400">
-                        {c.minSubtotal ? money(c.minSubtotal) : '—'}
-                      </td>
-                      <td className="text-slate-300">
-                        {c.used}
-                        {c.usageLimit ? (
-                          <span className="text-slate-500"> / {c.usageLimit}</span>
-                        ) : null}
-                        {c.perCustomerLimit ? (
-                          <p className="text-xs text-slate-500">
-                            {c.perCustomerLimit} per customer
-                          </p>
-                        ) : null}
-                      </td>
-                      <td className="text-slate-300">{money(c.discountGiven)}</td>
-                      <td className="text-xs text-slate-400">{datesText(c)}</td>
-                      <td>
-                        <span
-                          className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ${badge}`}
-                        >
-                          {label}
-                        </span>
-                      </td>
-                      <td>
-                        <div className="flex items-center justify-end gap-1">
-                          {manage ? (
-                            <form action={setCouponActive.bind(null, c.id, !c.isActive, returnTo)}>
-                              <button
-                                type="submit"
-                                className="rounded-lg px-2.5 py-1 text-xs font-medium text-slate-300 ring-1 ring-ink-600 hover:bg-ink-700"
-                              >
-                                {c.isActive ? 'Switch off' : 'Switch on'}
-                              </button>
-                            </form>
-                          ) : null}
-                          <Link
-                            href={`/admin/coupons/${c.id}/edit`}
-                            className="grid size-8 place-items-center rounded-lg text-slate-400 hover:bg-ink-700 hover:text-fg"
-                            title={manage ? 'Edit' : 'View'}
-                          >
-                            <AdminIcon name={manage ? 'edit' : 'eye'} className="size-4" />
-                          </Link>
-                          {manage ? (
-                            <DeleteButton
-                              action={deleteCoupon.bind(null, c.id, returnTo)}
-                              iconOnly
-                              confirm={`Delete coupon ${c.code}?`}
-                            />
-                          ) : null}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })
-              ) : (
-                <tr>
-                  <td colSpan={8} className="py-12 text-center text-slate-500">
-                    {state === 'all' && !q ? 'No coupons yet.' : 'No coupons match.'}
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
+      {coupons.length ? (
+        <div className="cp-grid">
+          {coupons.map((c) => {
+            const [label, cls] = STATE_PILL[c.state];
+            const pct = c.usageLimit ? Math.min(100, (c.used / c.usageLimit) * 100) : null;
+            return (
+              <div key={c.id} className="card coupon">
+                <div className="cp-top">
+                  <div>
+                    <div className="cp-code">{c.code}</div>
+                    <div className="small muted">{c.description}</div>
+                  </div>
+                  <span className={`pill ${cls}`}>
+                    <span className="dot"></span>
+                    {label}
+                  </span>
+                </div>
+                <div className="cp-val">{discountText(c)}</div>
+                <div className="small muted">
+                  Min order {tk(c.minSubtotal)} · {datesText(c)}
+                  {c.perCustomerLimit ? ` · ${c.perCustomerLimit} per customer` : ''}
+                </div>
+                <div>
+                  <div className="row small" style={{ justifyContent: 'space-between' }}>
+                    <span>Used</span>
+                    <b className="num">
+                      {c.used}
+                      {c.usageLimit ? ` / ${c.usageLimit}` : ' · no limit'}
+                    </b>
+                  </div>
+                  {pct !== null ? (
+                    <div className="bar" style={{ marginTop: 4 }}>
+                      <i style={{ width: `${pct}%`, background: 'var(--brand)' }}></i>
+                    </div>
+                  ) : null}
+                </div>
+                <div className="row">
+                  <CopyButton text={c.code} />
+                  <Link className="btn sm" href={`/admin/coupons/${c.id}/edit`}>
+                    <Icon name={manage ? 'edit' : 'note'} />
+                    {manage ? 'Edit' : 'View'}
+                  </Link>
+                  {manage ? (
+                    <form action={setCouponActive.bind(null, c.id, !c.isActive, returnTo)}>
+                      <button type="submit" className="btn sm">
+                        <Icon name={c.isActive ? 'pause' : 'check'} />
+                        {c.isActive ? 'Pause' : 'Activate'}
+                      </button>
+                    </form>
+                  ) : null}
+                  <span style={{ flex: 1 }}></span>
+                  {manage && c.used === 0 ? (
+                    <RemoveButton
+                      action={deleteCoupon.bind(null, c.id, returnTo)}
+                      title="Delete coupon?"
+                      text={`Delete coupon ${c.code}? This cannot be undone.`}
+                    />
+                  ) : null}
+                </div>
+              </div>
+            );
+          })}
         </div>
-      </div>
-    </>
+      ) : (
+        <div className="card">
+          <div className="empty">
+            {state === 'all' && !q ? 'No coupons yet.' : 'No coupons match.'}
+          </div>
+        </div>
+      )}
+    </ToastProvider>
   );
 }
