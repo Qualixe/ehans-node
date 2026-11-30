@@ -31,6 +31,7 @@ type Values = Record<OrderField | 'note' | 'email' | 'thana', string>;
 
 const SORTED = [...DISTRICTS].sort((a, b) => a.name.localeCompare(b.name));
 const NOTE_MAX = 500;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const ERRORS: Record<OrderField, string> = {
@@ -81,9 +82,12 @@ export function CheckoutView() {
   const [placed, setPlaced] = useState(false);
 
   // carts from before checkout existed have no product ids: those lines must be added again
-  const stale = items.filter((i) => !i.productId);
+  // (or ids in an older format, e.g. a cart saved by an earlier version of the shop)
+  const usable = (i: (typeof items)[number]) =>
+    Boolean(i.productId && UUID.test(i.productId) && (!i.variantId || UUID.test(i.variantId)));
+  const stale = items.filter((i) => !usable(i));
   const orderItems: CheckoutItemInput[] = items
-    .filter((i) => i.productId)
+    .filter(usable)
     .map((i) => ({ productId: i.productId!, variantId: i.variantId ?? null, quantity: i.qty }));
   const itemsKey = JSON.stringify(orderItems);
 
@@ -325,7 +329,7 @@ export function CheckoutView() {
                               )}
                             </b>
                           </div>
-                          {!i.productId ? (
+                          {!usable(i) ? (
                             <p className="ck-error-text">
                               Needs to be added to your cart again.{' '}
                               <Link href={i.url}>Open product</Link>
