@@ -426,3 +426,48 @@ html.quick-checkout-open { overflow: hidden; }
 .ck-radio.on { background: radial-gradient(circle, var(--brand-color) 0 5px, transparent 6px); }
 .ck-billing { margin-top: 16px; }
 .ck-billing-note { font-size: 13px; color: #6f6f6f; }
+
+/* Checkout: roomier cards (owner's request) */
+.ck-grid { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 22px; }
+.ck-col { gap: 22px; }
+.ck-card { padding: 26px 30px; border-radius: 14px; box-shadow: 0 1px 3px rgb(16 16 24 / 0.04); }
+.ck-card-flush { padding: 0; }
+.ck-card-title { margin-bottom: 20px; font-size: 18px; }
+.ck-items { gap: 0; }
+.ck-item { gap: 16px; padding: 16px 0; border-bottom: 1px solid #efefef; }
+.ck-item:first-child { padding-top: 0; }
+.ck-item:last-child { padding-bottom: 0; border-bottom: 0; }
+.ck-item-img { width: 76px; height: 76px; border-radius: 8px; }
+.ck-item-name { font-size: 16px; }
+.ck-item-row { gap: 14px; margin-top: 10px; font-size: 15px; }
+.ck-qty button { width: 30px; height: 30px; font-size: 17px; }
+.ck-qty span { min-width: 30px; }
+.ck-item-remove { width: 32px; height: 32px; border-radius: 6px; }
+.ck-item-remove svg { width: 17px; height: 17px; }
+.ck-fields { gap: 16px 20px; }
+.ck-field input, .ck-field select, .ck-note { height: 50px; padding: 0 14px; border-radius: 8px; font-size: 15px; }
+.ck-phone { height: 50px; border-radius: 8px; }
+.ck-phone input { height: 46px; }
+.ck-phone-code { padding: 6px 10px; font-size: 14px; }
+.ck-note { height: auto; min-height: 90px; padding: 12px 14px; }
+.ck-hint { margin-top: 14px; font-size: 14px; }
+.ck-collapse { padding: 18px 30px; font-size: 16px; }
+.ck-coupon { padding: 16px 30px 22px; }
+.ck-totals { gap: 14px; font-size: 16px; }
+.ck-place { min-height: 54px; font-size: 16px; letter-spacing: 0.02em; }
+
+@media only screen and (max-width: 767px) {
+  .ck-section { padding-bottom: 100px; }
+  .ck-head { margin-bottom: 14px; }
+  .ck-account { flex-direction: column; justify-content: center; text-align: center; }
+  .ck-grid, .ck-col { gap: 16px; }
+  .ck-card { padding: 20px 16px; border-radius: 14px; }
+  .ck-collapse { padding: 16px; }
+  .ck-coupon { padding: 14px 16px 18px; }
+  .ck-fields { grid-template-columns: 1fr; gap: 14px; }
+  .ck-pay { grid-template-columns: 1fr; }
+  .ck-item-img { width: 64px; height: 64px; }
+  .ck-item-name { font-size: 15px; }
+  /* the order button stays on screen while the shopper scrolls (like the reference) */
+  .ck-place { position: fixed; left: 14px; right: 14px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 60; width: auto; border-radius: 6px; box-shadow: 0 6px 20px rgb(0 0 0 / 0.18); }
+}

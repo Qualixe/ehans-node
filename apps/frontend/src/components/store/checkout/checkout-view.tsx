@@ -604,6 +604,7 @@ export function CheckoutView() {
                   <div className="ck-coupon">
                     <CouponBox
                       look="checkout"
+                      defaultOpen
                       code={couponCode}
                       applied={quote?.coupon ?? null}
                       error={quote?.couponError ?? null}
