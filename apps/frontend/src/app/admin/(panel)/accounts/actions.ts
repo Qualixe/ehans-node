@@ -100,3 +100,24 @@ export async function deleteTransaction(id: string, returnTo: string): Promise<v
   }
   redirect(back(returnTo));
 }
+
+type Result = { ok: true } | { ok: false; error: string };
+
+/** In-page "Add an entry" and "Move money between accounts" (demo ledger / accounts). */
+export async function recordEntry(body: TransactionInput): Promise<Result> {
+  try {
+    await adminApi('/accounts/transactions', { method: 'POST', body: JSON.stringify(body) });
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, error: errorMessages(error).join(' ') };
+  }
+}
+
+export async function removeEntry(id: string): Promise<Result> {
+  try {
+    await adminApi(`/accounts/transactions/${id}`, { method: 'DELETE' });
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, error: errorMessages(error).join(' ') };
+  }
+}

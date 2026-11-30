@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   FACEBOOK_PIXEL_ID,
+  type PanelSettings,
   GOOGLE_TAG_ID,
   type StoreSettings,
   type StoreStatus,
@@ -9,6 +10,8 @@ import {
 } from '@ehans/shared';
 import { Transform } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  IsArray,
   IsBoolean,
   IsEmail,
   IsIn,
@@ -128,4 +131,30 @@ export class TrackingSettingsDto implements TrackingSettings {
   )
   @Matches(TIKTOK_PIXEL_ID, { message: 'The TikTok Pixel ID is 15 to 25 letters and digits.' })
   tiktokPixelId: string | null;
+}
+
+/** Settings → Payments & quick notes (order panel). */
+export class PanelSettingsDto implements PanelSettings {
+  @ApiProperty({ example: '01711000000', description: 'bKash / Nagad number, blank = not set' })
+  @Transform(({ value }) => (typeof value === 'string' ? value.replace(/[^0-9]/g, '') : value))
+  @IsString()
+  @Matches(/^(|01[3-9][0-9]{8})$/, { message: 'Enter an 11-digit mobile number starting with 01.' })
+  payNumber: string;
+
+  @ApiProperty({ description: 'Placeholders: {name} {order} {amount} {due} {number}' })
+  @IsString()
+  @MaxLength(1000, { message: 'The advance message is at most 1000 characters.' })
+  advanceMessage: string;
+
+  @ApiProperty({ type: [String], maxItems: 30 })
+  @Transform(({ value }) =>
+    Array.isArray(value)
+      ? value.map((v) => (typeof v === 'string' ? v.trim() : v)).filter((v) => v !== '')
+      : value,
+  )
+  @IsArray()
+  @ArrayMaxSize(30, { message: 'Keep at most 30 quick notes.' })
+  @IsString({ each: true })
+  @MaxLength(120, { each: true, message: 'Each quick note is at most 120 characters.' })
+  quickNotes: string[];
 }

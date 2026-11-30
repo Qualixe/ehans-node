@@ -2,11 +2,13 @@ import { Injectable } from '@nestjs/common';
 import {
   DEFAULT_FOOTER,
   DEFAULT_HOME_CONTENT,
+  DEFAULT_PANEL_SETTINGS,
   DEFAULT_SECURITY,
   DEFAULT_STORE_SETTINGS,
   DEFAULT_TRACKING,
   type FooterContent,
   type HomeContent,
+  type PanelSettings,
   type SecuritySettings,
   type StoreSettings,
   type TrackingSettings,
@@ -61,6 +63,15 @@ export class SettingsService {
 
   setStore(value: StoreSettings): Promise<StoreSettings> {
     return this.set('store', value);
+  }
+
+  /** Order panel: advance-request number and message, team quick notes (admin only). */
+  panel(): Promise<PanelSettings> {
+    return this.get('panel', DEFAULT_PANEL_SETTINGS);
+  }
+
+  setPanel(value: PanelSettings): Promise<PanelSettings> {
+    return this.set('panel', value);
   }
 
   /** Marketing → Pixels & tracking (public IDs only). */

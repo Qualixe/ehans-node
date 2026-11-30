@@ -160,3 +160,21 @@ export interface ProfitAndLoss {
   /** sold lines without a "cost per item": counted at ৳0 product cost */
   missingCost: number;
 }
+
+/** One line of an account statement: the entry, what it did to this account, the balance after. */
+export interface StatementRow extends AccountTransaction {
+  /** + money in, − money out (for this account) */
+  change: number;
+  balance: number;
+}
+
+export interface AccountStatement {
+  account: MoneyAccount;
+  /** newest first (at most 100) */
+  rows: StatementRow[];
+}
+
+export interface CategoryAmount {
+  label: string;
+  amount: number;
+}

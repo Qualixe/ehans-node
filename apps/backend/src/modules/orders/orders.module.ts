@@ -27,7 +27,7 @@ import { OrdersAdminService } from './orders-admin.service.js';
 import { PosAdminController } from './pos-admin.controller.js';
 import { PosAdminService } from './pos-admin.service.js';
 import { LandingStatsController } from './landing-stats.controller.js';
-import { ProfitLossController } from './profit-loss.controller.js';
+import { CashFlowController, ProfitLossController } from './profit-loss.controller.js';
 import { ReportsController } from './reports.controller.js';
 import { ReportsService } from './reports.service.js';
 
@@ -59,6 +59,7 @@ import { ReportsService } from './reports.service.js';
     PosAdminController,
     ReportsController,
     ProfitLossController,
+    CashFlowController,
     LandingStatsController,
   ],
   providers: [

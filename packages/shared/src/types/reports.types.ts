@@ -1,4 +1,5 @@
 import type { OrderStatusName } from './admin.types.js';
+import type { CategoryAmount, MoneyAccount } from './accounts.types.js';
 import type { PanelKpis } from './order-panel.types.js';
 
 /**
@@ -93,5 +94,41 @@ export interface ReportPage {
   /** values match `head` kinds: text = string, the rest = numbers (pct = whole percent, null = —) */
   rows: (string | number | null)[][];
   note: string | null;
+  missingCost: number;
+}
+
+// ---------------------------------------------------------------- Profit & cash flow
+
+/** Accounts → Profit & cash flow periods (demo: Today, Last 7 days, Last 30 days). */
+export const CASH_FLOW_DAYS = [1, 7, 30] as const;
+export type CashFlowDays = (typeof CASH_FLOW_DAYS)[number];
+
+/** A product's price, cost per item (first variant) and stock. */
+export interface ProductEconomics {
+  id: string;
+  name: string;
+  image: string | null;
+  price: number;
+  /** null = no cost per item set */
+  cost: number | null;
+  stock: number;
+}
+
+export interface CashFlowPage {
+  days: CashFlowDays;
+  /** one row per Dhaka day, oldest first */
+  rows: ProfitDay[];
+  accounts: MoneyAccount[];
+  /** COD on parcels still with couriers */
+  inTransit: number;
+  /** delivered parcels the couriers haven't paid out (net of fees) */
+  payoutPending: number;
+  /** stock left × cost per item */
+  stockValue: number;
+  /** money recorded in Accounts in the period (transfers excluded) */
+  cashIn: CategoryAmount[];
+  cashOut: CategoryAmount[];
+  /** active products with the units sold in orders placed in the period (not cancelled/returned/fake) */
+  products: (ProductEconomics & { units: number })[];
   missingCost: number;
 }

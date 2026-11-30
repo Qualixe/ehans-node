@@ -10,84 +10,81 @@
 @source '../lib/admin';
 
 @theme {
-  /* Same typeface as the storefront headings (Figtree, public/assets/fonts). */
-  --font-sans:
-    'Figtree', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
-    sans-serif;
+  /* Ehans Mart Order Panel demo typefaces (self-hosted in admin-fonts.css). */
+  --font-sans: 'Manrope', 'Hind Siliguri', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Bricolage Grotesque', 'Hind Siliguri', system-ui, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   /*
-     * Accent ("blue-*" utilities are the admin's accent slot): Ehans Mart brand #ff5554.
-     * 600 is a touch deeper than the storefront colour so large admin screens don't glare;
-     * 300/400 (text, links, icons) are softened for dark mode and become deep red in light mode.
+     * Accent ("blue-*" utilities are the admin's accent slot): the demo's soft red
+     * (--brand #E5484D, --brand-deep #C9373C, --brand-soft #FDF1F1).
      */
-  --color-blue-50: #fff2f2;
-  --color-blue-100: #ffe2e2;
-  --color-blue-200: #ffc9c9;
-  --color-blue-300: #ffa3a3;
-  --color-blue-400: #ff7372;
-  --color-blue-500: #ff5554;
-  --color-blue-600: #f03a39;
-  --color-blue-700: #cc2b2a;
-  --color-blue-800: #a82524;
-  --color-blue-900: #8b2423;
+  --color-blue-50: #fdf1f1;
+  --color-blue-100: #fbe2e3;
+  --color-blue-200: #f6c4c6;
+  --color-blue-300: #f27a7e;
+  --color-blue-400: #ee5a5f;
+  --color-blue-500: #e5484d;
+  --color-blue-600: #e5484d;
+  --color-blue-700: #c9373c;
+  --color-blue-800: #a82d31;
+  --color-blue-900: #8b2629;
 
-  /* Surface scale ("ink") + primary text ("fg"). Values here are the DARK theme: warm charcoal. */
-  --color-ink-950: #0c0b0c;
-  --color-ink-900: #131213;
-  --color-ink-850: #171617;
-  --color-ink-800: #1d1b1c;
-  --color-ink-700: #262324;
-  --color-ink-600: #322e2f;
-  --color-ink-500: #45403f;
-  --color-fg: #ffffff;
+  /* Surface scale ("ink") + primary text ("fg"): the demo's DARK theme. */
+  --color-ink-950: #121214;
+  --color-ink-900: #1a1a1d;
+  --color-ink-850: #1a1a1d;
+  --color-ink-800: #1f1f23;
+  --color-ink-700: #29292e;
+  --color-ink-600: #34343a;
+  --color-ink-500: #45454c;
+  --color-fg: #ececef;
 }
 
 /*
  * Theming: light is the default; <html class="dark"> switches to the dark palette above.
  * Utilities read their colour from CSS variables, so overriding the variables here re-themes
  * every utility (text-slate-400, bg-ink-850, text-emerald-400 …) without touching markup.
+ * Values are the demo's light theme (--bg, --surface, --surface-2, --line, --line-2, --ink, --muted).
  */
 :root:not(.dark) {
-  /* Warm off-white canvas with white cards, like the sign-in page. */
-  --color-ink-950: #f7f3f2;
+  --color-ink-950: #f7f7f8;
   --color-ink-900: #ffffff;
   --color-ink-850: #ffffff;
-  --color-ink-800: #f6f1f0;
-  --color-ink-700: #efe8e6;
-  --color-ink-600: #e7dfdd;
-  --color-ink-500: #d5cbc8;
-  --color-fg: #1c1b1c;
+  --color-ink-800: #fafafb;
+  --color-ink-700: #ececef;
+  --color-ink-600: #e0e0e5;
+  --color-ink-500: #cfcfd6;
+  --color-fg: #1b1b1f;
 
-  /* Muted text gets darker so it stays readable on white (neutral, not blue-grey). */
-  --color-slate-100: #1c1b1c;
-  --color-slate-200: #2c2a2b;
-  --color-slate-300: #3f3c3d;
-  --color-slate-400: #67615f;
+  --color-slate-100: #1b1b1f;
+  --color-slate-200: #2a2a30;
+  --color-slate-300: #45454d;
+  --color-slate-400: #6e6e78;
 
-  /* Accent text/icon tints become deep crimson on light surfaces: readable, not neon. */
-  --color-blue-200: #8f1d1c;
-  --color-blue-300: #a32322;
-  --color-blue-400: #bf2a29;
-  --color-sky-300: #0369a1;
-  --color-sky-400: #0284c7;
+  /* Accent text/icon tints: the demo's --brand-deep on light surfaces. */
+  --color-blue-200: #a82d31;
+  --color-blue-300: #c9373c;
+  --color-blue-400: #c9373c;
+  --color-sky-300: #2f6db0;
+  --color-sky-400: #2f6db0;
   --color-indigo-300: #4338ca;
   --color-indigo-400: #4f46e5;
-  --color-violet-400: #7c3aed;
-  --color-emerald-300: #047857;
-  --color-emerald-400: #059669;
-  --color-amber-300: #b45309;
-  --color-amber-400: #d97706;
-  --color-rose-300: #be123c;
-  --color-rose-400: #e11d48;
-  --color-red-400: #dc2626;
-  --color-teal-400: #0d9488;
+  --color-violet-400: #6a55b5;
+  --color-emerald-300: #22865a;
+  --color-emerald-400: #22865a;
+  --color-amber-300: #a8690f;
+  --color-amber-400: #a8690f;
+  --color-rose-300: #c2414b;
+  --color-rose-400: #c2414b;
+  --color-red-400: #c2414b;
+  --color-teal-400: #2b807c;
   --color-cyan-400: #0891b2;
-  --color-orange-400: #ea580c;
+  --color-orange-400: #b9661a;
   --color-fuchsia-400: #c026d3;
   --color-pink-400: #db2777;
-  --color-purple-400: #9333ea;
-  --color-yellow-400: #ca8a04;
+  --color-purple-400: #6a55b5;
+  --color-yellow-400: #a8690f;
 }
 
 @layer base {
@@ -101,6 +98,8 @@
 
   body {
     @apply bg-ink-950 font-sans text-slate-200 antialiased;
+    font-size: 13.5px;
+    line-height: 1.45;
   }
 
   [x-cloak],
@@ -114,44 +113,51 @@
 }
 
 @utility admin-btn {
-  @apply inline-flex items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition focus-visible:ring-2 focus-visible:ring-blue-500/50 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50;
+  @apply inline-flex items-center justify-center gap-1.5 rounded-[9px] px-3 py-[7px] text-[13px] font-semibold whitespace-nowrap transition focus-visible:ring-2 focus-visible:ring-blue-500/50 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50;
 }
 
 @layer components {
+  /* demo .card */
   .admin-card {
-    @apply rounded-2xl border border-ink-600 bg-ink-850 shadow-[0_1px_2px_rgb(0_0_0/0.03),0_12px_32px_-18px_rgb(60_20_20/0.18)];
+    @apply rounded-[14px] border border-ink-700 bg-ink-850 shadow-[0_1px_2px_rgb(16_16_24/0.04)];
   }
 
+  /* demo input.inp */
   .admin-input {
-    @apply block w-full rounded-xl border border-ink-600 bg-ink-900 px-3.5 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-slate-300 focus:ring-[3px] focus:ring-slate-500/10 focus:outline-none disabled:opacity-50;
+    @apply block w-full rounded-[10px] border border-ink-600 bg-ink-900 px-3 py-[9px] font-medium text-slate-100 placeholder:text-slate-400/70 focus:border-blue-500 focus:shadow-[0_0_0_3px_var(--color-blue-50)] focus:outline-none disabled:opacity-50;
   }
 
+  /* demo label.fl */
   .admin-label {
-    @apply mb-1.5 block text-xs font-medium tracking-wide text-slate-400 uppercase;
+    @apply mb-[5px] block text-xs font-semibold text-slate-400;
   }
 
+  /* demo .btn.primary */
   .admin-btn-primary {
-    @apply admin-btn bg-blue-600 text-white shadow-md shadow-blue-600/25 hover:bg-blue-700;
+    @apply admin-btn border border-blue-500 bg-blue-500 text-white hover:border-blue-700 hover:bg-blue-700;
   }
 
+  /* demo .btn */
   .admin-btn-secondary {
-    @apply admin-btn border border-ink-600 bg-ink-850 text-slate-200 hover:border-ink-500 hover:bg-ink-800;
+    @apply admin-btn border border-ink-600 bg-ink-850 text-slate-100 hover:border-slate-400;
   }
 
+  /* demo .btn.danger */
   .admin-btn-danger {
-    @apply admin-btn border border-rose-500/30 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20;
+    @apply admin-btn border border-rose-400/35 bg-ink-850 text-rose-400 hover:border-rose-400;
   }
 
+  /* demo table.ot / .ctable */
   .admin-table {
-    @apply w-full text-left text-sm;
+    @apply w-full text-left text-[13px];
   }
 
   .admin-table thead th {
-    @apply border-b border-ink-600 px-4 py-3 text-xs font-semibold tracking-wide whitespace-nowrap text-slate-400 uppercase;
+    @apply border-b border-ink-700 bg-ink-800 px-3 py-2.5 text-[11px] font-semibold tracking-[0.06em] whitespace-nowrap text-slate-400 uppercase;
   }
 
   .admin-table tbody td {
-    @apply border-b border-ink-700 px-4 py-3 align-middle;
+    @apply border-b border-ink-700 px-3 py-3 align-middle;
   }
 
   .admin-table tbody tr:last-child td {
@@ -159,19 +165,24 @@
   }
 
   .admin-table tbody tr {
-    @apply transition-colors hover:bg-ink-800/60;
+    @apply transition-colors hover:bg-ink-800;
   }
 
   .admin-link {
-    @apply font-medium text-blue-400 hover:text-blue-300 hover:underline;
+    @apply font-semibold text-blue-400 hover:text-blue-300 hover:underline;
   }
 }
 
-/* Light theme: white cards need a soft shadow to separate from the page. */
-:root:not(.dark) .admin-card {
-  box-shadow:
-    0 1px 2px rgb(15 23 42 / 0.04),
-    0 1px 3px rgb(15 23 42 / 0.06);
+:root.dark {
+  --color-blue-50: #2c1c1d;
+}
+
+/* demo headings use the display face */
+.admin-ui h1,
+.admin-ui h2,
+.admin-ui h3 {
+  font-family: var(--font-display);
+  letter-spacing: -0.01em;
 }
 
 /* Theme toggle shows the icon for the theme you would switch TO. */

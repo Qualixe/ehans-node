@@ -4,6 +4,7 @@ import {
   type CheckoutLine,
   MAX_QUANTITY_PER_ITEM,
   type PosCatalog,
+  type ProductEconomics,
 } from '@ehans/shared';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
@@ -221,6 +222,39 @@ export class CatalogCheckoutService {
         },
       ]),
     );
+  }
+
+  /**
+   * Price, cost per item and stock of every active product, and the value of the stock left
+   * (each variant's stock × its cost per item). Profit & cash flow and the profit calculator.
+   */
+  async productEconomics(): Promise<{ products: ProductEconomics[]; stockValue: number }> {
+    const rows = await this.prisma.product.findMany({
+      where: { isActive: true },
+      orderBy: { name: 'asc' },
+      select: {
+        id: true,
+        name: true,
+        price: true,
+        stock: true,
+        images: { orderBy: { position: 'asc' }, take: 1, select: { path: true } },
+        variants: { orderBy: { position: 'asc' }, select: { stock: true, costPerItem: true } },
+      },
+    });
+    let stockValue = 0;
+    for (const p of rows)
+      for (const v of p.variants) stockValue += Math.max(0, v.stock) * (v.costPerItem ?? 0);
+    return {
+      products: rows.map((p) => ({
+        id: p.id,
+        name: p.name,
+        image: p.images[0]?.path ?? null,
+        price: p.price,
+        cost: p.variants[0]?.costPerItem ?? null,
+        stock: p.stock,
+      })),
+      stockValue,
+    };
   }
 
   /** Main image per product (order pages show it next to each line). */

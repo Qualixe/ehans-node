@@ -40,13 +40,21 @@ async function Chrome({ children }: { children: React.ReactNode }) {
 /** Static shell shown while the session and menu load (same geometry as the real chrome). */
 function ShellFallback() {
   return (
-    <div className="min-h-full" aria-busy="true">
-      <aside className="admin-sidebar fixed inset-y-0 left-0 z-50 hidden w-64 border-r border-ink-700 bg-ink-900 lg:block">
-        <div className="h-[68px] border-b border-ink-700"></div>
-      </aside>
-      <div className="admin-main lg:pl-64">
-        <header className="sticky top-0 z-30 h-[68px] border-b border-ink-700 bg-ink-950/85"></header>
-        <main className="is-loading px-4 py-6 sm:px-6 lg:px-8 lg:py-8"></main>
+    <div className="ehd admin-ui" aria-busy="true">
+      <div className="app">
+        <aside className="side">
+          <div className="logo">
+            <div className="logo-mark">E</div>
+            <div>
+              <b>Ehans Mart</b>
+              <small>ইহান্স মার্ট · Admin</small>
+            </div>
+          </div>
+        </aside>
+        <div className="main">
+          <header className="top" style={{ minHeight: 64 }}></header>
+          <main className="content is-loading"></main>
+        </div>
       </div>
     </div>
   );

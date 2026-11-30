@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import {
+  type CashFlowDays,
+  type CashFlowPage,
   categoryLabel,
   EXPENSE_CATEGORIES,
   type ExpenseCategory,
@@ -450,6 +452,46 @@ export class ReportsService {
       otherIncome,
       netProfit: o.grossProfit - totalExpenses + otherIncome,
       notInProfit,
+      missingCost,
+    };
+  }
+
+  /**
+   * Accounts → Profit & cash flow (demo pageProfit): the daily profit rows, where the money is
+   * now (accounts, couriers, stock at cost), money in and out recorded in the period, and the
+   * margin of every product with the units sold in orders placed in the period.
+   */
+  async cashFlow(days: CashFlowDays, now = new Date()): Promise<CashFlowPage> {
+    const fromDate = addDays(startOfDay(now), -(days - 1));
+    const [{ orders, missingCost }, accounts, ship, econ, totals] = await Promise.all([
+      this.orders(fromDate),
+      this.accounts.accounts(),
+      this.ops.shipments(),
+      this.catalog.productEconomics(),
+      this.accounts.categoryTotals(bucketKey(fromDate, 'day'), bucketKey(now, 'day')),
+    ]);
+    const rows = await this.profitDays(orders, days, now);
+    const units = new Map<string, number>();
+    for (const o of orders) {
+      if (!isSale(o.status)) continue;
+      for (const i of o.items)
+        if (i.productId) units.set(i.productId, (units.get(i.productId) ?? 0) + i.quantity);
+    }
+    const money = (type: 'income' | 'expense') =>
+      totals
+        .filter((t) => t.type === type && t.amount > 0)
+        .map((t) => ({ label: categoryLabel(type, t.category), amount: t.amount }))
+        .sort((a, b) => b.amount - a.amount);
+    return {
+      days,
+      rows,
+      accounts: accounts.filter((a) => a.isActive),
+      inTransit: ship.couriers.reduce((n, c) => n + c.inTransitCod, 0),
+      payoutPending: ship.payouts.reduce((n, p) => n + p.net, 0),
+      stockValue: econ.stockValue,
+      cashIn: money('income'),
+      cashOut: money('expense'),
+      products: econ.products.map((p) => ({ ...p, units: units.get(p.id) ?? 0 })),
       missingCost,
     };
   }

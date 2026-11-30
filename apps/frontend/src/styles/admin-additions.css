@@ -1,0 +1,132 @@
+/*
+ * Small admin rules the Order Panel demo doesn't have (loaded after admin-demo.css).
+ * Keep them minimal and in the demo's style (its variables, sizes and radii).
+ */
+
+/* links in place of the demo's buttons (sidebar, tabs, menus) keep the button look */
+:where(.ehd) .nav a,
+:where(.ehd) .tabs a,
+:where(.ehd) .pop a {
+  color: inherit;
+  text-decoration: none;
+}
+
+:where(.ehd) .nav a {
+  color: var(--side-muted);
+}
+
+:where(.ehd) .nav a:hover,
+:where(.ehd) .nav a.on {
+  color: var(--side-ink);
+}
+
+:where(.ehd) .tabs a {
+  color: var(--muted);
+}
+
+:where(.ehd) .tabs a:hover,
+:where(.ehd) .tabs a.on {
+  color: var(--ink);
+}
+
+/* the demo's account footer is a button: no focus box beyond the global ring */
+:where(.ehd) .side-foot {
+  cursor: pointer;
+  text-align: left;
+}
+
+/* error toast mark */
+:where(.ehd) .toast svg.toast-bad {
+  color: var(--brand);
+}
+
+/* page tabs above Products & stock, Content and Settings */
+:where(.ehd) .content > .tabs {
+  margin-bottom: 16px;
+}
+
+/* printing a screen: content only */
+@media print {
+  :where(.ehd) .side,
+  :where(.ehd) .top {
+    display: none !important;
+  }
+
+  :where(.ehd) .app {
+    display: block;
+  }
+}
+
+/* popups are native <dialog>s (top layer, focus trap, Esc) dressed as the demo's .overlay */
+:where(.ehd) dialog.overlay {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  color: var(--ink);
+}
+
+:where(.ehd) dialog.overlay:not([open]) {
+  display: none;
+}
+
+:where(.ehd) dialog.overlay::backdrop {
+  background: transparent;
+}
+
+:where(.ehd) .modal.sm {
+  width: min(420px, 100%);
+}
+
+/* product photos in the demo's thumbnail boxes */
+:where(.ehd) .thumb img,
+:where(.ehd) .pimg img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+}
+
+/* courier status line under a booked parcel (refreshes from the courier) */
+:where(.ehd) .cour-sync {
+  border: 0;
+  background: none;
+  padding: 0;
+  text-align: left;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--violet);
+}
+
+:where(.ehd) .cour-sync:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* the customer's own checkout note under the team notes */
+:where(.ehd) .cust-note {
+  display: flex;
+  gap: 5px;
+  align-items: flex-start;
+  margin-top: 6px;
+  max-width: 200px;
+  font-size: 11.5px;
+  color: var(--warn);
+}
+
+:where(.ehd) .cust-note svg.i {
+  width: 12px;
+  height: 12px;
+  margin-top: 2px;
+}
+
+/* POS product photos fill the demo's picture box */
+:where(.ehd) .pcard .pimg {
+  overflow: hidden;
+}
+
+:where(.ehd) .pcard[disabled] {
+  cursor: not-allowed;
+}

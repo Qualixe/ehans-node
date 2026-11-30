@@ -10,3 +10,7 @@ pnpm-lock.yaml
 design/
 apps/frontend/src/styles/store/
 apps/frontend/public/
+
+# Admin design: verbatim copy of the Order Panel demo stylesheet and its font faces
+apps/frontend/src/styles/admin-demo.css
+apps/frontend/src/styles/admin-fonts.css

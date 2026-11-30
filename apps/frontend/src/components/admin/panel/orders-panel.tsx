@@ -12,6 +12,7 @@ import {
   type PanelOrderDetail,
   type PanelOrderRow,
   type PanelOrdersPage,
+  type PanelSettings,
   type PanelTab,
   TO_CONFIRM_STATUSES,
 } from '@ehans/shared';
@@ -24,9 +25,8 @@ import {
   syncCourier,
 } from '@/app/admin/(panel)/orders/panel-actions';
 import { runFraudCheck } from '@/app/admin/(panel)/orders/actions';
-import { useStoreSettings } from '@/components/store/providers/store-settings';
-import { AdminIcon } from '../icon';
-import { OrderFormModal, seedFromOrder, emptySeed, type FormSeed } from './order-form-modal';
+import { type DemoIconName, Icon } from '../demo-icon';
+import { OrderFormModal, seedFromOrder, type FormSeed } from './order-form-modal';
 import {
   BlockModal,
   ConfirmModal,
@@ -43,7 +43,6 @@ import {
   fmtPhone,
   type MenuItem,
   PopMenu,
-  STATUS_DOT,
   STATUS_PILL,
   tk,
   ToastProvider,
@@ -71,16 +70,17 @@ const STATUS_ICON: Record<OrderStatusName, string> = {
   fake: 'alert',
   cancelled: 'x',
 };
-const SRC_COLOR: Record<string, string> = {
-  Website: '#2F6DB0',
-  'Landing page': '#6A55B5',
-  Facebook: '#1877F2',
-  Google: '#D93025',
-  Instagram: '#C13584',
-  TikTok: '#25252B',
-  WhatsApp: '#1F9D55',
-  'Phone call': '#5E6470',
-  POS: '#5E6470',
+/** Order sources (demo SRC): colour and icon. */
+const SRC: Record<string, { c: string; i: DemoIconName }> = {
+  Website: { c: '#2F6DB0', i: 'globe' },
+  'Landing page': { c: '#6A55B5', i: 'note' },
+  Facebook: { c: '#1877F2', i: 'fb' },
+  Google: { c: '#D93025', i: 'google' },
+  Instagram: { c: '#C13584', i: 'insta' },
+  TikTok: { c: '#25252B', i: 'tiktok' },
+  WhatsApp: { c: '#1F9D55', i: 'wa' },
+  'Phone call': { c: '#5E6470', i: 'phone' },
+  POS: { c: '#5E6470', i: 'pos' },
 };
 const SHORT: Record<string, string> = {
   WhatsApp: 'WA',
@@ -91,6 +91,7 @@ const SHORT: Record<string, string> = {
   TikTok: 'TT',
   Website: 'Web',
   'Landing page': 'LP',
+  Google: 'Google',
 };
 
 export function OrdersPanel(props: {
@@ -98,6 +99,7 @@ export function OrdersPanel(props: {
   filters: PanelFilters;
   manage: boolean;
   perPage: number;
+  panel: PanelSettings;
 }) {
   return (
     <ToastProvider>
@@ -111,13 +113,14 @@ function Panel({
   filters,
   manage,
   perPage,
+  panel,
 }: {
   data: PanelOrdersPage;
   filters: PanelFilters;
   manage: boolean;
   perPage: number;
+  panel: PanelSettings;
 }) {
-  const store = useStoreSettings();
   const router = useRouter();
   const toast = useToast();
   const copy = useCopy();
@@ -317,47 +320,47 @@ function Panel({
   };
 
   const k = data.kpis;
-  const kpis = [
+  const kpis: { l: string; v: string; h: string; c: string; i: DemoIconName }[] = [
     {
       l: "Today's orders",
       v: String(k.todayOrders),
       h: `${tk(k.todayValue)} order value`,
-      c: '#E5484D',
+      c: 'var(--brand)',
       i: 'bag',
     },
     {
       l: 'Waiting to confirm',
       v: String(k.waiting),
       h: `${k.noAnswer} call not received · ${k.followUp} follow up`,
-      c: '#2F6DB0',
+      c: 'var(--info)',
       i: 'phone',
     },
     {
       l: 'Shipped',
       v: String(k.shipped),
       h: `${tk(k.codToCollect)} COD to collect`,
-      c: '#6A55B5',
+      c: 'var(--violet)',
       i: 'truck',
     },
     {
       l: 'Delivery success',
       v: `${k.deliverySuccess}%`,
       h: `${k.delivered} delivered · ${k.returned} returned`,
-      c: '#22865A',
+      c: 'var(--ok)',
       i: 'check',
     },
     {
       l: 'Sales value',
       v: tk(k.salesValue),
       h: 'Excludes cancelled, returned and fake',
-      c: '#A8690F',
+      c: 'var(--warn)',
       i: 'cash',
     },
     {
       l: 'Duplicate alerts',
       v: String(k.duplicates),
       h: 'Open orders with same phone or IP',
-      c: '#C2414B',
+      c: 'var(--bad)',
       i: 'dup',
     },
   ];
@@ -373,143 +376,101 @@ function Panel({
 
   return (
     <>
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-fg sm:text-[28px]">Orders</h1>
-          <p className="mt-1 text-sm text-slate-400">
-            Confirm by phone, check couriers, ship and follow every order.
-          </p>
-        </div>
-        {manage ? (
-          <button
-            type="button"
-            className="admin-btn-primary"
-            onClick={() =>
-              setModal({ kind: 'edit', number: null, seed: emptySeed(store), detail: null })
-            }
-          >
-            <AdminIcon name="plus" className="size-4" /> Manual order
-          </button>
-        ) : null}
-      </div>
-
-      <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
+      <div className="kpis">
         {kpis.map((x) => (
-          <div
-            key={x.l}
-            className="admin-card relative overflow-hidden p-4"
-            style={{ ['--k' as string]: x.c }}
-          >
-            <span className="absolute inset-y-0 left-0 w-1" style={{ background: x.c }} />
-            <div className="flex items-center gap-2 text-xs font-semibold text-slate-400">
-              <span style={{ color: x.c }}>
-                <AdminIcon name={x.i} className="size-4" />
-              </span>
+          <div key={x.l} className="card kpi" style={{ ['--k' as string]: x.c }}>
+            <div className="lbl">
+              <Icon name={x.i} />
               {x.l}
             </div>
-            <div className="mt-1.5 text-2xl font-extrabold text-fg tabular-nums">{x.v}</div>
-            <div className="mt-0.5 truncate text-xs text-slate-500">{x.h}</div>
+            <div className="val num">{x.v}</div>
+            <div className="hint">{x.h}</div>
           </div>
         ))}
       </div>
 
-      <div className="sticky top-[64px] z-20 -mx-1 space-y-3 bg-ink-950/95 px-1 pt-1 pb-3 backdrop-blur dark:bg-ink-950/95">
-        <nav
-          className="flex gap-1 overflow-x-auto rounded-xl bg-white p-1 ring-1 ring-ink-600 dark:bg-ink-900"
-          aria-label="Order status"
-        >
-          {tabs.map(([key, label]) => {
-            const on = tab === key;
-            return (
-              <button
-                key={key}
-                type="button"
-                onClick={() => go({ tab: key })}
-                className={`flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold whitespace-nowrap transition ${on ? 'bg-blue-600 text-white shadow' : 'text-slate-400 hover:bg-ink-800 hover:text-fg'}`}
-                aria-current={on ? 'page' : undefined}
-              >
-                {STATUS_DOT[key] ? (
-                  <span
-                    className="size-2 rounded-full"
-                    style={{ background: on ? '#fff' : STATUS_DOT[key] }}
-                  />
-                ) : null}
-                {label}
-                <span
-                  className={`rounded-full px-1.5 text-[11px] tabular-nums ${on ? 'bg-white/20' : 'bg-ink-800 text-slate-400'}`}
-                >
-                  {data.tabs[key] ?? 0}
-                </span>
-              </button>
-            );
-          })}
-        </nav>
+      <div className="pin-head">
+        <div className="tabs tabs-wrap" role="tablist" aria-label="Order status">
+          {tabs.map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={tab === key}
+              className={tab === key ? 'on' : ''}
+              onClick={() => go({ tab: key })}
+            >
+              {label}
+              <span className="c num">{data.tabs[key] ?? 0}</span>
+            </button>
+          ))}
+        </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative min-w-64 flex-1">
-            <AdminIcon
-              name="search"
-              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-500"
-            />
+        <div className="toolbar">
+          <div className="search has-x">
+            <Icon name="search" />
             <input
-              className="admin-input pr-8 pl-9"
+              className="inp"
               placeholder="Search by name, phone, order ID, CN or product"
               aria-label="Search orders"
+              autoComplete="off"
               value={q}
               onChange={(e) => {
                 typed.current = true;
                 setQ(e.target.value);
               }}
             />
-            {q ? (
-              <button
-                type="button"
-                className="absolute top-1/2 right-2 -translate-y-1/2 text-slate-500 hover:text-fg"
-                aria-label="Clear search"
-                onClick={() => {
-                  typed.current = true;
-                  setQ('');
-                }}
-              >
-                <AdminIcon name="x" className="size-4" />
-              </button>
-            ) : null}
+            <button
+              type="button"
+              className="search-x"
+              aria-label="Clear search"
+              title="Clear search"
+              hidden={!q}
+              onClick={() => {
+                typed.current = true;
+                setQ('');
+              }}
+            >
+              <Icon name="x" />
+            </button>
           </div>
+          <span className="date-pick">
+            <select
+              className="inp"
+              aria-label="Date"
+              value={filters.date ?? 'all'}
+              onChange={(e) =>
+                go({ date: e.target.value as PanelFilters['date'], from: undefined, to: undefined })
+              }
+            >
+              {Object.entries(PANEL_DATE_RANGES).map(([v, l]) => (
+                <option key={v} value={v}>
+                  {l}
+                </option>
+              ))}
+            </select>
+            {filters.date === 'custom' ? (
+              <span className="range">
+                <input
+                  className="inp"
+                  type="date"
+                  aria-label="From date"
+                  defaultValue={filters.from}
+                  onChange={(e) => go({ from: e.target.value || undefined })}
+                />
+                <span className="muted small">to</span>
+                <input
+                  className="inp"
+                  type="date"
+                  aria-label="To date"
+                  defaultValue={filters.to}
+                  onChange={(e) => go({ to: e.target.value || undefined })}
+                />
+              </span>
+            ) : null}
+          </span>
           <select
-            className="admin-input w-auto"
-            aria-label="Date"
-            value={filters.date ?? 'all'}
-            onChange={(e) =>
-              go({ date: e.target.value as PanelFilters['date'], from: undefined, to: undefined })
-            }
-          >
-            {Object.entries(PANEL_DATE_RANGES).map(([v, l]) => (
-              <option key={v} value={v}>
-                {l}
-              </option>
-            ))}
-          </select>
-          {filters.date === 'custom' ? (
-            <span className="flex items-center gap-1.5">
-              <input
-                type="date"
-                className="admin-input w-auto"
-                aria-label="From date"
-                defaultValue={filters.from}
-                onChange={(e) => go({ from: e.target.value || undefined })}
-              />
-              <span className="text-xs text-slate-500">to</span>
-              <input
-                type="date"
-                className="admin-input w-auto"
-                aria-label="To date"
-                defaultValue={filters.to}
-                onChange={(e) => go({ to: e.target.value || undefined })}
-              />
-            </span>
-          ) : null}
-          <select
-            className="admin-input w-auto"
+            className="inp"
             aria-label="Team"
             value={filters.assignee ?? ''}
             onChange={(e) => go({ assignee: e.target.value || undefined })}
@@ -523,7 +484,7 @@ function Panel({
             ))}
           </select>
           <select
-            className="admin-input w-auto"
+            className="inp"
             aria-label="Courier"
             value={filters.courier ?? ''}
             onChange={(e) => go({ courier: e.target.value || undefined })}
@@ -537,7 +498,7 @@ function Panel({
             ))}
           </select>
           <select
-            className="admin-input w-auto"
+            className="inp"
             aria-label="Source"
             value={filters.source ?? ''}
             onChange={(e) => go({ source: e.target.value || undefined })}
@@ -551,17 +512,17 @@ function Panel({
           </select>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 text-sm text-slate-400">
+        <div className="sum-line">
           <span>
-            <b className="text-fg tabular-nums">{data.summary.count}</b>{' '}
+            <b className="num">{data.summary.count}</b>{' '}
             {data.summary.count === 1 ? 'order' : 'orders'}
           </span>
-          <span className="size-1 rounded-full bg-slate-500" />
+          <span className="dotsep"></span>
           <span>
-            Value <b className="text-fg tabular-nums">{tk(data.summary.value)}</b>
+            Value <b className="num">{tk(data.summary.value)}</b>
           </span>
-          <span className="size-1 rounded-full bg-slate-500" />
-          <span>
+          <span className="dotsep"></span>
+          <span className="muted">
             {PANEL_DATE_RANGES[filters.date ?? 'all']}
             {filters.source === 'manual'
               ? ' · manual orders'
@@ -571,98 +532,99 @@ function Panel({
           </span>
         </div>
 
-        {manage && selected.size ? (
-          <div className="flex flex-wrap items-center gap-2 rounded-xl bg-blue-500/10 px-3 py-2 text-sm ring-1 ring-blue-500/30">
-            <b className="text-fg">{selected.size} selected</b>
-            <span className="flex-1" />
-            <button
-              type="button"
-              className="admin-btn-secondary h-8 px-3 text-xs"
-              onClick={() => void bulk('status', { status: 'confirmed' })}
-            >
-              <AdminIcon name="check" className="size-3.5" /> Confirm
-            </button>
-            <button
-              type="button"
-              className="admin-btn-secondary h-8 px-3 text-xs"
-              onClick={() => void fraudQuick(selectedRows.map((o) => o.number))}
-            >
-              <AdminIcon name="shield" className="size-3.5" /> Check courier
-            </button>
-            <button
-              type="button"
-              className="admin-btn-secondary h-8 px-3 text-xs"
-              onClick={() => setModal({ kind: 'courier', orders: selectedRows })}
-            >
-              <AdminIcon name="truck" className="size-3.5" /> Send to courier
-            </button>
-            <button
-              type="button"
-              className="admin-btn-secondary h-8 px-3 text-xs"
-              onClick={(e) =>
-                setMenu({
-                  anchor: e.currentTarget,
-                  items: [
-                    {
-                      label: 'Unassigned',
-                      icon: 'users',
-                      onSelect: () => void bulk('assign', { staffId: null }),
-                    },
-                    ...data.staff.map((s) => ({
-                      label: s.name,
-                      icon: 'users',
-                      onSelect: () => void bulk('assign', { staffId: s.id }),
-                    })),
-                  ],
-                })
-              }
-            >
-              <AdminIcon name="users" className="size-3.5" /> Assign team
-            </button>
-            <a
-              className="admin-btn-secondary h-8 px-3 text-xs"
-              href={`/admin/print?type=invoice&numbers=${[...selected].join(',')}`}
-              target="_blank"
-              rel="noopener"
-            >
-              <AdminIcon name="printer" className="size-3.5" /> Invoices
-            </a>
-            <a
-              className="admin-btn-secondary h-8 px-3 text-xs"
-              href={`/admin/print?type=slip&numbers=${[...selected].join(',')}`}
-              target="_blank"
-              rel="noopener"
-            >
-              <AdminIcon name="tag" className="size-3.5" /> Slips
-            </a>
-            <button
-              type="button"
-              className="admin-btn-secondary h-8 px-3 text-xs text-rose-500"
-              onClick={() => setModal({ kind: 'delete', order: selectedRows[0]! })}
-            >
-              <AdminIcon name="trash" className="size-3.5" /> Delete
-            </button>
-            <button
-              type="button"
-              className="admin-btn-secondary h-8 px-3 text-xs"
-              onClick={() => setSelected(new Set())}
-            >
-              <AdminIcon name="x" className="size-3.5" /> Clear
-            </button>
-          </div>
-        ) : null}
+        <div className={manage && selected.size ? 'bulk show' : 'bulk'}>
+          <b>{selected.size} selected</b>
+          <span style={{ flex: 1 }}></span>
+          <button
+            type="button"
+            className="btn sm"
+            onClick={() => void bulk('status', { status: 'confirmed' })}
+          >
+            <Icon name="check" />
+            Confirm
+          </button>
+          <button
+            type="button"
+            className="btn sm"
+            onClick={() => void fraudQuick(selectedRows.map((o) => o.number))}
+          >
+            <Icon name="shield" />
+            Check courier
+          </button>
+          <button
+            type="button"
+            className="btn sm"
+            onClick={() => setModal({ kind: 'courier', orders: selectedRows })}
+          >
+            <Icon name="truck" />
+            Send to courier
+          </button>
+          <button
+            type="button"
+            className="btn sm"
+            onClick={(e) =>
+              setMenu({
+                anchor: e.currentTarget,
+                items: [
+                  {
+                    label: 'Unassigned',
+                    icon: 'users',
+                    onSelect: () => void bulk('assign', { staffId: null }),
+                  },
+                  ...data.staff.map((s) => ({
+                    label: s.name,
+                    icon: 'users',
+                    onSelect: () => void bulk('assign', { staffId: s.id }),
+                  })),
+                ],
+              })
+            }
+          >
+            <Icon name="users" />
+            Assign team
+          </button>
+          <a
+            className="btn sm"
+            href={`/admin/print?type=invoice&numbers=${[...selected].join(',')}`}
+            target="_blank"
+            rel="noopener"
+          >
+            <Icon name="print" />
+            Invoices
+          </a>
+          <a
+            className="btn sm"
+            href={`/admin/print?type=slip&numbers=${[...selected].join(',')}`}
+            target="_blank"
+            rel="noopener"
+          >
+            <Icon name="tag" />
+            Slips
+          </a>
+          <button
+            type="button"
+            className="btn sm"
+            onClick={() => setModal({ kind: 'delete', order: selectedRows[0]! })}
+          >
+            <Icon name="trash" />
+            Delete
+          </button>
+          <button type="button" className="btn sm" onClick={() => setSelected(new Set())}>
+            <Icon name="x" />
+            Clear
+          </button>
+        </div>
       </div>
 
-      <div className="admin-card overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="admin-table min-w-[1180px]">
+      <div className="ot-wrap">
+        <div className="tbl-wrap">
+          <table className="ot cards">
             <thead>
               <tr>
                 {manage ? (
-                  <th className="w-9">
+                  <th style={{ width: 34 }}>
                     <input
                       type="checkbox"
-                      className="size-4 accent-blue-600"
                       aria-label="Select all"
                       checked={allChecked}
                       onChange={() =>
@@ -717,28 +679,35 @@ function Panel({
                 ))
               ) : (
                 <tr>
-                  <td colSpan={7} className="py-14 text-center text-slate-500">
-                    No orders match these filters.{' '}
-                    <button
-                      type="button"
-                      className="admin-link"
-                      onClick={() => router.push('/admin/orders')}
-                    >
-                      Clear filters
-                    </button>
+                  <td colSpan={manage ? 7 : 6}>
+                    <div className="empty">
+                      No orders match these filters.{' '}
+                      <button
+                        type="button"
+                        className="btn sm"
+                        onClick={() => {
+                          setQ('');
+                          startNav(() => router.push('/admin/orders'));
+                        }}
+                      >
+                        Clear filters
+                      </button>
+                    </div>
                   </td>
                 </tr>
               )}
             </tbody>
           </table>
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-ink-600 px-4 py-3 text-sm text-slate-400">
+        <div className="tbl-foot">
           <span>
             Showing {rows.length} of {data.total} orders · {data.allOrders} in total
           </span>
-          <div className="flex items-center gap-2">
+          <span className="row">
+            <span className="num">Value {tk(data.summary.value)}</span>
             <select
-              className="admin-input h-8 w-auto py-0"
+              className="inp"
+              style={{ width: 'auto', padding: '4px 8px' }}
               aria-label="Per page"
               value={perPage}
               onChange={(e) => go({ perPage: Number(e.target.value) })}
@@ -751,24 +720,24 @@ function Panel({
             </select>
             <button
               type="button"
-              className="admin-btn-secondary h-8 px-3"
+              className="btn sm"
               disabled={data.page <= 1}
               onClick={() => go({ page: data.page - 1 })}
             >
               Prev
             </button>
-            <span className="tabular-nums">
+            <span className="num">
               {data.page} / {data.totalPages}
             </span>
             <button
               type="button"
-              className="admin-btn-secondary h-8 px-3"
+              className="btn sm"
               disabled={data.page >= data.totalPages}
               onClick={() => go({ page: data.page + 1 })}
             >
               Next
             </button>
-          </div>
+          </span>
         </div>
       </div>
 
@@ -786,7 +755,12 @@ function Panel({
         />
       ) : null}
       {modal?.kind === 'notes' ? (
-        <NotesModal order={modal.order} onClose={() => setModal(null)} onSaved={refresh} />
+        <NotesModal
+          order={modal.order}
+          panel={panel}
+          onClose={() => setModal(null)}
+          onSaved={refresh}
+        />
       ) : null}
       {modal?.kind === 'dups' ? (
         <DuplicatesModal
@@ -806,8 +780,12 @@ function Panel({
           order={modal.order}
           check={checks[modal.order.phone] ?? null}
           enabled={data.fraudEnabled}
+          panel={panel}
+          manage={manage}
           onClose={() => setModal(null)}
           onChecked={(c) => setChecks((s) => ({ ...s, [modal.order.phone]: c }))}
+          onBlock={() => setModal({ kind: 'block', order: modal.order })}
+          onCourier={() => setModal({ kind: 'courier', orders: [modal.order] })}
         />
       ) : null}
       {modal?.kind === 'sms' ? (
@@ -853,6 +831,46 @@ function Panel({
   );
 }
 
+/** Courier brand colours (demo COURIERS). */
+const COURIER_COLOR: Record<string, string> = {
+  steadfast: '#0E9F6E',
+  pathao: '#E5322D',
+  redx: '#C8102E',
+  paperfly: '#1C6FD1',
+};
+
+/** Fraud verdicts (demo LEVEL / VERDICT). */
+const LEVEL = {
+  safe: { c: 'var(--ok)', bg: 'var(--ok-soft)', v: 'Safe' },
+  watch: { c: 'var(--warn)', bg: 'var(--warn-soft)', v: 'Check first' },
+  risky: { c: 'var(--bad)', bg: 'var(--bad-soft)', v: 'Risky' },
+  new: { c: 'var(--info)', bg: 'var(--info-soft)', v: 'New' },
+} as const;
+
+function SourceTags({ o }: { o: PanelOrderRow }) {
+  const src = SRC[o.source] ?? { c: '#5E6470', i: 'globe' as DemoIconName };
+  return (
+    <div className="src-line">
+      {o.manual ? (
+        <span className="src-tag manual" title={`Manual order via ${o.source}`}>
+          Manual · {SHORT[o.source] ?? o.source}
+        </span>
+      ) : (
+        <span className="src-tag" style={{ ['--sc' as string]: src.c }}>
+          <Icon name={src.i} />
+          {o.source}
+        </span>
+      )}
+      {o.recovered ? (
+        <span className="src-tag rec" title="Recovered from an incomplete checkout">
+          <Icon name="refresh" />
+          Recovered
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
 function Row({
   o,
   manage,
@@ -895,24 +913,78 @@ function Row({
   const wa = encodeURIComponent(
     `আসসালামু আলাইকুম ${o.customerName}, Ehans Mart থেকে বলছি। আপনার অর্ডার #${o.number} (${tk(o.total)}) কনফার্ম করতে চাচ্ছি।`,
   );
-  const ibtn = 'grid size-7 place-items-center rounded-lg ring-1 ring-ink-600 hover:bg-ink-800';
   const level = check ? fraudRisk(check) : null;
-  const LV = {
-    safe: ['Safe', '#22865A'],
-    watch: ['Check first', '#A8690F'],
-    risky: ['Risky', '#C2414B'],
-    new: ['New', '#2F6DB0'],
-  } as const;
+  const L = level ? LEVEL[level] : null;
+  const last = o.notes.last;
+
+  let fraud: React.ReactNode;
+  if (checking)
+    fraud = (
+      <div className="fc fc-loading">
+        <span className="spin"></span>
+        <span className="small muted">Checking 4 couriers…</span>
+      </div>
+    );
+  else if (!check)
+    fraud = fraudEnabled ? (
+      <button type="button" className="btn sm fc-btn" onClick={onFraudQuick}>
+        <Icon name="shield" />
+        Check courier
+      </button>
+    ) : (
+      <span className="muted small">Fraud check not set up</span>
+    );
+  else if (level === 'new')
+    fraud = (
+      <button
+        type="button"
+        className="fc"
+        title="No courier history · click for details"
+        onClick={onFraud}
+      >
+        <span className="fc-top">
+          <span className="fc-pct" style={{ color: 'var(--info)' }}>
+            New
+          </span>
+          <span className="fc-v" style={{ background: 'var(--info-soft)', color: 'var(--info)' }}>
+            No history
+          </span>
+        </span>
+      </button>
+    );
+  else
+    fraud = (
+      <button
+        type="button"
+        className="fc"
+        title={`${check.successParcels} delivered · ${check.cancelledParcels} returned · click for full report`}
+        onClick={onFraud}
+      >
+        <span className="fc-top">
+          <span className="fc-pct num" style={{ color: L!.c }}>
+            {check.successRatio}%
+          </span>
+          <span className="fc-v" style={{ background: L!.bg, color: L!.c }}>
+            {L!.v}
+          </span>
+          <span className="fc-n num">
+            {check.successParcels}/{check.totalParcels}
+          </span>
+        </span>
+        <span className="fc-bar">
+          <i style={{ width: `${check.successRatio ?? 0}%`, background: L!.c }}></i>
+        </span>
+      </button>
+    );
 
   return (
     <tr
-      className={`align-top ${selected ? 'bg-blue-500/5' : ''} ${o.blocked ? 'bg-rose-500/[0.04]' : o.duplicates.length ? 'bg-amber-500/[0.04]' : ''}`}
+      className={`st-${o.status}${selected ? ' sel' : ''}${o.blocked ? ' isblocked' : o.duplicates.length ? ' isdup' : ''}`}
     >
       {manage ? (
-        <td className="pt-4">
+        <td>
           <input
             type="checkbox"
-            className="size-4 accent-blue-600"
             aria-label={`Select ${o.number}`}
             checked={selected}
             onChange={onSelect}
@@ -920,284 +992,230 @@ function Row({
         </td>
       ) : null}
 
-      <td className="min-w-40 py-3">
-        <div className="flex items-center justify-between gap-2">
-          <button
-            type="button"
-            className="font-mono text-sm font-bold text-fg hover:text-blue-500"
-            title="Open and edit order"
-            onClick={onEdit}
-          >
-            #{o.number}
-          </button>
-          <button
-            type="button"
-            className={`${ibtn} text-slate-400`}
-            title="More actions"
-            aria-label="More actions"
-            onClick={(e) => onMore(e.currentTarget)}
-          >
-            <AdminIcon name="more" className="size-4" />
-          </button>
-        </div>
-        <div className="text-xs text-slate-500" title={clock(o.createdAt)}>
-          {ago(o.createdAt)}
-        </div>
-        <div className="mt-1.5 flex flex-wrap gap-1">
-          {o.manual ? (
-            <span
-              className="rounded-md bg-slate-500/10 px-1.5 py-0.5 text-[11px] font-semibold text-slate-500"
-              title={`Manual order via ${o.source}`}
+      <td className="c-order">
+        <div className="ocell">
+          <div className="oid-row" style={{ justifyContent: 'space-between' }}>
+            <button
+              type="button"
+              className="oid cname-link"
+              title="Open and edit order"
+              onClick={onEdit}
             >
-              Manual · {SHORT[o.source] ?? o.source}
-            </span>
-          ) : (
-            <span
-              className="rounded-md px-1.5 py-0.5 text-[11px] font-semibold"
-              style={{
-                color: SRC_COLOR[o.source] ?? '#5E6470',
-                background: `color-mix(in srgb, ${SRC_COLOR[o.source] ?? '#5E6470'} 12%, transparent)`,
-              }}
+              #{o.number}
+            </button>
+            <button
+              type="button"
+              className="ibtn sm"
+              title="More actions"
+              aria-label="More actions"
+              onClick={(e) => onMore(e.currentTarget)}
             >
-              {o.source}
-            </span>
-          )}
-          {o.recovered ? (
-            <span
-              className="inline-flex items-center gap-1 rounded-md bg-emerald-500/10 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-600"
-              title="Recovered from an incomplete checkout"
-            >
-              <AdminIcon name="refresh" className="size-3" /> Recovered
-            </span>
-          ) : null}
-        </div>
-        <div className="mt-1 flex items-center gap-1 text-[11px] text-slate-500">
-          <AdminIcon name={o.manual ? 'users' : 'globe'} className="size-3" />
-          {o.manual ? `by ${o.createdBy ?? 'Admin'}` : (o.ipAddress ?? '—')}
+              <Icon name="more" />
+            </button>
+          </div>
+          <div className="small muted" title={clock(o.createdAt)}>
+            {ago(o.createdAt)}
+          </div>
+          <SourceTags o={o} />
+          <div className="ip">
+            <Icon name={o.manual ? 'users' : 'globe'} />
+            {o.manual ? `by ${o.createdBy ?? 'Admin'}` : (o.ipAddress ?? '—')}
+          </div>
         </div>
       </td>
 
-      <td className="min-w-60 py-3">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            className="text-left font-bold text-fg hover:text-blue-500"
-            onClick={onEdit}
-          >
+      <td className="c-cust">
+        <div className="cname">
+          <button type="button" className="cname-link" title="Open and edit order" onClick={onEdit}>
             {o.customerName}
           </button>
           {o.blocked ? (
-            <span className="inline-flex items-center gap-1 rounded-md bg-rose-500/10 px-1.5 py-0.5 text-[11px] font-semibold text-rose-600">
-              <AdminIcon name="ban" className="size-3" /> Blocked
+            <span className="tag blocked">
+              <Icon name="ban" />
+              Blocked
             </span>
           ) : null}
           {o.duplicates.length ? (
             <button
               type="button"
-              className="inline-flex items-center gap-1 rounded-md bg-amber-500/10 px-1.5 py-0.5 text-[11px] font-semibold text-amber-600"
+              className="tag dup"
               title={`Duplicate: ${o.duplicates.map((n) => `#${n}`).join(', ')}. Click to see them.`}
+              aria-label={`${o.duplicates.length + 1} duplicate orders`}
               onClick={onDups}
             >
-              <AdminIcon name="dup" className="size-3" />×{o.duplicates.length + 1}
+              <Icon name="dup" />×{o.duplicates.length + 1}
             </button>
           ) : null}
         </div>
-        <div className="mt-1 flex items-center gap-1.5">
-          <span className="font-medium tabular-nums text-slate-200">{fmtPhone(o.phone)}</span>
+        <div className="phone">
+          <span className="n">{fmtPhone(o.phone)}</span>
           <a
-            className={`${ibtn} text-sky-500`}
+            className="ibtn sm call"
             href={`tel:+88${o.phone}`}
             title={`Call ${fmtPhone(o.phone)}`}
-            aria-label="Call"
           >
-            <AdminIcon name="phone" className="size-3.5" />
+            <Icon name="phone" />
           </a>
           <a
-            className={`${ibtn} text-green-600`}
+            className="ibtn sm wa"
             href={`https://wa.me/88${o.phone}?text=${wa}`}
             target="_blank"
             rel="noopener"
-            title="WhatsApp"
-            aria-label="WhatsApp"
+            title={`WhatsApp ${fmtPhone(o.phone)}`}
           >
-            <AdminIcon name="wa" className="size-3.5" />
+            <Icon name="wa" />
           </a>
           <button
             type="button"
-            className={`${ibtn} text-slate-400`}
+            className="ibtn sm"
             title="Copy number"
             aria-label="Copy number"
             onClick={() => copy(o.phone)}
           >
-            <AdminIcon name="copy" className="size-3.5" />
+            <Icon name="copy" />
           </button>
         </div>
-        <div className="mt-1 flex items-start gap-1 text-xs text-slate-400">
-          <AdminIcon name="pin" className="mt-0.5 size-3 shrink-0" />
-          <span className="line-clamp-2">
-            {o.address}, {o.district}
-          </span>
+        <div className="addr">
+          <Icon name="pin" /> {o.address}, {o.district}
         </div>
       </td>
 
-      <td className="min-w-64 py-3">
-        <div className="space-y-1.5">
+      <td>
+        <div className="items">
           {o.items.map((i, n) => (
-            <div key={n} className="flex items-center gap-2">
-              {i.image ? (
-                <img
-                  src={i.image}
-                  alt=""
-                  className="size-9 shrink-0 rounded-lg object-cover ring-1 ring-ink-600"
-                />
-              ) : (
-                <span className="size-9 shrink-0 rounded-lg bg-ink-800" />
-              )}
-              <div className="min-w-0 text-xs">
-                <div className="line-clamp-1 font-medium text-slate-200">
-                  {i.name}
-                  {i.variantTitle ? (
-                    <span className="text-slate-500"> ({i.variantTitle})</span>
-                  ) : null}
-                </div>
-                <div className="text-slate-500 tabular-nums">
+            <div key={n} className="it">
+              <div className="thumb">{i.image ? <img src={i.image} alt="" /> : null}</div>
+              <div className="nm">
+                {i.name}
+                {i.variantTitle ? <span className="muted"> ({i.variantTitle})</span> : null}
+                <div className="small muted num">
                   {i.quantity} × {tk(i.unitPrice)}
                 </div>
               </div>
             </div>
           ))}
         </div>
-        <div className="mt-2 rounded-lg bg-ink-800/60 px-2.5 py-1.5">
-          <div className="text-base font-extrabold text-fg tabular-nums">{tk(o.total)}</div>
-          <div className="text-[11px] text-slate-500 tabular-nums">
+        <div className="amt-box">
+          <div className="amt num">{tk(o.total)}</div>
+          <div className="small muted num">
             {o.insideDhaka ? 'Inside Dhaka' : 'Outside Dhaka'} {tk(o.delivery)}
             {o.discount ? ` · Discount −${tk(o.discount)}` : ''}
           </div>
           {o.advance ? (
-            <div className="text-[11px] font-semibold text-emerald-600 tabular-nums">
+            <div className="small num" style={{ color: 'var(--ok)', fontWeight: 600 }}>
               Advance {tk(o.advance)} · collect {tk(o.due)}
             </div>
           ) : null}
         </div>
       </td>
 
-      <td className="min-w-48 py-3">
+      <td>
         {manage ? (
           <button
             type="button"
-            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ${STATUS_PILL[o.status]}`}
+            className={`${STATUS_PILL[o.status]} status-btn`}
             onClick={(e) => onStatusMenu(e.currentTarget)}
           >
-            <span className="size-1.5 rounded-full bg-current" />
+            <span className="dot"></span>
             {ORDER_STATUS_LABELS[o.status]} ▾
           </button>
         ) : (
-          <span
-            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ${STATUS_PILL[o.status]}`}
-          >
-            <span className="size-1.5 rounded-full bg-current" />
+          <span className={STATUS_PILL[o.status]}>
+            <span className="dot"></span>
             {ORDER_STATUS_LABELS[o.status]}
           </span>
         )}
         {manage && TO_CONFIRM_STATUSES.includes(o.status) ? (
-          <div className="mt-2 flex items-center gap-1.5">
-            <button
-              type="button"
-              className="inline-flex h-7 items-center gap-1 rounded-lg bg-emerald-500/10 px-2.5 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-600/30 hover:bg-emerald-600 hover:text-white disabled:opacity-50 dark:text-emerald-400"
-              disabled={o.blocked}
-              onClick={() => onStatus('confirmed')}
-            >
-              <AdminIcon name="check" className="size-3.5" /> Confirm
-            </button>
-            {o.status !== 'no_answer' ? (
+          <div style={{ marginTop: 8 }}>
+            <div className="row" style={{ gap: 5 }}>
               <button
                 type="button"
-                className={`${ibtn} text-slate-400`}
-                title="Call not received"
-                onClick={() => onStatus('no_answer')}
+                className="btn sm ok"
+                disabled={o.blocked}
+                onClick={() => onStatus('confirmed')}
               >
-                <AdminIcon name="phone" className="size-3.5" />
+                <Icon name="check" />
+                Confirm
               </button>
-            ) : null}
-            <button
-              type="button"
-              className={`${ibtn} text-slate-400`}
-              title="Follow up later"
-              onClick={() => onStatus('follow_up')}
-            >
-              <AdminIcon name="clock" className="size-3.5" />
-            </button>
+              {o.status !== 'no_answer' ? (
+                <button
+                  type="button"
+                  className="ibtn sm"
+                  style={{ width: 28, height: 28 }}
+                  title="Call not received"
+                  onClick={() => onStatus('no_answer')}
+                >
+                  <Icon name="phone" />
+                </button>
+              ) : null}
+              <button
+                type="button"
+                className="ibtn sm"
+                style={{ width: 28, height: 28 }}
+                title="Follow up later"
+                onClick={() => onStatus('follow_up')}
+              >
+                <Icon name="hist" />
+              </button>
+            </div>
           </div>
         ) : manage && o.status === 'confirmed' ? (
-          <button
-            type="button"
-            className="admin-btn-secondary mt-2 h-7 px-2.5 text-xs"
-            onClick={() => onStatus('ready')}
-          >
-            <AdminIcon name="box" className="size-3.5" /> Ready for delivery
-          </button>
+          <div style={{ marginTop: 8 }}>
+            <button type="button" className="btn sm" onClick={() => onStatus('ready')}>
+              <Icon name="box" />
+              Ready for delivery
+            </button>
+          </div>
         ) : null}
-        <div className="mt-2 flex items-center gap-2 text-xs">
-          {o.handledBy ? (
-            <>
-              <Avatar name={o.handledBy.name} />
-              <span title={`${o.handledBy.text} · ${clock(o.handledBy.at)}`}>
-                <b className="text-slate-200">{o.handledBy.name}</b>
-                <br />
-                <span className="text-slate-500">{ago(o.handledBy.at)}</span>
-              </span>
-            </>
-          ) : (
-            <>
-              <span className="grid size-[22px] place-items-center rounded-full border border-dashed border-slate-500 text-[10px] text-slate-500">
-                ?
-              </span>
-              <span className="text-slate-500">Not handled yet</span>
-            </>
-          )}
-        </div>
+        {o.handledBy ? (
+          <div className="by" title={`${o.handledBy.text} · ${clock(o.handledBy.at)}`}>
+            <Avatar name={o.handledBy.name} size={22} />
+            <span>
+              <b>{o.handledBy.name}</b>
+              <br />
+              <span className="muted">{ago(o.handledBy.at)}</span>
+            </span>
+          </div>
+        ) : (
+          <div className="by muted">
+            <span className="avatar empty-av">?</span>
+            <span>Not handled yet</span>
+          </div>
+        )}
         {o.assignedTo ? (
-          <div className="mt-1 text-[11px] text-slate-500">Team: {o.assignedTo.name}</div>
+          <div className="small muted" style={{ marginTop: 4 }}>
+            Team: {o.assignedTo.name}
+          </div>
         ) : null}
       </td>
 
-      <td className="min-w-48 py-3">
+      <td>
         {o.courier ? (
-          <div className="space-y-0.5 text-xs">
-            <span className="inline-flex items-center gap-1.5 font-semibold text-slate-200">
-              <i
-                className="size-2 rounded-full"
-                style={{
-                  background:
-                    o.courier.service === 'steadfast'
-                      ? '#0E9F6E'
-                      : o.courier.service === 'pathao'
-                        ? '#E5322D'
-                        : '#5E6470',
-                }}
-              />
+          <div className="cour">
+            <span className="clogo">
+              <i style={{ background: COURIER_COLOR[o.courier.service] ?? '#5E6470' }}></i>
               {o.courier.name}
             </span>
             {o.courier.consignmentId ? (
-              <div className="flex items-center gap-1 tabular-nums text-slate-300">
+              <span className="cn">
                 CN {o.courier.consignmentId}
                 <button
                   type="button"
-                  className="text-slate-500 hover:text-fg"
+                  className="ibtn sm"
                   aria-label="Copy CN"
                   onClick={() => copy(o.courier!.consignmentId!)}
                 >
-                  <AdminIcon name="copy" className="size-3" />
+                  <Icon name="copy" />
                 </button>
-              </div>
+              </span>
             ) : null}
             {o.courier.trackingCode ? (
-              <div className="text-slate-500 tabular-nums">Track: {o.courier.trackingCode}</div>
+              <span className="small muted num">Track: {o.courier.trackingCode}</span>
             ) : null}
             {o.courier.status ? (
               <button
                 type="button"
-                className="text-[11px] text-violet-500 hover:underline"
+                className="cour-sync"
                 title="Check the courier status now"
                 onClick={onSync}
               >
@@ -1206,105 +1224,52 @@ function Row({
             ) : null}
           </div>
         ) : !OPEN.includes(o.status) ? (
-          <span className="text-xs text-slate-500">Not sent</span>
+          <span className="muted small">Not sent</span>
         ) : manage ? (
           <button
             type="button"
-            className="admin-btn-secondary h-7 px-2.5 text-xs"
+            className="btn sm"
             disabled={o.blocked}
             title={o.blocked ? 'Customer is blocked' : undefined}
             onClick={onCourier}
           >
-            <AdminIcon name="truck" className="size-3.5" /> Assign courier
+            <Icon name="truck" />
+            Assign courier
           </button>
         ) : null}
-        <div className="my-2 h-px bg-ink-700" />
-        {checking ? (
-          <span className="flex items-center gap-2 text-xs text-slate-500">
-            <span className="size-3.5 animate-spin rounded-full border-2 border-ink-600 border-t-blue-500" />{' '}
-            Checking 4 couriers…
-          </span>
-        ) : !check ? (
-          fraudEnabled ? (
-            <button
-              type="button"
-              className="admin-btn-secondary h-7 px-2.5 text-xs"
-              onClick={onFraudQuick}
-            >
-              <AdminIcon name="shield" className="size-3.5" /> Check courier
-            </button>
-          ) : (
-            <span className="text-xs text-slate-500">Fraud check not set up</span>
-          )
-        ) : (
-          <button
-            type="button"
-            className="w-full text-left"
-            title={`${check.successParcels} delivered · ${check.cancelledParcels} returned · click for full report`}
-            onClick={onFraud}
-          >
-            <span className="flex items-center gap-1.5 text-xs">
-              <b className="tabular-nums" style={{ color: LV[level!][1] }}>
-                {level === 'new' ? 'New' : `${check.successRatio}%`}
-              </b>
-              <span
-                className="rounded px-1.5 py-0.5 text-[11px] font-semibold"
-                style={{
-                  color: LV[level!][1],
-                  background: `color-mix(in srgb, ${LV[level!][1]} 12%, transparent)`,
-                }}
-              >
-                {level === 'new' ? 'No history' : LV[level!][0]}
-              </span>
-              {level !== 'new' ? (
-                <span className="text-slate-500 tabular-nums">
-                  {check.successParcels}/{check.totalParcels}
-                </span>
-              ) : null}
-            </span>
-            {level !== 'new' ? (
-              <span className="mt-1 block h-1 overflow-hidden rounded-full bg-ink-700">
-                <i
-                  className="block h-full"
-                  style={{ width: `${check.successRatio ?? 0}%`, background: LV[level!][1] }}
-                />
-              </span>
-            ) : null}
-          </button>
-        )}
+        <div className="cell-sep"></div>
+        {fraud}
       </td>
 
-      <td className="min-w-52 py-3">
-        <button
-          type="button"
-          className={`w-full rounded-lg px-2 py-1.5 text-left text-xs ring-1 transition hover:bg-ink-800 ${o.notes.last ? 'ring-ink-600' : 'ring-dashed ring-ink-600 text-slate-500'}`}
-          onClick={onNote}
-        >
-          {o.notes.last ? (
+      <td>
+        <button type="button" className={last ? 'note-btn has' : 'note-btn'} onClick={onNote}>
+          {last ? (
             <>
-              <span className="line-clamp-2 text-slate-200">{o.notes.last.body}</span>
-              <span className="mt-1 flex items-center gap-1.5 text-[11px] text-slate-500">
-                <span className="flex -space-x-1.5">
+              <span className="note-txt">
+                {last.body.length > 60 ? `${last.body.slice(0, 60)}…` : last.body}
+              </span>
+              <span className="note-by">
+                <span className="avs">
                   {o.notes.authors.slice(0, 4).map((a) => (
-                    <Avatar key={a} name={a} size={18} />
+                    <Avatar key={a} name={a} size={20} />
                   ))}
                 </span>
-                {o.notes.authors.join(', ')}
-                {o.notes.count > 1 ? ` · ${o.notes.count} notes` : ''}
+                <span>
+                  {o.notes.authors.join(', ')}
+                  {o.notes.count > 1 ? ` · ${o.notes.count} notes` : ''}
+                </span>
               </span>
             </>
           ) : (
-            <span className="flex items-center gap-1.5">
-              <AdminIcon name="note" className="size-3.5" /> Add note
-            </span>
+            <>
+              <Icon name="note" />
+              <span>Add note</span>
+            </>
           )}
         </button>
         {o.customerNote ? (
-          <p
-            className="mt-1.5 flex items-start gap-1 text-[11px] text-amber-600"
-            title="Customer's note"
-          >
-            <AdminIcon name="message" className="mt-0.5 size-3 shrink-0" /> {o.customerNote}
+          <p className="cust-note" title="Customer's note">
+            <Icon name="msg" /> {o.customerNote}
           </p>
         ) : null}
       </td>

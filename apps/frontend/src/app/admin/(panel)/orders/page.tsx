@@ -6,6 +6,7 @@ import {
   type PanelDateRange,
   type PanelFilters,
   type PanelOrdersPage,
+  type PanelSettings,
   type PanelTab,
 } from '@ehans/shared';
 import type { Metadata } from 'next';
@@ -45,15 +46,16 @@ export default async function OrdersPage({ searchParams }: PageProps<'/admin/ord
   api.set('perPage', String(perPage));
   if (page > 1) api.set('page', String(page));
 
-  const [user, data] = await Promise.all([
+  const [user, data, panel] = await Promise.all([
     getCurrentAdmin(),
     adminApi<PanelOrdersPage>(`/order-panel/orders?${api.toString()}`),
+    adminApi<PanelSettings>('/settings/panel'),
   ]);
   const manage = canManage(user, 'orders');
   return (
     <>
       {manage ? null : <ReadOnlyNotice />}
-      <OrdersPanel data={data} filters={filters} manage={manage} perPage={perPage} />
+      <OrdersPanel data={data} filters={filters} manage={manage} perPage={perPage} panel={panel} />
     </>
   );
 }

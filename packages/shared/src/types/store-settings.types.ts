@@ -51,3 +51,42 @@ export const publicStoreSettings = ({ aovTarget, ...rest }: StoreSettings): Publ
   void aovTarget;
   return rest;
 };
+
+/**
+ * Order-panel settings (admin only, never public): the bKash/Nagad number and WhatsApp message
+ * used to ask risky customers for the delivery charge in advance, and the team's own quick notes
+ * shown first in the note popup.
+ */
+export interface PanelSettings {
+  /** bKash / Nagad personal number customers send the advance to ("" = not set). */
+  payNumber: string;
+  /** WhatsApp message; placeholders {name} {order} {amount} {due} {number}. */
+  advanceMessage: string;
+  /** One quick note per entry. */
+  quickNotes: string[];
+}
+
+export const DEFAULT_ADVANCE_MESSAGE =
+  'আসসালামু আলাইকুম {name},\nআপনার অর্ডার #{order} কনফার্ম করতে ডেলিভারি চার্জ {amount} টাকা অগ্রিম পাঠান। বাকি {due} টাকা পণ্য হাতে পেয়ে দেবেন।\n\nবিকাশ/নগদ (Send Money): {number}\n\nপাঠিয়ে শেষ ৪ ডিজিট বা স্ক্রিনশট দিন। ধন্যবাদ, Ehans Mart';
+
+export const DEFAULT_PANEL_SETTINGS: PanelSettings = {
+  payNumber: '',
+  advanceMessage: DEFAULT_ADVANCE_MESSAGE,
+  quickNotes: [],
+};
+
+/** The advance-request message for one order (placeholders filled in). */
+export function advanceMessage(
+  settings: PanelSettings,
+  order: { customerName: string; number: string; delivery: number; total: number },
+): string {
+  const template = settings.advanceMessage.trim()
+    ? settings.advanceMessage
+    : DEFAULT_ADVANCE_MESSAGE;
+  return template
+    .replace(/\{name\}/g, order.customerName)
+    .replace(/\{order\}/g, order.number)
+    .replace(/\{amount\}/g, String(order.delivery))
+    .replace(/\{due\}/g, String(Math.max(0, order.total - order.delivery)))
+    .replace(/\{number\}/g, settings.payNumber || '—');
+}

@@ -6,8 +6,10 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  type AccountStatement,
   type AccountTransaction,
   type AccountsOverview,
+  type CategoryAmount,
   type AdminUser,
   type DayMoney,
   EXPENSE_CATEGORIES,
@@ -247,6 +249,42 @@ export class AccountsService {
       },
       recent: recent.map(toTransaction),
     };
+  }
+
+  /** One account's entries, newest first, with the balance after each (demo Accounts page). */
+  async statement(id: string): Promise<AccountStatement> {
+    const account = (await this.accounts()).find((a) => a.id === id);
+    if (!account) throw new NotFoundException(['Account not found.']);
+    const rows = await this.prisma.accountTransaction.findMany({
+      where: { OR: [{ accountId: id }, { toAccountId: id }] },
+      include: txInclude,
+      orderBy: [{ occurredOn: 'asc' }, { createdAt: 'asc' }],
+    });
+    let balance = account.openingBalance;
+    const lines = rows.map((r) => {
+      const t = toTransaction(r);
+      const change =
+        t.type === 'income'
+          ? t.amount
+          : t.type === 'expense'
+            ? -t.amount
+            : t.toAccount?.id === id
+              ? t.amount
+              : -t.amount;
+      balance += change;
+      return { ...t, change, balance };
+    });
+    return { account, rows: lines.reverse().slice(0, 100) };
+  }
+
+  /** Money out by category over the last `days` Dhaka days (demo "Spending · last 30 days"). */
+  async spending(days = 30, now = new Date()): Promise<CategoryAmount[]> {
+    const to = dhakaToday(now);
+    const from = dhakaToday(new Date(now.getTime() - (days - 1) * 86_400_000));
+    return (await this.categoryTotals(from, to))
+      .filter((t) => t.type === 'expense' && t.amount > 0)
+      .map((t) => ({ label: categoryLabel('expense', t.category), amount: t.amount }))
+      .sort((a, b) => b.amount - a.amount);
   }
 
   // ---------------------------------------------------------------- for profit & loss

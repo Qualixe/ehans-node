@@ -12,6 +12,7 @@ import { FileFieldsInterceptor } from '@nestjs/platform-express';
 import { ApiConsumes, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   type AdminUser,
+  type PanelSettings,
   type PublicStoreSettings,
   type StoreSettings,
   type TrackingSettings,
@@ -20,7 +21,12 @@ import {
 import { AdminOnly, CurrentAdmin } from '../auth/admin.guard.js';
 import { MAX_IMAGE_BYTES, type UploadedImage } from '../uploads/uploads.service.js';
 import { BrandingService } from './branding.service.js';
-import { BrandingDto, StoreSettingsDto, TrackingSettingsDto } from './dto/store-settings.dto.js';
+import {
+  BrandingDto,
+  PanelSettingsDto,
+  StoreSettingsDto,
+  TrackingSettingsDto,
+} from './dto/store-settings.dto.js';
 import { SettingsService } from './settings.service.js';
 
 @ApiTags('settings')
@@ -104,6 +110,31 @@ export class SettingsController {
       resetFavicon: body.resetFavicon,
     });
     this.logger.log('branding saved', { staffId: admin.id });
+    return saved;
+  }
+
+  @Get('admin/settings/panel')
+  @AdminOnly('orders')
+  @ApiOperation({ summary: 'Order panel settings: advance number and message, quick notes' })
+  @ApiOkResponse({ description: 'PanelSettings' })
+  panel(): Promise<PanelSettings> {
+    return this.settings.panel();
+  }
+
+  @Put('admin/settings/panel')
+  @AdminOnly('settings')
+  @ApiOperation({ summary: 'Save the order panel settings' })
+  @ApiOkResponse({ description: 'PanelSettings' })
+  async savePanel(
+    @Body() body: PanelSettingsDto,
+    @CurrentAdmin() admin: AdminUser,
+  ): Promise<PanelSettings> {
+    const saved = await this.settings.setPanel({
+      payNumber: body.payNumber,
+      advanceMessage: body.advanceMessage,
+      quickNotes: body.quickNotes,
+    });
+    this.logger.log('panel settings saved', { staffId: admin.id });
     return saved;
   }
 

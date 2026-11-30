@@ -13,15 +13,15 @@ import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { incompleteCalled, incompleteDelete } from '@/app/admin/(panel)/orders/panel-actions';
 import { useStoreSettings } from '@/components/store/providers/store-settings';
-import { AdminIcon } from '../icon';
+import { type DemoIconName, Icon } from '../demo-icon';
 import { emptySeed, feeFor, OrderFormModal } from './order-form-modal';
 import { ConfirmModal } from './order-modals';
 import { ago, Avatar, clock, fmtPhone, tk, ToastProvider, useCopy, useToast } from './panel-ui';
 
 const STATE: Record<IncompleteState, [string, string]> = {
-  new: ['Not contacted', 'bg-sky-500/10 text-sky-600 dark:text-sky-400'],
-  called: ['Called', 'bg-amber-500/10 text-amber-700 dark:text-amber-400'],
-  recovered: ['Recovered', 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'],
+  new: ['Not contacted', 't-new'],
+  called: ['Called', 't-hold'],
+  recovered: ['Recovered', 't-confirmed'],
 };
 const short = (id: string) => id.replace(/-/g, '').slice(-6).toUpperCase();
 
@@ -75,124 +75,114 @@ function Panel({
   };
   const refresh = () => start(() => router.refresh());
   const k = data.kpis;
-  const kpis = [
+  const kpis: { l: string; v: string; h: string; c: string; i: DemoIconName }[] = [
     {
       l: 'Incomplete checkouts',
       v: String(k.total),
       h: `${PANEL_DATE_RANGES[date]} · ${tk(k.cartValue)} in carts`,
-      c: '#E5484D',
+      c: 'var(--brand)',
       i: 'cartx',
     },
     {
       l: 'Not contacted',
       v: String(k.notContacted),
       h: 'Call these first',
-      c: '#2F6DB0',
+      c: 'var(--info)',
       i: 'phone',
     },
     {
       l: 'Recovered',
       v: String(k.recovered),
       h: `${k.total ? Math.round((k.recovered / k.total) * 100) : 0}% turned into orders · ${tk(k.recoveredValue)}`,
-      c: '#22865A',
+      c: 'var(--ok)',
       i: 'check',
     },
-    { l: 'Value at stake', v: tk(k.atStake), h: 'Products left in carts', c: '#A8690F', i: 'cash' },
+    {
+      l: 'Value at stake',
+      v: tk(k.atStake),
+      h: 'Products left in carts',
+      c: 'var(--warn)',
+      i: 'cash',
+    },
   ];
-  const ibtn = 'grid size-7 place-items-center rounded-lg ring-1 ring-ink-600 hover:bg-ink-800';
+  const tabs = [
+    ['all', 'All'],
+    ['new', 'Not contacted'],
+    ['called', 'Called'],
+    ['recovered', 'Recovered'],
+  ] as const;
 
   return (
     <>
-      <div className="mb-4">
-        <h1 className="text-2xl font-extrabold tracking-tight text-fg sm:text-[28px]">
-          Incomplete orders
-        </h1>
-        <p className="mt-1 text-sm text-slate-400">
-          Shoppers who typed their number in Buy now or checkout but didn&apos;t place the order.
-          Call them and make the order.
-        </p>
-      </div>
-
-      <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="kpis" style={{ gridTemplateColumns: 'repeat(4,minmax(0,1fr))' }}>
         {kpis.map((x) => (
-          <div key={x.l} className="admin-card relative overflow-hidden p-4">
-            <span className="absolute inset-y-0 left-0 w-1" style={{ background: x.c }} />
-            <div className="flex items-center gap-2 text-xs font-semibold text-slate-400">
-              <span style={{ color: x.c }}>
-                <AdminIcon name={x.i} className="size-4" />
-              </span>
+          <div key={x.l} className="card kpi" style={{ ['--k' as string]: x.c }}>
+            <div className="lbl">
+              <Icon name={x.i} />
               {x.l}
             </div>
-            <div className="mt-1.5 text-2xl font-extrabold text-fg tabular-nums">{x.v}</div>
-            <div className="mt-0.5 truncate text-xs text-slate-500">{x.h}</div>
+            <div className="val num">{x.v}</div>
+            <div className="hint">{x.h}</div>
           </div>
         ))}
       </div>
 
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <nav
-          className="flex flex-1 gap-1 overflow-x-auto rounded-xl bg-white p-1 ring-1 ring-ink-600 dark:bg-ink-900"
-          aria-label="State"
-        >
-          {(
-            [
-              ['all', 'All'],
-              ['new', 'Not contacted'],
-              ['called', 'Called'],
-              ['recovered', 'Recovered'],
-            ] as const
-          ).map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => go({ state: key })}
-              className={`flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold ${state === key ? 'bg-blue-600 text-white shadow' : 'text-slate-400 hover:bg-ink-800 hover:text-fg'}`}
-            >
-              {label}
-              <span
-                className={`rounded-full px-1.5 text-[11px] ${state === key ? 'bg-white/20' : 'bg-ink-800 text-slate-400'}`}
+      <div className="pin-head">
+        <div className="toolbar">
+          <div className="tabs" style={{ margin: 0, flex: 1 }} role="tablist" aria-label="State">
+            {tabs.map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={state === key}
+                className={state === key ? 'on' : ''}
+                onClick={() => go({ state: key })}
               >
-                {data.counts[key]}
+                {label}
+                <span className="c">{data.counts[key]}</span>
+              </button>
+            ))}
+          </div>
+          <span className="date-pick">
+            <select
+              className="inp"
+              aria-label="Date"
+              value={date}
+              onChange={(e) => go({ date: e.target.value, from: undefined, to: undefined })}
+            >
+              {Object.entries(PANEL_DATE_RANGES).map(([v, l]) => (
+                <option key={v} value={v}>
+                  {l}
+                </option>
+              ))}
+            </select>
+            {date === 'custom' ? (
+              <span className="range">
+                <input
+                  className="inp"
+                  type="date"
+                  aria-label="From date"
+                  defaultValue={from}
+                  onChange={(e) => go({ from: e.target.value || undefined })}
+                />
+                <span className="muted small">to</span>
+                <input
+                  className="inp"
+                  type="date"
+                  aria-label="To date"
+                  defaultValue={to}
+                  onChange={(e) => go({ to: e.target.value || undefined })}
+                />
               </span>
-            </button>
-          ))}
-        </nav>
-        <select
-          className="admin-input w-auto"
-          aria-label="Date"
-          value={date}
-          onChange={(e) => go({ date: e.target.value, from: undefined, to: undefined })}
-        >
-          {Object.entries(PANEL_DATE_RANGES).map(([v, l]) => (
-            <option key={v} value={v}>
-              {l}
-            </option>
-          ))}
-        </select>
-        {date === 'custom' ? (
-          <span className="flex items-center gap-1.5">
-            <input
-              type="date"
-              className="admin-input w-auto"
-              aria-label="From date"
-              defaultValue={from}
-              onChange={(e) => go({ from: e.target.value || undefined })}
-            />
-            <span className="text-xs text-slate-500">to</span>
-            <input
-              type="date"
-              className="admin-input w-auto"
-              aria-label="To date"
-              defaultValue={to}
-              onChange={(e) => go({ to: e.target.value || undefined })}
-            />
+            ) : null}
           </span>
-        ) : null}
+        </div>
       </div>
 
-      <div className="admin-card overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="admin-table min-w-[1000px]">
+      <div className="ot-wrap">
+        <div className="tbl-wrap">
+          <table className="ot cards" style={{ minWidth: 1000 }}>
             <thead>
               <tr>
                 <th>Checkout</th>
@@ -207,20 +197,20 @@ function Panel({
             <tbody>
               {data.items.length ? (
                 data.items.map((i) => (
-                  <tr key={i.id} className="align-top">
-                    <td className="py-3">
-                      <div className="font-mono font-bold text-fg">#{short(i.id)}</div>
-                      <div className="text-xs text-slate-500" title={clock(i.createdAt)}>
+                  <tr key={i.id}>
+                    <td>
+                      <div className="oid">#{short(i.id)}</div>
+                      <div className="small muted" title={clock(i.createdAt)}>
                         {ago(i.createdAt)}
                       </div>
                     </td>
-                    <td className="min-w-56 py-3">
-                      <div className="flex flex-wrap items-center gap-1.5 font-bold text-fg">
+                    <td>
+                      <div className="cname">
                         {i.name ?? (
-                          <span className="font-medium text-slate-500">
+                          <span className="muted" style={{ fontWeight: 500 }}>
                             {i.pastName ? (
                               <>
-                                {i.pastName} <span className="text-xs">(from past order)</span>
+                                {i.pastName} <span className="small">(from past order)</span>
                               </>
                             ) : (
                               'Name not given'
@@ -230,141 +220,136 @@ function Panel({
                         {i.pastOrders ? (
                           <Link
                             href={`/admin/customers/${i.phone}`}
-                            className="inline-flex items-center gap-1 rounded-md bg-sky-500/10 px-1.5 py-0.5 text-[11px] font-semibold text-sky-600"
-                            title="Ordered before · see past orders"
+                            className="tag prev-btn"
+                            title="Ordered before · click to see past orders"
+                            aria-label={`${i.pastOrders} past orders`}
                           >
-                            <AdminIcon name="clock" className="size-3" />
+                            <Icon name="hist" />
                             {i.pastOrders}
                           </Link>
                         ) : null}
                       </div>
-                      <div className="mt-1 flex items-center gap-1.5">
-                        <span className="font-medium tabular-nums text-slate-200">
-                          {fmtPhone(i.phone)}
-                        </span>
-                        <a
-                          className={`${ibtn} text-sky-500`}
-                          href={`tel:+88${i.phone}`}
-                          title="Call"
-                          aria-label="Call"
-                        >
-                          <AdminIcon name="phone" className="size-3.5" />
+                      <div className="phone">
+                        <span className="n">{fmtPhone(i.phone)}</span>
+                        <a className="ibtn sm call" href={`tel:+88${i.phone}`} title="Call">
+                          <Icon name="phone" />
                         </a>
                         <a
-                          className={`${ibtn} text-green-600`}
+                          className="ibtn sm wa"
                           href={`https://wa.me/88${i.phone}?text=${encodeURIComponent('আসসালামু আলাইকুম, Ehans Mart থেকে বলছি। আপনার অর্ডারটি সম্পূর্ণ হয়নি, আমরা কি সাহায্য করতে পারি?')}`}
                           target="_blank"
                           rel="noopener"
                           title="WhatsApp"
-                          aria-label="WhatsApp"
                         >
-                          <AdminIcon name="wa" className="size-3.5" />
+                          <Icon name="wa" />
                         </a>
                         <button
                           type="button"
-                          className={`${ibtn} text-slate-400`}
+                          className="ibtn sm"
                           title="Copy"
                           aria-label="Copy number"
                           onClick={() => copy(i.phone)}
                         >
-                          <AdminIcon name="copy" className="size-3.5" />
+                          <Icon name="copy" />
                         </button>
                       </div>
-                      <div className="mt-1 flex items-start gap-1 text-xs text-slate-400">
+                      <div className="addr">
                         {i.address ? (
                           <>
-                            <AdminIcon name="pin" className="mt-0.5 size-3 shrink-0" />
-                            {i.address}
+                            <Icon name="pin" /> {i.address}
                           </>
                         ) : (
                           'Address not given'
                         )}
                       </div>
                     </td>
-                    <td className="min-w-56 py-3">
-                      <div className="space-y-1 text-xs">
+                    <td>
+                      <div className="items">
                         {i.items.map((x, n) => (
-                          <div key={n}>
-                            <span className="font-medium text-slate-200">{x.name}</span>
-                            {x.variantTitle ? (
-                              <span className="text-slate-500"> ({x.variantTitle})</span>
-                            ) : null}
-                            <div className="text-slate-500 tabular-nums">
-                              {x.quantity} × {tk(x.unitPrice)}
+                          <div key={n} className="it">
+                            <div className="thumb">
+                              {x.image ? <img src={x.image} alt="" /> : null}
+                            </div>
+                            <div className="nm">
+                              {x.name}
+                              {x.variantTitle ? (
+                                <span className="muted"> ({x.variantTitle})</span>
+                              ) : null}
+                              <div className="small muted">
+                                {x.quantity} × {tk(x.unitPrice)}
+                              </div>
                             </div>
                           </div>
                         ))}
                       </div>
                     </td>
-                    <td className="py-3 text-base font-extrabold text-fg tabular-nums">
-                      {tk(i.value)}
+                    <td>
+                      <div className="amt num">{tk(i.value)}</div>
                     </td>
-                    <td className="py-3">
-                      <span className="rounded-full bg-slate-500/10 px-2.5 py-0.5 text-xs font-semibold text-slate-500">
-                        {i.step}
-                      </span>
+                    <td>
+                      <span className="pill t-returned">{i.step}</span>
                     </td>
-                    <td className="py-3">
-                      <span
-                        className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ${STATE[i.state][1]}`}
-                      >
-                        <span className="size-1.5 rounded-full bg-current" />
+                    <td>
+                      <span className={`pill ${STATE[i.state][1]}`}>
+                        <span className="dot"></span>
                         {STATE[i.state][0]}
                       </span>
                       {i.handledBy ? (
                         <div
-                          className="mt-2 flex items-center gap-2 text-xs"
+                          className="by"
                           title={`${STATE[i.state][0]} by ${i.handledBy.name} · ${clock(i.handledBy.at)}`}
                         >
-                          <Avatar name={i.handledBy.name} />
+                          <Avatar name={i.handledBy.name} size={22} />
                           <span>
-                            by <b className="text-slate-200">{i.handledBy.name}</b>
+                            by <b>{i.handledBy.name}</b>
                             <br />
-                            <span className="text-slate-500">{ago(i.handledBy.at)}</span>
+                            <span className="muted">{ago(i.handledBy.at)}</span>
                           </span>
                         </div>
                       ) : null}
                       {i.orderNumber ? (
-                        <div className="mt-1 font-mono text-[11px] text-blue-500">
+                        <div className="small" style={{ marginTop: 4, fontWeight: 700 }}>
                           #{i.orderNumber}
                         </div>
                       ) : null}
                     </td>
-                    <td className="py-3">
+                    <td>
                       {manage ? (
-                        <div className="flex flex-wrap items-center gap-1.5">
+                        <div className="acts">
                           {i.state !== 'recovered' ? (
                             <>
                               <button
                                 type="button"
-                                className="admin-btn-primary h-8 px-3 text-xs"
+                                className="btn sm primary"
                                 onClick={() => setMaking(i)}
                               >
-                                <AdminIcon name="plus" className="size-3.5" /> Make order
+                                <Icon name="plus" />
+                                Make order
                               </button>
                               {i.state === 'new' ? (
                                 <button
                                   type="button"
-                                  className="admin-btn-secondary h-8 px-3 text-xs"
+                                  className="btn sm"
                                   onClick={async () => {
                                     const r = await incompleteCalled(i.id);
                                     toast(r.ok ? 'Marked as called' : r.error);
                                     if (r.ok) refresh();
                                   }}
                                 >
-                                  <AdminIcon name="phone" className="size-3.5" /> Mark called
+                                  <Icon name="phone" />
+                                  Mark called
                                 </button>
                               ) : null}
                             </>
                           ) : null}
                           <button
                             type="button"
-                            className={`${ibtn} text-rose-500`}
+                            className="ibtn red"
                             title="Delete"
                             aria-label="Delete"
                             onClick={() => setDeleting(i)}
                           >
-                            <AdminIcon name="trash" className="size-3.5" />
+                            <Icon name="trash" />
                           </button>
                         </div>
                       ) : null}
@@ -373,8 +358,8 @@ function Panel({
                 ))
               ) : (
                 <tr>
-                  <td colSpan={7} className="py-14 text-center text-slate-500">
-                    Nothing here.
+                  <td colSpan={7}>
+                    <div className="empty">Nothing here.</div>
                   </td>
                 </tr>
               )}
