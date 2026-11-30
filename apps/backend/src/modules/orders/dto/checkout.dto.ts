@@ -78,6 +78,11 @@ export class CheckoutQuoteDto implements CheckoutQuoteRequest {
   @IsString()
   @MaxLength(20)
   phone?: string | null;
+
+  @ApiPropertyOptional({ description: 'Quoted on this landing page: its offer price applies' })
+  @IsOptional()
+  @IsUUID()
+  landingPageId?: string | null;
 }
 
 /** glowy QuickCheckoutRequest / StoreCheckoutRequest (cash on delivery). */

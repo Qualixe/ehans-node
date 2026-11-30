@@ -58,6 +58,8 @@ export interface CheckoutQuoteRequest {
   couponCode?: string | null;
   /** Lets the per-customer coupon limit be checked before ordering. */
   phone?: string | null;
+  /** Quoted on a landing page: its offer price applies. */
+  landingPageId?: string | null;
 }
 
 export interface PlaceOrderRequest {

@@ -2,6 +2,8 @@
  * Ehans Mart admin design: a verbatim copy of the Order Panel demo's stylesheet
  * (claude.ai artifact "Ehans Mart Order Panel"), with every rule scoped under the admin
  * wrapper .ehd (:where() keeps the original specificity) and the theme switched by html.dark.
+ * The one change: the button/input font+colour reset sits in @layer base (Tailwind's), so
+ * Tailwind utilities on the older admin screens win over it.
  * Generated; don't hand-edit rules here, put admin-only additions in admin-additions.css.
  */
 .ehd{
@@ -32,7 +34,8 @@
 :where(.ehd) *{box-sizing:border-box}
 .ehd,.ehd{height:100%;margin:0}
 .ehd{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:13.5px;line-height:1.45;-webkit-font-smoothing:antialiased}
-:where(.ehd) button,:where(.ehd) input,:where(.ehd) select,:where(.ehd) textarea{font:inherit;color:inherit}
+/* element reset in Tailwind's base layer: utility classes (text-white, text-sm) win over it */
+@layer base{:where(.ehd) button,:where(.ehd) input,:where(.ehd) select,:where(.ehd) textarea{font:inherit;color:inherit}}
 :where(.ehd) button{cursor:pointer}
 :where(.ehd) :focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 :where(.ehd) .num{font-variant-numeric:tabular-nums}

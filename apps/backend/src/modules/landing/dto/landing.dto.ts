@@ -1,11 +1,22 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { LANDING_LIMITS, LANDING_SLUG, type LandingFaq } from '@ehans/shared';
+import {
+  LANDING_LIMITS,
+  LANDING_SLUG,
+  LANDING_STATUSES,
+  type LandingFaq,
+  type LandingStatus,
+} from '@ehans/shared';
 import { Transform, plainToInstance } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
   IsBoolean,
+  IsIn,
+  IsInt,
   IsOptional,
+  IsUrl,
+  Max,
+  Min,
   IsString,
   IsUUID,
   Matches,
@@ -17,6 +28,12 @@ import {
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 const blankToNull = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() || null : value;
+/** Blank = null; "1,250" = 1250 (multipart sends text). */
+const money = ({ value }: { value: unknown }) => {
+  if (typeof value !== 'string') return value;
+  const v = value.replace(/[,\s৳]/g, '');
+  return v === '' ? null : Number(v);
+};
 const flag = ({ value }: { value: unknown }) => value === true || value === '1' || value === 'true';
 /** Multipart sends lists as JSON text. */
 const json = ({ value }: { value: unknown }) => {
@@ -125,10 +142,63 @@ export class LandingPageDto {
   @MaxLength(320)
   metaDescription: string | null;
 
+  @ApiProperty({ enum: LANDING_STATUSES })
+  @IsIn([...LANDING_STATUSES], { message: 'Choose Live, Draft or Paused.' })
+  status: LandingStatus;
+
+  @ApiPropertyOptional({ nullable: true, description: 'Offer price (taka); blank = catalog price' })
+  @IsOptional()
+  @Transform(money)
+  @IsInt({ message: 'The offer price is whole taka.' })
+  @Min(1, { message: 'The offer price must be at least ৳1.' })
+  @Max(10_000_000)
+  offerPrice: number | null;
+
+  @ApiPropertyOptional({ nullable: true, description: 'Struck-through regular price' })
+  @IsOptional()
+  @Transform(money)
+  @IsInt({ message: 'The regular price is whole taka.' })
+  @Min(1, { message: 'The regular price must be at least ৳1.' })
+  @Max(10_000_000)
+  regularPrice: number | null;
+
+  @ApiPropertyOptional({ nullable: true, example: 'Free delivery today only' })
+  @IsOptional()
+  @Transform(blankToNull)
+  @IsString()
+  @MaxLength(160)
+  offerText: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @Transform(blankToNull)
+  @IsUUID('all', { message: 'Choose the upsell product again.' })
+  upsellProductId: string | null;
+
+  @ApiPropertyOptional({ nullable: true, example: 'https://youtu.be/abc123' })
+  @IsOptional()
+  @Transform(blankToNull)
+  @IsUrl(
+    { protocols: ['https'], require_protocol: true },
+    { message: 'The video link starts with https:// (YouTube or Facebook).' },
+  )
+  @MaxLength(300)
+  videoUrl: string | null;
+
   @ApiProperty()
   @Transform(flag)
   @IsBoolean()
-  isActive: boolean;
+  showCountdown: boolean;
+
+  @ApiProperty()
+  @Transform(flag)
+  @IsBoolean()
+  showReviews: boolean;
+
+  @ApiProperty()
+  @Transform(flag)
+  @IsBoolean()
+  showWhatsapp: boolean;
 
   @ApiPropertyOptional({ description: '1 = remove the hero image (use the product photo)' })
   @IsOptional()
@@ -148,4 +218,10 @@ export class LandingSlugParamDto {
   @Matches(LANDING_SLUG)
   @MaxLength(80)
   slug: string;
+}
+
+export class LandingStatusDto {
+  @ApiProperty({ enum: LANDING_STATUSES })
+  @IsIn([...LANDING_STATUSES], { message: 'Choose Live, Draft or Paused.' })
+  status: LandingStatus;
 }

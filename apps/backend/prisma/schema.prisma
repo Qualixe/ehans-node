@@ -86,20 +86,21 @@ model Product {
   createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt            DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  category     Category          @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  images       ProductImage[]
-  options      ProductOption[]
-  variants     ProductVariant[]
-  bundles      ProductBundle[]
-  relations    ProductRelation[] @relation("ProductRelationSource")
-  relatedTo    ProductRelation[] @relation("ProductRelationTarget")
+  category       Category          @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  images         ProductImage[]
+  options        ProductOption[]
+  variants       ProductVariant[]
+  bundles        ProductBundle[]
+  relations      ProductRelation[] @relation("ProductRelationSource")
+  relatedTo      ProductRelation[] @relation("ProductRelationTarget")
   /// Collection memberships (many-to-many, like Shopify collections). `categoryId` is the
   /// primary category (breadcrumbs); listings filter by membership.
-  collections  ProductCategory[]
-  orderItems   OrderItem[]
-  reviews      Review[]
-  landingPages LandingPage[]
-  blogPosts    BlogPost[]
+  collections    ProductCategory[]
+  orderItems     OrderItem[]
+  reviews        Review[]
+  landingPages   LandingPage[]     @relation("LandingProduct")
+  landingUpsells LandingPage[]     @relation("LandingUpsell")
+  blogPosts      BlogPost[]
 
   @@index([isActive, categoryId, price])
   @@index([isActive, isFeatured])
@@ -721,14 +722,34 @@ model LandingPage {
   faqs            Json     @default("[]")
   ctaText         String   @map("cta_text") @db.VarChar(60)
   metaDescription String?  @map("meta_description") @db.VarChar(320)
+  /// Mirrors status == "live" (checkout and the public page read it).
   isActive        Boolean  @default(true) @map("is_active")
+  /// live | draft | paused (only live pages are public and take orders)
+  status          String   @default("live") @db.VarChar(10)
+  /// Price of the page's product on this page (taka); null = the catalog price.
+  offerPrice      Int?     @map("offer_price")
+  /// Struck-through "regular" price shown next to the offer; null = none.
+  regularPrice    Int?     @map("regular_price")
+  /// One-line offer ("Free delivery today only").
+  offerText       String?  @map("offer_text") @db.VarChar(160)
+  /// Product offered as a tick-box add-on in the order form (at its catalog price).
+  upsellProductId String?  @map("upsell_product_id") @db.Uuid
+  /// YouTube or Facebook video link.
+  videoUrl        String?  @map("video_url") @db.VarChar(300)
+  showCountdown   Boolean  @default(false) @map("show_countdown")
+  showReviews     Boolean  @default(true) @map("show_reviews")
+  showWhatsapp    Boolean  @default(true) @map("show_whatsapp")
+  /// Page views (counted once per browser session).
+  visits          Int      @default(0)
   createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  product Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  product Product? @relation("LandingProduct", fields: [productId], references: [id], onDelete: SetNull)
+  upsell  Product? @relation("LandingUpsell", fields: [upsellProductId], references: [id], onDelete: SetNull)
   orders  Order[]
 
   @@index([productId])
+  @@index([upsellProductId])
   @@map("landing_pages")
 }
 

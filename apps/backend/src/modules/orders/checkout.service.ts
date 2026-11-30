@@ -74,6 +74,29 @@ export function totalsFor(
   };
 }
 
+/**
+ * A landing page's offer price: its product is charged that price instead of the catalog price
+ * and Bundle & Save (other lines, e.g. the upsell add-on, keep their catalog price).
+ */
+export function applyOffer(
+  lines: ResolvedLine[],
+  offer: { productId: string | null; offerPrice: number | null } | null,
+): ResolvedLine[] {
+  if (!offer?.productId || offer.offerPrice === null) return lines;
+  return lines.map((l) =>
+    l.productId === offer.productId
+      ? {
+          ...l,
+          unitPrice: offer.offerPrice!,
+          lineSubtotal: offer.offerPrice! * l.quantity,
+          discountPercent: 0,
+          lineDiscount: 0,
+          freeDelivery: false,
+        }
+      : l,
+  );
+}
+
 /** Storefront checkout: quotes, placing orders, the customer's confirmation page. */
 @Injectable()
 export class CheckoutService {
@@ -94,7 +117,10 @@ export class CheckoutService {
   ) {}
 
   async quote(input: CheckoutQuoteRequest): Promise<CheckoutQuote> {
-    const lines = await this.catalog.resolve(input.items);
+    const lines = applyOffer(
+      await this.catalog.resolve(input.items),
+      await this.landing.offer(input.landingPageId),
+    );
     let coupon: AppliedCoupon | null = null;
     let couponError: string | null = null;
     if (input.couponCode?.trim()) {
@@ -158,10 +184,11 @@ export class CheckoutService {
     }
     const district = districtByKey(input.district);
     if (!district) throw new BadRequestException(['Please choose your district.']);
-    const lines = await this.catalog.resolve(input.items);
-    const couponCode = input.couponCode?.trim() || null;
     // only a live landing page tags the order (a stale or made-up id makes it a plain web order)
-    const landingPageId = await this.landing.liveId(input.landingPageId);
+    const offer = await this.landing.offer(input.landingPageId);
+    const landingPageId = offer?.id ?? null;
+    const lines = applyOffer(await this.catalog.resolve(input.items), offer);
+    const couponCode = input.couponCode?.trim() || null;
     const token = randomBytes(24).toString('base64url');
 
     const { order, totals } = await this.prisma.$transaction(async (tx) => {

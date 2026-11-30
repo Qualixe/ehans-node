@@ -130,3 +130,29 @@
 :where(.ehd) .pcard[disabled] {
   cursor: not-allowed;
 }
+
+/* landing page cards and phone preview: the product photo */
+:where(.ehd) .lp-shot .lp-thumb {
+  position: absolute;
+  top: 12px;
+  left: 14px;
+  width: 54px;
+  height: 54px;
+  border-radius: 10px;
+  object-fit: cover;
+  box-shadow: 0 0 0 2px var(--surface);
+}
+
+:where(.ehd) .lp-shot {
+  min-height: 150px;
+}
+
+:where(.ehd) .pf-hero img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+:where(.ehd) .pf-hero {
+  overflow: hidden;
+}

@@ -31,11 +31,12 @@ export async function quoteCheckout(
   district: string | null,
   couponCode: string | null = null,
   phone: string | null = null,
+  landingPageId: string | null = null,
 ): Promise<QuoteResult> {
   try {
     const quote = await apiFetch<CheckoutQuote>('/checkout/quote', {
       method: 'POST',
-      body: JSON.stringify({ items, district, couponCode, phone }),
+      body: JSON.stringify({ items, district, couponCode, phone, landingPageId }),
       cache: 'no-store',
     });
     return { quote };

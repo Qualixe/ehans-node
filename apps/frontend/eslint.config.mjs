@@ -17,5 +17,14 @@ export default defineConfig([
     files: ['src/components/admin/**', 'src/app/admin/**'],
     rules: { '@next/next/no-img-element': 'off' },
   },
+  {
+    // Landing pages reproduce the landing template markup (plain <img>), and their links to
+    // the shop are full page loads on purpose: the shop has its own theme and stylesheet.
+    files: ['src/components/landing/**', 'src/app/lp/**'],
+    rules: {
+      '@next/next/no-img-element': 'off',
+      '@next/next/no-html-link-for-pages': 'off',
+    },
+  },
   globalIgnores(['.next/**', 'out/**', 'build/**', 'next-env.d.ts']),
 ]);
