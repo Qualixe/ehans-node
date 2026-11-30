@@ -119,8 +119,7 @@ export function Avatar({ name, size = 22 }: { name: string; size?: number }) {
 
 // ---------------------------------------------------------------- formatting
 
-export const tk = (n: number) => `৳${Math.round(n).toLocaleString('en-US')}`;
-export const fmtPhone = (p: string) => (/^01\d{9}$/.test(p) ? `${p.slice(0, 5)}-${p.slice(5)}` : p);
+export { fmtPhone, tk } from './fmt';
 export function ago(iso: string, now = Date.now()): string {
   const s = Math.max(0, Math.round((now - new Date(iso).getTime()) / 1000));
   if (s < 60) return 'just now';

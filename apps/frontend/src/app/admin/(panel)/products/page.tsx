@@ -9,7 +9,8 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Icon } from '@/components/admin/demo-icon';
 import { ReadOnlyNotice } from '@/components/admin/feedback';
-import { tk, ToastProvider } from '@/components/admin/panel/panel-ui';
+import { ToastProvider } from '@/components/admin/panel/panel-ui';
+import { tk } from '@/components/admin/panel/fmt';
 import {
   FilterSelect,
   Pager,

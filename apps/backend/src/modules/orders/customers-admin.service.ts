@@ -10,6 +10,8 @@ import {
 import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { CustomerAuthService } from '../auth/customer-auth.service.js';
+import { normalizePhone } from '../fraud/bd-courier.js';
+import { FraudService } from '../fraud/fraud.service.js';
 
 const PAGE_SIZE = 25;
 /** POS sales without a customer (glowy Order::WALK_IN_PHONE). */
@@ -25,8 +27,10 @@ interface CustomerSqlRow {
   name: string;
   email: string | null;
   city: string;
+  address: string;
   orders_count: bigint;
   spent: bigint | null;
+  delivered: bigint | null;
   first_order_at: Date;
   last_order_at: Date;
 }
@@ -37,6 +41,7 @@ export class CustomersAdminService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly accounts: CustomerAuthService,
+    private readonly fraud: FraudService,
   ) {}
 
   async list(
@@ -60,8 +65,10 @@ export class CustomersAdminService {
                MAX(customer_name) AS name,
                MAX(email) AS email,
                MAX(city) AS city,
+               (ARRAY_AGG(address ORDER BY created_at DESC))[1] AS address,
                COUNT(*) AS orders_count,
                SUM(CASE WHEN status IN (${REVENUE_SQL}) THEN total ELSE 0 END) AS spent,
+               SUM(CASE WHEN status = 'DELIVERED'::order_status THEN total ELSE 0 END) AS delivered,
                MIN(created_at) AS first_order_at,
                MAX(created_at) AS last_order_at
         FROM orders
@@ -71,6 +78,15 @@ export class CustomersAdminService {
         LIMIT ${PAGE_SIZE} OFFSET ${(page - 1) * PAGE_SIZE}`,
     ]);
     const total = Number(countRows[0]?.total ?? 0);
+    const phones = rows.map((r) => r.phone);
+    const [blocked, checks] = await Promise.all([
+      this.prisma.blockedContact.findMany({
+        where: { kind: 'phone', value: { in: phones } },
+        select: { value: true },
+      }),
+      this.fraud.saved(phones),
+    ]);
+    const blockedSet = new Set(blocked.map((b) => b.value));
     return {
       items: rows.map((r) => ({
         phone: r.phone,
@@ -78,7 +94,14 @@ export class CustomersAdminService {
         email: r.email,
         city: r.city,
         ordersCount: Number(r.orders_count),
+        address: r.address,
         spent: Number(r.spent ?? 0),
+        delivered: Number(r.delivered ?? 0),
+        blocked: blockedSet.has(r.phone),
+        courier: (() => {
+          const c = checks[normalizePhone(r.phone)];
+          return c ? { totalParcels: c.totalParcels, successRatio: c.successRatio } : null;
+        })(),
         firstOrderAt: r.first_order_at.toISOString(),
         lastOrderAt: r.last_order_at.toISOString(),
       })),

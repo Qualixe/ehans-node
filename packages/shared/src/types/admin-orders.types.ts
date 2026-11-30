@@ -171,9 +171,17 @@ export interface AdminCustomerRow {
   name: string;
   email: string | null;
   city: string;
+  /** Address of their latest order. */
+  address: string;
   ordersCount: number;
   /** Total of their non-cancelled, non-returned orders. */
   spent: number;
+  /** Total of their delivered orders. */
+  delivered: number;
+  /** The phone is on the block list. */
+  blocked: boolean;
+  /** Saved BD Courier result (null = never checked; no new lookups are made for the list). */
+  courier: { totalParcels: number; successRatio: number | null } | null;
   firstOrderAt: string;
   lastOrderAt: string;
 }
