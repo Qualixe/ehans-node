@@ -685,3 +685,10 @@ html.quick-checkout-open { overflow: hidden; }
 @media only screen and (max-width: 767px) {
   .ck-pay-icon { width: 22px; height: 22px; }
 }
+
+/* bKash online payment (Settings → Payments): checkout option and the Buy now popup choice */
+.ck-pay-bkash { background: #e2136e; font-family: var(--heading-font); }
+.ck-pay-note { margin-top: 10px; font-size: 13px; color: var(--paragraph-text-color); }
+.qc-pay { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+.qc-pay-option { min-height: 40px; padding: 0 10px; border: 1px solid var(--qc-line, #e6e6e6); border-radius: 2px; background: #fff; font-size: 14px; font-weight: 600; color: var(--qc-ink, #111); cursor: pointer; }
+.qc-pay-option.on { border-color: var(--brand-color); background: #fff3f3; }

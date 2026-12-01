@@ -20,7 +20,10 @@ import {
   districtByKey,
 } from '@ehans/shared';
 import { OrderChannel } from '../../generated/prisma/client.js';
+import { ConfigService } from '@nestjs/config';
+import type { Env } from '../../config/env.schema.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { BkashService } from '../payments/bkash.service.js';
 import { SmsService } from '../sms/sms.service.js';
 import { LoginThrottle } from '../auth/login-throttle.js';
 import { CatalogCheckoutService, type ResolvedLine } from '../catalog/catalog-checkout.service.js';
@@ -30,6 +33,7 @@ import { FraudService } from '../fraud/fraud.service.js';
 import { SettingsService } from '../settings/settings.service.js';
 import { IncompleteService } from './incomplete.service.js';
 import { OrderPanelService } from './order-panel.service.js';
+import { OrderPaymentsService } from './order-payments.service.js';
 import { bucketKey } from './dhaka-time.js';
 
 /** Confirmation links work for 30 days (glowy: temporarySignedRoute addDays(30)). */
@@ -114,6 +118,9 @@ export class CheckoutService {
     private readonly coupons: CouponsService,
     private readonly landing: LandingService,
     private readonly sms: SmsService,
+    private readonly bkash: BkashService,
+    private readonly payments: OrderPaymentsService,
+    private readonly config: ConfigService<Env, true>,
   ) {}
 
   async quote(input: CheckoutQuoteRequest): Promise<CheckoutQuote> {
@@ -185,6 +192,26 @@ export class CheckoutService {
     }
     const district = districtByKey(input.district);
     if (!district) throw new BadRequestException(['Please choose your district.']);
+    // Settings → Payments: pay online with bKash, else cash on delivery
+    const paysOnline = input.paymentMethod === 'bkash';
+    if (paysOnline) {
+      if (!(await this.bkash.enabled())) {
+        throw new BadRequestException([
+          'bKash payment is unavailable right now. Please choose cash on delivery.',
+        ]);
+      }
+      if (
+        !allowedReturnUrl(
+          input.paymentReturnUrl,
+          this.config.get('CORS_ORIGINS', { infer: true }),
+          this.config.get('NODE_ENV', { infer: true }) === 'production',
+        )
+      ) {
+        throw new BadRequestException([
+          'We could not start the bKash payment. Please reload the page and try again.',
+        ]);
+      }
+    }
     // only a live landing page tags the order (a stale or made-up id makes it a plain web order)
     const offer = await this.landing.offer(input.landingPageId);
     const landingPageId = offer?.id ?? null;
@@ -219,7 +246,8 @@ export class CheckoutService {
           city: district.name,
           shippingZone: district.zone,
           note: input.note?.trim() || null,
-          paymentMethod: 'cod',
+          paymentMethod: paysOnline ? 'bkash' : 'cod',
+          paymentStatus: paysOnline ? 'pending' : null,
           channel: OrderChannel.DIRECT,
           source: landingPageId ? 'Landing page' : 'Website',
           landingPageId,
@@ -249,6 +277,14 @@ export class CheckoutService {
     // the shopper finished: their incomplete-checkout draft is recovered
     await this.incomplete.recoveredBy(input.sessionKey, order.id).catch(() => undefined);
     this.logger.log('order placed', { orderId: order.id, mode: input.mode, total: totals.total });
+    if (paysOnline) {
+      // the shopper pays on bKash's page; the SMS and the rest wait for bKash's answer
+      const redirectUrl = await this.payments.start(
+        { number: order.number, total: totals.total, phone: input.phone },
+        input.paymentReturnUrl!,
+      );
+      return { number: order.number, token, redirectUrl };
+    }
     // Settings → SMS: "order received" text (in the background, never blocks the order)
     void this.sms.orderEvent('placed', {
       number: order.number,
@@ -301,6 +337,8 @@ export class CheckoutService {
       address: order.address,
       city: order.city,
       paymentMethod: order.paymentMethod,
+      paymentStatus: order.paymentStatus,
+      paymentReference: order.paymentReference,
       note: order.note,
       couponCode: order.couponCode,
       items: order.items.map((i) => ({
@@ -318,4 +356,26 @@ export class CheckoutService {
       total: order.total,
     };
   }
+}
+
+/**
+ * The bKash callback page must be on our own storefront: its origin is one of CORS_ORIGINS
+ * (in development any localhost too), so bKash never sends a shopper somewhere else.
+ */
+export function allowedReturnUrl(
+  url: string | null | undefined,
+  origins: string[],
+  production: boolean,
+): boolean {
+  if (!url) return false;
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return false;
+  }
+  if (!/^https?:$/.test(parsed.protocol) || parsed.pathname !== '/payments/bkash/callback')
+    return false;
+  if (origins.includes(parsed.origin)) return true;
+  return !production && ['localhost', '127.0.0.1'].includes(parsed.hostname);
 }

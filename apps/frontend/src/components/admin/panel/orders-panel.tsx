@@ -1,6 +1,8 @@
 'use client';
 
 import {
+  PAYMENT_STATUSES,
+  type PaymentStatus,
   type FraudCheckDto,
   fraudRisk,
   ORDER_SOURCES,
@@ -1101,7 +1103,15 @@ function Row({
             {o.insideDhaka ? 'Inside Dhaka' : 'Outside Dhaka'} {tk(o.delivery)}
             {o.discount ? ` · Discount −${tk(o.discount)}` : ''}
           </div>
-          {o.advance ? (
+          {o.payment === 'bkash' && o.paymentStatus === 'paid' ? (
+            <div className="small num" style={{ color: 'var(--ok)', fontWeight: 600 }}>
+              Paid with bKash · collect {tk(o.due)}
+            </div>
+          ) : o.payment === 'bkash' && o.paymentStatus ? (
+            <div className="small" style={{ color: 'var(--warn)', fontWeight: 600 }}>
+              bKash: {PAYMENT_STATUSES[o.paymentStatus as PaymentStatus] ?? o.paymentStatus}
+            </div>
+          ) : o.advance ? (
             <div className="small num" style={{ color: 'var(--ok)', fontWeight: 600 }}>
               Advance {tk(o.advance)} · collect {tk(o.due)}
             </div>

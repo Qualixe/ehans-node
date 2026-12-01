@@ -1,6 +1,7 @@
 'use server';
 
 import type {
+  PublicPaymentOptions,
   CheckoutItemInput,
   CheckoutQuote,
   IncompleteCapture,
@@ -51,6 +52,15 @@ export async function quoteCheckout(
  * Places a cash-on-delivery order. The visitor's IP goes along so the API's per-visitor
  * order limit (10 a minute, like glowy) counts the shopper, not this server.
  */
+/** Settings → Payments: the online payments checkout may offer (bKash). */
+export async function paymentOptions(): Promise<PublicPaymentOptions> {
+  try {
+    return await apiFetch<PublicPaymentOptions>('/store/payments', { cache: 'no-store' });
+  } catch {
+    return { bkash: false };
+  }
+}
+
 export async function placeOrder(input: PlaceOrderRequest): Promise<PlaceResult> {
   const h = await headers();
   // our proxy (nginx) overwrites X-Forwarded-For with the real visitor, so it can't be faked

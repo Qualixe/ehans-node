@@ -221,6 +221,17 @@ export class PlaceOrderDto implements PlaceOrderRequest {
   @IsOptional()
   @Matches(/^[A-Za-z0-9_-]{16,64}$/)
   sessionKey?: string | null;
+
+  @ApiPropertyOptional({ enum: ['cod', 'bkash'], default: 'cod' })
+  @IsOptional()
+  @IsIn(['cod', 'bkash'])
+  paymentMethod?: 'cod' | 'bkash';
+
+  @ApiPropertyOptional({ description: 'bKash: the storefront callback page (an allowed origin)' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  paymentReturnUrl?: string | null;
 }
 
 /** Storefront: the shopper's half-filled Buy now / checkout form (order panel "Incomplete orders"). */

@@ -19,6 +19,7 @@ import {
 } from '../checkout/order-form';
 import { QcIcon } from '../checkout/qc-icons';
 import { useProduct } from './product-context';
+import { bkashReturnUrl, goToBkash, usePaymentOptions } from '../checkout/payment';
 
 type Values = Record<OrderField, string>;
 
@@ -64,6 +65,10 @@ export function BuyNowPopup() {
   // the coupon code the last finished quote was for ("Checking…" until it catches up)
   const [quotedCode, setQuotedCode] = useState<string | null>(null);
   const [placing, startPlacing] = useTransition();
+  // Settings → Payments: bKash next to cash on delivery when it is switched on
+  const payments = usePaymentOptions();
+  const [pay, setPay] = useState<'cod' | 'bkash'>('cod');
+  const paysBkash = pay === 'bkash' && payments.bkash;
   // InitiateCheckout once per opening, with the first priced total
   const checkoutTracked = useRef(false);
   const [shown, setShown] = useState(false);
@@ -174,6 +179,8 @@ export function BuyNowPopup() {
         couponCode: quote?.coupon?.code ?? null,
         landingPageId,
         sessionKey: checkoutSessionKey() || null,
+        paymentMethod: paysBkash ? 'bkash' : 'cod',
+        paymentReturnUrl: paysBkash ? bkashReturnUrl() : null,
       });
       if ('errors' in result) {
         setAlert(result.errors[0] ?? 'Something went wrong. Please try again.');
@@ -185,6 +192,11 @@ export function BuyNowPopup() {
         // storage unavailable
       }
       resetCheckoutSession();
+      if (result.order.redirectUrl) {
+        // Buy now leaves the cart alone; pay on bKash's page
+        goToBkash(result.order.redirectUrl, result.order.number, false);
+        return;
+      }
       router.push(confirmationUrl(result.order));
       setBuyNowOpen(false);
     });
@@ -360,6 +372,28 @@ export function BuyNowPopup() {
         </div>
 
         <footer className="qc-foot">
+          {payments.bkash ? (
+            <div className="qc-pay" role="radiogroup" aria-label="Payment">
+              <button
+                type="button"
+                role="radio"
+                aria-checked={!paysBkash}
+                className={`qc-pay-option${paysBkash ? '' : ' on'}`}
+                onClick={() => setPay('cod')}
+              >
+                Cash on delivery
+              </button>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={paysBkash}
+                className={`qc-pay-option${paysBkash ? ' on' : ''}`}
+                onClick={() => setPay('bkash')}
+              >
+                Pay with bKash
+              </button>
+            </div>
+          ) : null}
           <button
             type="submit"
             className="qc-submit"
@@ -368,11 +402,17 @@ export function BuyNowPopup() {
           >
             <b className="qc-submit-label">
               {placing
-                ? 'Placing your order…'
-                : `Place order${quote ? ` · ${formatTaka(quote.total)}` : ''}`}
+                ? paysBkash
+                  ? 'Opening bKash…'
+                  : 'Placing your order…'
+                : `${paysBkash ? 'Pay with bKash' : 'Place order'}${quote ? ` · ${formatTaka(quote.total)}` : ''}`}
             </b>
           </button>
-          <p className="qc-cod">Cash on delivery · Pay when you receive it</p>
+          <p className="qc-cod">
+            {paysBkash
+              ? 'Pay the full amount now on bKash’s secure page'
+              : 'Cash on delivery · Pay when you receive it'}
+          </p>
         </footer>
       </form>
     </dialog>

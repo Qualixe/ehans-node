@@ -102,6 +102,8 @@ export interface PanelOrderRow {
   /** Cash to collect = total - advance */
   due: number;
   payment: string;
+  /** online payments (bKash): pending / paid / failed …; null for cash on delivery */
+  paymentStatus: string | null;
   assignedTo: PanelStaff | null;
   /** Who moved it to its current step ("Confirmed by Rakib, 2 h ago"); null = not handled yet. */
   handledBy: { name: string; at: string; text: string } | null;

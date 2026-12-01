@@ -6,6 +6,7 @@ import { Suspense } from 'react';
 import { ApiError, apiFetch } from '@/lib/api-client';
 import { OrderSummary } from '@/components/store/checkout/order-summary';
 import { TrackPurchase } from '@/components/store/tracking/track-purchase';
+import { BkashFinish } from '@/components/store/checkout/bkash-finish';
 
 export const metadata: Metadata = { title: 'Order confirmed', robots: { index: false } };
 
@@ -47,6 +48,7 @@ async function Confirmation({
         </div>
 
         <OrderSummary order={order} />
+        {order.paymentStatus === 'paid' ? <BkashFinish order={order.number} /> : null}
         <TrackPurchase
           number={order.number}
           total={order.total}

@@ -79,6 +79,8 @@ export class AccountOrdersService {
       address: order.address,
       city: order.city,
       paymentMethod: order.paymentMethod,
+      paymentStatus: order.paymentStatus,
+      paymentReference: order.paymentReference,
       note: order.note,
       couponCode: order.couponCode,
       items: order.items.map((i) => ({

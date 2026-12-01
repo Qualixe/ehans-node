@@ -21,3 +21,4 @@ export * from './types/landing.types.js';
 export * from './types/content.types.js';
 export * from './types/marketing.types.js';
 export * from './types/sms.types.js';
+export * from './types/payments.types.js';

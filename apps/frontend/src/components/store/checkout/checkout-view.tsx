@@ -11,7 +11,14 @@ import {
 } from '@ehans/shared';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { type FormEvent, useEffect, useRef, useState, useTransition } from 'react';
+import {
+  type FormEvent,
+  useEffect,
+  useRef,
+  useState,
+  useTransition,
+  useSyncExternalStore,
+} from 'react';
 import { myCheckoutDetails } from '@/lib/account/actions';
 import { AddressPreview } from './address-preview';
 import {
@@ -24,6 +31,7 @@ import {
 } from './billing-card';
 import { CouponBox } from './coupon-box';
 import { checkoutSessionKey, resetCheckoutSession, saveDraft } from './incomplete';
+import { bkashReturnUrl, goToBkash, usePaymentOptions } from './payment';
 import { placeOrder, quoteCheckout } from '@/lib/checkout-actions';
 import { formatPrice } from '@/lib/format';
 import { trackEvent } from '@/lib/tracking';
@@ -41,6 +49,8 @@ type Values = Record<OrderField | 'note' | 'email' | 'thana', string>;
 
 const SORTED = [...DISTRICTS].sort((a, b) => a.name.localeCompare(b.name));
 const NOTE_MAX = 500;
+/** The address doesn't change while the page is open: nothing to subscribe to. */
+const noSubscribe = () => () => undefined;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -105,6 +115,18 @@ export function CheckoutView() {
   const [placing, startPlacing] = useTransition();
   const checkoutTracked = useRef(false);
   const [placed, setPlaced] = useState(false);
+  // Settings → Payments: bKash next to cash on delivery when it is switched on
+  const payments = usePaymentOptions();
+  const [pay, setPay] = useState<'cod' | 'bkash'>('cod');
+  const paysBkash = pay === 'bkash' && payments.bkash;
+  // back from bKash without paying: say why (the bag is still here)
+  // (read from the address while rendering, not copied into state inside an effect)
+  const paymentError = useSyncExternalStore(
+    noSubscribe,
+    () => new URLSearchParams(window.location.search).get('payment_error')?.slice(0, 300) ?? null,
+    () => null,
+  );
+  const shownErrors = errors.length ? errors : paymentError ? [paymentError] : [];
 
   // carts from before checkout existed have no product ids: those lines must be added again
   // (or ids in an older format, e.g. a cart saved by an earlier version of the shop)
@@ -219,6 +241,8 @@ export function CheckoutView() {
         note: values.note.trim() || null,
         couponCode: quote?.coupon?.code ?? null,
         sessionKey: checkoutSessionKey() || null,
+        paymentMethod: paysBkash ? 'bkash' : 'cod',
+        paymentReturnUrl: paysBkash ? bkashReturnUrl() : null,
       });
       if ('errors' in result) {
         setErrors(result.errors);
@@ -226,6 +250,11 @@ export function CheckoutView() {
       }
       setPlaced(true);
       resetCheckoutSession();
+      if (result.order.redirectUrl) {
+        // pay on bKash's page; the cart is emptied once bKash confirms the payment
+        goToBkash(result.order.redirectUrl, result.order.number, true);
+        return;
+      }
       router.push(confirmationUrl(result.order));
       clear();
     });
@@ -579,17 +608,51 @@ export function CheckoutView() {
               <div className="ck-card">
                 <h2 className="ck-card-title">Payment method</h2>
                 <div className="ck-pay">
-                  <label className="ck-pay-option on">
-                    <input type="radio" name="payment_method" value="cod" defaultChecked />
+                  <label className={`ck-pay-option${paysBkash ? '' : ' on'}`}>
+                    <input
+                      type="radio"
+                      name="payment_method"
+                      value="cod"
+                      checked={!paysBkash}
+                      onChange={() => setPay('cod')}
+                    />
                     <span className="ck-pay-icon" aria-hidden="true">
                       <img src="/assets/icons/cash-on-delivery.svg" alt="" />
                     </span>
                     Cash on delivery
-                    <span className="ck-pay-check" aria-hidden="true">
-                      ✓
-                    </span>
+                    {!paysBkash ? (
+                      <span className="ck-pay-check" aria-hidden="true">
+                        ✓
+                      </span>
+                    ) : null}
                   </label>
+                  {payments.bkash ? (
+                    <label className={`ck-pay-option${paysBkash ? ' on' : ''}`}>
+                      <input
+                        type="radio"
+                        name="payment_method"
+                        value="bkash"
+                        checked={paysBkash}
+                        onChange={() => setPay('bkash')}
+                      />
+                      <span className="ck-pay-icon ck-pay-bkash" aria-hidden="true">
+                        b
+                      </span>
+                      Pay with bKash
+                      {paysBkash ? (
+                        <span className="ck-pay-check" aria-hidden="true">
+                          ✓
+                        </span>
+                      ) : null}
+                    </label>
+                  ) : null}
                 </div>
+                {paysBkash ? (
+                  <p className="ck-pay-note">
+                    You&apos;ll pay the full amount on bKash&apos;s secure page. Your order is
+                    confirmed once bKash approves the payment.
+                  </p>
+                ) : null}
               </div>
 
               <div className="ck-card ck-card-flush">
@@ -699,9 +762,9 @@ export function CheckoutView() {
               ) : null}
 
               {/* over the per-item limit the quote is refused too: the note above says it */}
-              {errors.length && !overLimit.length ? (
+              {shownErrors.length && !overLimit.length ? (
                 <div role="alert">
-                  {errors.map((m) => (
+                  {shownErrors.map((m) => (
                     <p key={m} className="ck-error-text ck-show">
                       {m}
                     </p>
@@ -736,8 +799,10 @@ export function CheckoutView() {
                 aria-busy={placing}
               >
                 {placing || placed
-                  ? 'Placing your order…'
-                  : `Place order${quote ? ` · ${formatPrice(quote.total)}` : ''}`}
+                  ? paysBkash
+                    ? 'Opening bKash…'
+                    : 'Placing your order…'
+                  : `${paysBkash ? 'Pay with bKash' : 'Place order'}${quote ? ` · ${formatPrice(quote.total)}` : ''}`}
               </button>
             </div>
           </form>

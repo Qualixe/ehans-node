@@ -31,6 +31,9 @@ import { LandingStatsController } from './landing-stats.controller.js';
 import { CashFlowController, ProfitLossController } from './profit-loss.controller.js';
 import { ReportsController } from './reports.controller.js';
 import { ReportsService } from './reports.service.js';
+import { PaymentsModule } from '../payments/payments.module.js';
+import { OrderPaymentsController } from './order-payments.controller.js';
+import { OrderPaymentsService } from './order-payments.service.js';
 
 /**
  * Orders (glowy's order model): storefront checkout (buy now + cart, cash on delivery), the admin
@@ -41,6 +44,7 @@ import { ReportsService } from './reports.service.js';
   imports: [
     AuthModule,
     SmsModule,
+    PaymentsModule,
     CatalogModule,
     FraudModule,
     CouriersModule,
@@ -51,6 +55,7 @@ import { ReportsService } from './reports.service.js';
   ],
   controllers: [
     CheckoutController,
+    OrderPaymentsController,
     AccountOrdersController,
     OrdersAdminController,
     OrderPanelController,
@@ -65,6 +70,7 @@ import { ReportsService } from './reports.service.js';
   ],
   providers: [
     OrderAudienceService,
+    OrderPaymentsService,
     OrderStatsService,
     CheckoutService,
     OrdersAdminService,

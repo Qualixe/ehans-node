@@ -404,6 +404,7 @@ export class OrderPanelService {
       total: o.total,
       due: Math.max(0, o.total - o.advance),
       payment: o.paymentMethod,
+      paymentStatus: o.paymentStatus,
       assignedTo: o.assignedTo,
       handledBy: handler
         ? {
@@ -834,6 +835,30 @@ export class OrderPanelService {
       }),
     ]);
     return true;
+  }
+
+  /**
+   * An online payment failed or was abandoned: the order is cancelled by the system, its stock
+   * and coupon use go back. Does nothing to an order that already releases its stock.
+   */
+  async cancelUnpaid(number: string, reason: string): Promise<boolean> {
+    return this.prisma.$transaction(async (tx) => {
+      const order = await tx.order.findUnique({ where: { number }, include: { items: true } });
+      if (!order || releases(fromDb(order.status))) return false;
+      await this.catalog.release(tx, this.stockLines(order.items));
+      await this.coupons.setReleased(tx, order.id, true);
+      await tx.order.update({ where: { id: order.id }, data: { status: OrderStatus.CANCELLED } });
+      await tx.orderEvent.create({
+        data: {
+          orderId: order.id,
+          kind: 'status',
+          actorName: 'System',
+          text: `Cancelled: ${reason}`,
+        },
+      });
+      this.logger.log('unpaid order cancelled', { orderId: order.id });
+      return true;
+    });
   }
 
   // ---------------------------------------------------------------- block list

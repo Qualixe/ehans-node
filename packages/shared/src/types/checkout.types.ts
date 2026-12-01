@@ -95,6 +95,10 @@ export interface PlaceOrderRequest {
   couponCode?: string | null;
   /** Placed from a landing page (/lp/<slug>): source "Landing page" + the page's id. */
   landingPageId?: string | null;
+  /** 'bkash' = pay online now (Settings → Payments), else cash on delivery */
+  paymentMethod?: 'cod' | 'bkash';
+  /** bKash only: the storefront's callback page (its origin must be an allowed origin) */
+  paymentReturnUrl?: string | null;
   /** The browser's incomplete-checkout draft, marked recovered by this order */
   sessionKey?: string | null;
 }
@@ -103,6 +107,8 @@ export interface PlaceOrderRequest {
 export interface PlacedOrder {
   number: string;
   token: string;
+  /** bKash: send the shopper here to pay (the order waits until bKash confirms) */
+  redirectUrl?: string | null;
 }
 
 /** The customer's order confirmation page. */
@@ -115,6 +121,10 @@ export interface OrderConfirmation {
   address: string;
   city: string;
   paymentMethod: string;
+  /** online payments: pending / paid / … (null for cash on delivery) */
+  paymentStatus: string | null;
+  /** bKash transaction ID once paid */
+  paymentReference: string | null;
   note: string | null;
   couponCode: string | null;
   items: {
