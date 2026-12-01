@@ -2,11 +2,14 @@
 
 import {
   type ActivityType,
+  BLOCK_IMPORT_MAX,
+  type BlockImportResult,
   type BlockedContactDto,
   type FraudCheckerPage,
   type FraudLookup,
   fraudRisk,
   ORDER_STATUS_LABELS,
+  parseBlockValue,
   type SecurityOverview,
   type SecuritySettings,
   type ShipmentsPage,
@@ -14,9 +17,10 @@ import {
 } from '@ehans/shared';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { type ReactNode, useState, useTransition } from 'react';
+import { type ReactNode, useRef, useState, useTransition } from 'react';
 import {
   blockValue,
+  blockValues,
   fraudLookup,
   runSecurityRules,
   saveSecurity,
@@ -321,36 +325,207 @@ export function BlockListScreen({ list, manage }: { list: BlockedContactDto[]; m
   );
 }
 
+/** Splits a CSV text into rows of cells (quoted cells may hold commas, quotes and line breaks). */
+function parseCsv(text: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = '';
+  let quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quoted) {
+      if (c === '"' && text[i + 1] === '"') {
+        cell += '"';
+        i++;
+      } else if (c === '"') quoted = false;
+      else cell += c;
+    } else if (c === '"' && !cell) quoted = true;
+    else if (c === ',' || c === ';' || c === '\t') {
+      row.push(cell);
+      cell = '';
+    } else if (c === '\n' || c === '\r') {
+      if (c === '\r' && text[i + 1] === '\n') i++;
+      row.push(cell);
+      rows.push(row);
+      row = [];
+      cell = '';
+    } else cell += c;
+  }
+  row.push(cell);
+  rows.push(row);
+  return rows.filter((r) => r.some((x) => x.trim()));
+}
+
+/**
+ * CSV rows → block entries. With a header row the "value" (or phone / ip / number) column and
+ * the "reason" column are used; without one, every cell that is a number or IP is taken.
+ */
+function csvEntries(rows: string[][]): { value: string; reason: string | null }[] {
+  const head = (rows[0] ?? []).map((h) => h.trim().toLowerCase());
+  const valueCol = head.findIndex((h) =>
+    ['value', 'phone', 'ip', 'number', 'mobile', 'phone number', 'ip address'].includes(h),
+  );
+  if (valueCol >= 0) {
+    const reasonCol = head.indexOf('reason');
+    return rows.slice(1).map((r) => ({
+      value: r[valueCol] ?? '',
+      reason: reasonCol >= 0 ? r[reasonCol]?.trim() || null : null,
+    }));
+  }
+  return rows.flatMap((r) =>
+    r.filter((c) => parseBlockValue(c)).map((value) => ({ value, reason: null })),
+  );
+}
+
+const csvCell = (v: string) => (/[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+
+function downloadCsv(list: BlockedContactDto[]) {
+  const lines = [
+    ['type', 'value', 'reason', 'blocked_at', 'blocked_by'],
+    ...list.map((b) => [b.kind, b.value, b.reason ?? '', b.createdAt, b.createdBy ?? '']),
+  ].map((r) => r.map(csvCell).join(','));
+  const url = URL.createObjectURL(
+    new Blob([`﻿${lines.join('\r\n')}\r\n`], { type: 'text/csv;charset=utf-8' }),
+  );
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `block-list-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function importMessage(r: BlockImportResult): string {
+  const parts = [`${r.added} added`];
+  if (r.alreadyBlocked) parts.push(`${r.alreadyBlocked} already blocked`);
+  if (r.invalid)
+    parts.push(
+      `${r.invalid} not a number or IP (${r.invalidSample.join(', ')}${r.invalid > r.invalidSample.length ? ', …' : ''})`,
+    );
+  return parts.join(' · ');
+}
+
 function BlockList({ list, manage }: { list: BlockedContactDto[]; manage: boolean }) {
   const router = useRouter();
   const toast = useToast();
-  const [kind, setKind] = useState<'phone' | 'ip'>('phone');
   const [value, setValue] = useState('');
   const [reason, setReason] = useState('');
+  const [query, setQuery] = useState('');
   const [pending, start] = useTransition();
-  const add = () =>
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  // what the box holds right now: numbers, IPs and values that are neither
+  const typed = value.split(/[\s,;]+/).filter(Boolean);
+  const parsed = typed.map(parseBlockValue);
+  const phones = parsed.filter((p) => p?.kind === 'phone').length;
+  const ips = parsed.filter((p) => p?.kind === 'ip').length;
+  const bad = typed.filter((_, i) => !parsed[i]);
+
+  const send = (entries: { value: string; reason: string | null }[], after?: () => void) =>
     start(async () => {
-      const v = kind === 'phone' ? value.replace(/\D/g, '').replace(/^88(?=01)/, '') : value.trim();
-      if (kind === 'phone' ? !/^01\d{9}$/.test(v) : !/^\d{1,3}(\.\d{1,3}){3}$|:/.test(v))
-        return toast(
-          kind === 'phone'
-            ? 'Enter an 11-digit number starting with 01'
-            : 'Enter an IP like 103.112.4.20',
-        );
-      const r = await blockValue(kind, v, reason);
-      toast(r.ok ? 'Added to block list' : r.error);
-      if (r.ok) {
+      const r = await blockValues(entries);
+      if (!r.ok) return toast(r.error);
+      toast(importMessage(r.data));
+      after?.();
+      router.refresh();
+    });
+
+  const add = () => {
+    if (!typed.length) return toast('Enter a phone number or IP');
+    if (bad.length) return toast(`Not a phone number or IP: ${bad.slice(0, 3).join(', ')}`);
+    if (typed.length > BLOCK_IMPORT_MAX) return toast(`Up to ${BLOCK_IMPORT_MAX} at a time`);
+    send(
+      typed.map((v) => ({ value: v, reason: reason.trim() || null })),
+      () => {
         setValue('');
         setReason('');
-        router.refresh();
-      }
-    });
+      },
+    );
+  };
+
+  const importFile = async (file: File) => {
+    if (file.size > 2_000_000) return toast('That file is too big (2 MB at most)');
+    const entries = csvEntries(parseCsv(await file.text())).filter((e) => e.value.trim());
+    if (!entries.length) return toast('No phone numbers or IPs found in that file');
+    if (entries.length > BLOCK_IMPORT_MAX)
+      return toast(
+        `That file has ${entries.length} rows; import up to ${BLOCK_IMPORT_MAX} at a time`,
+      );
+    send(entries);
+  };
+
+  const q = query.trim().toLowerCase();
+  const qDigits = q.replace(/\D/g, '');
+  const shown = q
+    ? list.filter(
+        (b) =>
+          b.value.toLowerCase().includes(q) ||
+          (qDigits.length >= 3 && b.value.includes(qDigits.replace(/^88(?=01)/, ''))) ||
+          (b.reason ?? '').toLowerCase().includes(q),
+      )
+    : list;
+
   return (
     <div
       className="grid2"
       style={{ gridTemplateColumns: manage ? '1fr 340px' : '1fr', alignItems: 'start', gap: 16 }}
     >
       <div className="card">
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            gap: 8,
+            padding: 12,
+            borderBottom: '1px solid var(--line)',
+          }}
+        >
+          <input
+            className="inp"
+            style={{ flex: '1 1 200px', maxWidth: 320 }}
+            placeholder="Search number, IP or reason"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          <span className="small muted" style={{ marginRight: 'auto' }}>
+            {list.filter((b) => b.kind === 'phone').length} numbers ·{' '}
+            {list.filter((b) => b.kind === 'ip').length} IPs
+          </span>
+          {manage ? (
+            <>
+              <input
+                ref={fileRef}
+                type="file"
+                accept=".csv,.txt,text/csv,text/plain"
+                hidden
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  e.target.value = '';
+                  if (f) void importFile(f);
+                }}
+              />
+              <button
+                type="button"
+                className="btn sm"
+                disabled={pending}
+                onClick={() => fileRef.current?.click()}
+                title="CSV with a value (phone or IP) column and an optional reason column, or just one number / IP per line"
+              >
+                <Icon name="upload" />
+                {pending ? 'Importing…' : 'Import CSV'}
+              </button>
+            </>
+          ) : null}
+          <button
+            type="button"
+            className="btn sm"
+            disabled={!list.length}
+            onClick={() => downloadCsv(list)}
+          >
+            <Icon name="download" />
+            Export CSV
+          </button>
+        </div>
         <div className="tbl-wrap">
           <table className="simple" style={{ minWidth: 600 }}>
             <thead>
@@ -363,8 +538,8 @@ function BlockList({ list, manage }: { list: BlockedContactDto[]; manage: boolea
               </tr>
             </thead>
             <tbody>
-              {list.length ? (
-                list.map((b) => (
+              {shown.length ? (
+                shown.map((b) => (
                   <tr key={b.id}>
                     <td>
                       <span className={b.kind === 'phone' ? 'pill t-cancelled' : 'pill t-returned'}>
@@ -407,7 +582,9 @@ function BlockList({ list, manage }: { list: BlockedContactDto[]; manage: boolea
               ) : (
                 <tr>
                   <td colSpan={5}>
-                    <div className="empty">Nobody is blocked.</div>
+                    <div className="empty">
+                      {list.length ? 'Nothing matches that search.' : 'Nobody is blocked.'}
+                    </div>
                   </td>
                 </tr>
               )}
@@ -421,27 +598,32 @@ function BlockList({ list, manage }: { list: BlockedContactDto[]; manage: boolea
           style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}
         >
           <h2 className="section-title">Add to block list</h2>
-          <div className="seg">
-            {(['phone', 'ip'] as const).map((k) => (
-              <button
-                key={k}
-                type="button"
-                className={kind === k ? 'on' : ''}
-                onClick={() => setKind(k)}
-              >
-                {k === 'phone' ? 'Phone' : 'IP address'}
-              </button>
-            ))}
-          </div>
           <label className="fl">
-            Phone number or IP
-            <input
+            Phone numbers or IPs
+            <textarea
               className="inp"
-              placeholder="01XXXXXXXXX or 103.x.x.x"
+              rows={3}
+              placeholder="01XXXXXXXXX, 103.112.4.20, 01YYYYYYYYY"
               value={value}
               onChange={(e) => setValue(e.target.value)}
             />
           </label>
+          {typed.length ? (
+            <p className="small muted" style={{ margin: '-6px 0 0' }}>
+              {phones} number{phones === 1 ? '' : 's'} · {ips} IP{ips === 1 ? '' : 's'}
+              {bad.length ? (
+                <span style={{ color: 'var(--bad)' }}>
+                  {' '}
+                  · not valid: {bad.slice(0, 3).join(', ')}
+                  {bad.length > 3 ? ', …' : ''}
+                </span>
+              ) : null}
+            </p>
+          ) : (
+            <p className="small muted" style={{ margin: '-6px 0 0' }}>
+              Separate several with commas, spaces or new lines.
+            </p>
+          )}
           <label className="fl">
             Reason
             <textarea
@@ -454,7 +636,7 @@ function BlockList({ list, manage }: { list: BlockedContactDto[]; manage: boolea
           </label>
           <button type="button" className="btn primary" disabled={pending} onClick={add}>
             <Icon name="ban" />
-            Block
+            {typed.length > 1 ? `Block ${typed.length}` : 'Block'}
           </button>
           <p className="small muted" style={{ margin: 0 }}>
             Orders from a blocked number or IP are flagged red and can&apos;t be confirmed or sent

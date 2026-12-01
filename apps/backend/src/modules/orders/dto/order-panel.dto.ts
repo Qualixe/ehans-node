@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   BD_MOBILE,
+  BLOCK_IMPORT_MAX,
   ORDER_SOURCES,
   ORDER_STATUSES,
   type OrderStatusName,
@@ -311,6 +312,32 @@ export class BlockContactDto {
   @IsString()
   @MaxLength(300)
   reason?: string | null;
+}
+
+export class BlockEntryDto {
+  /** A phone number or IP (normalised and checked by the service) */
+  @ApiProperty()
+  @IsString()
+  @MaxLength(60)
+  value: string;
+
+  @ApiPropertyOptional({ maxLength: 300 })
+  @Transform(blankToNull)
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  reason?: string | null;
+}
+
+/** Several numbers / IPs at once (comma-separated input or a CSV import). */
+export class BulkBlockDto {
+  @ApiProperty({ type: [BlockEntryDto] })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(BLOCK_IMPORT_MAX)
+  @ValidateNested({ each: true })
+  @Type(() => BlockEntryDto)
+  entries: BlockEntryDto[];
 }
 
 export class PanelPathaoDto {

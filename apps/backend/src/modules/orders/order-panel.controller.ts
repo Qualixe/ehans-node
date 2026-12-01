@@ -22,6 +22,7 @@ import {
 import type {
   AdminUser,
   BlockedContactDto,
+  BlockImportResult,
   CustomerHint,
   PanelOrderDetail,
   PanelOrdersPage,
@@ -30,6 +31,7 @@ import { AdminOnly, CurrentAdmin } from '../auth/admin.guard.js';
 import { CourierService } from '../couriers/courier.service.js';
 import {
   BlockContactDto,
+  BulkBlockDto,
   PanelBlockDto,
   PanelBulkCourierDto,
   PanelBulkDto,
@@ -153,6 +155,15 @@ export class OrderPanelController {
   @ApiNoContentResponse()
   async addBlock(@Body() body: BlockContactDto, @CurrentAdmin() admin: AdminUser): Promise<void> {
     await this.panel.addBlock(body.kind, body.value, body.reason ?? null, admin);
+  }
+
+  @Post('blocked/bulk')
+  @ApiOperation({ summary: 'Block several phone numbers / IPs (comma list or CSV import)' })
+  addBlocks(
+    @Body() body: BulkBlockDto,
+    @CurrentAdmin() admin: AdminUser,
+  ): Promise<BlockImportResult> {
+    return this.panel.addBlocks(body.entries, admin);
   }
 
   @Delete('blocked/:id')
