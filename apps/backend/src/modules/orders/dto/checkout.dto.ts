@@ -227,6 +227,15 @@ export class PlaceOrderDto implements PlaceOrderRequest {
   @IsIn(['cod', 'bkash'])
   paymentMethod?: 'cod' | 'bkash';
 
+  @ApiPropertyOptional({
+    enum: [50, 75, 100],
+    default: 100,
+    description: 'bKash: percent paid now',
+  })
+  @IsOptional()
+  @IsIn([50, 75, 100])
+  paymentPlan?: 50 | 75 | 100;
+
   @ApiPropertyOptional({ description: 'bKash: the storefront callback page (an allowed origin)' })
   @IsOptional()
   @IsString()

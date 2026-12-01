@@ -77,3 +77,11 @@ export interface OrderPaymentInfo {
   canCheck: boolean;
   canRefund: boolean;
 }
+
+/** bKash at checkout: how much is paid now (percent of the total); the rest is cash on delivery. */
+export const PAYMENT_PLANS = [50, 75, 100] as const;
+export type PaymentPlan = (typeof PAYMENT_PLANS)[number];
+
+/** Taka paid online for a plan (whole taka, rounded up; 100 = the whole total). */
+export const advanceFor = (total: number, plan: PaymentPlan): number =>
+  plan >= 100 ? total : Math.ceil((total * plan) / 100);

@@ -687,8 +687,27 @@ html.quick-checkout-open { overflow: hidden; }
 }
 
 /* bKash online payment (Settings → Payments): checkout option and the Buy now popup choice */
-.ck-pay-bkash { background: #e2136e; font-family: var(--heading-font); }
+.ck-pay-bkash { overflow: hidden; border-radius: 5px; }
 .ck-pay-note { margin-top: 10px; font-size: 13px; color: var(--paragraph-text-color); }
 .qc-pay { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
 .qc-pay-option { min-height: 40px; padding: 0 10px; border: 1px solid var(--qc-line, #e6e6e6); border-radius: 2px; background: #fff; font-size: 14px; font-weight: 600; color: var(--qc-ink, #111); cursor: pointer; }
 .qc-pay-option.on { border-color: var(--brand-color); background: #fff3f3; }
+.qc-pay-option { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.qc-pay-option img { width: 22px; height: 22px; border-radius: 4px; }
+
+/* bKash: choose payment plan (part now, the rest on delivery) */
+.ck-plan { margin: 14px 0 0; padding: 0; border: 1px solid #ececec; border-radius: 10px; overflow: hidden; }
+.ck-plan-title { width: 100%; margin: 0; padding: 10px 14px; border-bottom: 1px solid #ececec; background: #fafafa; font-size: 14px; font-weight: 600; color: var(--black); float: left; }
+.ck-plan-option { clear: both; display: flex; align-items: flex-start; gap: 12px; padding: 11px 14px; border-bottom: 1px solid #f3f3f3; cursor: pointer; }
+.ck-plan-option:last-of-type { border-bottom: 0; }
+.ck-plan-option input { position: absolute; opacity: 0; pointer-events: none; }
+.ck-plan-radio { flex: none; width: 18px; height: 18px; margin-top: 1px; border: 2px solid var(--brand-color); border-radius: 50%; }
+.ck-plan-option.on .ck-plan-radio { background: radial-gradient(circle, var(--brand-color) 0 4px, transparent 5px); }
+.ck-plan-option input:focus-visible + .ck-plan-radio { outline: 2px solid var(--brand-color); outline-offset: 2px; }
+.ck-plan-text { display: flex; flex-direction: column; gap: 2px; font-size: 13.5px; line-height: 1.4; color: #333; }
+.ck-plan-text small { font-size: 12px; font-weight: 600; color: var(--brand-color); }
+.ck-plan .ck-pay-note { clear: both; margin: 0; padding: 9px 14px 11px; border-top: 1px solid #f3f3f3; }
+@media only screen and (max-width: 767px) {
+  .ck-plan-option { padding: 9px 12px; }
+  .ck-plan-text { font-size: 13px; }
+}

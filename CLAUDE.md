@@ -121,6 +121,18 @@ eCommerce **modular monolith** in a pnpm workspace:
   is saved, courier booking = shipped), each on/off with editable text (`{name}` `{order}` `{total}` `{courier}` `{tracking}`
   `{store_name}` `{phone}`). Sent in the background (`void sms.orderEvent(...)`), never blocks or fails the order. Manual SMS
   from the order page and the orders list menu (section `orders`). Every attempt is a `sms_messages` row (ok / error).
+- **Settings → Payments** (`/admin/settings/payments`, section `settings`; `modules/payments`: `BkashService` +
+  `bkash-client.ts`, bKash Tokenized Checkout v1.2.0-beta, glowy's `Bkash` port): username/password/app key/secret,
+  sandbox/live, on/off, Test (token grant only). Saved in app_settings key `payments` (secrets never sent back, only
+  `••••last4`, like SMS). Public `GET /store/payments` → checkout and Buy now offer "Pay with bKash" next to COD. The order
+  is created first (`payment_method` bkash, `payment_status` pending, stock reserved, no "placed" SMS yet), the API returns
+  `redirectUrl`; bKash returns to the storefront route `/payments/bkash/callback` (return URL must be that path on a
+  CORS origin, `allowedReturnUrl`), which POSTs `/payments/bkash/callback` (`OrderPaymentsService`, orders module):
+  claim pending→processing, execute (query on failure); paid only when Completed **and** amount = the amount asked
+  (`orders.online_amount`: the checkout's payment plan 50 / 75 / 100 %, `advanceFor()`, Buy now = 100 %) → `advance` = it,
+  the rest is cash on delivery (courier COD = total − advance), refunds return `advance`,
+  TrxID/account saved, placed SMS. Cancelled/failed → `OrderPanelService.cancelUnpaid` (stock + coupon back). A 5-min sweep
+  settles payments unfinished after 30 min. Order page "Online payment" box: Check with bKash, full Refund (section `orders`).
 - **Accounts** (`/admin/accounts`, section `accounts`; `modules/accounts`, `AccountsService`): money accounts (cash,
   mobile banking, bank; balance = opening + entries), income / expense / transfer entries on a Dhaka calendar day
   (`occurred_on` DATE), categories in `@ehans/shared` `accounts.types.ts` with a `pl` flag (stock purchases, owner

@@ -405,6 +405,8 @@ model Order {
   discount         Int          @default(0)
   /// Paid in advance (bKash/Nagad); cash to collect = total - advance.
   advance          Int          @default(0)
+  /// Taka asked from the online gateway (bKash plan: 50 / 75 / 100 % of the total).
+  onlineAmount     Int?         @map("online_amount")
   shippingFee      Int          @default(0) @map("shipping_fee")
   total            Int
   createdAt        DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)

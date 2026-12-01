@@ -97,6 +97,8 @@ export interface PlaceOrderRequest {
   landingPageId?: string | null;
   /** 'bkash' = pay online now (Settings → Payments), else cash on delivery */
   paymentMethod?: 'cod' | 'bkash';
+  /** bKash: percent paid now (50 / 75 / 100, default 100); the rest is paid on delivery */
+  paymentPlan?: 50 | 75 | 100;
   /** bKash only: the storefront's callback page (its origin must be an allowed origin) */
   paymentReturnUrl?: string | null;
   /** The browser's incomplete-checkout draft, marked recovered by this order */
@@ -125,6 +127,8 @@ export interface OrderConfirmation {
   paymentStatus: string | null;
   /** bKash transaction ID once paid */
   paymentReference: string | null;
+  /** Taka paid in advance (bKash); the rest is collected on delivery */
+  advance: number;
   note: string | null;
   couponCode: string | null;
   items: {

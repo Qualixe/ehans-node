@@ -81,6 +81,7 @@ export class AccountOrdersService {
       paymentMethod: order.paymentMethod,
       paymentStatus: order.paymentStatus,
       paymentReference: order.paymentReference,
+      advance: order.advance,
       note: order.note,
       couponCode: order.couponCode,
       items: order.items.map((i) => ({

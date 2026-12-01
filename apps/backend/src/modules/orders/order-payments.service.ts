@@ -24,9 +24,9 @@ import { OrderPanelService } from './order-panel.service.js';
 const ABANDONED_MS = 30 * 60_000;
 const SWEEP_EVERY_MS = 5 * 60_000;
 
-/** A bKash reply means the money was taken for exactly this order's total. */
-export function bkashCompleted(result: Record<string, unknown>, total: number): boolean {
-  return result.transactionStatus === 'Completed' && Number(result.amount) === total;
+/** A bKash reply means the money was taken for exactly the amount asked (plan or full total). */
+export function bkashCompleted(result: Record<string, unknown>, amount: number): boolean {
+  return result.transactionStatus === 'Completed' && Number(result.amount) === amount;
 }
 
 const str = (v: unknown) => (typeof v === 'string' || typeof v === 'number' ? String(v) : '');
@@ -161,13 +161,16 @@ export class OrderPaymentsService implements OnModuleInit, OnModuleDestroy {
       select: {
         id: true,
         total: true,
+        onlineAmount: true,
         status: true,
         customerName: true,
         phone: true,
         paymentStatus: true,
       },
     });
-    if (!order || !bkashCompleted(result, order.total)) return false;
+    // what was asked from bKash: the plan's part, or (older orders) the whole total
+    const asked = order?.onlineAmount ?? order?.total ?? 0;
+    if (!order || !bkashCompleted(result, asked)) return false;
     if (order.paymentStatus === 'paid') return true;
     const trx = str(result.trxID).slice(0, 40) || null;
     await this.prisma.$transaction([
@@ -177,8 +180,8 @@ export class OrderPaymentsService implements OnModuleInit, OnModuleDestroy {
           paymentStatus: 'paid',
           paymentReference: trx,
           paymentAccount: str(result.customerMsisdn).slice(0, 20) || null,
-          // paid in full: nothing to collect on delivery
-          advance: order.total,
+          // the rest (if any) is collected on delivery
+          advance: asked,
         },
       }),
       this.prisma.orderEvent.create({
@@ -187,7 +190,11 @@ export class OrderPaymentsService implements OnModuleInit, OnModuleDestroy {
           kind: 'payment',
           actorName: 'System',
           text:
-            `Paid ৳${order.total} with bKash (TrxID ${trx ?? '—'}, ${via})` +
+            `Paid ৳${asked} with bKash` +
+            (asked < order.total
+              ? ` (advance; ৳${order.total - asked} to collect on delivery)`
+              : '') +
+            ` (TrxID ${trx ?? '—'}, ${via})` +
             (order.status === 'CANCELLED'
               ? '. The order was cancelled before: check it and reopen it.'
               : ''),
@@ -313,6 +320,7 @@ export class OrderPaymentsService implements OnModuleInit, OnModuleDestroy {
       select: {
         id: true,
         total: true,
+        advance: true,
         paymentId: true,
         paymentReference: true,
         paymentStatus: true,
@@ -327,7 +335,8 @@ export class OrderPaymentsService implements OnModuleInit, OnModuleDestroy {
       result = await api.refund({
         paymentID: o.paymentId,
         trxID: o.paymentReference,
-        amount: o.total,
+        // what was actually paid on bKash (an advance, or the whole total)
+        amount: o.advance,
         sku: number,
         reason: reason || 'Refund',
       });
@@ -348,13 +357,13 @@ export class OrderPaymentsService implements OnModuleInit, OnModuleDestroy {
           kind: 'payment',
           actorId: actor.id,
           actorName: actor.name,
-          text: `Refunded ৳${o.total} to bKash by ${actor.name} (refund TrxID ${refundTrx})${reason ? `: ${reason}` : ''}`,
+          text: `Refunded ৳${o.advance} to bKash by ${actor.name} (refund TrxID ${refundTrx})${reason ? `: ${reason}` : ''}`,
         },
       }),
     ]);
     this.logger.log('bkash payment refunded', { orderId: o.id, staffId: actor.id });
     return {
-      message: `Refunded ৳${o.total}. bKash refund TrxID ${refundTrx}.`,
+      message: `Refunded ৳${o.advance}. bKash refund TrxID ${refundTrx}.`,
       info: await this.info(number),
     };
   }

@@ -17,6 +17,7 @@ import {
   type PlaceOrderRequest,
   type DeliveryFees,
   deliveryFee,
+  advanceFor,
   districtByKey,
 } from '@ehans/shared';
 import { OrderChannel } from '../../generated/prisma/client.js';
@@ -248,6 +249,8 @@ export class CheckoutService {
           note: input.note?.trim() || null,
           paymentMethod: paysOnline ? 'bkash' : 'cod',
           paymentStatus: paysOnline ? 'pending' : null,
+          // the part paid on bKash now (the rest is cash on delivery)
+          onlineAmount: paysOnline ? advanceFor(totals.total, input.paymentPlan ?? 100) : null,
           channel: OrderChannel.DIRECT,
           source: landingPageId ? 'Landing page' : 'Website',
           landingPageId,
@@ -280,7 +283,11 @@ export class CheckoutService {
     if (paysOnline) {
       // the shopper pays on bKash's page; the SMS and the rest wait for bKash's answer
       const redirectUrl = await this.payments.start(
-        { number: order.number, total: totals.total, phone: input.phone },
+        {
+          number: order.number,
+          total: advanceFor(totals.total, input.paymentPlan ?? 100),
+          phone: input.phone,
+        },
         input.paymentReturnUrl!,
       );
       return { number: order.number, token, redirectUrl };
@@ -339,6 +346,7 @@ export class CheckoutService {
       paymentMethod: order.paymentMethod,
       paymentStatus: order.paymentStatus,
       paymentReference: order.paymentReference,
+      advance: order.advance,
       note: order.note,
       couponCode: order.couponCode,
       items: order.items.map((i) => ({

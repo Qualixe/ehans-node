@@ -3,9 +3,12 @@
 import {
   type CheckoutItemInput,
   type CheckoutQuote,
+  advanceFor,
   DISTRICTS,
   guessDistrict,
   MAX_QUANTITY_PER_ITEM,
+  PAYMENT_PLANS,
+  type PaymentPlan,
   SHIPPING_ZONES,
   THANAS,
 } from '@ehans/shared';
@@ -119,6 +122,9 @@ export function CheckoutView() {
   const payments = usePaymentOptions();
   const [pay, setPay] = useState<'cod' | 'bkash'>('cod');
   const paysBkash = pay === 'bkash' && payments.bkash;
+  // bKash: pay part now (50 / 75 %) or all of it; the rest is cash on delivery
+  const [plan, setPlan] = useState<PaymentPlan>(50);
+
   // back from bKash without paying: say why (the bag is still here)
   // (read from the address while rendering, not copied into state inside an effect)
   const paymentError = useSyncExternalStore(
@@ -242,6 +248,7 @@ export function CheckoutView() {
         couponCode: quote?.coupon?.code ?? null,
         sessionKey: checkoutSessionKey() || null,
         paymentMethod: paysBkash ? 'bkash' : 'cod',
+        paymentPlan: paysBkash ? plan : undefined,
         paymentReturnUrl: paysBkash ? bkashReturnUrl() : null,
       });
       if ('errors' in result) {
@@ -636,7 +643,7 @@ export function CheckoutView() {
                         onChange={() => setPay('bkash')}
                       />
                       <span className="ck-pay-icon ck-pay-bkash" aria-hidden="true">
-                        b
+                        <img src="/assets/payments/bkash.png" alt="" />
                       </span>
                       Pay with bKash
                       {paysBkash ? (
@@ -648,10 +655,41 @@ export function CheckoutView() {
                   ) : null}
                 </div>
                 {paysBkash ? (
-                  <p className="ck-pay-note">
-                    You&apos;ll pay the full amount on bKash&apos;s secure page. Your order is
-                    confirmed once bKash approves the payment.
-                  </p>
+                  <fieldset className="ck-plan">
+                    <legend className="ck-plan-title">Choose payment plan</legend>
+                    {PAYMENT_PLANS.map((p) => {
+                      const now = quote ? advanceFor(quote.total, p) : null;
+                      return (
+                        <label key={p} className={`ck-plan-option${plan === p ? ' on' : ''}`}>
+                          <input
+                            type="radio"
+                            name="payment_plan"
+                            value={p}
+                            checked={plan === p}
+                            onChange={() => setPlan(p)}
+                          />
+                          <span className="ck-plan-radio" aria-hidden="true"></span>
+                          <span className="ck-plan-text">
+                            {p === 100
+                              ? 'Full payment in advance'
+                              : `${p}% advance payment is required to confirm your order.`}
+                            {now !== null && quote ? (
+                              <small>
+                                Pay {formatPrice(now)} now
+                                {now < quote.total
+                                  ? ` · ${formatPrice(quote.total - now)} on delivery`
+                                  : ''}
+                              </small>
+                            ) : null}
+                          </span>
+                        </label>
+                      );
+                    })}
+                    <p className="ck-pay-note">
+                      You&apos;ll pay on bKash&apos;s secure page. Your order is confirmed once
+                      bKash approves the payment.
+                    </p>
+                  </fieldset>
                 ) : null}
               </div>
 
@@ -802,7 +840,9 @@ export function CheckoutView() {
                   ? paysBkash
                     ? 'Opening bKash…'
                     : 'Placing your order…'
-                  : `${paysBkash ? 'Pay with bKash' : 'Place order'}${quote ? ` · ${formatPrice(quote.total)}` : ''}`}
+                  : paysBkash
+                    ? `Pay with bKash${quote ? ` · ${formatPrice(advanceFor(quote.total, plan))}` : ''}`
+                    : `Place order${quote ? ` · ${formatPrice(quote.total)}` : ''}`}
               </button>
             </div>
           </form>

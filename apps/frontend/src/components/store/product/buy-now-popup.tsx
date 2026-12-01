@@ -390,6 +390,7 @@ export function BuyNowPopup() {
                 className={`qc-pay-option${paysBkash ? ' on' : ''}`}
                 onClick={() => setPay('bkash')}
               >
+                <img src="/assets/payments/bkash.png" alt="" aria-hidden="true" />
                 Pay with bKash
               </button>
             </div>
