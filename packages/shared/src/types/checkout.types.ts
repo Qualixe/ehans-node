@@ -31,6 +31,8 @@ export interface CheckoutLine {
   lineSubtotal: number;
   /** Taka taken off by the bundle tier. */
   lineDiscount: number;
+  /** Units in stock right now (the checkout page warns when the quantity is above it). */
+  stock?: number;
 }
 
 export interface CheckoutQuote {
@@ -60,14 +62,23 @@ export interface CheckoutQuoteRequest {
   phone?: string | null;
   /** Quoted on a landing page: its offer price applies. */
   landingPageId?: string | null;
+  /**
+   * Checkout page: price lines above the stock too (each line carries `stock`) instead of
+   * refusing the quote, so the page can point at the product. Ordering still checks stock.
+   */
+  stockReport?: boolean;
 }
 
 /** Checkout "Billing address", when it differs from the delivery address. */
 export interface BillingAddress {
   name: string;
   phone: string;
-  /** Address with the district (one line). */
+  /** Address with the district or city and the country (one line). */
   address: string;
+  /** Optional */
+  email?: string | null;
+  /** Billing country; Bangladesh when missing (then the phone must be a BD mobile). */
+  country?: string;
 }
 
 export interface PlaceOrderRequest {

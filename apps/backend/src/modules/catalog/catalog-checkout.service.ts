@@ -138,6 +138,7 @@ export class CatalogCheckoutService {
         lineSubtotal,
         // whole taka, like every money value in the shop
         lineDiscount: Math.round((lineSubtotal * discountPercent) / 100),
+        stock: available,
         freeDelivery: tier?.freeDelivery ?? false,
       };
     });

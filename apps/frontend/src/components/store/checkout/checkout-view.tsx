@@ -5,6 +5,7 @@ import {
   type CheckoutQuote,
   DISTRICTS,
   guessDistrict,
+  MAX_QUANTITY_PER_ITEM,
   SHIPPING_ZONES,
   THANAS,
 } from '@ehans/shared';
@@ -12,6 +13,15 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useEffect, useRef, useState, useTransition } from 'react';
 import { myCheckoutDetails } from '@/lib/account/actions';
+import { AddressPreview } from './address-preview';
+import {
+  type Billing,
+  BillingCard,
+  type BillingField,
+  billingPayload,
+  billingProblems,
+  EMPTY_BILLING,
+} from './billing-card';
 import { CouponBox } from './coupon-box';
 import { checkoutSessionKey, resetCheckoutSession, saveDraft } from './incomplete';
 import { placeOrder, quoteCheckout } from '@/lib/checkout-actions';
@@ -40,14 +50,6 @@ const ERRORS: Record<OrderField, string> = {
   district: 'Please choose your district',
   address: 'Please enter your full address',
 };
-
-/** Billing card fields: key, placeholder, full width. */
-const BILLING_FIELDS: [OrderField, string, boolean][] = [
-  ['name', 'Billing name *', false],
-  ['phone', '01XXXXXXXXX *', false],
-  ['address', 'House no. / building / street / area *', true],
-  ['district', 'District', false],
-];
 
 /** The address sent with the order: what was typed, plus the chosen thana if it isn't in it. */
 const fullAddress = (v: Values) => {
@@ -86,17 +88,17 @@ export function CheckoutView() {
   const [autoFilled, setAutoFilled] = useState(false);
   // "Billing address": a different name / phone / address for the bill (optional)
   const [billingOn, setBillingOn] = useState(false);
-  const [billing, setBilling] = useState<Record<OrderField, string>>({
-    name: '',
-    phone: '',
-    address: '',
-    district: '',
-  });
-  const [billingBad, setBillingBad] = useState<Set<OrderField>>(new Set());
-  const setBill = (key: OrderField, v: string) => {
-    setBilling((b) => ({ ...b, [key]: v }));
-    if (billingBad.has(key) && ORDER_RULES[key](v)) {
-      setBillingBad((s) => new Set([...s].filter((k) => k !== key)));
+  const [billing, setBilling] = useState<Billing>(EMPTY_BILLING);
+  const [billingBad, setBillingBad] = useState<Set<BillingField>>(new Set());
+  const setBill = (key: BillingField, v: string) => {
+    const next = { ...billing, [key]: v };
+    // another district (or country) has its own thanas
+    if (key === 'district' || key === 'country') next.thana = '';
+    setBilling(next);
+    // re-check only what was already marked wrong
+    if (billingBad.size) {
+      const still = new Set(billingProblems(next));
+      setBillingBad((s) => new Set([...s].filter((k) => still.has(k))));
     }
   };
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
@@ -142,7 +144,14 @@ export function CheckoutView() {
     if (!list.length) return;
     let cancelled = false;
     const t = window.setTimeout(async () => {
-      const result = await quoteCheckout(list, values.district || null, couponCode, couponPhone);
+      const result = await quoteCheckout(
+        list,
+        values.district || null,
+        couponCode,
+        couponPhone,
+        null,
+        true,
+      );
       if (cancelled) return;
       setQuotedCode(couponCode);
       if ('quote' in result) {
@@ -189,13 +198,13 @@ export function CheckoutView() {
       document.getElementById(`checkout_${bad[0] ?? 'email'}`)?.focus();
       return;
     }
-    const badBilling = billingOn ? ORDER_FIELDS.filter((f) => !ORDER_RULES[f](billing[f])) : [];
+    const badBilling = billingOn ? billingProblems(billing) : [];
     setBillingBad(new Set(badBilling));
     if (badBilling.length) {
       document.getElementById(`billing_${badBilling[0]}`)?.focus();
       return;
     }
-    if (badTerms || stale.length) return;
+    if (badTerms || stale.length || overStock.length || overLimit.length) return;
     setErrors([]);
     startPlacing(async () => {
       const result = await placeOrder({
@@ -205,13 +214,7 @@ export function CheckoutView() {
         phone: normalizePhone(values.phone),
         email: values.email.trim() || null,
         address: fullAddress(values),
-        billing: billingOn
-          ? {
-              name: billing.name.trim(),
-              phone: normalizePhone(billing.phone),
-              address: `${billing.address.trim()}, ${DISTRICTS.find((d) => d.key === billing.district)?.name ?? ''}`,
-            }
-          : null,
+        billing: billingOn ? billingPayload(billing) : null,
         district: values.district,
         note: values.note.trim() || null,
         couponCode: quote?.coupon?.code ?? null,
@@ -251,10 +254,17 @@ export function CheckoutView() {
   // typing the address fills in the district and thana (until the shopper picks one by hand)
   const onAddress = (address: string) => {
     set('address', address);
-    if (values.district && !autoFilled) return;
+    // whatever the address names wins (even over a district picked earlier or from the
+    // profile): a hand-picked district only changes again when the address names another one
     const guess = guessDistrict(address);
     if (!guess) return;
-    setValues((s) => ({ ...s, address, district: guess.district.key, thana: guess.thana ?? '' }));
+    setValues((s) => {
+      const sameDistrict = s.district === guess.district.key;
+      // keep a thana chosen by hand when the address doesn't name one
+      const thana = guess.thana ?? (sameDistrict ? s.thana : '');
+      if (sameDistrict && thana === s.thana) return { ...s, address };
+      return { ...s, address, district: guess.district.key, thana };
+    });
     setAutoFilled(true);
     mark('district', true);
   };
@@ -271,7 +281,20 @@ export function CheckoutView() {
 
   const field = (name: OrderField | 'email') => (invalid.has(name) ? ' invalid' : '');
   const linePrice = (productId: string | undefined, variantId: string | undefined) =>
-    quote?.lines.find((l) => l.productId === productId && (l.variantId ?? undefined) === variantId);
+    // a cart line without a variant matches the product's only (default) variant
+    quote?.lines.find(
+      (l) => l.productId === productId && (variantId === undefined || l.variantId === variantId),
+    );
+  /** Units in stock for a cart line (from the last quote), null while unknown. */
+  const stockOf = (i: (typeof items)[number]) => linePrice(i.productId, i.variantId)?.stock ?? null;
+  /** The most of one line that can be ordered: the stock (when known), at most 10 per item. */
+  const maxFor = (i: (typeof items)[number]) =>
+    Math.min(MAX_QUANTITY_PER_ITEM, stockOf(i) ?? MAX_QUANTITY_PER_ITEM);
+  const overLimit = items.filter((i) => usable(i) && i.qty > MAX_QUANTITY_PER_ITEM);
+  const overStock = items.filter((i) => {
+    const stock = stockOf(i);
+    return usable(i) && stock !== null && i.qty > stock;
+  });
 
   const empty = ready && items.length === 0 && !placed;
   const zone = quote?.zone ? SHIPPING_ZONES[quote.zone].label : null;
@@ -286,8 +309,10 @@ export function CheckoutView() {
 
   return (
     <section className="ck-section">
-      {/* the page heading is for screen readers only (the owner wanted no visible title) */}
-      <h1 className="ck-sr">Checkout</h1>
+      {/* title on computers; on phones it is for screen readers only */}
+      <div className="ck-head">
+        <h1 className="ck-title">Checkout</h1>
+      </div>
       <div className="container">
         <div className="cart-page-empty" hidden={!empty}>
           <p className="cart-page-empty-title">Your cart is empty</p>
@@ -351,17 +376,43 @@ export function CheckoutView() {
                               <button
                                 type="button"
                                 aria-label="Increase quantity"
+                                disabled={i.qty >= maxFor(i)}
                                 onClick={() => setQty(i.id, i.qty + 1)}
                               >
                                 +
                               </button>
                             </div>
-                            <b className="ck-item-price">
-                              {formatPrice(
-                                line ? line.lineSubtotal - line.lineDiscount : i.price * i.qty,
-                              )}
-                            </b>
+                            <span className="ck-item-price">
+                              × {formatPrice(line ? line.unitPrice : i.price)}
+                            </span>
                           </div>
+                          {usable(i) &&
+                          i.qty > MAX_QUANTITY_PER_ITEM &&
+                          (stockOf(i) === null || i.qty <= stockOf(i)!) ? (
+                            <p className="ck-stock-warn" role="alert">
+                              You can order up to {MAX_QUANTITY_PER_ITEM} of one item at a time.{' '}
+                              <button
+                                type="button"
+                                onClick={() => setQty(i.id, MAX_QUANTITY_PER_ITEM)}
+                              >
+                                Change to {MAX_QUANTITY_PER_ITEM}
+                              </button>
+                            </p>
+                          ) : null}
+                          {usable(i) && stockOf(i) !== null && i.qty > stockOf(i)! ? (
+                            <p className="ck-stock-warn" role="alert">
+                              {stockOf(i) === 0 ? (
+                                'Out of stock. Please remove it to order the rest.'
+                              ) : (
+                                <>
+                                  Only {stockOf(i)} left in stock.{' '}
+                                  <button type="button" onClick={() => setQty(i.id, stockOf(i)!)}>
+                                    Change to {stockOf(i)}
+                                  </button>
+                                </>
+                              )}
+                            </p>
+                          ) : null}
                           {!usable(i) ? (
                             <p className="ck-error-text">
                               Needs to be added to your cart again.{' '}
@@ -369,6 +420,11 @@ export function CheckoutView() {
                             </p>
                           ) : null}
                         </div>
+                        <b className="ck-item-total">
+                          {formatPrice(
+                            line ? line.lineSubtotal - line.lineDiscount : i.price * i.qty,
+                          )}
+                        </b>
                         <button
                           type="button"
                           className="ck-item-remove"
@@ -439,6 +495,14 @@ export function CheckoutView() {
                     />
                     <p className="ck-error-text">Please enter a valid email address</p>
                   </div>
+                  <AddressPreview
+                    text={[
+                      fullAddress(values),
+                      DISTRICTS.find((d) => d.key === values.district)?.name,
+                    ]
+                      .filter(Boolean)
+                      .join(', ')}
+                  />
                   <div className={`ck-field ck-wide${field('address')}`}>
                     <label htmlFor="checkout_address" className="ck-sr">
                       Address
@@ -502,72 +566,13 @@ export function CheckoutView() {
                 ) : null}
               </div>
 
-              <div className="ck-card">
-                <button
-                  type="button"
-                  className="ck-billing-toggle"
-                  aria-expanded={billingOn}
-                  aria-controls="checkout_billing"
-                  onClick={() => setBillingOn((o) => !o)}
-                >
-                  <span className="ck-card-title">Billing address</span>
-                  <span className={`ck-radio${billingOn ? ' on' : ''}`} aria-hidden="true"></span>
-                </button>
-                {billingOn ? (
-                  <div id="checkout_billing" className="ck-fields ck-billing">
-                    <p className="ck-wide ck-billing-note">
-                      Only if the bill should go to someone else. The order is still delivered to
-                      the shipping address.
-                    </p>
-                    {BILLING_FIELDS.map(([key, placeholder, wide]) => (
-                      <div
-                        key={key}
-                        className={`ck-field${wide ? ' ck-wide' : ''}${billingBad.has(key) ? ' invalid' : ''}`}
-                      >
-                        <label htmlFor={`billing_${key}`} className="ck-sr">
-                          {placeholder}
-                        </label>
-                        {key === 'district' ? (
-                          <select
-                            id="billing_district"
-                            value={billing.district}
-                            onChange={(e) => setBill('district', e.target.value)}
-                          >
-                            <option value="">Select district *</option>
-                            {SORTED.map((d) => (
-                              <option key={d.key} value={d.key}>
-                                {d.name} — {d.bn}
-                              </option>
-                            ))}
-                          </select>
-                        ) : key === 'phone' ? (
-                          <div className="ck-phone">
-                            <span className="ck-phone-code">88</span>
-                            <input
-                              id="billing_phone"
-                              type="tel"
-                              inputMode="numeric"
-                              maxLength={20}
-                              placeholder={placeholder}
-                              value={billing.phone}
-                              onChange={(e) => setBill('phone', e.target.value)}
-                            />
-                          </div>
-                        ) : (
-                          <input
-                            id={`billing_${key}`}
-                            maxLength={key === 'name' ? 100 : 400}
-                            placeholder={placeholder}
-                            value={billing[key]}
-                            onChange={(e) => setBill(key, e.target.value)}
-                          />
-                        )}
-                        <p className="ck-error-text">{ERRORS[key]}</p>
-                      </div>
-                    ))}
-                  </div>
-                ) : null}
-              </div>
+              <BillingCard
+                on={billingOn}
+                onToggle={() => setBillingOn((o) => !o)}
+                value={billing}
+                bad={billingBad}
+                onChange={setBill}
+              />
             </div>
 
             <div className="ck-col">
@@ -577,7 +582,7 @@ export function CheckoutView() {
                   <label className="ck-pay-option on">
                     <input type="radio" name="payment_method" value="cod" defaultChecked />
                     <span className="ck-pay-icon" aria-hidden="true">
-                      ৳
+                      <img src="/assets/icons/cash-on-delivery.svg" alt="" />
                     </span>
                     Cash on delivery
                     <span className="ck-pay-check" aria-hidden="true">
@@ -595,7 +600,11 @@ export function CheckoutView() {
                   onClick={() => setCouponOpen((o) => !o)}
                 >
                   Have any coupon or gift voucher?
-                  <span aria-hidden="true">{couponOpen ? '︿' : '﹀'}</span>
+                  <span className={`ck-chevron${couponOpen ? ' open' : ''}`} aria-hidden="true">
+                    <svg viewBox="0 0 24 24">
+                      <path d="m6 9 6 6 6-6" />
+                    </svg>
+                  </span>
                 </button>
                 {couponOpen ? (
                   <div className="ck-coupon">
@@ -689,7 +698,8 @@ export function CheckoutView() {
                 <p className="ck-error-text ck-show">Please agree to the store policies.</p>
               ) : null}
 
-              {errors.length ? (
+              {/* over the per-item limit the quote is refused too: the note above says it */}
+              {errors.length && !overLimit.length ? (
                 <div role="alert">
                   {errors.map((m) => (
                     <p key={m} className="ck-error-text ck-show">
@@ -699,10 +709,30 @@ export function CheckoutView() {
                 </div>
               ) : null}
 
+              {overLimit.length && !overStock.length ? (
+                <p className="ck-error-text ck-show" role="alert">
+                  You can order up to {MAX_QUANTITY_PER_ITEM} of one item at a time. Change the
+                  quantity above.
+                </p>
+              ) : null}
+              {overStock.length ? (
+                <p className="ck-error-text ck-show" role="alert">
+                  {overStock.length === 1
+                    ? `Not enough stock for “${overStock[0]!.title}”. Change the quantity above.`
+                    : 'Some products don’t have enough stock. Change the quantities above.'}
+                </p>
+              ) : null}
               <button
                 className="ck-place"
                 type="submit"
-                disabled={placing || placed || stale.length > 0 || !quote}
+                disabled={
+                  placing ||
+                  placed ||
+                  stale.length > 0 ||
+                  overStock.length > 0 ||
+                  overLimit.length > 0 ||
+                  !quote
+                }
                 aria-busy={placing}
               >
                 {placing || placed

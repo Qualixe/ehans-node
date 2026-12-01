@@ -17,7 +17,8 @@ export type PlaceResult = { order: PlacedOrder } | { errors: string[] };
 const messages = (error: unknown, fallback: string): string[] => {
   if (error instanceof ApiError) {
     const m = error.body?.message ?? error.message;
-    return Array.isArray(m) ? m : [m];
+    // nested checks come back as "items.0.…" / "billing.…": the shopper only needs the sentence
+    return (Array.isArray(m) ? m : [m]).map((s) => s.replace(/^(?:[a-z]+\.(?:\d+\.)?)+/i, ''));
   }
   return [fallback];
 };
@@ -32,11 +33,12 @@ export async function quoteCheckout(
   couponCode: string | null = null,
   phone: string | null = null,
   landingPageId: string | null = null,
+  stockReport = false,
 ): Promise<QuoteResult> {
   try {
     const quote = await apiFetch<CheckoutQuote>('/checkout/quote', {
       method: 'POST',
-      body: JSON.stringify({ items, district, couponCode, phone, landingPageId }),
+      body: JSON.stringify({ items, district, couponCode, phone, landingPageId, stockReport }),
       cache: 'no-store',
     });
     return { quote };

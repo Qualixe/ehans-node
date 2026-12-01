@@ -364,6 +364,7 @@ model Order {
   /// Checkout "Billing address" when it differs from the delivery address (all null otherwise).
   billingName      String?      @map("billing_name") @db.VarChar(100)
   billingPhone     String?      @map("billing_phone") @db.VarChar(20)
+  billingEmail     String?      @map("billing_email") @db.VarChar(254)
   billingAddress   String?      @map("billing_address") @db.VarChar(500)
   shippingZone     String       @map("shipping_zone")
   note             String?

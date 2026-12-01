@@ -34,7 +34,9 @@ eCommerce **modular monolith** in a pnpm workspace:
   with quantities, name / 88-phone / optional email / address / district / optional thana, COD only, coupon, totals,
   notes, policies checkbox. Typing the address fills district + thana (`guessDistrict()` / `THANAS` in `@ehans/shared`);
   the thana is appended to the saved address. `orders.email` is filled from the optional email. Optional "Billing address" card (name, phone, address +
-  district) → `orders.billing_name/phone/address` (null = same as delivery); shown on the admin order page and invoice.
+  district, or city for another country, optional email) → `orders.billing_name/phone/email/address` (null = same as
+  delivery); shown on the admin order page and invoice. The page quotes with `stockReport: true` (lines carry `stock`) to
+  warn per product above stock or the 10-per-item limit; ordering still checks stock.
 - **Customer accounts (glowy "customer" guard):** `/account/login`, `/account/register` (mobile + password),
   `/account` (my orders = orders placed while signed in), `/account/orders/<n>`, `/account/profile` (default address,
   password). Customers are `users` with `isAdmin=false`; the API refuses customer tokens on admin routes and vice

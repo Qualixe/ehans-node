@@ -312,6 +312,7 @@ export default async function OrderPage({
                   <dt className="text-xs text-slate-500">Billing address</dt>
                   <dd className="text-slate-200">
                     {order.billing.name} · {order.billing.phone}
+                    {order.billing.email ? ` · ${order.billing.email}` : ''}
                     <br />
                     {order.billing.address}
                   </dd>

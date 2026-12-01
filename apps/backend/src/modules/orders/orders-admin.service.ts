@@ -102,7 +102,12 @@ export class OrdersAdminService {
       shippingZone: o.shippingZone,
       billing:
         o.billingName && o.billingPhone && o.billingAddress
-          ? { name: o.billingName, phone: o.billingPhone, address: o.billingAddress }
+          ? {
+              name: o.billingName,
+              phone: o.billingPhone,
+              email: o.billingEmail,
+              address: o.billingAddress,
+            }
           : null,
       paymentReference: o.paymentReference,
       paymentAccount: o.paymentAccount,

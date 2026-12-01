@@ -537,3 +537,151 @@ html.quick-checkout-open { overflow: hidden; }
   .ck-section { padding-top: 12px; }
   .ck-item-name { font-size: 12px; }
 }
+
+/* the store's base CSS sets appearance:none on every input, which hid the policies checkbox */
+.ck-terms input[type='checkbox'] { appearance: auto; -webkit-appearance: auto; flex-shrink: 0; width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--brand-color); cursor: pointer; }
+
+/* checkout "Your address" preview: the site's warm background; new words settle in */
+.ck-address-preview { padding: 10px 14px; border: 1px solid var(--border-color2); border-left: 3px solid var(--brand-color); border-radius: 8px; background: var(--color-background, #fcf7f5); }
+.ck-address-label { display: block; margin-bottom: 3px; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--brand-color); }
+.ck-address-text { margin: 0; font-size: 14px; font-weight: 600; line-height: 1.45; color: var(--black); word-break: break-word; }
+.ck-address-word { display: inline-block; animation: ck-word-settle 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+@keyframes ck-word-settle {
+  0% { opacity: 0; color: var(--brand-color); filter: blur(4px); transform: translateY(7px) scale(0.96); }
+  60% { opacity: 1; color: var(--brand-color); filter: blur(0); transform: translateY(-1px) scale(1.02); }
+  100% { opacity: 1; color: var(--black); filter: blur(0); transform: none; }
+}
+@media (prefers-reduced-motion: reduce) { .ck-address-word { animation: none; } }
+@media only screen and (max-width: 767px) {
+  .ck-address-preview { padding: 8px 11px; }
+  .ck-address-text { font-size: 13px; }
+}
+
+/* checkout on computers: a size smaller so the whole form fits on one screen */
+@media only screen and (min-width: 768px) {
+  .ck-section { padding-top: 16px; padding-bottom: 32px; }
+  .ck-account { margin-bottom: 14px; padding: 7px 12px; font-size: 14px; }
+  .ck-account .ck-btn { padding: 4px 14px; font-size: 13px; }
+  .ck-grid, .ck-col { gap: 14px; }
+  .ck-card { padding: 16px 20px; border-radius: 12px; }
+  .ck-card-flush { padding: 0; }
+  .ck-card-title { margin-bottom: 12px; font-size: 15px; }
+  .ck-item { gap: 12px; padding: 10px 0; }
+  .ck-item-img { width: 56px; height: 56px; border-radius: 7px; }
+  .ck-item-name { font-size: 14px; }
+  .ck-item-offer { font-size: 11.5px; }
+  .ck-item-row { gap: 10px; margin-top: 6px; font-size: 14px; }
+  .ck-qty button { width: 26px; height: 26px; font-size: 15px; }
+  .ck-qty span { min-width: 26px; }
+  .ck-item-remove { width: 28px; height: 28px; }
+  .ck-item-remove svg { width: 15px; height: 15px; }
+  .ck-fields { gap: 10px 14px; }
+  .ck-field input, .ck-field select { height: 42px; padding: 0 12px; border-radius: 7px; font-size: 14px; }
+  .ck-phone { height: 42px; border-radius: 7px; }
+  .ck-phone input { height: 38px; }
+  .ck-phone-code { padding: 3px 8px; font-size: 13px; }
+  .ck-hint { margin-top: 10px; font-size: 12.5px; }
+  .ck-address-preview { padding: 7px 12px; }
+  .ck-address-text { font-size: 13.5px; }
+  .ck-pay-option { padding: 8px 10px; font-size: 13.5px; }
+  .ck-pay-icon { width: 22px; height: 22px; font-size: 13px; }
+  .ck-collapse { padding: 12px 20px; font-size: 14.5px; }
+  .ck-coupon { padding: 10px 20px 14px; }
+  .ck-totals { gap: 9px; font-size: 14px; }
+  .ck-grand { padding-top: 9px; }
+  .ck-note { min-height: 58px; padding: 9px 12px; font-size: 14px; }
+  .ck-count { margin-top: 4px; }
+  .ck-terms { font-size: 13px; }
+  .ck-place { min-height: 46px; font-size: 15px; }
+}
+
+/* order review: price of one piece after the quantity, the line total on the right */
+.ck-item-price { margin-left: 0; font-weight: 500; color: #6f6f6f; white-space: nowrap; }
+.ck-item-total { flex: none; margin-left: auto; font-size: 15px; font-weight: 700; color: var(--black); white-space: nowrap; }
+@media only screen and (max-width: 767px) {
+  .ck-item-price { margin-left: 0; font-size: 12px; }
+  .ck-item-total { font-size: 13px; }
+}
+
+/* billing card: title with a tick circle and a line under it when open; country · district · thana row */
+.ck-billing-toggle.on { padding-bottom: 14px; border-bottom: 1px solid #ececec; }
+.ck-radio { display: grid; place-items: center; color: var(--white); font-size: 12px; font-weight: 700; line-height: 1; }
+.ck-radio.on { background: var(--brand-color); }
+.ck-billing { margin-top: 16px; }
+.ck-billing-place { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.ck-billing-place .ck-span2 { grid-column: span 2; }
+@media only screen and (max-width: 767px) {
+  .ck-billing-toggle.on { padding-bottom: 10px; }
+  .ck-billing { margin-top: 12px; }
+  .ck-billing-place { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .ck-billing-place > .ck-field:first-child { grid-column: 1 / -1; }
+  .ck-billing-place .ck-span2 { grid-column: 1 / -1; }
+}
+
+/* checkout coupon: code field and Apply joined into one control in the shop's red */
+.ck-coupon .coupon-box > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.ck-coupon .coupon-box-row { gap: 0; }
+.ck-coupon .coupon-box-input input { height: 44px; padding: 0 14px; border: 1px solid #cfcfcf; border-right: 0; border-radius: 8px 0 0 8px; font-size: 14px; }
+.ck-coupon .coupon-box-input input:focus { border-color: var(--brand-color); outline: none; }
+.ck-coupon .coupon-box-apply { height: 44px; padding: 0 22px; border: 1px solid var(--brand-color); border-radius: 0 8px 8px 0; background: var(--brand-color); font-size: 14px; letter-spacing: 0.02em; color: var(--white); }
+.ck-coupon .coupon-box-apply:hover:not(:disabled) { border-color: #e0403f; background: #e0403f; }
+.ck-coupon .coupon-box-apply:disabled { border-color: #ffc4c3; background: #ffc4c3; opacity: 1; }
+@media only screen and (max-width: 767px) {
+  .ck-coupon .coupon-box-input input, .ck-coupon .coupon-box-apply { height: 42px; }
+  .ck-coupon .coupon-box-apply { padding: 0 18px; }
+}
+
+/* coupon card arrow: a round button with a chevron that turns when the card opens */
+.ck-chevron { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 50%; background: #fff1f0; transition: background-color 0.2s ease; }
+.ck-chevron svg { width: 16px; height: 16px; fill: none; stroke: var(--brand-color); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.25s ease; }
+.ck-chevron.open svg { transform: rotate(180deg); }
+.ck-collapse:hover .ck-chevron { background: #ffe1df; }
+
+/* checkout dropdowns (district, thana, billing country): the browser's arrow replaced by a
+   small red chevron, so they match the coupon card */
+.ck-field select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 40px;
+  background-color: var(--white);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ff5554' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-position: right 14px center;
+  background-repeat: no-repeat;
+  background-size: 15px 15px;
+  cursor: pointer;
+  text-overflow: ellipsis;
+}
+.ck-field select:disabled {
+  background-color: #fafafa;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b8b8b8' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  cursor: default;
+}
+/* an older ".ck-field select:disabled { background: … }" resets these; set them again */
+.ck-field select:disabled { background-position: right 14px center; background-repeat: no-repeat; background-size: 15px 15px; }
+
+/* checkout: a product asked for in a larger quantity than is in stock */
+.ck-stock-warn { margin-top: 6px; padding: 5px 9px; border-radius: 6px; background: #fff1f0; font-size: 12.5px; font-weight: 500; color: #c62828; }
+.ck-stock-warn button { margin-left: 4px; padding: 0; border: 0; background: none; font: inherit; font-weight: 700; color: var(--brand-color); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+
+/* checkout title: computers only (phones keep it for screen readers) */
+.ck-head { margin: -24px 0 18px; padding: 14px 0 16px; }
+@media only screen and (min-width: 768px) {
+  .ck-head { margin-top: -16px; }
+  .ck-title { font-size: 24px; }
+}
+@media only screen and (max-width: 767px) {
+  .ck-head { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+
+/* cash on delivery icon: the drawing itself, no coloured tile behind it */
+.ck-pay-icon { width: 32px; height: 32px; border-radius: 0; background: none; }
+.ck-pay-icon svg { width: 100%; height: 100%; }
+@media only screen and (max-width: 767px) {
+  .ck-pay-icon { width: 28px; height: 28px; }
+}
+.ck-pay-icon img { width: 100%; height: 100%; object-fit: contain; }
+/* cash on delivery icon a little smaller */
+.ck-pay-icon { width: 24px; height: 24px; }
+@media only screen and (max-width: 767px) {
+  .ck-pay-icon { width: 22px; height: 22px; }
+}

@@ -12,6 +12,7 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsBoolean,
   IsEmail,
   IsIn,
   IsInt,
@@ -85,6 +86,11 @@ export class CheckoutQuoteDto implements CheckoutQuoteRequest {
   @IsOptional()
   @IsUUID()
   landingPageId?: string | null;
+
+  @ApiPropertyOptional({ description: 'Report stock per line instead of refusing the quote' })
+  @IsOptional()
+  @IsBoolean()
+  stockReport?: boolean;
 }
 
 /** Checkout "Billing address" (optional). */
@@ -96,11 +102,36 @@ export class BillingAddressDto {
   @MaxLength(100)
   name: string;
 
-  @ApiProperty({ example: '01712345678' })
+  @ApiProperty({ example: '01712345678', description: 'BD mobile, or +digits outside Bangladesh' })
   @Transform(phone)
   @IsString()
+  @ValidateIf((o: BillingAddressDto) => !o.country || o.country === 'Bangladesh')
   @Matches(BD_MOBILE, { message: 'Please enter a valid billing mobile number (01XXXXXXXXX).' })
   phone: string;
+
+  @ApiPropertyOptional({ maxLength: 254 })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim().toLowerCase() || null : value,
+  )
+  @ValidateIf((_, v) => v !== null)
+  @IsEmail({}, { message: 'Please enter a valid billing email address.' })
+  @MaxLength(254)
+  email?: string | null;
+
+  @ApiPropertyOptional({ example: 'Bangladesh', maxLength: 60 })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(60)
+  country?: string;
+
+  /** Outside Bangladesh: an international number (checked here, since the rule above is off). */
+  @ValidateIf((o: BillingAddressDto) => Boolean(o.country) && o.country !== 'Bangladesh')
+  @Matches(/^\+?\d{6,19}$/, { message: 'Please enter a valid billing phone number.' })
+  get intlPhone(): string {
+    return this.phone;
+  }
 
   @ApiProperty({ maxLength: 500 })
   @Transform(trim)

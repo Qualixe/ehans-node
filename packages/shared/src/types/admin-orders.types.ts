@@ -78,7 +78,7 @@ export interface AdminOrdersPage extends AdminPage<AdminOrderRow> {
 export interface AdminOrderDetail extends Omit<AdminOrderRow, 'items' | 'quantity'> {
   shippingZone: string;
   /** Billing address the customer gave at checkout (null = same as delivery). */
-  billing: { name: string; phone: string; address: string } | null;
+  billing: { name: string; phone: string; email: string | null; address: string } | null;
   paymentReference: string | null;
   paymentAccount: string | null;
   couponCode: string | null;

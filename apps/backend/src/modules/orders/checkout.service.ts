@@ -118,7 +118,8 @@ export class CheckoutService {
 
   async quote(input: CheckoutQuoteRequest): Promise<CheckoutQuote> {
     const lines = applyOffer(
-      await this.catalog.resolve(input.items),
+      // stockReport: lines above the stock are priced too (each carries `stock`); ordering checks
+      await this.catalog.resolve(input.items, { checkStock: !input.stockReport }),
       await this.landing.offer(input.landingPageId),
     );
     let coupon: AppliedCoupon | null = null;
@@ -212,6 +213,7 @@ export class CheckoutService {
           email: input.email || null,
           billingName: input.billing?.name.trim() || null,
           billingPhone: input.billing ? input.billing.phone : null,
+          billingEmail: input.billing?.email || null,
           billingAddress: input.billing?.address.trim() || null,
           address: input.address.trim(),
           city: district.name,
