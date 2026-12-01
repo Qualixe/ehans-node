@@ -5,6 +5,7 @@ import {
   type CheckoutQuote,
   advanceFor,
   type CheckoutPaymentMethod,
+  deliveryFee,
   DISTRICTS,
   guessDistrict,
   MAX_QUANTITY_PER_ITEM,
@@ -37,11 +38,13 @@ import { CouponBox } from './coupon-box';
 import { checkoutSessionKey, resetCheckoutSession, saveDraft } from './incomplete';
 import { gatewayReturnUrl, goToGateway, usePaymentOptions } from './payment';
 import { availableGateways, GatewayIcon, PlanPicker } from './payment-choice';
-import { placeOrder, quoteCheckout } from '@/lib/checkout-actions';
+import { placeOrder } from '@/lib/checkout-actions';
+import { quoteCheckout } from '@/lib/checkout-quote';
 import { formatPrice } from '@/lib/format';
 import { trackEvent } from '@/lib/tracking';
 import { useIsClient } from '../hooks';
 import { useCart } from '../providers/cart-store';
+import { useStoreSettings } from '../providers/store-settings';
 import {
   ORDER_FIELDS,
   ORDER_RULES,
@@ -81,6 +84,7 @@ const fullAddress = (v: Values) => {
  */
 export function CheckoutView() {
   const { items, count, clear, setQty, remove } = useCart();
+  const store = useStoreSettings();
   const ready = useIsClient();
   const router = useRouter();
   const [values, setValues] = useState<Values>({
@@ -176,33 +180,37 @@ export function CheckoutView() {
     const list = JSON.parse(itemsKey) as CheckoutItemInput[];
     if (!list.length) return;
     let cancelled = false;
-    const t = window.setTimeout(async () => {
-      const result = await quoteCheckout(
-        list,
-        values.district || null,
-        couponCode,
-        couponPhone,
-        null,
-        true,
-      );
-      if (cancelled) return;
-      setQuotedCode(couponCode);
-      if ('quote' in result) {
-        if (!checkoutTracked.current) {
-          checkoutTracked.current = true;
-          trackEvent('InitiateCheckout', {
-            value: result.quote.total,
-            contentIds: result.quote.lines.map((l) => l.productId),
-            numItems: result.quote.lines.reduce((n, l) => n + l.quantity, 0),
-          });
+    const t = window.setTimeout(
+      async () => {
+        const result = await quoteCheckout(
+          list,
+          values.district || null,
+          couponCode,
+          couponPhone,
+          null,
+          true,
+        );
+        if (cancelled) return;
+        setQuotedCode(couponCode);
+        if ('quote' in result) {
+          if (!checkoutTracked.current) {
+            checkoutTracked.current = true;
+            trackEvent('InitiateCheckout', {
+              value: result.quote.total,
+              contentIds: result.quote.lines.map((l) => l.productId),
+              numItems: result.quote.lines.reduce((n, l) => n + l.quantity, 0),
+            });
+          }
+          setQuote(result.quote);
+          setErrors([]);
+        } else {
+          setQuote(null);
+          setErrors([result.error]);
         }
-        setQuote(result.quote);
-        setErrors([]);
-      } else {
-        setQuote(null);
-        setErrors([result.error]);
-      }
-    }, 150);
+        // the first quote goes out at once; later changes (typing, quantities) wait a moment
+      },
+      checkoutTracked.current ? 150 : 0,
+    );
     return () => {
       cancelled = true;
       window.clearTimeout(t);
@@ -338,14 +346,24 @@ export function CheckoutView() {
   });
 
   const empty = ready && items.length === 0 && !placed;
-  const zone = quote?.zone ? SHIPPING_ZONES[quote.zone].label : null;
-  const delivery = !quote
-    ? '…'
-    : quote.freeShipping
+  // until the API's quote arrives (a moment), totals come from the cart's own prices and the
+  // delivery charge in Store settings; the order is always priced by the API
+  const estZone = DISTRICTS.find((d) => d.key === values.district)?.zone ?? null;
+  const estSubtotal = items.filter(usable).reduce((n, i) => n + i.price * i.qty, 0);
+  const estDelivery = estZone ? deliveryFee(estZone, store) : 0;
+  const zoneKey = quote ? quote.zone : estZone;
+  const zone = zoneKey ? SHIPPING_ZONES[zoneKey].label : null;
+  const delivery = quote
+    ? quote.freeShipping
       ? 'Free'
       : quote.zone
         ? formatPrice(quote.shipping)
-        : 'Select district';
+        : 'Select district'
+    : estZone
+      ? formatPrice(estDelivery)
+      : 'Select district';
+  const subtotalShown = quote ? quote.subtotal : estSubtotal;
+  const totalShown = quote ? quote.total : estSubtotal + estDelivery;
   const thanas = THANAS[values.district] ?? [];
 
   return (
@@ -363,7 +381,7 @@ export function CheckoutView() {
           </Link>
         </div>
 
-        <div hidden={empty || !ready}>
+        <div hidden={empty}>
           {signedIn === false ? (
             <div className="ck-account">
               <p>
@@ -386,6 +404,15 @@ export function CheckoutView() {
               <div className="ck-card">
                 <h2 className="ck-card-title">Order review</h2>
                 <div className="ck-items">
+                  {!ready ? (
+                    <div className="ck-item ck-item-loading" aria-hidden="true">
+                      <span className="ck-item-img"></span>
+                      <span className="ck-item-info">
+                        <span className="ck-skel"></span>
+                        <span className="ck-skel short"></span>
+                      </span>
+                    </div>
+                  ) : null}
                   {items.map((i) => {
                     const line = linePrice(i.productId, i.variantId);
                     return (
@@ -708,7 +735,7 @@ export function CheckoutView() {
               <div className="ck-card ck-totals">
                 <div className="ck-total-row">
                   <span>Sub total ({count})</span>
-                  <span>{quote ? formatPrice(quote.subtotal) : '…'}</span>
+                  <span>{formatPrice(subtotalShown)}</span>
                 </div>
                 {quote?.bundleDiscount ? (
                   <div className="ck-total-row">
@@ -728,7 +755,7 @@ export function CheckoutView() {
                 </div>
                 <div className="ck-total-row ck-grand">
                   <span>Total</span>
-                  <span>{quote ? formatPrice(quote.total) : '…'}</span>
+                  <span>{formatPrice(totalShown)}</span>
                 </div>
               </div>
 
@@ -824,7 +851,7 @@ export function CheckoutView() {
                     : 'Placing your order…'
                   : online
                     ? `Pay ${quote ? `${formatPrice(advanceFor(quote.total, plan))} ` : ''}with ${ONLINE_METHOD_LABELS[online].replace(/ \(.*\)$/, '')}`
-                    : `Place order${quote ? ` · ${formatPrice(quote.total)}` : ''}`}
+                    : `Place order · ${formatPrice(totalShown)}`}
               </button>
             </div>
           </form>

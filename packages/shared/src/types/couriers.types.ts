@@ -47,3 +47,10 @@ export interface CourierSettingsView {
 }
 
 export type CourierName = 'steadfast' | 'pathao';
+
+/** Settings → Couriers: the BD Courier fraud-check key (falls back to BDCOURIER_API_KEY). */
+export interface BdCourierKeyView {
+  apiKeyHint: string | null;
+  complete: boolean;
+  fromEnv: boolean;
+}

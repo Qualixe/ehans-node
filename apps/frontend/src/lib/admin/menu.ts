@@ -68,6 +68,16 @@ export function buildMenu(counts: AdminNavigation['counts']): MenuItem[] {
       subtitle: 'Sales, profit and performance broken down every way',
     },
     {
+      label: 'Inbox',
+      group: 'Overview',
+      can: 'orders',
+      icon: 'msg',
+      href: '/admin/inbox',
+      active: ['/admin/inbox'],
+      badge: counts.inboxUnread ? String(counts.inboxUnread) : null,
+      subtitle: 'Messenger, Instagram and WhatsApp messages in one place',
+    },
+    {
       label: 'Orders',
       group: 'Sales',
       can: 'orders',
@@ -76,16 +86,6 @@ export function buildMenu(counts: AdminNavigation['counts']): MenuItem[] {
       active: ['/admin/orders'],
       badge: counts.pendingOrders ? String(counts.pendingOrders) : null,
       subtitle: 'Confirm, check, assign courier and track every order',
-    },
-    {
-      label: 'Inbox',
-      group: 'Sales',
-      can: 'orders',
-      icon: 'msg',
-      href: '/admin/inbox',
-      active: ['/admin/inbox'],
-      badge: counts.inboxUnread ? String(counts.inboxUnread) : null,
-      subtitle: 'Messenger, Instagram and WhatsApp messages in one place',
     },
     {
       label: 'Incomplete orders',

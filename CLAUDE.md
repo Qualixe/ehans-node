@@ -51,7 +51,7 @@ eCommerce **modular monolith** in a pnpm workspace:
   - Slice 2: Orders done (list with status/date/search/channel filters, status popup, bulk status, inline
     notes, order page with fulfilment form, printable invoice at `/admin/invoice/<number>`; cancel/return
     restocks via `CatalogCheckoutService.release`; BD Courier fraud check in `modules/fraud`, results cached
-    per phone in `fraud_checks`, key in `BDCOURIER_API_KEY`) and Customers (grouped by phone from orders,
+    per phone in `fraud_checks`, key in Settings → Couriers (app_settings `bdcourier`) else `BDCOURIER_API_KEY`) and Customers (grouped by phone from orders,
     `/admin/customers`; no storefront accounts yet) and POS (`/admin/pos`: in-store sales = delivered/POS channel,
     phone sales = confirmed/direct; plain prices, no bundles, up to 100 per item). Next: bKash, accounting, etc.
 - **Order panel** (from the user's demo; replaces the glowy orders list and POS): 11 statuses (`ORDER_STATUSES`,

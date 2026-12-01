@@ -2,7 +2,7 @@
 
 import type { CheckoutPaymentMethod, OnlineMethod, PublicPaymentOptions } from '@ehans/shared';
 import { useEffect, useState } from 'react';
-import { paymentOptions } from '@/lib/checkout-actions';
+import { paymentOptions } from '@/lib/checkout-quote';
 import { cartActions } from '../providers/cart-store';
 
 let cached: Promise<PublicPaymentOptions> | null = null;

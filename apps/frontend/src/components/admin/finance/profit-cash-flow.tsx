@@ -3,6 +3,7 @@
 import { type CashFlowPage, type MoneyAccount, type ProfitDay } from '@ehans/shared';
 import Link from 'next/link';
 import { Icon } from '../demo-icon';
+import { MissingCostNotice } from '../header-notice';
 import { Kpi } from '../panel/ops-pages';
 import { tk } from '../panel/panel-ui';
 
@@ -153,19 +154,7 @@ export function ProfitCashFlow({ d }: { d: CashFlowPage }) {
 
   return (
     <>
-      {d.missingCost ? (
-        <div
-          className="cust-hint"
-          style={{ background: 'var(--warn-soft)', color: 'var(--warn)', marginBottom: 14 }}
-        >
-          <Icon name="alert" />
-          <span>
-            {d.missingCost} sold {d.missingCost === 1 ? 'line has' : 'lines have'} no product cost,
-            so profit counts {d.missingCost === 1 ? 'it' : 'them'} at ৳0 cost. Set{' '}
-            <b>Cost per item</b> on the product.
-          </span>
-        </div>
-      ) : null}
+      <MissingCostNotice n={d.missingCost} />
       <div
         className="row wrap"
         style={{ justifyContent: 'space-between', marginBottom: 14, gap: 10 }}

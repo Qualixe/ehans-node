@@ -1030,3 +1030,58 @@
     padding: 8px 11px;
   }
 }
+
+/* top bar: a short page notice (HeaderNotice) next to the title, full text on hover */
+:where(.ehd) .top-slot {
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+}
+
+:where(.ehd) .top-notice {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 100%;
+  padding: 5px 6px 5px 11px;
+  border: 1px solid color-mix(in srgb, var(--warn) 30%, transparent);
+  border-radius: 20px;
+  background: var(--warn-soft);
+  font-size: 12.5px;
+  color: var(--warn);
+  white-space: nowrap;
+  cursor: help;
+}
+
+:where(.ehd) .top-notice svg.i {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+:where(.ehd) .top-notice-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+:where(.ehd) .top-notice-link {
+  flex: none;
+  padding: 2px 9px;
+  border-radius: 14px;
+  background: var(--surface);
+  font-weight: 700;
+  color: var(--warn);
+  text-decoration: none;
+  box-shadow: var(--shadow);
+}
+
+:where(.ehd) .top-notice-link:hover {
+  color: var(--ink);
+}
+
+/* narrow screens: just the icon and the button */
+@media (max-width: 900px) {
+  :where(.ehd) .top-notice-text {
+    display: none;
+  }
+}

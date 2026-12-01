@@ -1,18 +1,10 @@
 'use server';
 
-import type {
-  PublicPaymentOptions,
-  CheckoutItemInput,
-  CheckoutQuote,
-  IncompleteCapture,
-  PlacedOrder,
-  PlaceOrderRequest,
-} from '@ehans/shared';
+import type { IncompleteCapture, PlacedOrder, PlaceOrderRequest } from '@ehans/shared';
 import { headers } from 'next/headers';
 import { getCustomerToken } from './account/session';
 import { ApiError, apiFetch } from './api-client';
 
-export type QuoteResult = { quote: CheckoutQuote } | { error: string };
 export type PlaceResult = { order: PlacedOrder } | { errors: string[] };
 
 const messages = (error: unknown, fallback: string): string[] => {
@@ -25,41 +17,9 @@ const messages = (error: unknown, fallback: string): string[] => {
 };
 
 /**
- * Prices and totals from the API (the browser never decides prices). A coupon code that doesn't
- * apply comes back as `quote.couponError`, not as an error.
- */
-export async function quoteCheckout(
-  items: CheckoutItemInput[],
-  district: string | null,
-  couponCode: string | null = null,
-  phone: string | null = null,
-  landingPageId: string | null = null,
-  stockReport = false,
-): Promise<QuoteResult> {
-  try {
-    const quote = await apiFetch<CheckoutQuote>('/checkout/quote', {
-      method: 'POST',
-      body: JSON.stringify({ items, district, couponCode, phone, landingPageId, stockReport }),
-      cache: 'no-store',
-    });
-    return { quote };
-  } catch (error) {
-    return { error: messages(error, 'We could not load your order total. Please try again.')[0]! };
-  }
-}
-
-/**
  * Places a cash-on-delivery order. The visitor's IP goes along so the API's per-visitor
  * order limit (10 a minute, like glowy) counts the shopper, not this server.
  */
-/** Settings → Payments: the online payments checkout may offer (bKash, Nagad, SSLCommerz). */
-export async function paymentOptions(): Promise<PublicPaymentOptions> {
-  try {
-    return await apiFetch<PublicPaymentOptions>('/store/payments', { cache: 'no-store' });
-  } catch {
-    return { bkash: false, nagad: false, sslcommerz: false };
-  }
-}
 
 export async function placeOrder(input: PlaceOrderRequest): Promise<PlaceResult> {
   const h = await headers();

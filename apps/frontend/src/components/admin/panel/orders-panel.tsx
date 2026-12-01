@@ -96,6 +96,9 @@ const SHORT: Record<string, string> = {
   Google: 'Google',
 };
 
+/** Today's orders / waiting / shipped / … boxes above the order list. */
+const SHOW_KPIS = false;
+
 export function OrdersPanel(props: {
   data: PanelOrdersPage;
   filters: PanelFilters;
@@ -378,18 +381,21 @@ function Panel({
 
   return (
     <>
-      <div className="kpis">
-        {kpis.map((x) => (
-          <div key={x.l} className="card kpi" style={{ ['--k' as string]: x.c }}>
-            <div className="lbl">
-              <Icon name={x.i} />
-              {x.l}
+      {/* the summary boxes are hidden for now (owner's request); flip SHOW_KPIS to bring them back */}
+      {SHOW_KPIS ? (
+        <div className="kpis">
+          {kpis.map((x) => (
+            <div key={x.l} className="card kpi" style={{ ['--k' as string]: x.c }}>
+              <div className="lbl">
+                <Icon name={x.i} />
+                {x.l}
+              </div>
+              <div className="val num">{x.v}</div>
+              <div className="hint">{x.h}</div>
             </div>
-            <div className="val num">{x.v}</div>
-            <div className="hint">{x.h}</div>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      ) : null}
 
       <div className="pin-head">
         <div className="tabs tabs-wrap" role="tablist" aria-label="Order status">

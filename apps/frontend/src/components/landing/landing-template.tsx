@@ -21,7 +21,8 @@ import {
   confirmationUrl,
   normalizePhone,
 } from '@/components/store/checkout/order-form';
-import { placeOrder, quoteCheckout } from '@/lib/checkout-actions';
+import { placeOrder } from '@/lib/checkout-actions';
+import { quoteCheckout } from '@/lib/checkout-quote';
 import { countLandingView } from '@/lib/landing-actions';
 import { trackEvent } from '@/lib/tracking';
 

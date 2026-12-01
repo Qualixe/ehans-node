@@ -243,7 +243,8 @@ export function AdminShell({
               <h1>{current?.label ?? 'Admin'}</h1>
               <div className="sub">{current?.subtitle ?? ''}</div>
             </div>
-            <div className="grow"></div>
+            {/* page notices (HeaderNotice) are shown here */}
+            <div className="grow top-slot" id="admin-top-slot"></div>
             <NotificationBell userId={user.id} items={live.notifications} />
             <button
               type="button"

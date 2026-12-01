@@ -11,6 +11,7 @@ import {
 } from '@ehans/shared';
 import Link from 'next/link';
 import { Icon } from '../demo-icon';
+import { MissingCostNotice } from '../header-notice';
 import { Kpi } from './ops-pages';
 import { tk, ToastProvider, useCopy } from './panel-ui';
 
@@ -35,25 +36,9 @@ const STATUS_COLOUR: Record<OrderStatusName, string> = {
   cancelled: 'var(--bad)',
 };
 
+/** The missing-cost warning, in the top bar. */
 function CostWarning({ n }: { n: number }) {
-  if (!n) return null;
-  return (
-    <div
-      className="cust-hint"
-      style={{ background: 'var(--warn-soft)', color: 'var(--warn)', marginBottom: 16 }}
-    >
-      <Icon name="alert" />
-      <span>
-        {n} sold {n === 1 ? 'line has' : 'lines have'} no product cost, so profit counts{' '}
-        {n === 1 ? 'it' : 'them'} at ৳0 cost and reads too high. Set <b>Cost per item</b> on each
-        product under{' '}
-        <Link href="/admin/products" style={{ color: 'inherit', textDecoration: 'underline' }}>
-          Products
-        </Link>
-        .
-      </span>
-    </div>
-  );
+  return <MissingCostNotice n={n} />;
 }
 
 // ---------------------------------------------------------------- Dashboard

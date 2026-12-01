@@ -719,3 +719,9 @@ html.quick-checkout-open { overflow: hidden; }
 .qc-plan { margin: 0 0 10px; }
 .qc-plan .ck-plan-option { padding: 8px 12px; }
 .qc-plan .ck-plan-text { font-size: 13px; }
+
+/* checkout: a placeholder product row while the browser reads the cart (a split second) */
+.ck-item-loading .ck-item-img { background: #f1f1f1; }
+.ck-skel { display: block; height: 12px; margin: 6px 0; border-radius: 6px; background: linear-gradient(90deg, #f1f1f1 25%, #e8e8e8 37%, #f1f1f1 63%); background-size: 400% 100%; animation: ck-skel 1.2s ease infinite; }
+.ck-skel.short { width: 40%; }
+@keyframes ck-skel { 0% { background-position: 100% 50%; } 100% { background-position: 0 50%; } }

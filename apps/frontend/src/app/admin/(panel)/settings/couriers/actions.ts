@@ -1,6 +1,7 @@
 'use server';
 
 import type {
+  BdCourierKeyView,
   CourierName,
   CourierSettingsView,
   PathaoSettingsInput,
@@ -44,4 +45,15 @@ export async function removeCourierKeys(courier: CourierName) {
 
 export async function testCourier(courier: CourierName) {
   return run(() => adminApi<{ message: string }>(`/couriers/${courier}/test`, { method: 'POST' }));
+}
+
+/** BD Courier fraud-check key (an empty field keeps the saved one). */
+export async function saveFraudKey(apiKey: string) {
+  return run(() =>
+    adminApi<BdCourierKeyView>('/fraud-key', { method: 'PUT', body: JSON.stringify({ apiKey }) }),
+  );
+}
+
+export async function removeFraudKey() {
+  return run(() => adminApi<BdCourierKeyView>('/fraud-key', { method: 'DELETE' }));
 }

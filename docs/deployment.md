@@ -98,7 +98,7 @@ nano .env                     # set domains, CORS_ORIGINS, NEXT_PUBLIC_* etc.
 | `BACKUP_DIR`            | no       | `./backups`                                   | Used by backup/restore scripts                                                           |
 | `BACKUP_RETENTION_DAYS` | no       | `14`                                          | `0` disables pruning                                                                     |
 
-The `STEADFAST_*` and `PATHAO_*` values are optional fallbacks: staff can enter the courier keys in
+The `STEADFAST_*`, `PATHAO_*` and `BDCOURIER_API_KEY` values are optional fallbacks: staff can enter the courier keys in
 **Settings → Couriers** (saved in the database), and keys saved there are used first.
 
 Set by Compose (not in `.env`): `DATABASE_URL` (built from the `POSTGRES_*` values),

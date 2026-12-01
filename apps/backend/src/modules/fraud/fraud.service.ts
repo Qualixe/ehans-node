@@ -1,9 +1,15 @@
-import { Injectable, Logger, UnprocessableEntityException } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  type OnModuleInit,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import type { FraudCheckDto, FraudCourierRow } from '@ehans/shared';
+import type { AdminUser, BdCourierKeyView, FraudCheckDto, FraudCourierRow } from '@ehans/shared';
 import type { Env } from '../../config/env.schema.js';
 import type { FraudCheck } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { SettingsService } from '../settings/settings.service.js';
 import { normalizePhone, type ParsedCheck, parseBdCourier } from './bd-courier.js';
 
 const TIMEOUT_MS = 20_000;
@@ -12,25 +18,72 @@ const TIMEOUT_MS = 20_000;
  * Customer delivery history ("fraud check") from BD Courier (glowy App\Support\BdCourier).
  * BD Courier aggregates a phone number's parcels across Pathao, Steadfast, RedX, Paperfly …
  * Results are saved per phone and reused for BDCOURIER_CACHE_HOURS to save API credit.
+ * The API key is set in Settings → Couriers (app_settings key `bdcourier`, loaded at start and
+ * after each save), else BDCOURIER_API_KEY from the server environment.
  */
 @Injectable()
-export class FraudService {
+export class FraudService implements OnModuleInit {
   private readonly logger = new Logger(FraudService.name);
-  private readonly apiKey: string | undefined;
+  private readonly envKey: string | undefined;
+  /** the key saved in Settings → Couriers */
+  private savedKey: string | null = null;
   private readonly endpoint: string;
   private readonly cacheMs: number;
 
   constructor(
     private readonly prisma: PrismaService,
     config: ConfigService<Env, true>,
+    private readonly settings: SettingsService,
   ) {
-    this.apiKey = config.get('BDCOURIER_API_KEY', { infer: true });
+    this.envKey = config.get('BDCOURIER_API_KEY', { infer: true });
     this.endpoint = config.get('BDCOURIER_ENDPOINT', { infer: true });
     this.cacheMs = config.get('BDCOURIER_CACHE_HOURS', { infer: true }) * 3600_000;
   }
 
+  async onModuleInit(): Promise<void> {
+    await this.reload().catch(() => this.logger.warn('fraud check key could not be read'));
+  }
+
+  private async reload(): Promise<void> {
+    const s = await this.settings.get<{ apiKey: string | null }>('bdcourier', { apiKey: null });
+    this.savedKey = typeof s.apiKey === 'string' && s.apiKey ? s.apiKey : null;
+  }
+
+  /** Settings → Couriers first, else the environment. */
+  private get apiKey(): string | undefined {
+    return this.savedKey ?? this.envKey ?? undefined;
+  }
+
   get enabled(): boolean {
     return Boolean(this.apiKey);
+  }
+
+  // ---------------------------------------------------------------- Settings → Couriers
+
+  async keyView(): Promise<BdCourierKeyView> {
+    await this.reload();
+    const key = this.apiKey;
+    return {
+      apiKeyHint: key ? `••••${key.slice(-4)}` : null,
+      complete: Boolean(key),
+      fromEnv: !this.savedKey && Boolean(this.envKey),
+    };
+  }
+
+  /** Saves the key (empty keeps the saved one). */
+  async saveKey(apiKey: string | null | undefined, actor: AdminUser): Promise<BdCourierKeyView> {
+    const next = apiKey?.trim();
+    if (next) {
+      await this.settings.set('bdcourier', { apiKey: next });
+      this.logger.log('bd courier key saved', { staffId: actor.id });
+    }
+    return this.keyView();
+  }
+
+  async removeKey(actor: AdminUser): Promise<BdCourierKeyView> {
+    await this.settings.set('bdcourier', { apiKey: null });
+    this.logger.log('bd courier key removed', { staffId: actor.id });
+    return this.keyView();
   }
 
   /** Saved results for these phones (no API calls), keyed by normalized phone. */
