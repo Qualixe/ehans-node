@@ -214,6 +214,9 @@ export function VariantsEditor({
                 <th>Variant</th>
                 <th>Price</th>
                 <th>Compare-at</th>
+                <th title="What one piece costs you (not shown to customers); used for profit">
+                  Cost
+                </th>
                 <th>Stock</th>
                 <th>SKU</th>
                 {images.length ? <th>Image</th> : null}
@@ -245,6 +248,18 @@ export function VariantsEditor({
                       value={v.compareAtPrice ?? ''}
                       disabled={disabled}
                       onChange={(e) => setVariant(index, { compareAtPrice: num(e.target.value) })}
+                    />
+                  </td>
+                  <td>
+                    <input
+                      type="number"
+                      min={0}
+                      className="admin-input w-24 py-1.5"
+                      aria-label={`Cost per item of ${v.options.join(' / ')}`}
+                      placeholder="—"
+                      value={v.costPerItem ?? ''}
+                      disabled={disabled}
+                      onChange={(e) => setVariant(index, { costPerItem: num(e.target.value) })}
                     />
                   </td>
                   <td>
