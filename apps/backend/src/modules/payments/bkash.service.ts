@@ -4,13 +4,7 @@ import {
   Logger,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import type {
-  AdminUser,
-  BkashMode,
-  BkashSettingsInput,
-  BkashSettingsView,
-  PublicPaymentOptions,
-} from '@ehans/shared';
+import type { AdminUser, BkashMode, BkashSettingsInput, BkashSettingsView } from '@ehans/shared';
 import { SettingsService } from '../settings/settings.service.js';
 import { BkashClient, type BkashCredentials, BkashError } from './bkash-client.js';
 
@@ -141,10 +135,6 @@ export class BkashService {
   async enabled(): Promise<boolean> {
     const b = await this.stored();
     return b.enabled && BkashService.complete(b);
-  }
-
-  async publicOptions(): Promise<PublicPaymentOptions> {
-    return { bkash: await this.enabled() };
   }
 
   /**

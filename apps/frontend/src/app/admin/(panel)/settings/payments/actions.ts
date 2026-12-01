@@ -1,6 +1,14 @@
 'use server';
 
-import type { BkashSettingsInput, BkashSettingsView, OrderPaymentInfo } from '@ehans/shared';
+import type {
+  BkashSettingsInput,
+  BkashSettingsView,
+  NagadSettingsInput,
+  NagadSettingsView,
+  OrderPaymentInfo,
+  SslcommerzSettingsInput,
+  SslcommerzSettingsView,
+} from '@ehans/shared';
 import { errorMessages } from '@/lib/admin/form-errors';
 import { adminApi } from '@/lib/admin/session';
 
@@ -46,4 +54,37 @@ export async function refundOrderPayment(number: string, reason: string) {
       { method: 'POST', body: JSON.stringify({ reason }) },
     ),
   );
+}
+
+/** Nagad: merchant ID / number and the key pair (empty keys keep the saved ones). */
+export async function saveNagadSettings(input: NagadSettingsInput) {
+  return run(() =>
+    adminApi<NagadSettingsView>('/payments/nagad', { method: 'PUT', body: JSON.stringify(input) }),
+  );
+}
+
+export async function removeNagadKeys() {
+  return run(() => adminApi<NagadSettingsView>('/payments/nagad', { method: 'DELETE' }));
+}
+
+export async function testNagad() {
+  return run(() => adminApi<{ message: string }>('/payments/nagad/test', { method: 'POST' }));
+}
+
+/** SSLCommerz: store ID and password (an empty password keeps the saved one). */
+export async function saveSslSettings(input: SslcommerzSettingsInput) {
+  return run(() =>
+    adminApi<SslcommerzSettingsView>('/payments/sslcommerz', {
+      method: 'PUT',
+      body: JSON.stringify(input),
+    }),
+  );
+}
+
+export async function removeSslKeys() {
+  return run(() => adminApi<SslcommerzSettingsView>('/payments/sslcommerz', { method: 'DELETE' }));
+}
+
+export async function testSsl() {
+  return run(() => adminApi<{ message: string }>('/payments/sslcommerz/test', { method: 'POST' }));
 }

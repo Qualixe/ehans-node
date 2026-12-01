@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module.js';
 import { SettingsModule } from '../settings/settings.module.js';
 import { BkashService } from './bkash.service.js';
+import { GatewaysService } from './gateways.service.js';
 import { PaymentsController } from './payments.controller.js';
 
 /**
@@ -11,7 +12,7 @@ import { PaymentsController } from './payments.controller.js';
 @Module({
   imports: [AuthModule, SettingsModule],
   controllers: [PaymentsController],
-  providers: [BkashService],
-  exports: [BkashService],
+  providers: [BkashService, GatewaysService],
+  exports: [BkashService, GatewaysService],
 })
 export class PaymentsModule {}

@@ -4,10 +4,11 @@ import {
   type CheckoutItemInput,
   type CheckoutQuote,
   advanceFor,
+  type CheckoutPaymentMethod,
   DISTRICTS,
   guessDistrict,
   MAX_QUANTITY_PER_ITEM,
-  PAYMENT_PLANS,
+  ONLINE_METHOD_LABELS,
   type PaymentPlan,
   SHIPPING_ZONES,
   THANAS,
@@ -34,7 +35,8 @@ import {
 } from './billing-card';
 import { CouponBox } from './coupon-box';
 import { checkoutSessionKey, resetCheckoutSession, saveDraft } from './incomplete';
-import { bkashReturnUrl, goToBkash, usePaymentOptions } from './payment';
+import { gatewayReturnUrl, goToGateway, usePaymentOptions } from './payment';
+import { availableGateways, GatewayIcon, PlanPicker } from './payment-choice';
 import { placeOrder, quoteCheckout } from '@/lib/checkout-actions';
 import { formatPrice } from '@/lib/format';
 import { trackEvent } from '@/lib/tracking';
@@ -120,8 +122,11 @@ export function CheckoutView() {
   const [placed, setPlaced] = useState(false);
   // Settings → Payments: bKash next to cash on delivery when it is switched on
   const payments = usePaymentOptions();
-  const [pay, setPay] = useState<'cod' | 'bkash'>('cod');
-  const paysBkash = pay === 'bkash' && payments.bkash;
+  const [pay, setPay] = useState<CheckoutPaymentMethod>('cod');
+  const gateways = availableGateways(payments);
+  // the chosen online gateway, while it is switched on (else cash on delivery)
+  const online = pay !== 'cod' && payments[pay] ? pay : null;
+  const gatewayLabel = online ? ONLINE_METHOD_LABELS[online] : '';
   // bKash: pay part now (50 / 75 %) or all of it; the rest is cash on delivery
   const [plan, setPlan] = useState<PaymentPlan>(50);
 
@@ -247,9 +252,9 @@ export function CheckoutView() {
         note: values.note.trim() || null,
         couponCode: quote?.coupon?.code ?? null,
         sessionKey: checkoutSessionKey() || null,
-        paymentMethod: paysBkash ? 'bkash' : 'cod',
-        paymentPlan: paysBkash ? plan : undefined,
-        paymentReturnUrl: paysBkash ? bkashReturnUrl() : null,
+        paymentMethod: online ?? 'cod',
+        paymentPlan: online ? plan : undefined,
+        paymentReturnUrl: online ? gatewayReturnUrl(online) : null,
       });
       if ('errors' in result) {
         setErrors(result.errors);
@@ -259,7 +264,7 @@ export function CheckoutView() {
       resetCheckoutSession();
       if (result.order.redirectUrl) {
         // pay on bKash's page; the cart is emptied once bKash confirms the payment
-        goToBkash(result.order.redirectUrl, result.order.number, true);
+        goToGateway(result.order.redirectUrl, result.order.number, true);
         return;
       }
       router.push(confirmationUrl(result.order));
@@ -615,81 +620,58 @@ export function CheckoutView() {
               <div className="ck-card">
                 <h2 className="ck-card-title">Payment method</h2>
                 <div className="ck-pay">
-                  <label className={`ck-pay-option${paysBkash ? '' : ' on'}`}>
+                  <label className={`ck-pay-option${online ? '' : ' on'}`}>
                     <input
                       type="radio"
                       name="payment_method"
                       value="cod"
-                      checked={!paysBkash}
+                      checked={!online}
                       onChange={() => setPay('cod')}
                     />
                     <span className="ck-pay-icon" aria-hidden="true">
                       <img src="/assets/icons/cash-on-delivery.svg" alt="" />
                     </span>
                     Cash on delivery
-                    {!paysBkash ? (
+                    {!online ? (
                       <span className="ck-pay-check" aria-hidden="true">
                         ✓
                       </span>
                     ) : null}
                   </label>
-                  {payments.bkash ? (
-                    <label className={`ck-pay-option${paysBkash ? ' on' : ''}`}>
+                  {gateways.map((g) => (
+                    <label key={g.key} className={`ck-pay-option${online === g.key ? ' on' : ''}`}>
                       <input
                         type="radio"
                         name="payment_method"
-                        value="bkash"
-                        checked={paysBkash}
-                        onChange={() => setPay('bkash')}
+                        value={g.key}
+                        checked={online === g.key}
+                        onChange={() => setPay(g.key)}
                       />
                       <span className="ck-pay-icon ck-pay-bkash" aria-hidden="true">
-                        <img src="/assets/payments/bkash.png" alt="" />
+                        <GatewayIcon method={g.key} />
                       </span>
-                      Pay with bKash
-                      {paysBkash ? (
+                      {g.label}
+                      {online === g.key ? (
                         <span className="ck-pay-check" aria-hidden="true">
                           ✓
                         </span>
                       ) : null}
                     </label>
-                  ) : null}
+                  ))}
                 </div>
-                {paysBkash ? (
-                  <fieldset className="ck-plan">
-                    <legend className="ck-plan-title">Choose payment plan</legend>
-                    {PAYMENT_PLANS.map((p) => {
-                      const now = quote ? advanceFor(quote.total, p) : null;
-                      return (
-                        <label key={p} className={`ck-plan-option${plan === p ? ' on' : ''}`}>
-                          <input
-                            type="radio"
-                            name="payment_plan"
-                            value={p}
-                            checked={plan === p}
-                            onChange={() => setPlan(p)}
-                          />
-                          <span className="ck-plan-radio" aria-hidden="true"></span>
-                          <span className="ck-plan-text">
-                            {p === 100
-                              ? 'Full payment in advance'
-                              : `${p}% advance payment is required to confirm your order.`}
-                            {now !== null && quote ? (
-                              <small>
-                                Pay {formatPrice(now)} now
-                                {now < quote.total
-                                  ? ` · ${formatPrice(quote.total - now)} on delivery`
-                                  : ''}
-                              </small>
-                            ) : null}
-                          </span>
-                        </label>
-                      );
-                    })}
+                {online ? (
+                  <>
+                    <PlanPicker
+                      plan={plan}
+                      onChange={setPlan}
+                      total={quote?.total ?? null}
+                      look="ck"
+                    />
                     <p className="ck-pay-note">
-                      You&apos;ll pay on bKash&apos;s secure page. Your order is confirmed once
-                      bKash approves the payment.
+                      You&apos;ll pay on {gatewayLabel}&apos;s secure page. Your order is confirmed
+                      once the payment is approved.
                     </p>
-                  </fieldset>
+                  </>
                 ) : null}
               </div>
 
@@ -837,11 +819,11 @@ export function CheckoutView() {
                 aria-busy={placing}
               >
                 {placing || placed
-                  ? paysBkash
-                    ? 'Opening bKash…'
+                  ? online
+                    ? `Opening ${gatewayLabel}…`
                     : 'Placing your order…'
-                  : paysBkash
-                    ? `Pay with bKash${quote ? ` · ${formatPrice(advanceFor(quote.total, plan))}` : ''}`
+                  : online
+                    ? `Pay ${quote ? `${formatPrice(advanceFor(quote.total, plan))} ` : ''}with ${ONLINE_METHOD_LABELS[online].replace(/ \(.*\)$/, '')}`
                     : `Place order${quote ? ` · ${formatPrice(quote.total)}` : ''}`}
               </button>
             </div>

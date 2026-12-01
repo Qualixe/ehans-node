@@ -132,7 +132,11 @@ eCommerce **modular monolith** in a pnpm workspace:
   (`orders.online_amount`: the checkout's payment plan 50 / 75 / 100 %, `advanceFor()`, Buy now = 100 %) → `advance` = it,
   the rest is cash on delivery (courier COD = total − advance), refunds return `advance`,
   TrxID/account saved, placed SMS. Cancelled/failed → `OrderPanelService.cancelUnpaid` (stock + coupon back). A 5-min sweep
-  settles payments unfinished after 30 min. Order page "Online payment" box: Check with bKash, full Refund (section `orders`).
+  settles payments unfinished after 30 min.
+  **Nagad + SSLCommerz** (`GatewaysService`, app_settings keys `payments_nagad` / `payments_sslcommerz`, `nagad-client.ts`
+  RSA sign + encrypt v-0.2.0, `sslcommerz-client.ts` v4 + validation API): same order flow and plans; return routes
+  `/payments/nagad/callback` (GET) and `/payments/sslcommerz/callback` (POST form, `?result=`), verified server-to-server;
+  `ONLINE_METHODS` / `ONLINE_METHOD_LABELS`; refunds from the order page are bKash only. Order page "Online payment" box: Check with bKash, full Refund (section `orders`).
 - **Accounts** (`/admin/accounts`, section `accounts`; `modules/accounts`, `AccountsService`): money accounts (cash,
   mobile banking, bank; balance = opening + entries), income / expense / transfer entries on a Dhaka calendar day
   (`occurred_on` DATE), categories in `@ehans/shared` `accounts.types.ts` with a `pl` flag (stock purchases, owner

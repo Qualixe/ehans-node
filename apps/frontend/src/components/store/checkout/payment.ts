@@ -1,15 +1,16 @@
 'use client';
 
-import type { CheckoutPaymentMethod, PublicPaymentOptions } from '@ehans/shared';
+import type { CheckoutPaymentMethod, OnlineMethod, PublicPaymentOptions } from '@ehans/shared';
 import { useEffect, useState } from 'react';
 import { paymentOptions } from '@/lib/checkout-actions';
 import { cartActions } from '../providers/cart-store';
 
 let cached: Promise<PublicPaymentOptions> | null = null;
+const NONE: PublicPaymentOptions = { bkash: false, nagad: false, sslcommerz: false };
 
 /** Which online payments checkout may offer (Settings → Payments); read once per page. */
 export function usePaymentOptions(): PublicPaymentOptions {
-  const [options, setOptions] = useState<PublicPaymentOptions>({ bkash: false });
+  const [options, setOptions] = useState<PublicPaymentOptions>(NONE);
   useEffect(() => {
     cached ??= paymentOptions();
     let alive = true;
@@ -21,8 +22,10 @@ export function usePaymentOptions(): PublicPaymentOptions {
   return options;
 }
 
-/** bKash sends the shopper back here; the page asks the API to settle the payment. */
-export const bkashReturnUrl = () => `${window.location.origin}/payments/bkash/callback`;
+/** The gateway sends the shopper back here; the page asks the API to settle the payment. */
+export const gatewayReturnUrl = (method: OnlineMethod) =>
+  `${window.location.origin}/payments/${method}/callback`;
+export const bkashReturnUrl = () => gatewayReturnUrl('bkash');
 
 const PENDING_KEY = 'ehans-bkash-pending';
 
@@ -30,7 +33,7 @@ const PENDING_KEY = 'ehans-bkash-pending';
  * Off to bKash: remember whether the cart should be emptied once the payment succeeds
  * (cart checkout yes, Buy now no), then leave for bKash's payment page.
  */
-export function goToBkash(url: string, order: string, clearCart: boolean): void {
+export function goToGateway(url: string, order: string, clearCart: boolean): void {
   try {
     window.sessionStorage.setItem(PENDING_KEY, JSON.stringify({ order, clearCart }));
   } catch {
@@ -38,6 +41,8 @@ export function goToBkash(url: string, order: string, clearCart: boolean): void 
   }
   window.location.assign(url);
 }
+
+export const goToBkash = goToGateway;
 
 /** On the confirmation page of a paid bKash order: empty the cart it was placed from. */
 export function finishBkash(order: string): void {

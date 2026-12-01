@@ -1,6 +1,11 @@
 'use client';
 
-import { type OrderPaymentInfo, PAYMENT_STATUSES } from '@ehans/shared';
+import {
+  ONLINE_METHOD_LABELS,
+  type OnlineMethod,
+  type OrderPaymentInfo,
+  PAYMENT_STATUSES,
+} from '@ehans/shared';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import {
@@ -15,7 +20,7 @@ const TONE: Record<string, string> = {
   processing: 'bg-amber-500/10 text-amber-300 ring-amber-500/30',
 };
 
-/** Order page: the bKash payment as recorded, "Check with bKash" and a full refund. */
+/** Order page: the online payment as recorded, "Check with …" and (bKash) a refund. */
 export function PaymentBox({
   number,
   initial,
@@ -32,6 +37,7 @@ export function PaymentBox({
   const [reason, setReason] = useState('');
   const [pending, start] = useTransition();
   const status = info.status;
+  const gateway = ONLINE_METHOD_LABELS[info.method as OnlineMethod] ?? info.method;
 
   const run = (fn: () => ReturnType<typeof checkOrderPayment>) =>
     start(async () => {
@@ -46,7 +52,7 @@ export function PaymentBox({
   return (
     <div className="space-y-3 text-sm">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="font-semibold text-slate-200">bKash</span>
+        <span className="font-semibold text-slate-200">{gateway}</span>
         <span
           className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ${
             TONE[status ?? ''] ?? 'bg-red-500/10 text-red-400 ring-red-500/30'
@@ -72,7 +78,7 @@ export function PaymentBox({
               disabled={pending}
               onClick={() => run(() => checkOrderPayment(number))}
             >
-              Check with bKash
+              Check with {gateway.replace(/ \(.*\)$/, '')}
             </button>
           ) : null}
           {info.canRefund && !refunding ? (
@@ -90,7 +96,7 @@ export function PaymentBox({
       {refunding ? (
         <div className="space-y-2 rounded-lg border border-red-500/30 p-3">
           <p className="text-xs text-slate-300">
-            Refunds the whole amount to the customer&apos;s bKash. This can&apos;t be undone. The
+            Refunds the amount paid on bKash to the customer. This can&apos;t be undone. The
             order&apos;s status is not changed.
           </p>
           <input

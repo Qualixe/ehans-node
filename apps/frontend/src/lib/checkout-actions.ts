@@ -52,12 +52,12 @@ export async function quoteCheckout(
  * Places a cash-on-delivery order. The visitor's IP goes along so the API's per-visitor
  * order limit (10 a minute, like glowy) counts the shopper, not this server.
  */
-/** Settings → Payments: the online payments checkout may offer (bKash). */
+/** Settings → Payments: the online payments checkout may offer (bKash, Nagad, SSLCommerz). */
 export async function paymentOptions(): Promise<PublicPaymentOptions> {
   try {
     return await apiFetch<PublicPaymentOptions>('/store/payments', { cache: 'no-store' });
   } catch {
-    return { bkash: false };
+    return { bkash: false, nagad: false, sslcommerz: false };
   }
 }
 

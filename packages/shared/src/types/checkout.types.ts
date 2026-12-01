@@ -96,7 +96,7 @@ export interface PlaceOrderRequest {
   /** Placed from a landing page (/lp/<slug>): source "Landing page" + the page's id. */
   landingPageId?: string | null;
   /** 'bkash' = pay online now (Settings → Payments), else cash on delivery */
-  paymentMethod?: 'cod' | 'bkash';
+  paymentMethod?: 'cod' | 'bkash' | 'nagad' | 'sslcommerz';
   /** bKash: percent paid now (50 / 75 / 100, default 100); the rest is paid on delivery */
   paymentPlan?: 50 | 75 | 100;
   /** bKash only: the storefront's callback page (its origin must be an allowed origin) */

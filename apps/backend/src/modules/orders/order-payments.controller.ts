@@ -10,7 +10,12 @@ import { Transform } from 'class-transformer';
 import { IsString, Matches, MaxLength } from 'class-validator';
 import { AdminOnly, CurrentAdmin } from '../auth/admin.guard.js';
 import { BkashService } from '../payments/bkash.service.js';
-import { BkashCallbackDto } from '../payments/dto/payments.dto.js';
+import {
+  BkashCallbackDto,
+  NagadCallbackDto,
+  SslcommerzCallbackDto,
+} from '../payments/dto/payments.dto.js';
+import { GatewaysService } from '../payments/gateways.service.js';
 import { OrderPaymentsService } from './order-payments.service.js';
 
 export class PaymentOrderParamDto {
@@ -34,6 +39,7 @@ export class OrderPaymentsController {
   constructor(
     private readonly payments: OrderPaymentsService,
     private readonly bkash: BkashService,
+    private readonly gateways: GatewaysService,
   ) {}
 
   /** The storefront's callback page forwards what bKash put on the return URL. */
@@ -47,6 +53,22 @@ export class OrderPaymentsController {
     return this.payments.callback(body.paymentID, body.status);
   }
 
+  @Post('payments/nagad/callback')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Settle a Nagad payment after the shopper returns (verified with Nagad)',
+  })
+  nagadCallback(@Body() body: NagadCallbackDto): Promise<BkashCallbackResult> {
+    return this.payments.nagadCallback(body.paymentRefId, body.status);
+  }
+
+  @Post('payments/sslcommerz/callback')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Settle an SSLCommerz payment after the shopper returns (validated)' })
+  sslcommerzCallback(@Body() body: SslcommerzCallbackDto): Promise<BkashCallbackResult> {
+    return this.payments.sslcommerzCallback(body.tranId, body.valId, body.status);
+  }
+
   @Get('admin/payments/overview')
   @AdminOnly('settings')
   @Header('Cache-Control', 'no-store')
@@ -54,7 +76,12 @@ export class OrderPaymentsController {
     summary: 'Settings → Payments: bKash settings (secrets hidden) and 30-day numbers',
   })
   async overview(): Promise<PaymentSettingsView> {
-    return this.payments.stats(await this.bkash.view());
+    const [bkash, nagad, sslcommerz] = await Promise.all([
+      this.bkash.view(),
+      this.gateways.nagadView(),
+      this.gateways.sslView(),
+    ]);
+    return this.payments.stats({ bkash, nagad, sslcommerz });
   }
 
   @Get('admin/order-payments/:number')

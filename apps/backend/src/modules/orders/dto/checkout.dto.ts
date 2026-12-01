@@ -222,10 +222,10 @@ export class PlaceOrderDto implements PlaceOrderRequest {
   @Matches(/^[A-Za-z0-9_-]{16,64}$/)
   sessionKey?: string | null;
 
-  @ApiPropertyOptional({ enum: ['cod', 'bkash'], default: 'cod' })
+  @ApiPropertyOptional({ enum: ['cod', 'bkash', 'nagad', 'sslcommerz'], default: 'cod' })
   @IsOptional()
-  @IsIn(['cod', 'bkash'])
-  paymentMethod?: 'cod' | 'bkash';
+  @IsIn(['cod', 'bkash', 'nagad', 'sslcommerz'])
+  paymentMethod?: 'cod' | 'bkash' | 'nagad' | 'sslcommerz';
 
   @ApiPropertyOptional({
     enum: [50, 75, 100],

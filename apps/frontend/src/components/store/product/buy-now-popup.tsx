@@ -1,6 +1,13 @@
 'use client';
 
-import { type CheckoutQuote, MAX_QUANTITY_PER_ITEM } from '@ehans/shared';
+import {
+  advanceFor,
+  type CheckoutPaymentMethod,
+  type CheckoutQuote,
+  MAX_QUANTITY_PER_ITEM,
+  ONLINE_METHOD_LABELS,
+  type PaymentPlan,
+} from '@ehans/shared';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useEffect, useRef, useState, useTransition } from 'react';
 import { myCheckoutDetails } from '@/lib/account/actions';
@@ -19,7 +26,8 @@ import {
 } from '../checkout/order-form';
 import { QcIcon } from '../checkout/qc-icons';
 import { useProduct } from './product-context';
-import { bkashReturnUrl, goToBkash, usePaymentOptions } from '../checkout/payment';
+import { gatewayReturnUrl, goToGateway, usePaymentOptions } from '../checkout/payment';
+import { availableGateways, GatewayIcon, PlanPicker } from '../checkout/payment-choice';
 
 type Values = Record<OrderField, string>;
 
@@ -67,8 +75,13 @@ export function BuyNowPopup() {
   const [placing, startPlacing] = useTransition();
   // Settings → Payments: bKash next to cash on delivery when it is switched on
   const payments = usePaymentOptions();
-  const [pay, setPay] = useState<'cod' | 'bkash'>('cod');
-  const paysBkash = pay === 'bkash' && payments.bkash;
+  const [pay, setPay] = useState<CheckoutPaymentMethod>('cod');
+  const gateways = availableGateways(payments);
+  // the chosen online gateway, while it is switched on (else cash on delivery)
+  const online = pay !== 'cod' && payments[pay] ? pay : null;
+  const gatewayLabel = online ? ONLINE_METHOD_LABELS[online].replace(/ \(.*\)$/, '') : '';
+  // part now (50 / 75 %) or all of it; the rest is cash on delivery
+  const [plan, setPlan] = useState<PaymentPlan>(50);
   // InitiateCheckout once per opening, with the first priced total
   const checkoutTracked = useRef(false);
   const [shown, setShown] = useState(false);
@@ -179,8 +192,9 @@ export function BuyNowPopup() {
         couponCode: quote?.coupon?.code ?? null,
         landingPageId,
         sessionKey: checkoutSessionKey() || null,
-        paymentMethod: paysBkash ? 'bkash' : 'cod',
-        paymentReturnUrl: paysBkash ? bkashReturnUrl() : null,
+        paymentMethod: online ?? 'cod',
+        paymentPlan: online ? plan : undefined,
+        paymentReturnUrl: online ? gatewayReturnUrl(online) : null,
       });
       if ('errors' in result) {
         setAlert(result.errors[0] ?? 'Something went wrong. Please try again.');
@@ -193,8 +207,8 @@ export function BuyNowPopup() {
       }
       resetCheckoutSession();
       if (result.order.redirectUrl) {
-        // Buy now leaves the cart alone; pay on bKash's page
-        goToBkash(result.order.redirectUrl, result.order.number, false);
+        // Buy now leaves the cart alone; pay on the gateway's page
+        goToGateway(result.order.redirectUrl, result.order.number, false);
         return;
       }
       router.push(confirmationUrl(result.order));
@@ -372,28 +386,34 @@ export function BuyNowPopup() {
         </div>
 
         <footer className="qc-foot">
-          {payments.bkash ? (
+          {gateways.length ? (
             <div className="qc-pay" role="radiogroup" aria-label="Payment">
               <button
                 type="button"
                 role="radio"
-                aria-checked={!paysBkash}
-                className={`qc-pay-option${paysBkash ? '' : ' on'}`}
+                aria-checked={!online}
+                className={`qc-pay-option${online ? '' : ' on'}`}
                 onClick={() => setPay('cod')}
               >
                 Cash on delivery
               </button>
-              <button
-                type="button"
-                role="radio"
-                aria-checked={paysBkash}
-                className={`qc-pay-option${paysBkash ? ' on' : ''}`}
-                onClick={() => setPay('bkash')}
-              >
-                <img src="/assets/payments/bkash.png" alt="" aria-hidden="true" />
-                Pay with bKash
-              </button>
+              {gateways.map((g) => (
+                <button
+                  key={g.key}
+                  type="button"
+                  role="radio"
+                  aria-checked={online === g.key}
+                  className={`qc-pay-option${online === g.key ? ' on' : ''}`}
+                  onClick={() => setPay(g.key)}
+                >
+                  <GatewayIcon method={g.key} />
+                  {g.short}
+                </button>
+              ))}
             </div>
+          ) : null}
+          {online ? (
+            <PlanPicker plan={plan} onChange={setPlan} total={quote?.total ?? null} look="qc" />
           ) : null}
           <button
             type="submit"
@@ -403,15 +423,19 @@ export function BuyNowPopup() {
           >
             <b className="qc-submit-label">
               {placing
-                ? paysBkash
-                  ? 'Opening bKash…'
+                ? online
+                  ? `Opening ${gatewayLabel}…`
                   : 'Placing your order…'
-                : `${paysBkash ? 'Pay with bKash' : 'Place order'}${quote ? ` · ${formatTaka(quote.total)}` : ''}`}
+                : online
+                  ? `Pay ${quote ? `${formatTaka(advanceFor(quote.total, plan))} ` : ''}with ${gatewayLabel}`
+                  : `Place order${quote ? ` · ${formatTaka(quote.total)}` : ''}`}
             </b>
           </button>
           <p className="qc-cod">
-            {paysBkash
-              ? 'Pay the full amount now on bKash’s secure page'
+            {online
+              ? plan === 100
+                ? `Pay the full amount now on ${gatewayLabel}’s secure page`
+                : `Pay ${plan}% now on ${gatewayLabel}’s secure page, the rest on delivery`
               : 'Cash on delivery · Pay when you receive it'}
           </p>
         </footer>

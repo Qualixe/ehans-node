@@ -19,12 +19,15 @@ import {
   deliveryFee,
   advanceFor,
   districtByKey,
+  ONLINE_METHOD_LABELS,
+  type OnlineMethod,
 } from '@ehans/shared';
 import { OrderChannel } from '../../generated/prisma/client.js';
 import { ConfigService } from '@nestjs/config';
 import type { Env } from '../../config/env.schema.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { BkashService } from '../payments/bkash.service.js';
+import { GatewaysService } from '../payments/gateways.service.js';
 import { SmsService } from '../sms/sms.service.js';
 import { LoginThrottle } from '../auth/login-throttle.js';
 import { CatalogCheckoutService, type ResolvedLine } from '../catalog/catalog-checkout.service.js';
@@ -120,6 +123,7 @@ export class CheckoutService {
     private readonly landing: LandingService,
     private readonly sms: SmsService,
     private readonly bkash: BkashService,
+    private readonly gateways: GatewaysService,
     private readonly payments: OrderPaymentsService,
     private readonly config: ConfigService<Env, true>,
   ) {}
@@ -193,12 +197,20 @@ export class CheckoutService {
     }
     const district = districtByKey(input.district);
     if (!district) throw new BadRequestException(['Please choose your district.']);
-    // Settings → Payments: pay online with bKash, else cash on delivery
-    const paysOnline = input.paymentMethod === 'bkash';
+    // Settings → Payments: pay online (bKash, Nagad, SSLCommerz), else cash on delivery
+    const method = input.paymentMethod ?? 'cod';
+    const paysOnline = method !== 'cod';
     if (paysOnline) {
-      if (!(await this.bkash.enabled())) {
+      const label = ONLINE_METHOD_LABELS[method];
+      const on =
+        method === 'nagad'
+          ? await this.gateways.nagadEnabled()
+          : method === 'sslcommerz'
+            ? await this.gateways.sslEnabled()
+            : await this.bkash.enabled();
+      if (!on) {
         throw new BadRequestException([
-          'bKash payment is unavailable right now. Please choose cash on delivery.',
+          `${label} payment is unavailable right now. Please choose cash on delivery.`,
         ]);
       }
       if (
@@ -206,10 +218,11 @@ export class CheckoutService {
           input.paymentReturnUrl,
           this.config.get('CORS_ORIGINS', { infer: true }),
           this.config.get('NODE_ENV', { infer: true }) === 'production',
+          method,
         )
       ) {
         throw new BadRequestException([
-          'We could not start the bKash payment. Please reload the page and try again.',
+          `We could not start the ${label} payment. Please reload the page and try again.`,
         ]);
       }
     }
@@ -247,7 +260,7 @@ export class CheckoutService {
           city: district.name,
           shippingZone: district.zone,
           note: input.note?.trim() || null,
-          paymentMethod: paysOnline ? 'bkash' : 'cod',
+          paymentMethod: method,
           paymentStatus: paysOnline ? 'pending' : null,
           // the part paid on bKash now (the rest is cash on delivery)
           onlineAmount: paysOnline ? advanceFor(totals.total, input.paymentPlan ?? 100) : null,
@@ -281,12 +294,19 @@ export class CheckoutService {
     await this.incomplete.recoveredBy(input.sessionKey, order.id).catch(() => undefined);
     this.logger.log('order placed', { orderId: order.id, mode: input.mode, total: totals.total });
     if (paysOnline) {
-      // the shopper pays on bKash's page; the SMS and the rest wait for bKash's answer
+      // the shopper pays on the gateway's page; the SMS and the rest wait for its answer
       const redirectUrl = await this.payments.start(
         {
           number: order.number,
           total: advanceFor(totals.total, input.paymentPlan ?? 100),
           phone: input.phone,
+          method,
+          ip,
+          name: input.customerName,
+          email: input.email ?? null,
+          address: input.address,
+          city: district.name,
+          product: lines.map((l) => l.name).join(', '),
         },
         input.paymentReturnUrl!,
       );
@@ -374,6 +394,7 @@ export function allowedReturnUrl(
   url: string | null | undefined,
   origins: string[],
   production: boolean,
+  method: OnlineMethod = 'bkash',
 ): boolean {
   if (!url) return false;
   let parsed: URL;
@@ -382,7 +403,7 @@ export function allowedReturnUrl(
   } catch {
     return false;
   }
-  if (!/^https?:$/.test(parsed.protocol) || parsed.pathname !== '/payments/bkash/callback')
+  if (!/^https?:$/.test(parsed.protocol) || parsed.pathname !== `/payments/${method}/callback`)
     return false;
   if (origins.includes(parsed.origin)) return true;
   return !production && ['localhost', '127.0.0.1'].includes(parsed.hostname);

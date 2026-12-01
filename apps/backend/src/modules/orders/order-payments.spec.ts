@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import type { BkashService } from '../payments/bkash.service.js';
+import type { GatewaysService } from '../payments/gateways.service.js';
 import type { SmsService } from '../sms/sms.service.js';
 import type { OrderPanelService } from './order-panel.service.js';
 import { OrderPaymentsService } from './order-payments.service.js';
@@ -57,6 +58,7 @@ function setup(bkashReply: Record<string, unknown>) {
     bkash as unknown as BkashService,
     panel as unknown as OrderPanelService,
     sms as unknown as SmsService,
+    {} as unknown as GatewaysService,
   );
   return { service, order, updates, panel, sms, api };
 }
