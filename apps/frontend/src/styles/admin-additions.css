@@ -1085,3 +1085,12 @@
     display: none;
   }
 }
+
+/* section tabs (Settings, Content, Products & stock): the open page clearly marked */
+:where(.ehd) .tabs-wrap :is(a, button).on {
+  background: var(--surface);
+  color: var(--brand-deep);
+  box-shadow:
+    0 1px 3px rgb(16 16 24 / 0.12),
+    inset 0 -2px 0 var(--brand);
+}

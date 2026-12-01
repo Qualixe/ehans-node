@@ -273,7 +273,12 @@ export function AdminShell({
             {current?.children && current.children.length > 1 ? (
               <div className="tabs tabs-wrap">
                 {current.children.map((c) => (
-                  <Link key={c.href} href={c.href} className={c === tab ? 'on' : ''}>
+                  <Link
+                    key={c.href}
+                    href={c.href}
+                    className={c.href === tab?.href ? 'on' : ''}
+                    aria-current={c.href === tab?.href ? 'page' : undefined}
+                  >
                     {c.label}
                   </Link>
                 ))}

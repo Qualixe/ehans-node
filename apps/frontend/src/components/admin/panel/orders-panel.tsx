@@ -196,15 +196,31 @@ function Panel({
   const fraudQuick = async (numbers: string[]) => {
     setChecking((s) => new Set([...s, ...numbers]));
     let risky = 0;
+    let done = 0;
+    let failure: string | null = null;
     for (const n of numbers) {
       const r = await runFraudCheck(n, false);
       if (r.ok) {
         const o = rows.find((x) => x.number === n)!;
         setChecks((c) => ({ ...c, [o.phone]: r.check }));
         if (fraudRisk(r.check) === 'risky') risky++;
+        done++;
+      } else {
+        failure ??= r.error;
+        // the same problem (no key, no credit, BD Courier down) would fail every other one too
+        break;
       }
     }
     setChecking((s) => new Set([...s].filter((x) => !numbers.includes(x))));
+    // say what really happened: never "done" for a check that failed
+    if (failure) {
+      toast(
+        done
+          ? `${done} of ${numbers.length} checked. Then: ${failure}`
+          : `Courier check failed: ${failure}`,
+      );
+      return;
+    }
     toast(
       numbers.length === 1
         ? 'Courier check done'
