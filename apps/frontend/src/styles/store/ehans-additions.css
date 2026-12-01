@@ -491,3 +491,42 @@ html.quick-checkout-open { overflow: hidden; }
   .ck-account p { white-space: nowrap; }
   .ck-account-more { display: none; }
 }
+
+/* checkout on phones: everything a size smaller; each product one compact row
+   (picture · name on one line with − qty + and price under it · delete) */
+@media only screen and (max-width: 767px) {
+  .ck-head { padding: 12px 0 14px; }
+  .ck-title { font-size: 21px; }
+  .ck-crumbs { font-size: 12.5px; }
+  .ck-card { padding: 14px 12px; border-radius: 12px; }
+  .ck-card-flush { padding: 0; }
+  .ck-card-title { margin-bottom: 12px; font-size: 15px; }
+  .ck-item { gap: 10px; padding: 10px 0; }
+  .ck-item-img { width: 48px; height: 48px; border-radius: 6px; }
+  .ck-item-name { display: block; overflow: hidden; font-size: 13px; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
+  .ck-item-offer { font-size: 11px; }
+  .ck-item-row { flex-wrap: nowrap; gap: 8px; margin-top: 5px; font-size: 13px; }
+  .ck-item-row > span:first-child { display: none; }
+  .ck-qty button { width: 24px; height: 24px; font-size: 14px; }
+  .ck-qty span { min-width: 22px; font-size: 13px; }
+  .ck-item-price { margin-left: auto; font-size: 13px; white-space: nowrap; }
+  .ck-item-remove { width: 26px; height: 26px; border-radius: 5px; }
+  .ck-item-remove svg { width: 14px; height: 14px; }
+  .ck-fields { gap: 10px; }
+  .ck-field input, .ck-field select { height: 42px; padding: 0 11px; border-radius: 7px; font-size: 14px; }
+  .ck-phone { height: 42px; border-radius: 7px; }
+  .ck-phone input { height: 38px; }
+  .ck-phone-code { padding: 3px 7px; font-size: 12.5px; }
+  .ck-note { min-height: 64px; padding: 9px 11px; font-size: 14px; }
+  .ck-hint, .ck-billing-note { font-size: 12px; }
+  .ck-pay-option { padding: 8px 10px; font-size: 13.5px; }
+  .ck-pay-icon { width: 22px; height: 22px; font-size: 13px; }
+  .ck-collapse { padding: 12px; font-size: 14px; }
+  .ck-coupon { padding: 10px 12px 14px; }
+  .ck-totals { gap: 9px; font-size: 14px; }
+  .ck-grand { padding-top: 9px; }
+  .ck-terms { font-size: 12.5px; }
+  .ck-terms input { width: 16px; height: 16px; }
+  .ck-place { min-height: 46px; font-size: 14.5px; }
+  .ck-section { padding-bottom: 84px; }
+}
