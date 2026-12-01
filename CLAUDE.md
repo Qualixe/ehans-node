@@ -61,7 +61,8 @@ eCommerce **modular monolith** in a pnpm workspace:
   and slips at `/admin/print`. `/admin/orders/incomplete`: storefront drafts saved once a valid phone is typed
   (`incomplete_checkouts`, marked recovered when that browser orders). `/admin/pos` = Manual orders. Backend:
   `OrderPanelService` (`/admin/order-panel/*`), `IncompleteService`, courier booking through `modules/couriers`
-  (Steadfast + Pathao merchant APIs, keys `STEADFAST_*` / `PATHAO_*`; only real consignments; bulk = Steadfast).
+  (Steadfast + Pathao merchant APIs; keys in Settings → Couriers, app_settings key `couriers`, loaded at start and
+  after each save, falling back to `STEADFAST_*` / `PATHAO_*` env; only real consignments; bulk = Steadfast).
   "Teams" are staff accounts (`orders.assigned_to_id`).
 - **Ops screens** (from the same demo; `OpsService`, `/admin/ops/*`, all on the `orders` section): `/admin/shipments`
   (Courier & COD: parcels per courier, payouts = COD − courier fee − 1%, "Mark received" sets `orders.cod_settled_at`),

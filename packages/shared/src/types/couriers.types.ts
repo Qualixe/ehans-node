@@ -1,0 +1,49 @@
+/**
+ * Settings → Couriers: the Steadfast and Pathao merchant API keys. Saved in the database (secrets
+ * are never sent back, only "••••last4"); a key not entered here falls back to the server's
+ * environment (STEADFAST_* / PATHAO_*), so older setups keep working.
+ */
+
+export interface SteadfastSettingsView {
+  apiKeyHint: string | null;
+  secretKeyHint: string | null;
+  /** both keys are available (saved here or in the environment) */
+  complete: boolean;
+  /** the keys in use come from the server environment, not from this page */
+  fromEnv: boolean;
+}
+
+export interface SteadfastSettingsInput {
+  /** empty = keep */
+  apiKey?: string | null;
+  secretKey?: string | null;
+}
+
+export interface PathaoSettingsView {
+  clientId: string;
+  clientSecretHint: string | null;
+  /** the Pathao merchant login email */
+  username: string;
+  passwordHint: string | null;
+  storeId: string;
+  sandbox: boolean;
+  complete: boolean;
+  fromEnv: boolean;
+}
+
+export interface PathaoSettingsInput {
+  clientId: string;
+  username: string;
+  storeId: string;
+  sandbox: boolean;
+  /** empty = keep */
+  clientSecret?: string | null;
+  password?: string | null;
+}
+
+export interface CourierSettingsView {
+  steadfast: SteadfastSettingsView;
+  pathao: PathaoSettingsView;
+}
+
+export type CourierName = 'steadfast' | 'pathao';

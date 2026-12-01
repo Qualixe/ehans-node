@@ -7,6 +7,7 @@ import {
   type PaymentPlan,
   type PublicPaymentOptions,
 } from '@ehans/shared';
+import { useState } from 'react';
 import { formatPrice } from '@/lib/format';
 
 /** Online gateways as shoppers see them, in this order. */
@@ -20,9 +21,22 @@ export const GATEWAYS: { key: OnlineMethod; label: string; short: string }[] = [
 export const availableGateways = (options: PublicPaymentOptions) =>
   GATEWAYS.filter((g) => options[g.key]);
 
-/** Small icon for a gateway (bKash uses its logo file; the others are our own drawings). */
+/** The gateway's own logo file in public/assets/payments (added by the shop owner). */
+const LOGO: Record<OnlineMethod, string> = {
+  bkash: '/assets/payments/bkash.png',
+  nagad: '/assets/payments/nagad.png',
+  sslcommerz: '/assets/payments/sslcommerz.png',
+};
+
+/**
+ * Small icon for a gateway: its logo file when the shop has added one, else our own plain
+ * drawing (an "N" for Nagad, a card for SSLCommerz).
+ */
 export function GatewayIcon({ method }: { method: OnlineMethod }) {
-  if (method === 'bkash') return <img src="/assets/payments/bkash.png" alt="" />;
+  const [missing, setMissing] = useState(false);
+  if (!missing || method === 'bkash') {
+    return <img src={LOGO[method]} alt="" onError={() => setMissing(true)} />;
+  }
   if (method === 'nagad') {
     return (
       <svg viewBox="0 0 24 24" aria-hidden="true">
