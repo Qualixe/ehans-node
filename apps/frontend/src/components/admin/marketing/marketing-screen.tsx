@@ -12,17 +12,12 @@ import {
 } from '@ehans/shared';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState, useTransition } from 'react';
-import {
-  deleteCampaign,
-  saveCampaign,
-  sendSmsCampaign,
-  setCampaignActive,
-} from '@/app/admin/(panel)/marketing/actions';
+import { useEffect, useState } from 'react';
+import { sendSmsCampaign } from '@/app/admin/(panel)/marketing/actions';
 import { Icon } from '../demo-icon';
 import { Kpi } from '../panel/ops-pages';
 import { ConfirmModal } from '../panel/order-modals';
-import { ago, Modal, tk, ToastProvider, useToast } from '../panel/panel-ui';
+import { ago, tk, ToastProvider, useToast } from '../panel/panel-ui';
 
 /** Quick messages (no coupon codes or prices: those must be real). */
 const TEMPLATES = [
@@ -55,8 +50,6 @@ export function MarketingScreen(props: { d: MarketingOverview; manage: boolean }
 function Screen({ d, manage }: { d: MarketingOverview; manage: boolean }) {
   const router = useRouter();
   const toast = useToast();
-  const [pending, start] = useTransition();
-  const [editing, setEditing] = useState<AdCampaignDto | 'new' | null>(null);
   const [audience, setAudience] = useState<SmsAudience>('delivered');
   const [text, setText] = useState('');
   const [confirming, setConfirming] = useState(false);
@@ -112,18 +105,11 @@ function Screen({ d, manage }: { d: MarketingOverview; manage: boolean }) {
       <div className="card" style={{ marginBottom: 16 }}>
         <div className="m-head">
           <div className="grow">
-            <h3 style={{ fontSize: 17 }}>Facebook campaigns · last 7 days</h3>
+            <h3 style={{ fontSize: 17 }}>Facebook campaign history</h3>
             <div className="small muted">
-              Typed by the team from Ads Manager. Meta Ads is not connected: pausing here does not
-              pause the ad on Facebook.
+              Spend, clicks and orders of the last 7 days. Read only: Meta Ads is not connected.
             </div>
           </div>
-          {manage ? (
-            <button type="button" className="btn sm primary" onClick={() => setEditing('new')}>
-              <Icon name="plus" />
-              Add campaign
-            </button>
-          ) : null}
         </div>
         <div className="tbl-wrap">
           <table className="simple" style={{ minWidth: 860 }}>
@@ -137,7 +123,6 @@ function Screen({ d, manage }: { d: MarketingOverview; manage: boolean }) {
                 <th style={right}>Orders</th>
                 <th style={right}>Cost / order</th>
                 <th>Verdict</th>
-                <th></th>
               </tr>
             </thead>
             <tbody>
@@ -182,42 +167,13 @@ function Screen({ d, manage }: { d: MarketingOverview; manage: boolean }) {
                     <td>
                       <span className={`pill ${v[1]}`}>{v[0]}</span>
                     </td>
-                    <td>
-                      {manage ? (
-                        <div className="acts">
-                          <button
-                            type="button"
-                            className="btn sm"
-                            disabled={pending}
-                            onClick={() =>
-                              start(async () => {
-                                const r = await setCampaignActive(c.id, !c.isActive);
-                                if (!r.ok) return toast(r.error);
-                                router.refresh();
-                              })
-                            }
-                          >
-                            {c.isActive ? 'Pause' : 'Resume'}
-                          </button>
-                          <button
-                            type="button"
-                            className="ibtn sm"
-                            title="Edit"
-                            aria-label={`Edit ${c.name}`}
-                            onClick={() => setEditing(c)}
-                          >
-                            <Icon name="edit" />
-                          </button>
-                        </div>
-                      ) : null}
-                    </td>
                   </tr>
                 );
               })}
               {!d.campaigns.length ? (
                 <tr>
-                  <td colSpan={9}>
-                    <div className="empty">No campaigns yet.</div>
+                  <td colSpan={8}>
+                    <div className="empty">No campaign history yet.</div>
                   </td>
                 </tr>
               ) : null}
@@ -278,7 +234,7 @@ function Screen({ d, manage }: { d: MarketingOverview; manage: boolean }) {
             <button
               type="button"
               className="btn primary"
-              disabled={pending || sending || !d.smsReady || !count}
+              disabled={sending || !d.smsReady || !count}
               onClick={() => (text.trim() ? setConfirming(true) : toast('Write a message'))}
             >
               <Icon name="msg" />
@@ -350,18 +306,6 @@ function Screen({ d, manage }: { d: MarketingOverview; manage: boolean }) {
         </div>
       </div>
 
-      {editing ? (
-        <CampaignModal
-          c={editing === 'new' ? null : editing}
-          landingPages={d.landingPages}
-          onClose={() => setEditing(null)}
-          onDone={(msg) => {
-            setEditing(null);
-            toast(msg);
-            router.refresh();
-          }}
-        />
-      ) : null}
       {confirming ? (
         <ConfirmModal
           title={`Send SMS to ${count} people?`}
@@ -383,158 +327,5 @@ function Screen({ d, manage }: { d: MarketingOverview; manage: boolean }) {
         />
       ) : null}
     </>
-  );
-}
-
-function CampaignModal({
-  c,
-  landingPages,
-  onClose,
-  onDone,
-}: {
-  c: AdCampaignDto | null;
-  landingPages: MarketingOverview['landingPages'];
-  onClose: () => void;
-  onDone: (message: string) => void;
-}) {
-  const toast = useToast();
-  const [pending, start] = useTransition();
-  const [error, setError] = useState<string | null>(null);
-  const [f, setF] = useState({
-    name: c?.name ?? '',
-    landingPageId: c?.landingPageId ?? '',
-    isActive: c?.isActive ?? true,
-    dailyBudget: String(c?.dailyBudget ?? ''),
-    spend: String(c?.spend ?? ''),
-    clicks: String(c?.clicks ?? ''),
-    orders: String(c && !c.ordersCounted ? c.orders : ''),
-  });
-  const n = (v: string) => Number(v) || 0;
-  const number = (key: 'dailyBudget' | 'spend' | 'clicks' | 'orders', label: string) => (
-    <label className="fl">
-      {label}
-      <input
-        className="inp num"
-        inputMode="numeric"
-        maxLength={8}
-        value={f[key]}
-        onChange={(e) => setF({ ...f, [key]: e.target.value.replace(/\D/g, '') })}
-      />
-    </label>
-  );
-  const save = () => {
-    if (!f.name.trim()) return toast('Enter the campaign name');
-    setError(null);
-    start(async () => {
-      const r = await saveCampaign(c?.id ?? null, {
-        name: f.name.trim(),
-        landingPageId: f.landingPageId || null,
-        isActive: f.isActive,
-        dailyBudget: n(f.dailyBudget),
-        spend: n(f.spend),
-        clicks: n(f.clicks),
-        orders: n(f.orders),
-      });
-      if (!r.ok) return setError(r.error);
-      onDone('Campaign saved');
-    });
-  };
-  return (
-    <Modal
-      title={c ? 'Edit campaign' : 'Add campaign'}
-      subtitle="Figures for the last 7 days, from Ads Manager"
-      onClose={onClose}
-      footer={
-        <>
-          {c ? (
-            <button
-              type="button"
-              className="btn danger"
-              disabled={pending}
-              onClick={() =>
-                start(async () => {
-                  const r = await deleteCampaign(c.id);
-                  if (!r.ok) return setError(r.error);
-                  onDone('Campaign removed');
-                })
-              }
-            >
-              <Icon name="trash" />
-              Remove
-            </button>
-          ) : null}
-          <span style={{ flex: 1 }}></span>
-          <button type="button" className="btn" onClick={onClose}>
-            Cancel
-          </button>
-          <button type="button" className="btn primary" disabled={pending} onClick={save}>
-            <Icon name="check" />
-            Save
-          </button>
-        </>
-      }
-    >
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <label className="fl">
-          Campaign name
-          <input
-            className="inp"
-            maxLength={120}
-            placeholder="e.g. Magic Eraser · Conversion"
-            value={f.name}
-            onChange={(e) => setF({ ...f, name: e.target.value })}
-          />
-        </label>
-        <label className="fl">
-          Landing page (its orders are counted for this campaign)
-          <select
-            className="inp"
-            value={f.landingPageId}
-            onChange={(e) => setF({ ...f, landingPageId: e.target.value })}
-          >
-            <option value="">None</option>
-            {landingPages.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.title} · /lp/{p.slug}
-              </option>
-            ))}
-          </select>
-        </label>
-        <div className="grid2">
-          {number('dailyBudget', 'Daily budget ৳')}
-          {number('spend', 'Spend ৳')}
-        </div>
-        <div className="grid2">
-          {number('clicks', 'Clicks')}
-          {f.landingPageId ? (
-            <label className="fl">
-              Orders
-              <input className="inp" disabled value="Counted automatically" />
-            </label>
-          ) : (
-            number('orders', 'Orders')
-          )}
-        </div>
-        <label className="tg">
-          <input
-            type="checkbox"
-            checked={f.isActive}
-            onChange={(e) => setF({ ...f, isActive: e.target.checked })}
-          />
-          <span></span>
-          Active
-        </label>
-        {error ? (
-          <div
-            className="cust-hint"
-            role="alert"
-            style={{ background: 'var(--bad-soft)', color: 'var(--bad)' }}
-          >
-            <Icon name="alert" />
-            <span>{error}</span>
-          </div>
-        ) : null}
-      </div>
-    </Modal>
   );
 }

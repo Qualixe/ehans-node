@@ -145,7 +145,7 @@ eCommerce **modular monolith** in a pnpm workspace:
   `/admin/accounts/profit-loss`) = realised order profit − P&L expenses + other income; Reports' Daily P&L and the
   dashboard's ad spend read `AccountsService.dailyMoney`. Accounts with entries can't be deleted, only switched off.
 - **Marketing** (`/admin/marketing`, section `marketing`; `modules/marketing`, demo pageMarketing): KPIs (ads from Accounts, orders
-  from ad sources), `ad_campaigns` recorded by hand (Meta Ads is not connected; orders counted from the linked landing page) and
+  from ad sources), a read-only Facebook campaign history from `ad_campaigns` (no adding, editing or pausing in the admin; Meta Ads is not connected; orders counted from the linked landing page) and
   `sms_campaigns` really sent through BulkSMSBD in the background (one at a time, confirmed count, blocked numbers skipped).
 - **Settings → Pixels & tracking** (`/admin/settings/tracking`, section `marketing`; app_settings key `tracking`,
   public `GET /store/tracking`): Meta Pixel, Google tag (G-/AW-) and TikTok pixel IDs (format-checked again before they
