@@ -27,6 +27,8 @@ async function bootstrap(): Promise<void> {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     logger,
     bufferLogs: true,
+    // the Meta webhook (Inbox) checks its signature against the exact bytes received
+    rawBody: true,
   });
 
   configureApp(app, env);

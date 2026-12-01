@@ -16,6 +16,7 @@ import { DashboardModule } from './modules/dashboard/dashboard.module.js';
 import { OrdersModule } from './modules/orders/orders.module.js';
 import { SettingsModule } from './modules/settings/settings.module.js';
 import { PaymentsModule } from './modules/payments/payments.module.js';
+import { InboxModule } from './modules/inbox/inbox.module.js';
 import { SmsModule } from './modules/sms/sms.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 
@@ -38,6 +39,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
     CouponsModule,
     SettingsModule,
     PaymentsModule,
+    InboxModule,
     AccountsModule,
     LandingModule,
     MarketingModule,

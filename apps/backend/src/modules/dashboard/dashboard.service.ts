@@ -7,6 +7,7 @@ import {
   type DashboardRange,
   canView,
 } from '@ehans/shared';
+import { InboxService } from '../inbox/inbox.service.js';
 import { BlogService } from '../content/blog.service.js';
 import { MessagesService } from '../content/messages.service.js';
 import { SettingsService } from '../settings/settings.service.js';
@@ -24,6 +25,7 @@ export class DashboardService {
     private readonly settings: SettingsService,
     private readonly messages: MessagesService,
     private readonly blog: BlogService,
+    private readonly inbox: InboxService,
   ) {}
 
   /** glowy SearchController: products and orders, each only when the admin may open it. */
@@ -56,24 +58,40 @@ export class DashboardService {
     const orders = canView(admin, 'orders');
     const products = canView(admin, 'products');
     const content = canView(admin, 'content');
-    const [pendingOrders, lowStock, pendingReviews, unreadMessages, pendingComments, ...feeds] =
-      await Promise.all([
-        orders ? this.orders.pendingCount() : 0,
-        products || canView(admin, 'inventory') ? this.catalog.lowStockCount() : 0,
-        products ? this.catalog.pendingReviewCount() : 0,
-        content ? this.messages.unreadCount() : 0,
-        content ? this.blog.pendingCommentCount() : 0,
-        orders ? this.orders.pendingNotifications() : [],
-        content ? this.messages.unreadNotifications() : [],
-        products ? this.catalog.pendingReviewNotifications() : [],
-        content ? this.blog.pendingCommentNotifications() : [],
-      ]);
+    const [
+      pendingOrders,
+      lowStock,
+      pendingReviews,
+      unreadMessages,
+      pendingComments,
+      inboxUnread,
+      ...feeds
+    ] = await Promise.all([
+      orders ? this.orders.pendingCount() : 0,
+      products || canView(admin, 'inventory') ? this.catalog.lowStockCount() : 0,
+      products ? this.catalog.pendingReviewCount() : 0,
+      content ? this.messages.unreadCount() : 0,
+      content ? this.blog.pendingCommentCount() : 0,
+      orders ? this.inbox.unreadCount() : 0,
+      orders ? this.orders.pendingNotifications() : [],
+      orders ? this.inbox.unreadNotifications() : [],
+      content ? this.messages.unreadNotifications() : [],
+      products ? this.catalog.pendingReviewNotifications() : [],
+      content ? this.blog.pendingCommentNotifications() : [],
+    ]);
     const notifications = feeds
       .flat()
       .sort((a, b) => b.at.localeCompare(a.at))
       .slice(0, 25);
     return {
-      counts: { pendingOrders, lowStock, pendingReviews, pendingComments, unreadMessages },
+      counts: {
+        pendingOrders,
+        lowStock,
+        pendingReviews,
+        pendingComments,
+        unreadMessages,
+        inboxUnread,
+      },
       notifications,
     };
   }

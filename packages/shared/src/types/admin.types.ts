@@ -198,12 +198,14 @@ export interface AdminNavigation {
     pendingReviews: number;
     pendingComments: number;
     unreadMessages: number;
+    /** Inbox conversations with unread messages */
+    inboxUnread: number;
   };
   /** Bell feed, newest first: only sections the admin may open. */
   notifications: AdminNotification[];
 }
 
-export type AdminNotificationKind = 'order' | 'message' | 'review' | 'comment';
+export type AdminNotificationKind = 'order' | 'message' | 'review' | 'comment' | 'inbox';
 
 /** One entry of the admin bell (new order, contact message, review or blog comment). */
 export interface AdminNotification {

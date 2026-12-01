@@ -938,3 +938,51 @@ model SmsCampaign {
   @@index([createdAt])
   @@map("sms_campaigns")
 }
+
+/// Inbox: one conversation per customer per channel (Messenger, Instagram, WhatsApp).
+model InboxConversation {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  /// messenger | instagram | whatsapp
+  channel       String    @db.VarChar(20)
+  /// The customer's id on that channel (Page-scoped ID, Instagram-scoped ID, WhatsApp number)
+  externalId    String    @map("external_id") @db.VarChar(80)
+  name          String?   @db.VarChar(120)
+  /// WhatsApp: the customer's number as 01XXXXXXXXX (links to their orders)
+  phone         String?   @db.VarChar(20)
+  lastMessageAt DateTime  @default(now()) @map("last_message_at") @db.Timestamptz(3)
+  lastText      String?   @map("last_text") @db.VarChar(300)
+  /// When the customer last wrote (Meta allows replies for 24 hours after it)
+  lastInboundAt DateTime? @map("last_inbound_at") @db.Timestamptz(3)
+  unread        Int       @default(0)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  messages InboxMessage[]
+
+  @@unique([channel, externalId])
+  @@index([lastMessageAt])
+  @@map("inbox_conversations")
+}
+
+/// Inbox: one message in or out.
+model InboxMessage {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  conversationId String   @map("conversation_id") @db.Uuid
+  /// in = from the customer, out = our reply
+  direction      String   @db.VarChar(3)
+  /// The channel's message id (deduplicates webhook retries)
+  externalId     String?  @unique @map("external_id") @db.VarChar(200)
+  text           String?  @db.VarChar(4000)
+  /// [{ "type": "image", "url": "…" }] for photos, files, voice, stickers
+  attachments    Json?
+  /// sent | failed | received
+  status         String   @default("received") @db.VarChar(12)
+  error          String?  @db.VarChar(300)
+  sentById       String?  @map("sent_by_id") @db.Uuid
+  sentByName     String?  @map("sent_by_name") @db.VarChar(100)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  conversation InboxConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+  @@map("inbox_messages")
+}

@@ -6,9 +6,10 @@ import { SettingsModule } from '../settings/settings.module.js';
 import { ContentModule } from '../content/content.module.js';
 import { DashboardController } from './dashboard.controller.js';
 import { DashboardService } from './dashboard.service.js';
+import { InboxModule } from '../inbox/inbox.module.js';
 
 @Module({
-  imports: [AuthModule, OrdersModule, CatalogModule, SettingsModule, ContentModule],
+  imports: [AuthModule, OrdersModule, CatalogModule, SettingsModule, ContentModule, InboxModule],
   controllers: [DashboardController],
   providers: [DashboardService],
 })

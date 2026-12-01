@@ -159,6 +159,14 @@ eCommerce **modular monolith** in a pnpm workspace:
   (pending orders, unread contact messages, pending reviews and blog comments, by permission). The shell re-reads it
   every 15 s through the `pollNavigation()` server action (paused while the tab is hidden) and rebuilds the menu from
   the live counts; "read up to" is kept per admin in localStorage. New items pop up briefly.
+- **Inbox** (`/admin/inbox`, section `orders`; `modules/inbox`, `InboxService`, `meta-graph.ts`): Messenger, Instagram and
+  WhatsApp in one place. Meta's webhook `GET/POST /webhooks/meta` (verify token; every POST must carry
+  `X-Hub-Signature-256` made with the app secret, checked on the raw body: `rawBody: true` in `main.ts`) fills
+  `inbox_conversations` / `inbox_messages` (deduplicated by the channel's message id; echoes of replies made in Meta's
+  own inbox are saved as "Meta inbox"). Replies go out through the Graph API v21.0 only within 24 h of the customer's
+  last message. Settings → Inbox (section `settings`, app_settings key `inbox`): app secret, Page ID + token,
+  Instagram account ID, WhatsApp phone number ID + token, per-channel on/off; the screen polls every 5 s; unread
+  conversations = the Inbox badge and bell entries.
 - Admin forms submit with `onSubmit={submitKeepingValues(formAction)}` (`lib/admin/submit-keeping-values.ts`): React 19
   otherwise empties the form after the action even when the save failed. `adminApi()` awaits `connection()` itself.
 - Don't run `pnpm build` while `pnpm dev` is running: both write `apps/frontend/.next` and the dev server then

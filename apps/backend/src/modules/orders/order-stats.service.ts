@@ -264,6 +264,11 @@ export class OrderStatsService {
     return this.prisma.order.count({ where: { status: OrderStatus.PENDING } });
   }
 
+  /** Inbox: how many orders a customer placed with this number (01XXXXXXXXX). */
+  countByPhone(phone: string): Promise<number> {
+    return this.prisma.order.count({ where: { phone } });
+  }
+
   /** Latest pending orders for the topbar notification feed. */
   /** Bell feed: the newest orders still waiting to be confirmed. */
   async pendingNotifications(limit = 10): Promise<AdminNotification[]> {

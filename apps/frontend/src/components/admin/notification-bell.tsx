@@ -10,6 +10,7 @@ const ICON: Record<AdminNotificationKind, [DemoIconName, string]> = {
   message: ['msg', 'var(--info)'],
   review: ['check', 'var(--warn)'],
   comment: ['note', 'var(--violet)'],
+  inbox: ['msg', 'var(--ok)'],
 };
 
 function ago(iso: string): string {
