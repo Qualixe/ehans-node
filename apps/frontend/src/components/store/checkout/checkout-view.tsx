@@ -286,14 +286,8 @@ export function CheckoutView() {
 
   return (
     <section className="ck-section">
-      <div className="ck-head">
-        <h1 className="ck-title">Checkout</h1>
-        <nav className="ck-crumbs" aria-label="Breadcrumb">
-          <Link href="/">Home</Link>
-          <span aria-hidden="true">›</span>
-          <span aria-current="page">Checkout</span>
-        </nav>
-      </div>
+      {/* the page heading is for screen readers only (the owner wanted no visible title) */}
+      <h1 className="ck-sr">Checkout</h1>
       <div className="container">
         <div className="cart-page-empty" hidden={!empty}>
           <p className="cart-page-empty-title">Your cart is empty</p>

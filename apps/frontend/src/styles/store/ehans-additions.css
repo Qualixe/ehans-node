@@ -530,3 +530,10 @@ html.quick-checkout-open { overflow: hidden; }
   .ck-place { min-height: 46px; font-size: 14.5px; }
   .ck-section { padding-bottom: 84px; }
 }
+
+/* checkout without the visible title: room above the first card */
+.ck-section { padding-top: 24px; }
+@media only screen and (max-width: 767px) {
+  .ck-section { padding-top: 12px; }
+  .ck-item-name { font-size: 12px; }
+}
