@@ -3,7 +3,7 @@
 import type { BdCourierKeyView } from '@ehans/shared';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
-import { removeFraudKey, saveFraudKey } from '@/app/admin/(panel)/settings/couriers/actions';
+import { removeFraudKey, saveFraudKey } from '@/app/admin/(panel)/settings/fraud/actions';
 import { FormErrors } from './feedback';
 
 /** Settings → Couriers: the BD Courier API key used by the fraud check. */

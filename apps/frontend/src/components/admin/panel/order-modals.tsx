@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import {
   advanceMessage,
   type FraudCheckDto,
@@ -606,8 +607,8 @@ export function FraudModal({
               </>
             ) : (
               <span className="small muted">
-                The fraud check is not set up: add the BD Courier key in Settings → API
-                integrations.
+                The fraud check is not set up: add the BD Courier key in{' '}
+                <Link href="/admin/settings/fraud">Settings → Fraud checker</Link>.
               </span>
             )}
           </div>

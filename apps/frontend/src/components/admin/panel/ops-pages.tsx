@@ -541,8 +541,8 @@ function FraudChecker({ page, manage }: { page: FraudCheckerPage; manage: boolea
             >
               <Icon name="alert" />
               <span>
-                The fraud check is not set up: add the BD Courier key in Settings → API
-                integrations.
+                The fraud check is not set up: add the BD Courier key in{' '}
+                <Link href="/admin/settings/fraud">Settings → Fraud checker</Link>.
               </span>
             </div>
           ) : null}

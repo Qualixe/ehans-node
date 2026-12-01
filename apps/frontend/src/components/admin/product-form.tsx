@@ -156,7 +156,7 @@ export function ProductForm({
   const disabled = readOnly || pending;
 
   return (
-    <form onSubmit={submit} className="mx-auto max-w-6xl" noValidate>
+    <form onSubmit={submit} className="mx-auto max-w-[1440px]" noValidate>
       <div className="mb-6 flex flex-wrap items-center gap-3">
         <Link
           href="/admin/products"
@@ -190,7 +190,7 @@ export function ProductForm({
       <FormErrors errors={state.errors} />
 
       <fieldset disabled={disabled} className="contents">
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
           <div className="min-w-0 space-y-5">
             <section className="admin-card space-y-4 p-5">
               <div>

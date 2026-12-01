@@ -131,7 +131,7 @@ export class FraudService implements OnModuleInit {
   private async fetch(phone: string): Promise<ParsedCheck> {
     if (!this.apiKey) {
       throw new UnprocessableEntityException(
-        'Add your BD Courier API key (BDCOURIER_API_KEY) to enable fraud checks.',
+        'Add your BD Courier API key in Settings → Fraud checker to enable fraud checks.',
       );
     }
     let response: Response;

@@ -232,7 +232,7 @@ export function VariantsEditor({
                     <input
                       type="number"
                       min={0}
-                      className="admin-input w-28 py-1.5"
+                      className="admin-input w-24 py-1.5"
                       aria-label={`Price of ${v.options.join(' / ')}`}
                       value={v.price}
                       disabled={disabled}
@@ -243,7 +243,7 @@ export function VariantsEditor({
                     <input
                       type="number"
                       min={0}
-                      className="admin-input w-28 py-1.5"
+                      className="admin-input w-24 py-1.5"
                       aria-label={`Compare-at price of ${v.options.join(' / ')}`}
                       value={v.compareAtPrice ?? ''}
                       disabled={disabled}
@@ -254,7 +254,7 @@ export function VariantsEditor({
                     <input
                       type="number"
                       min={0}
-                      className="admin-input w-24 py-1.5"
+                      className="admin-input w-20 py-1.5"
                       aria-label={`Cost per item of ${v.options.join(' / ')}`}
                       placeholder="—"
                       value={v.costPerItem ?? ''}
@@ -266,7 +266,7 @@ export function VariantsEditor({
                     <input
                       type="number"
                       min={0}
-                      className="admin-input w-24 py-1.5"
+                      className="admin-input w-20 py-1.5"
                       aria-label={`Stock of ${v.options.join(' / ')}`}
                       value={v.stock}
                       disabled={disabled}
@@ -275,7 +275,7 @@ export function VariantsEditor({
                   </td>
                   <td>
                     <input
-                      className="admin-input w-32 py-1.5 font-mono text-xs"
+                      className="admin-input w-28 py-1.5 font-mono text-xs"
                       aria-label={`SKU of ${v.options.join(' / ')}`}
                       value={v.sku ?? ''}
                       maxLength={80}
@@ -286,7 +286,7 @@ export function VariantsEditor({
                   {images.length ? (
                     <td>
                       <select
-                        className="admin-input w-32 py-1.5"
+                        className="admin-input w-28 py-1.5"
                         aria-label={`Image of ${v.options.join(' / ')}`}
                         value={v.imageId ?? ''}
                         disabled={disabled}
