@@ -73,7 +73,7 @@ const STATUS_ICON: Record<OrderStatusName, string> = {
   cancelled: 'x',
 };
 /** Order sources (demo SRC): colour and icon. */
-const SRC: Record<string, { c: string; i: DemoIconName }> = {
+export const SRC: Record<string, { c: string; i: DemoIconName }> = {
   Website: { c: '#2F6DB0', i: 'globe' },
   'Landing page': { c: '#6A55B5', i: 'note' },
   Facebook: { c: '#1877F2', i: 'fb' },

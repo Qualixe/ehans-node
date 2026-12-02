@@ -15,7 +15,11 @@ import { customerHint, savePanelOrder } from '@/app/admin/(panel)/orders/panel-a
 import { useStoreSettings } from '@/components/store/providers/store-settings';
 import { Icon } from '../demo-icon';
 import { CustomerHintLine, feeFor } from './order-form-modal';
-import { tk, ToastProvider, useToast } from './panel-ui';
+import { SRC } from './orders-panel';
+import { Avatar, tk, ToastProvider, useToast } from './panel-ui';
+
+/** Where a manual order can come from (the storefront ones are set by the site itself). */
+const MANUAL_SOURCES = ORDER_SOURCES.filter((s) => s !== 'Website' && s !== 'Landing page');
 
 interface Line {
   productId: string;
@@ -413,34 +417,20 @@ function Screen({
                   onChange={(e) => set('address', e.target.value)}
                 />
               </label>
-              <div className="grid2">
-                <label className="fl">
-                  District
-                  <select
-                    className="inp"
-                    value={f.district}
-                    onChange={(e) => set('district', e.target.value)}
-                  >
-                    {SORTED.map((d) => (
-                      <option key={d.key} value={d.key}>
-                        {d.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="fl">
-                  Order came from
-                  <select
-                    className="inp"
-                    value={f.source}
-                    onChange={(e) => set('source', e.target.value)}
-                  >
-                    {ORDER_SOURCES.map((s) => (
-                      <option key={s}>{s}</option>
-                    ))}
-                  </select>
-                </label>
-              </div>
+              <label className="fl">
+                District
+                <select
+                  className="inp"
+                  value={f.district}
+                  onChange={(e) => set('district', e.target.value)}
+                >
+                  {SORTED.map((d) => (
+                    <option key={d.key} value={d.key}>
+                      {d.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
               <div className="grid2">
                 <label className="fl">
                   Discount
@@ -462,21 +452,6 @@ function Screen({
                 </label>
               </div>
               <label className="fl">
-                Team
-                <select
-                  className="inp"
-                  value={f.team}
-                  onChange={(e) => set('team', e.target.value)}
-                >
-                  <option value="">Unassigned</option>
-                  {staff.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="fl">
                 Note
                 <input
                   className="inp"
@@ -486,6 +461,54 @@ function Screen({
                   onChange={(e) => set('note', e.target.value)}
                 />
               </label>
+              {/* demo pagePOS "Confirm before placing": where the order came from and who took it */}
+              <div className="pos-who">
+                <div className="pw-h">
+                  <Icon name="check" />
+                  Confirm before placing
+                </div>
+                <div className="pw-l">Order from</div>
+                <div className="src-tiles">
+                  {MANUAL_SOURCES.map((x) => {
+                    const c = SRC[x] ?? { c: '#5E6470', i: 'globe' as const };
+                    return (
+                      <button
+                        key={x}
+                        type="button"
+                        className={`st-t ${f.source === x ? 'on' : ''}`}
+                        style={{ '--sc': c.c } as React.CSSProperties}
+                        aria-pressed={f.source === x}
+                        onClick={() => set('source', x)}
+                      >
+                        <span className="st-i">
+                          <Icon name={c.i} />
+                        </span>
+                        {x}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="pw-l">Team member</div>
+                {staff.length ? (
+                  <div className="tm-pick">
+                    {staff.map((s) => (
+                      <button
+                        key={s.id}
+                        type="button"
+                        className={`tp ${f.team === s.id ? 'on' : ''}`}
+                        title={f.team === s.id ? `${s.name} · tap again for nobody` : s.name}
+                        aria-pressed={f.team === s.id}
+                        onClick={() => set('team', f.team === s.id ? '' : s.id)}
+                      >
+                        <Avatar name={s.name} size={40} />
+                        <span>{s.name.split(' ')[0]}</span>
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <span className="small muted">No team members yet</span>
+                )}
+              </div>
             </fieldset>
             <div className="sum">
               <div>
