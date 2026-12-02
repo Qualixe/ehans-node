@@ -8,6 +8,7 @@ import { addButtonProps, useAddToCart } from '../providers/use-add-to-cart';
 import type { CrossSellCard } from '@ehans/shared';
 import { LiveViewers } from './live-viewers';
 import { useProduct } from './product-context';
+import { productPhotoOnScreen } from '../fly-to-cart';
 
 /** Inline styles the live cash-on-delivery app puts on its "ORDER NOW" button. */
 const COD_BUTTON_STYLE: React.CSSProperties = {
@@ -171,8 +172,10 @@ export function ProductInfo() {
 
   const addMain = (e: React.MouseEvent<HTMLButtonElement>) => {
     if (!unit.inStock) return;
+    const photo = productPhotoOnScreen();
     add([{ item: cartLine(bundleQty), qty: bundleQty }, ...extraItems.map((item) => ({ item }))], {
-      flyFrom: e.currentTarget,
+      flyFrom: photo ?? e.currentTarget,
+      fromImage: Boolean(photo),
     });
     clearBuyWith();
   };

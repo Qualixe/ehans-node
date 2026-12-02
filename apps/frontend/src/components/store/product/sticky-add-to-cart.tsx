@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { formatPrice } from '@/lib/format';
 import { addButtonProps, useAddToCart } from '../providers/use-add-to-cart';
 import { useProduct } from './product-context';
+import { productPhotoOnScreen } from '../fly-to-cart';
 
 /**
  * Shows once the main buy buttons scroll above the screen, hides near the footer
@@ -119,14 +120,13 @@ export function StickyAddToCart() {
               type="button"
               disabled={!unit.inStock}
               onClick={(e) => {
+                const photo = productPhotoOnScreen();
                 add(
                   [
                     { item: cartLine(bundleQty), qty: bundleQty * quantity() },
                     ...extraItems.map((item) => ({ item })),
                   ],
-                  {
-                    flyFrom: e.currentTarget,
-                  },
+                  { flyFrom: photo ?? e.currentTarget, fromImage: Boolean(photo) },
                 );
                 clearBuyWith();
                 setQty('1');
