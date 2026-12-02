@@ -118,8 +118,11 @@ eCommerce **modular monolith** in a pnpm workspace:
     is also an `account_transactions` row; linked entries can't be deleted from Transactions.
   - **Couriers** (`/admin/shipments`, tabs Setup / Parcels): default courier + auto-send on confirm
     (`CourierService.savePreferences`, `OrderCourierService.autoSend`). CarryBee has no API: "Coming later".
-  - **Marketing tabs** (`MarketingTabs`: Campaigns & SMS, SEO, Tracking & pixels, SMS gateway).
-    **SEO** (`/admin/marketing/seo`, app_settings key `seo`, public `GET /store/seo`, tag `seo`): home title /
+  - **Marketing tabs** (demo MK_TABS, `MarketingTabs`): SEO = `/admin/marketing`, Tracking & pixels =
+    `/admin/settings/tracking` (`TrackingScreen`), SMS marketing = `/admin/marketing/sms`, SMS gateway =
+    `/admin/settings/sms` (`SmsGatewayScreen`, section `settings`; other gateways shown "Not available yet"), plus
+    Facebook history = `/admin/marketing/ads` (KPIs + read-only campaigns, kept at the owner's request).
+    **SEO** (`/admin/marketing`; old `/admin/marketing/seo` redirects; app_settings key `seo`, public `GET /store/seo`, tag `seo`): home title /
     description / keywords (`generateMetadata` in `(store)/layout.tsx` and the home page), Google + Bing verification,
     share image, Organization / Product / Breadcrumb JSON-LD switches, 301 redirects applied by `src/proxy.ts` (list
     cached 60 s; files with an extension are skipped in code, not in the matcher). Tracking also takes GTM and
