@@ -11,13 +11,15 @@ import {
   Req,
 } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags, ApiTooManyRequestsResponse } from '@nestjs/swagger';
-import type { CheckoutQuote, OrderConfirmation, PlacedOrder } from '@ehans/shared';
+import type { CheckoutOtpSent, CheckoutQuote, OrderConfirmation, PlacedOrder } from '@ehans/shared';
 import type { Request } from 'express';
 import { bearerToken } from '../auth/admin.guard.js';
 import { CustomerAuthService } from '../auth/customer-auth.service.js';
+import { CheckoutOtpService } from './checkout-otp.service.js';
 import { CheckoutService } from './checkout.service.js';
 import { IncompleteService } from './incomplete.service.js';
 import {
+  CheckoutOtpDto,
   CheckoutQuoteDto,
   IncompleteCaptureDto,
   OrderNumberParamDto,
@@ -32,7 +34,18 @@ export class CheckoutController {
     private readonly checkout: CheckoutService,
     private readonly accounts: CustomerAuthService,
     private readonly incomplete: IncompleteService,
+    private readonly otp: CheckoutOtpService,
   ) {}
+
+  @Post('checkout/otp')
+  @HttpCode(HttpStatus.OK)
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({ summary: 'Fraud & security OTP: text a code to the shopper phone' })
+  @ApiOkResponse({ description: 'CheckoutOtpSent' })
+  @ApiTooManyRequestsResponse({ description: 'Asked again too soon or too often' })
+  sendOtp(@Body() body: CheckoutOtpDto, @Req() req: Request): Promise<CheckoutOtpSent> {
+    return this.otp.send(body.phone, req.ip);
+  }
 
   @Post('checkout/quote')
   @HttpCode(HttpStatus.OK)

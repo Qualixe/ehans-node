@@ -13,6 +13,14 @@ export interface SecuritySettings {
   dupWindowHours: number;
   /** Run the BD Courier check as soon as an order arrives. */
   autoCheck: boolean;
+  /** Numbers below the hold % must pay an advance online before the order is placed. */
+  advanceRisky: boolean;
+  /** That advance in taka (0 = the order's delivery charge). */
+  advanceAmount: number;
+  /** Checkout asks for a code sent by SMS to the phone number. */
+  otp: boolean;
+  /** Staff must use two-step login (authenticator app). */
+  twoFactorStaff: boolean;
 }
 
 export const DEFAULT_SECURITY: SecuritySettings = {
@@ -20,6 +28,10 @@ export const DEFAULT_SECURITY: SecuritySettings = {
   maxPerDay: 0,
   dupWindowHours: 72,
   autoCheck: true,
+  advanceRisky: false,
+  advanceAmount: 0,
+  otp: false,
+  twoFactorStaff: false,
 };
 
 export interface LoginEventDto {
@@ -39,6 +51,8 @@ export interface SecurityOverview {
   riskyOpen: number;
   failedLogins48h: number;
   logins: LoginEventDto[];
+  /** the SMS gateway can send (needed by the OTP rule) */
+  smsReady: boolean;
 }
 
 // ---------------------------------------------------------------- Fraud checker

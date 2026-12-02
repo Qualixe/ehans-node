@@ -63,6 +63,25 @@ export class SecuritySettingsDto implements SecuritySettings {
   @ApiProperty()
   @IsBoolean()
   autoCheck: boolean;
+
+  @ApiProperty({ description: 'Numbers below the hold % pay an advance online first' })
+  @IsBoolean()
+  advanceRisky: boolean;
+
+  @ApiProperty({ minimum: 0, maximum: 100000, description: '0 = the delivery charge' })
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(100_000)
+  advanceAmount: number;
+
+  @ApiProperty({ description: 'Checkout asks for an SMS code' })
+  @IsBoolean()
+  otp: boolean;
+
+  @ApiProperty({ description: 'Staff must use two-step login' })
+  @IsBoolean()
+  twoFactorStaff: boolean;
 }
 
 export class TeamQueryDto {

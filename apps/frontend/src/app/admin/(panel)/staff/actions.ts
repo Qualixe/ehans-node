@@ -80,3 +80,16 @@ export async function removeStaff(id: string): Promise<void> {
   }
   redirect('/admin/staff');
 }
+
+/** Lost phone: turns a member's two-step login off (they set it up again if the store requires it). */
+export async function resetTwoStep(id: string): Promise<void> {
+  try {
+    await adminApi(`/staff/${id}/two-step-reset`, { method: 'POST' });
+    await flash(
+      'Two-step login reset. They were signed out and set it up again at the next sign-in.',
+    );
+  } catch (error) {
+    await flash(errorMessages(error)[0] ?? 'Could not reset it.', 'error');
+  }
+  redirect('/admin/staff');
+}

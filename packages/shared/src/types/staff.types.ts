@@ -23,6 +23,8 @@ export interface StaffMember {
   staffRole: { id: string; name: string } | null;
   /** Roles & access "Access" switch off: can't sign in. */
   accessPaused: boolean;
+  /** two-step login (authenticator app) is on */
+  twoFactorEnabled: boolean;
 }
 
 /** Create (password required) or edit (password empty = keep) a staff member. */

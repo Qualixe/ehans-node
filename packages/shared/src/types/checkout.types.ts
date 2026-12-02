@@ -54,6 +54,10 @@ export interface CheckoutQuote {
   zone: ShippingZone | null;
   shipping: number;
   total: number;
+  /** Fraud & security: the phone must be confirmed with an SMS code before ordering. */
+  otpRequired: boolean;
+  /** Fraud & security: this number must pay this much online first (cash on delivery refused). */
+  advanceRequired: number | null;
 }
 
 export interface CheckoutQuoteRequest {
@@ -105,6 +109,15 @@ export interface PlaceOrderRequest {
   paymentReturnUrl?: string | null;
   /** The browser's incomplete-checkout draft, marked recovered by this order */
   sessionKey?: string | null;
+  /** Fraud & security OTP: the code sent by SMS to `phone` */
+  otpCode?: string | null;
+  /** Pay only the advance asked from a risky number online (the rest on delivery) */
+  advanceOnly?: boolean;
+}
+
+/** POST /checkout/otp: a code is on its way; ask again after `retryAfter` seconds. */
+export interface CheckoutOtpSent {
+  retryAfter: number;
 }
 
 /** Where the customer goes after ordering: /orders/<number>?t=<token> (valid 30 days). */

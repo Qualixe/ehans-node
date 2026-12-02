@@ -11,6 +11,7 @@ import { SettingsModule } from '../settings/settings.module.js';
 import { AccountOrdersController } from './account-orders.controller.js';
 import { AccountOrdersService } from './account-orders.service.js';
 import { CheckoutController } from './checkout.controller.js';
+import { CheckoutOtpService } from './checkout-otp.service.js';
 import { CheckoutService } from './checkout.service.js';
 import { CustomersAdminController } from './customers-admin.controller.js';
 import { CustomersAdminService } from './customers-admin.service.js';
@@ -73,6 +74,7 @@ import { OrderPaymentsService } from './order-payments.service.js';
     OrderPaymentsService,
     OrderStatsService,
     CheckoutService,
+    CheckoutOtpService,
     OrdersAdminService,
     OrderPanelService,
     OrderCourierService,

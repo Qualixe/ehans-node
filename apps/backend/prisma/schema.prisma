@@ -275,26 +275,29 @@ enum UserRole {
 }
 
 model User {
-  id           String     @id @default(uuid(7)) @db.Uuid
-  name         String
-  email        String?    @unique
-  phone        String?    @unique @db.VarChar(20)
+  id            String     @id @default(uuid(7)) @db.Uuid
+  name          String
+  email         String?    @unique
+  phone         String?    @unique @db.VarChar(20)
   /// Storefront customers: default delivery address + district key (filled into checkout).
-  address      String?    @db.VarChar(500)
-  district     String?    @db.VarChar(40)
-  passwordHash String     @map("password_hash")
-  isAdmin      Boolean    @default(false) @map("is_admin")
-  role         UserRole?
+  address       String?    @db.VarChar(500)
+  district      String?    @db.VarChar(40)
+  passwordHash  String     @map("password_hash")
+  isAdmin       Boolean    @default(false) @map("is_admin")
+  role          UserRole?
   /// { "orders": "manage", "products": "view", ... } — ignored for the owner.
-  permissions  Json?
+  permissions   Json?
   /// Roles & access: the role whose permissions this staff member follows (null = custom).
-  staffRoleId  String?    @map("staff_role_id") @db.Uuid
-  staffRole    StaffRole? @relation(fields: [staffRoleId], references: [id], onDelete: SetNull)
+  staffRoleId   String?    @map("staff_role_id") @db.Uuid
+  staffRole     StaffRole? @relation(fields: [staffRoleId], references: [id], onDelete: SetNull)
   /// Roles & access "Access" switch: a paused staff member can't sign in.
-  accessPaused Boolean    @default(false) @map("access_paused")
-  lastLoginAt  DateTime?  @map("last_login_at") @db.Timestamptz(3)
-  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  accessPaused  Boolean    @default(false) @map("access_paused")
+  /// Two-step login (authenticator app): base32 secret; set up but not confirmed while totpEnabledAt is null.
+  totpSecret    String?    @map("totp_secret") @db.VarChar(64)
+  totpEnabledAt DateTime?  @map("totp_enabled_at") @db.Timestamptz(3)
+  lastLoginAt   DateTime?  @map("last_login_at") @db.Timestamptz(3)
+  createdAt     DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   sessions Session[]
   orders   Order[]

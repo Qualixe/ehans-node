@@ -38,6 +38,7 @@ import { LandingService } from '../landing/landing.service.js';
 import { FraudService } from '../fraud/fraud.service.js';
 import { MetaCapiService } from '../settings/meta-capi.service.js';
 import { SettingsService } from '../settings/settings.service.js';
+import { CheckoutOtpService } from './checkout-otp.service.js';
 import { IncompleteService } from './incomplete.service.js';
 import { OrderPanelService } from './order-panel.service.js';
 import { OrderPaymentsService } from './order-payments.service.js';
@@ -148,7 +149,35 @@ export class CheckoutService {
     private readonly gateways: GatewaysService,
     private readonly payments: OrderPaymentsService,
     private readonly config: ConfigService<Env, true>,
+    private readonly otp: CheckoutOtpService,
   ) {}
+
+  /**
+   * Fraud & security "Ask advance from risky customers": the taka a number must pay online
+   * before ordering, or null. Risky = courier success below the hold %, from the saved BD
+   * Courier check (fetched once if missing). Off when no online payment is switched on, or the
+   * check can't be made: a rule that can't be met never blocks an order.
+   */
+  private async riskAdvance(phone: string | null | undefined, shipping: number, total: number) {
+    const rules = await this.settings.security();
+    if (!rules.advanceRisky || rules.autoHoldBelow <= 0) return null;
+    if (!phone || !/^01[3-9]\d{8}$/.test(phone)) return null;
+    const online =
+      (await this.bkash.enabled()) ||
+      (await this.gateways.nagadEnabled()) ||
+      (await this.gateways.sslEnabled());
+    if (!online) return null;
+    let ratio: number | null;
+    try {
+      ratio = (await this.fraud.check(phone)).successRatio;
+    } catch {
+      return null;
+    }
+    // a number with no parcels yet is new, not risky
+    if (ratio === null || ratio >= rules.autoHoldBelow) return null;
+    const amount = Math.min(rules.advanceAmount || shipping, total);
+    return amount > 0 ? amount : null;
+  }
 
   async quote(input: CheckoutQuoteRequest): Promise<CheckoutQuote> {
     const landingOffer = await this.landing.offer(input.landingPageId);
@@ -168,6 +197,10 @@ export class CheckoutService {
       if ('applied' in result) coupon = result.applied;
       else couponError = result.error;
     }
+    const totals = totalsFor(lines, input.district, await this.settings.store(), coupon, {
+      offers: await this.deliveryOffers.live(),
+      landingPageId: landingOffer?.id ?? null,
+    });
     return {
       lines: lines.map((line) => {
         const { freeDelivery, preorder, stock, ...rest } = line;
@@ -175,12 +208,14 @@ export class CheckoutService {
         // pre-order products sell past their stock: no "only N left" warning for them
         return preorder ? rest : { ...rest, stock };
       }),
-      ...totalsFor(lines, input.district, await this.settings.store(), coupon, {
-        offers: await this.deliveryOffers.live(),
-        landingPageId: landingOffer?.id ?? null,
-      }),
+      ...totals,
       coupon,
       couponError,
+      otpRequired: await this.otp.required(),
+      // the advance needs the delivery charge, so only once a district is chosen
+      advanceRequired: totals.zone
+        ? await this.riskAdvance(input.phone, totals.shipping, totals.total)
+        : null,
     };
   }
 
@@ -224,6 +259,8 @@ export class CheckoutService {
     }
     const district = districtByKey(input.district);
     if (!district) throw new BadRequestException(['Please choose your district.']);
+    // Fraud & security: the phone confirmed by an SMS code
+    if (await this.otp.required()) this.otp.assertVerified(input.phone, input.otpCode);
     // Settings → Payments: pay online (bKash, Nagad, SSLCommerz), else cash on delivery
     const method = input.paymentMethod ?? 'cod';
     const paysOnline = method !== 'cod';
@@ -260,6 +297,23 @@ export class CheckoutService {
     const couponCode = input.couponCode?.trim() || null;
     const token = randomBytes(24).toString('base64url');
     const deliveryOffers = await this.deliveryOffers.live();
+    // Fraud & security: a risky number pays an advance online first (priced like the quote)
+    const preview = totalsFor(lines, district.key, store, null, {
+      offers: deliveryOffers,
+      landingPageId,
+    });
+    const advance = await this.riskAdvance(input.phone, preview.shipping, preview.total);
+    if (advance && !paysOnline) {
+      throw new BadRequestException([
+        `Please pay ৳${advance} in advance online to place this order. The rest is cash on delivery.`,
+      ]);
+    }
+    /** taka paid online now: the plan, never less than the advance asked */
+    const onlineFor = (total: number) => {
+      if (!paysOnline) return null;
+      if (advance && input.advanceOnly) return Math.min(advance, total);
+      return Math.max(advanceFor(total, input.paymentPlan ?? 100), Math.min(advance ?? 0, total));
+    };
 
     const { order, totals } = await this.prisma.$transaction(async (tx) => {
       await this.catalog.reserve(tx, lines);
@@ -294,7 +348,7 @@ export class CheckoutService {
           paymentMethod: method,
           paymentStatus: paysOnline ? 'pending' : null,
           // the part paid on bKash now (the rest is cash on delivery)
-          onlineAmount: paysOnline ? advanceFor(totals.total, input.paymentPlan ?? 100) : null,
+          onlineAmount: onlineFor(totals.total),
           channel: OrderChannel.DIRECT,
           source: landingPageId ? 'Landing page' : 'Website',
           landingPageId,
@@ -331,7 +385,7 @@ export class CheckoutService {
       const redirectUrl = await this.payments.start(
         {
           number: order.number,
-          total: advanceFor(totals.total, input.paymentPlan ?? 100),
+          total: onlineFor(totals.total) ?? totals.total,
           phone: input.phone,
           method,
           ip,

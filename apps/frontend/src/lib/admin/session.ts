@@ -23,6 +23,7 @@ export async function adminApi<T>(path: string, init: RequestInit = {}): Promise
   const token = await getAdminToken();
   if (!token) redirect('/admin/login');
   let expired = false;
+  let setupTwoStep = false;
   try {
     return await apiFetch<T>(`/admin${path}`, {
       ...init,
@@ -31,10 +32,14 @@ export async function adminApi<T>(path: string, init: RequestInit = {}): Promise
     });
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) expired = true;
+    // Fraud & security requires two-step login and this account hasn't set it up yet
+    else if (error instanceof ApiError && error.status === 403 && /two-step/i.test(error.message))
+      setupTwoStep = true;
     else throw error;
   }
   // outside the try: redirect() works by throwing
   if (expired) redirect('/admin/login?expired=1');
+  if (setupTwoStep) redirect('/admin/two-step');
   throw new Error('unreachable');
 }
 

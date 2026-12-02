@@ -1,6 +1,6 @@
 'use server';
 
-import type { AdminLoginResponse } from '@ehans/shared';
+import type { AdminLoginChallenge, AdminLoginResponse } from '@ehans/shared';
 import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { ApiError, apiFetch } from '../api-client';
@@ -11,11 +11,15 @@ import { ADMIN_COOKIE, getAdminToken } from './session';
 export interface LoginState {
   email: string;
   remember: boolean;
-  errors: { email?: string; password?: string };
+  errors: { email?: string; password?: string; code?: string };
+  /** two-step login: the password was right, now the authenticator code for this ticket */
+  ticket?: string;
 }
 
 /** Admin sign-in (glowy AuthController@store): checks the credentials, then stores the session. */
-export async function signIn(_prev: LoginState, form: FormData): Promise<LoginState> {
+export async function signIn(prev: LoginState, form: FormData): Promise<LoginState> {
+  const ticket = String(form.get('ticket') ?? '');
+  if (ticket) return twoStep(prev, ticket, String(form.get('code') ?? ''));
   const email = String(form.get('email') ?? '').trim();
   const password = String(form.get('password') ?? '');
   const remember = form.get('remember') === '1';
@@ -27,9 +31,9 @@ export async function signIn(_prev: LoginState, form: FormData): Promise<LoginSt
   if (!password) state.errors.password = 'The password field is required.';
   if (state.errors.email || state.errors.password) return state;
 
-  let session: AdminLoginResponse;
+  let session: AdminLoginResponse | AdminLoginChallenge;
   try {
-    session = await apiFetch<AdminLoginResponse>('/admin/auth/login', {
+    session = await apiFetch<AdminLoginResponse | AdminLoginChallenge>('/admin/auth/login', {
       method: 'POST',
       body: JSON.stringify({ email, password, remember }),
       headers: { 'User-Agent': (await headers()).get('user-agent') ?? 'next-admin' },
@@ -42,7 +46,40 @@ export async function signIn(_prev: LoginState, form: FormData): Promise<LoginSt
     }
     return { ...state, errors: { email: 'Sign-in is unavailable right now. Please try again.' } };
   }
+  if ('twoFactor' in session) return { ...state, ticket: session.ticket };
+  await keepSession(session, remember);
+  redirect(adminHomePath(session.user));
+}
 
+/** Sign-in step 2: the 6-digit code from the authenticator app. */
+async function twoStep(prev: LoginState, ticket: string, code: string): Promise<LoginState> {
+  const state: LoginState = { ...prev, ticket, errors: {} };
+  if (!/^\s*\d{3}\s?\d{3}\s*$/.test(code)) {
+    return { ...state, errors: { code: 'Enter the 6-digit code from the app.' } };
+  }
+  let session: AdminLoginResponse;
+  try {
+    session = await apiFetch<AdminLoginResponse>('/admin/auth/login/two-step', {
+      method: 'POST',
+      body: JSON.stringify({ ticket, code }),
+      headers: { 'User-Agent': (await headers()).get('user-agent') ?? 'next-admin' },
+      cache: 'no-store',
+    });
+  } catch (error) {
+    if (error instanceof ApiError && [400, 401, 429].includes(error.status)) {
+      // an expired ticket or too many wrong codes: back to the password step
+      const restart = /sign in again/i.test(error.message);
+      return restart
+        ? { email: prev.email, remember: prev.remember, errors: { email: error.message } }
+        : { ...state, errors: { code: error.message } };
+    }
+    return { ...state, errors: { code: 'Sign-in is unavailable right now. Please try again.' } };
+  }
+  await keepSession(session, prev.remember);
+  redirect(adminHomePath(session.user));
+}
+
+async function keepSession(session: AdminLoginResponse, remember: boolean): Promise<void> {
   (await cookies()).set(ADMIN_COOKIE, session.token, {
     httpOnly: true,
     secure: getServerEnv().NODE_ENV === 'production',
@@ -51,7 +88,6 @@ export async function signIn(_prev: LoginState, form: FormData): Promise<LoginSt
     // "Keep me signed in": a persistent cookie; otherwise it ends with the browser session
     ...(remember ? { expires: new Date(session.expiresAt) } : {}),
   });
-  redirect(adminHomePath(session.user));
 }
 
 /** Sign out: revoke the session on the API, drop the cookie, back to the sign-in page. */

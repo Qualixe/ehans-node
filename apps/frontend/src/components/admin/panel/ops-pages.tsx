@@ -969,8 +969,33 @@ function Security({ data, manage }: { data: SecurityOverview; manage: boolean })
       toast(r.ok ? 'Rule saved' : r.error);
       if (r.ok) router.refresh();
     });
+  const toggleRule = (
+    k: 'advanceRisky' | 'autoCheck' | 'otp' | 'twoFactorStaff',
+    label: string,
+    hint: string,
+  ) => (
+    <label className="tg-row">
+      <div>
+        <b>{label}</b>
+        <div className="small muted">{hint}</div>
+      </div>
+      <span className="tg">
+        <input
+          type="checkbox"
+          disabled={!manage || pending}
+          checked={s[k]}
+          onChange={(e) => {
+            const next = { ...s, [k]: e.target.checked };
+            setS(next);
+            save(next);
+          }}
+        />
+        <span></span>
+      </span>
+    </label>
+  );
   const numberRule = (
-    k: 'autoHoldBelow' | 'maxPerDay' | 'dupWindowHours',
+    k: 'autoHoldBelow' | 'maxPerDay' | 'dupWindowHours' | 'advanceAmount',
     label: string,
     hint: string,
     suffix: string,
@@ -1074,24 +1099,40 @@ function Security({ data, manage }: { data: SecurityOverview; manage: boolean })
               'Flag same phone or IP within',
               'hours',
             )}
+            {toggleRule(
+              'advanceRisky',
+              'Ask advance from risky customers',
+              s.autoHoldBelow
+                ? `Numbers below ${s.autoHoldBelow}% must pay the advance by bKash / Nagad at checkout`
+                : 'Uses the hold % above: set it first',
+            )}
+            {numberRule(
+              'advanceAmount',
+              'Advance amount',
+              'Paid online before the order is placed (0 = the delivery charge)',
+              '৳',
+            )}
+            {toggleRule(
+              'autoCheck',
+              'Check new orders automatically',
+              'Runs the courier check as soon as an order arrives',
+            )}
+            {toggleRule(
+              'otp',
+              'OTP check on checkout',
+              data.smsReady
+                ? 'Customer verifies the phone number by SMS code (1 SMS per order)'
+                : 'Needs the SMS gateway connected (Marketing → SMS gateway)',
+            )}
             <label className="tg-row">
               <div>
-                <b>Check new orders automatically</b>
+                <b>Bangladesh numbers only</b>
                 <div className="small muted">
-                  Runs the courier check as soon as an order arrives
+                  Always on: 11-digit numbers starting with 01 at checkout
                 </div>
               </div>
               <span className="tg">
-                <input
-                  type="checkbox"
-                  disabled={!manage}
-                  checked={s.autoCheck}
-                  onChange={(e) => {
-                    const next = { ...s, autoCheck: e.target.checked };
-                    setS(next);
-                    save(next);
-                  }}
-                />
+                <input type="checkbox" checked disabled readOnly />
                 <span></span>
               </span>
             </label>
@@ -1099,6 +1140,16 @@ function Security({ data, manage }: { data: SecurityOverview; manage: boolean })
         </div>
         <div className="card" style={{ padding: 16 }}>
           <h2 className="section-title">Admin security</h2>
+          <div className="tg-list">
+            {toggleRule(
+              'twoFactorStaff',
+              'Two-step login for staff',
+              'Code from an authenticator app after the password; staff set it up at their next sign-in',
+            )}
+          </div>
+          <p className="small muted" style={{ margin: '8px 0 0' }}>
+            Your own two-step login is in <Link href="/admin/account">My account</Link>.
+          </p>
           <h3
             className="small muted"
             style={{ margin: '14px 0 6px', textTransform: 'uppercase', letterSpacing: '.08em' }}
@@ -1154,6 +1205,21 @@ function Security({ data, manage }: { data: SecurityOverview; manage: boolean })
             )}
           </div>
         </div>
+      </div>
+      <div
+        className="card mk-card"
+        style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
+      >
+        <div>
+          <h3>Staff roles &amp; page access</h3>
+          <div className="small muted">
+            Moved to its own page: who can open what, and what each role may do.
+          </div>
+        </div>
+        <Link className="btn" href="/admin/staff/roles">
+          <Icon name="lock" />
+          Open Roles &amp; access
+        </Link>
       </div>
     </>
   );

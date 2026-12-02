@@ -178,6 +178,16 @@ export class SmsService {
     return !!s.apiKey && !!s.senderId;
   }
 
+  /**
+   * Checkout phone code (Fraud & security OTP). The log keeps the message with the code hidden,
+   * so nobody reading the SMS log can use it.
+   */
+  async sendOtp(phone: string, code: string): Promise<SmsSendResult> {
+    const store = await this.settings.store();
+    const body = `${store.name}: your order code is ${code}. It works for 10 minutes. Don't share it.`;
+    return this.send(phone, body, 'otp', null, null, body.replace(code, '******'));
+  }
+
   /** One message of a marketing campaign (the text is already filled in). */
   sendCampaign(phone: string, body: string, actor: AdminUser): Promise<SmsSendResult> {
     return this.send(phone, body, 'campaign', null, actor);
@@ -225,6 +235,8 @@ export class SmsService {
     kind: SmsKind,
     orderNumber: string | null,
     actor: AdminUser | null,
+    /** what the log keeps when it differs from what is sent (codes hidden) */
+    logBody?: string,
   ): Promise<SmsSendResult> {
     const s = await this.stored();
     const number = gatewayNumber(phone);
@@ -237,7 +249,7 @@ export class SmsService {
     await this.prisma.smsMessage.create({
       data: {
         phone: number ?? phone.slice(0, 20),
-        body: body.slice(0, 1000),
+        body: (logBody ?? body).slice(0, 1000),
         kind,
         ok: reply.ok,
         error: reply.error?.slice(0, 300) ?? null,

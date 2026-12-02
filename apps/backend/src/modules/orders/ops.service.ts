@@ -21,6 +21,7 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import { AuthService } from '../auth/auth.service.js';
 import { CourierService } from '../couriers/courier.service.js';
 import { FraudService } from '../fraud/fraud.service.js';
+import { SmsService } from '../sms/sms.service.js';
 import { SettingsService } from '../settings/settings.service.js';
 import { addDays, addMonths, bucketKey, dhakaDay, startOfDay, startOfMonth } from './dhaka-time.js';
 
@@ -81,6 +82,7 @@ export class OpsService {
     private readonly settings: SettingsService,
     private readonly auth: AuthService,
     private readonly couriers: CourierService,
+    private readonly sms: SmsService,
   ) {}
 
   // ---------------------------------------------------------------- Courier & COD
@@ -450,11 +452,12 @@ export class OpsService {
   // ---------------------------------------------------------------- Fraud & security
 
   async security(): Promise<SecurityOverview> {
-    const [settings, blocked, logins, failed] = await Promise.all([
+    const [settings, blocked, logins, failed, smsReady] = await Promise.all([
       this.settings.security(),
       this.prisma.blockedContact.groupBy({ by: ['kind'], _count: { _all: true } }),
       this.auth.loginHistory(20),
       this.auth.failedLoginsSince(new Date(Date.now() - 48 * 3600_000)),
+      this.sms.ready(),
     ]);
     return {
       settings,
@@ -464,12 +467,22 @@ export class OpsService {
         settings.autoHoldBelow > 0 ? (await this.riskyOpen(settings.autoHoldBelow)).length : 0,
       failedLogins48h: failed,
       logins,
+      smsReady,
     };
   }
 
   saveSecurity(input: SecuritySettings, actor: AdminUser): Promise<SecuritySettings> {
     this.logger.log('security rules saved', { staffId: actor.id });
-    return this.settings.setSecurity(input);
+    return this.settings.setSecurity({
+      autoHoldBelow: input.autoHoldBelow,
+      maxPerDay: input.maxPerDay,
+      dupWindowHours: input.dupWindowHours,
+      autoCheck: input.autoCheck,
+      advanceRisky: input.advanceRisky,
+      advanceAmount: input.advanceAmount,
+      otp: input.otp,
+      twoFactorStaff: input.twoFactorStaff,
+    });
   }
 
   /** "Run on open orders": puts pending orders below the success rule on Follow up. */

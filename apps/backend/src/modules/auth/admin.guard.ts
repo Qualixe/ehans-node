@@ -17,6 +17,7 @@ import { AuthService } from './auth.service.js';
 
 const SECTION_KEY = 'admin:section';
 const OWNER_KEY = 'admin:owner';
+const SETUP_KEY = 'admin:two-step-setup';
 
 export type AdminRequest = Request & { admin?: AdminUser; adminToken?: string };
 
@@ -51,6 +52,14 @@ export class AdminGuard implements CanActivate {
       context.getHandler(),
       context.getClass(),
     ]);
+    // Fraud & security requires two-step login: until it is set up, only the setup routes work
+    const setupRoute = this.reflector.getAllAndOverride<boolean | undefined>(SETUP_KEY, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+    if (admin.twoFactorSetupNeeded && !setupRoute) {
+      throw new ForbiddenException('Set up two-step login to continue.');
+    }
     if (ownerOnly && admin.role !== 'owner') {
       throw new ForbiddenException('Only the store owner can do this.');
     }
@@ -74,6 +83,11 @@ export function AdminOnly(section?: AdminSection) {
     ApiUnauthorizedResponse({ description: 'Not signed in' }),
     ApiForbiddenResponse({ description: 'No access to this section' }),
   );
+}
+
+/** Open while the admin still has to set up the required two-step login (me, sign out, setup). */
+export function TwoStepSetupRoute() {
+  return SetMetadata(SETUP_KEY, true);
 }
 
 /** Owner only (glowy's manage-staff gate): staff accounts and their permissions. */

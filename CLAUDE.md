@@ -70,6 +70,22 @@ eCommerce **modular monolith** in a pnpm workspace:
   `app_settings` key `security` via `SettingsService`: auto-hold below N% → Follow up, max orders per number per day at
   checkout, duplicate window, auto-check on/off; admin sign-ins in `admin_login_events`), `/admin/team` (from
   `order_events` + notes, last 30 days).
+  More `/admin/security` rules (client's final demo pageSecurity):
+  - **Advance from risky customers** (`advanceRisky`, `advanceAmount` 0 = delivery charge): `CheckoutService.riskAdvance`
+    = numbers whose saved BD Courier success is below the hold %; quote returns `advanceRequired` (once a district is
+    chosen), checkout/Buy now hide COD and pay just that online (`advanceOnly`), `place` refuses COD. Off when no online
+    gateway is on or the check can't be made (never blocks an order it can't serve).
+  - **OTP check on checkout** (`otp`): `CheckoutOtpService` (in memory, hashed codes, 10 min, 5 tries, 60 s resend,
+    4/h per phone, 10/h per network), `POST /checkout/otp`, quote `otpRequired` (only when the SMS gateway is ready),
+    `place` checks `otpCode`; the number stays confirmed 30 min. SMS kind `otp`, logged with the code hidden.
+  - **Bangladesh numbers only**: always on (shown as a fixed switch).
+  - **Two-step login for staff** (`twoFactorStaff`): TOTP (`auth/totp.ts`, RFC 6238, Node crypto only) in
+    `users.totp_secret` / `totp_enabled_at`. Login returns `{ twoFactor, ticket }` → `POST admin/auth/login/two-step`.
+    Setup in My account (`admin/account/two-step/setup|confirm|disable`); owner resets on Staff
+    (`POST admin/staff/:id/two-step-reset`). When required, staff without it get `twoFactorSetupNeeded`: the guard
+    refuses every route but `@TwoStepSetupRoute()` ones and `adminApi()` redirects to `/admin/two-step`. The rule and
+    the store name (authenticator label) are pushed into `AuthService.configureTwoFactor` by `SettingsService`
+    (settings depends on auth, not the reverse).
 - **Content → Messages** (`/admin/messages`, section `content`; `modules/content`, `MessagesService`): the contact page form
   posts to `POST /contact` (5 per 10 min per network) through `lib/contact-actions.ts`; staff mark read/unread, archive,
   delete; unread count = the Content badge. **Content → FAQs** (`/admin/faqs`, `FaqsService`, public `GET /faqs`): questions

@@ -7,11 +7,11 @@ import {
   ApiTooManyRequestsResponse,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
-import type { AdminLoginResponse, AdminUser } from '@ehans/shared';
+import type { AdminLoginChallenge, AdminLoginResponse, AdminUser } from '@ehans/shared';
 import type { Request } from 'express';
-import { AdminOnly, type AdminRequest, CurrentAdmin } from './admin.guard.js';
+import { AdminOnly, type AdminRequest, CurrentAdmin, TwoStepSetupRoute } from './admin.guard.js';
 import { AuthService } from './auth.service.js';
-import { LoginDto } from './dto/login.dto.js';
+import { LoginDto, LoginTwoFactorDto } from './dto/login.dto.js';
 
 @ApiTags('admin: auth')
 @Controller('admin/auth')
@@ -24,7 +24,10 @@ export class AuthController {
   @ApiOkResponse({ description: 'AdminLoginResponse' })
   @ApiUnauthorizedResponse({ description: 'Wrong email or password' })
   @ApiTooManyRequestsResponse({ description: 'Too many attempts for this email' })
-  login(@Body() body: LoginDto, @Req() req: Request): Promise<AdminLoginResponse> {
+  login(
+    @Body() body: LoginDto,
+    @Req() req: Request,
+  ): Promise<AdminLoginResponse | AdminLoginChallenge> {
     return this.auth.login({
       email: body.email,
       password: body.password,
@@ -34,8 +37,21 @@ export class AuthController {
     });
   }
 
+  @Post('login/two-step')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Sign-in step 2: the authenticator code (two-step login)' })
+  @ApiOkResponse({ description: 'AdminLoginResponse' })
+  @ApiUnauthorizedResponse({ description: 'Wrong code or the ticket expired' })
+  loginTwoStep(@Body() body: LoginTwoFactorDto, @Req() req: Request): Promise<AdminLoginResponse> {
+    return this.auth.loginTwoFactor(body.ticket, body.code, {
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent'],
+    });
+  }
+
   @Get('me')
   @AdminOnly()
+  @TwoStepSetupRoute()
   @ApiOperation({ summary: 'The signed-in admin' })
   @ApiOkResponse({ description: 'AdminUser' })
   me(@CurrentAdmin() admin: AdminUser): AdminUser {
@@ -44,6 +60,7 @@ export class AuthController {
 
   @Post('logout')
   @AdminOnly()
+  @TwoStepSetupRoute()
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Revoke the current session' })
   @ApiNoContentResponse()

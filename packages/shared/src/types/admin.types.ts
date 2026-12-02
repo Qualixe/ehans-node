@@ -65,6 +65,22 @@ export interface AdminUser {
   role: AdminRole;
   /** Effective permissions (every section is "manage" for the owner). */
   permissions: AdminPermissions;
+  /** Two-step login (authenticator app) is on for this account. */
+  twoFactorEnabled?: boolean;
+  /** Fraud & security requires two-step login and this staff member hasn't set it up yet. */
+  twoFactorSetupNeeded?: boolean;
+}
+
+/** Sign-in step 1 for an account with two-step login: send the app code with this ticket. */
+export interface AdminLoginChallenge {
+  twoFactor: true;
+  ticket: string;
+}
+
+/** Two-step login setup: type this key into the authenticator app (or open the link). */
+export interface TwoFactorSetup {
+  secret: string;
+  otpauthUrl: string;
 }
 
 export interface AdminLoginResponse {

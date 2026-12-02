@@ -59,3 +59,21 @@ export async function captureIncomplete(input: IncompleteCapture): Promise<void>
     headers: ip ? { 'X-Forwarded-For': ip } : {},
   }).catch(() => undefined);
 }
+
+/** Fraud & security OTP: texts a code to the shopper's phone (rate-limited by the API). */
+export async function sendCheckoutOtp(
+  phone: string,
+): Promise<{ retryAfter: number } | { error: string }> {
+  const h = await headers();
+  const ip = h.get('x-forwarded-for')?.split(',')[0]?.trim() || h.get('x-real-ip');
+  try {
+    return await apiFetch<{ retryAfter: number }>('/checkout/otp', {
+      method: 'POST',
+      body: JSON.stringify({ phone }),
+      cache: 'no-store',
+      headers: ip ? { 'X-Forwarded-For': ip } : {},
+    });
+  } catch (error) {
+    return { error: messages(error, 'We could not send the code. Please try again.')[0]! };
+  }
+}

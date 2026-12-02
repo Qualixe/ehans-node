@@ -236,6 +236,17 @@ export class PlaceOrderDto implements PlaceOrderRequest {
   @IsIn([50, 75, 100])
   paymentPlan?: 50 | 75 | 100;
 
+  @ApiPropertyOptional({ description: 'Fraud & security OTP: the code sent by SMS' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(10)
+  otpCode?: string | null;
+
+  @ApiPropertyOptional({ description: 'Pay only the advance asked from a risky number online' })
+  @IsOptional()
+  @IsBoolean()
+  advanceOnly?: boolean;
+
   @ApiPropertyOptional({ description: 'bKash: the storefront callback page (an allowed origin)' })
   @IsOptional()
   @IsString()
@@ -298,4 +309,13 @@ export class OrderTokenQueryDto {
   @IsString()
   @MaxLength(64)
   t: string;
+}
+
+/** POST /checkout/otp: text a 6-digit code to this number. */
+export class CheckoutOtpDto {
+  @ApiProperty({ example: '01712345678' })
+  @Transform(phone)
+  @IsString()
+  @Matches(/^01[3-9]\d{8}$/, { message: 'Enter an 11-digit mobile number starting with 01.' })
+  phone: string;
 }

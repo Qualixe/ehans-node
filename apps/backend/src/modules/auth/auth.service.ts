@@ -1,16 +1,23 @@
 import { createHash, randomBytes } from 'node:crypto';
 import {
+  BadRequestException,
   HttpException,
   HttpStatus,
   Injectable,
   Logger,
   UnauthorizedException,
 } from '@nestjs/common';
-import type { AdminLoginResponse, AdminUser } from '@ehans/shared';
+import type {
+  AdminLoginChallenge,
+  AdminLoginResponse,
+  AdminUser,
+  TwoFactorSetup,
+} from '@ehans/shared';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { LoginThrottle } from './login-throttle.js';
 import { DUMMY_PASSWORD_HASH, verifyPassword } from './password.js';
 import { toAdminUser, type UserAccessRow } from './permissions.js';
+import { newTotpSecret, otpauthUrl, verifyTotp } from './totp.js';
 
 const SESSION_HOURS = 12;
 const REMEMBER_DAYS = 30;
@@ -24,7 +31,12 @@ const userAccessSelect = {
   isAdmin: true,
   role: true,
   permissions: true,
+  totpEnabledAt: true,
 } as const;
+
+/** Two-step login: the code must follow the password within this time, in this many tries. */
+const TICKET_MS = 5 * 60_000;
+const TICKET_TRIES = 5;
 
 export const hashToken = (token: string): string =>
   createHash('sha256').update(token).digest('hex');
@@ -41,10 +53,25 @@ export interface LoginInput {
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
   private readonly throttle = new LoginThrottle();
+  /** password checked, waiting for the authenticator code (ticket -> who) */
+  private readonly tickets = new Map<
+    string,
+    { userId: string; email: string; remember: boolean; expires: number; tries: number }
+  >();
+  /** Fraud & security "Two-step login for staff" (pushed by SettingsService). */
+  private twoFactorStaff = false;
+  /** name shown in the authenticator app (the store name) */
+  private issuer = 'Store admin';
 
   constructor(private readonly prisma: PrismaService) {}
 
-  async login(input: LoginInput): Promise<AdminLoginResponse> {
+  /** Pushed by SettingsService at start and after each save (settings depends on auth). */
+  configureTwoFactor(input: { requiredForStaff?: boolean; issuer?: string }): void {
+    if (input.requiredForStaff !== undefined) this.twoFactorStaff = input.requiredForStaff;
+    if (input.issuer) this.issuer = input.issuer;
+  }
+
+  async login(input: LoginInput): Promise<AdminLoginResponse | AdminLoginChallenge> {
     const email = input.email.trim().toLowerCase();
     const wait = this.throttle.retryAfter(email);
     if (wait > 0) {
@@ -72,7 +99,68 @@ export class AuthService {
       this.logger.warn('admin login refused', { reason: 'paused', userId: user.id });
       throw new UnauthorizedException('Your access is paused. Ask the owner to switch it back on.');
     }
+    if (user.totpEnabledAt) {
+      // password right: now the authenticator code (no session until it is right too)
+      this.sweepTickets();
+      const ticket = randomBytes(32).toString('base64url');
+      this.tickets.set(ticket, {
+        userId: user.id,
+        email,
+        remember: !!input.remember,
+        expires: Date.now() + TICKET_MS,
+        tries: 0,
+      });
+      return { twoFactor: true, ticket };
+    }
+    return this.startSession(user, email, input);
+  }
 
+  /** Sign-in step 2: the authenticator code for a ticket from login(). */
+  async loginTwoFactor(
+    ticket: string,
+    code: string,
+    input: Omit<LoginInput, 'email' | 'password'>,
+  ): Promise<AdminLoginResponse> {
+    this.sweepTickets();
+    const t = this.tickets.get(ticket);
+    if (!t) throw new UnauthorizedException('The sign-in took too long. Please sign in again.');
+    const user = await this.prisma.user.findUnique({
+      where: { id: t.userId },
+      select: { ...userAccessSelect, totpSecret: true, accessPaused: true },
+    });
+    const attempt = { ...input, email: t.email, password: '' };
+    if (!user?.isAdmin || !user.role || user.accessPaused || !user.totpSecret) {
+      this.tickets.delete(ticket);
+      throw new UnauthorizedException('Please sign in again.');
+    }
+    if (!verifyTotp(user.totpSecret, code)) {
+      t.tries += 1;
+      if (t.tries >= TICKET_TRIES) {
+        this.tickets.delete(ticket);
+        this.throttle.hit(t.email);
+      }
+      await this.recordLogin(t.email, user.id, false, attempt);
+      this.logger.warn('admin two-step code wrong', { userId: user.id, tries: t.tries });
+      throw new UnauthorizedException(
+        t.tries >= TICKET_TRIES
+          ? 'Too many wrong codes. Please sign in again.'
+          : 'That code is not right. Check the app and try again.',
+      );
+    }
+    this.tickets.delete(ticket);
+    return this.startSession(user, t.email, { ...attempt, remember: t.remember });
+  }
+
+  private sweepTickets(): void {
+    const now = Date.now();
+    for (const [k, t] of this.tickets) if (t.expires < now) this.tickets.delete(k);
+  }
+
+  private async startSession(
+    user: UserAccessRow,
+    email: string,
+    input: LoginInput,
+  ): Promise<AdminLoginResponse> {
     const token = randomBytes(32).toString('base64url');
     const expiresAt = new Date(
       Date.now() + (input.remember ? REMEMBER_DAYS * 24 * 3600_000 : SESSION_HOURS * 3600_000),
@@ -94,7 +182,11 @@ export class AuthService {
     ]);
     await this.recordLogin(email, user.id, true, input);
     this.logger.log('admin signed in', { userId: user.id });
-    return { token, expiresAt: expiresAt.toISOString(), user: toAdminUser(user) };
+    return {
+      token,
+      expiresAt: expiresAt.toISOString(),
+      user: toAdminUser(user, this.twoFactorStaff),
+    };
   }
 
   /** The admin behind a session token, or null when the token is unknown, expired or revoked. */
@@ -122,7 +214,67 @@ export class AuthService {
         .update({ where: { id: session.id }, data: { lastUsedAt: new Date(now) } })
         .catch(() => undefined);
     }
-    return toAdminUser(user);
+    return toAdminUser(user, this.twoFactorStaff);
+  }
+
+  // ---------------------------------------------------------------- two-step login setup
+
+  /** A new key for the authenticator app (replaces an unconfirmed one; not on until confirmed). */
+  async twoFactorSetup(admin: AdminUser): Promise<TwoFactorSetup> {
+    if (admin.twoFactorEnabled) {
+      throw new BadRequestException(['Two-step login is already on. Turn it off first.']);
+    }
+    const secret = newTotpSecret();
+    await this.prisma.user.update({
+      where: { id: admin.id },
+      data: { totpSecret: secret, totpEnabledAt: null },
+    });
+    return { secret, otpauthUrl: otpauthUrl(secret, admin.email ?? admin.name, this.issuer) };
+  }
+
+  /** Turns it on once the app shows a right code for the new key. */
+  async twoFactorConfirm(admin: AdminUser, code: string): Promise<void> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: admin.id },
+      select: { totpSecret: true, totpEnabledAt: true },
+    });
+    if (!user?.totpSecret || user.totpEnabledAt) {
+      throw new BadRequestException(['Start the setup again.']);
+    }
+    if (!verifyTotp(user.totpSecret, code)) {
+      throw new BadRequestException(['That code is not right. Check the app and try again.']);
+    }
+    await this.prisma.user.update({ where: { id: admin.id }, data: { totpEnabledAt: new Date() } });
+    this.logger.log('two-step login on', { userId: admin.id });
+  }
+
+  /** Turns it off with a current code (not for staff while the store requires it). */
+  async twoFactorDisable(admin: AdminUser, code: string): Promise<void> {
+    if (admin.role === 'staff' && this.twoFactorStaff) {
+      throw new BadRequestException(['The store requires two-step login for staff.']);
+    }
+    const user = await this.prisma.user.findUnique({
+      where: { id: admin.id },
+      select: { totpSecret: true, totpEnabledAt: true },
+    });
+    if (!user?.totpSecret || !user.totpEnabledAt) return;
+    if (!verifyTotp(user.totpSecret, code)) {
+      throw new BadRequestException(['That code is not right. Check the app and try again.']);
+    }
+    await this.prisma.user.update({
+      where: { id: admin.id },
+      data: { totpSecret: null, totpEnabledAt: null },
+    });
+    this.logger.log('two-step login off', { userId: admin.id });
+  }
+
+  /** Owner, for a lost phone: the member sets it up again (asked at sign-in when required). */
+  async twoFactorReset(userId: string): Promise<void> {
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: { totpSecret: null, totpEnabledAt: null },
+    });
+    this.logger.log('two-step login reset', { userId });
   }
 
   /** Staff sign-in history (Fraud & security). Never stores the password. */

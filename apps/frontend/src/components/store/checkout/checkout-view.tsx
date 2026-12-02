@@ -37,6 +37,7 @@ import {
 import { CouponBox } from './coupon-box';
 import { checkoutSessionKey, resetCheckoutSession, saveDraft } from './incomplete';
 import { gatewayReturnUrl, goToGateway, usePaymentOptions } from './payment';
+import { AdvanceNote, OtpBox } from './checkout-guards';
 import { availableGateways, GatewayIcon, PlanPicker } from './payment-choice';
 import { placeOrder } from '@/lib/checkout-actions';
 import { quoteCheckout } from '@/lib/checkout-quote';
@@ -128,8 +129,13 @@ export function CheckoutView() {
   const payments = usePaymentOptions();
   const [pay, setPay] = useState<CheckoutPaymentMethod>('cod');
   const gateways = availableGateways(payments);
-  // the chosen online gateway, while it is switched on (else cash on delivery)
-  const online = pay !== 'cod' && payments[pay] ? pay : null;
+  // Fraud & security: a risky number pays this much online first (no cash on delivery)
+  const adv = quote?.advanceRequired ?? null;
+  // the chosen online gateway, while it is switched on (else cash on delivery; never for `adv`)
+  const online = pay !== 'cod' && payments[pay] ? pay : adv ? (gateways[0]?.key ?? null) : null;
+  // Fraud & security OTP: the code texted to the phone
+  const [otpCode, setOtpCode] = useState('');
+  const [otpMissing, setOtpMissing] = useState(false);
   const gatewayLabel = online ? ONLINE_METHOD_LABELS[online] : '';
   // bKash: pay part now (50 / 75 %) or all of it; the rest is cash on delivery
   const [plan, setPlan] = useState<PaymentPlan>(50);
@@ -173,8 +179,8 @@ export function CheckoutView() {
     };
   }, []);
 
-  const couponPhone =
-    couponCode && ORDER_RULES.phone(values.phone) ? normalizePhone(values.phone) : null;
+  // a valid phone goes with the quote: the per-customer coupon limit and the advance rule need it
+  const quotePhone = ORDER_RULES.phone(values.phone) ? normalizePhone(values.phone) : null;
 
   useEffect(() => {
     const list = JSON.parse(itemsKey) as CheckoutItemInput[];
@@ -186,7 +192,7 @@ export function CheckoutView() {
           list,
           values.district || null,
           couponCode,
-          couponPhone,
+          quotePhone,
           null,
           true,
         );
@@ -215,7 +221,7 @@ export function CheckoutView() {
       cancelled = true;
       window.clearTimeout(t);
     };
-  }, [itemsKey, values.district, couponCode, couponPhone]);
+  }, [itemsKey, values.district, couponCode, quotePhone]);
 
   const mark = (field: OrderField | 'email' | 'terms', ok: boolean) => {
     setInvalid((s) => {
@@ -246,6 +252,12 @@ export function CheckoutView() {
       return;
     }
     if (badTerms || stale.length || overStock.length || overLimit.length) return;
+    if (quote?.otpRequired && otpCode.length !== 6) {
+      setOtpMissing(true);
+      document.getElementById('ck-otp')?.focus();
+      return;
+    }
+    setOtpMissing(false);
     setErrors([]);
     startPlacing(async () => {
       const result = await placeOrder({
@@ -261,8 +273,10 @@ export function CheckoutView() {
         couponCode: quote?.coupon?.code ?? null,
         sessionKey: checkoutSessionKey() || null,
         paymentMethod: online ?? 'cod',
-        paymentPlan: online ? plan : undefined,
+        paymentPlan: online && !adv ? plan : undefined,
         paymentReturnUrl: online ? gatewayReturnUrl(online) : null,
+        otpCode: quote?.otpRequired ? otpCode : null,
+        advanceOnly: !!adv,
       });
       if ('errors' in result) {
         setErrors(result.errors);
@@ -547,6 +561,16 @@ export function CheckoutView() {
                     </div>
                     <p className="ck-error-text">{ERRORS.phone}</p>
                   </div>
+                  {quote?.otpRequired ? (
+                    <>
+                      <OtpBox phone={quotePhone} code={otpCode} onCode={setOtpCode} look="ck" />
+                      {otpMissing && otpCode.length !== 6 ? (
+                        <p className="ck-error-text ck-show ck-wide">
+                          Please type the 6-digit code we texted to your phone (tap Send code).
+                        </p>
+                      ) : null}
+                    </>
+                  ) : null}
                   <div className={`ck-field ck-wide${field('email')}`}>
                     <label htmlFor="checkout_email" className="ck-sr">
                       Email (optional)
@@ -653,6 +677,7 @@ export function CheckoutView() {
                       name="payment_method"
                       value="cod"
                       checked={!online}
+                      disabled={!!adv}
                       onChange={() => setPay('cod')}
                     />
                     <span className="ck-pay-icon" aria-hidden="true">
@@ -686,7 +711,8 @@ export function CheckoutView() {
                     </label>
                   ))}
                 </div>
-                {online ? (
+                {adv && quote ? <AdvanceNote amount={adv} total={quote.total} look="ck" /> : null}
+                {online && !adv ? (
                   <>
                     <PlanPicker
                       plan={plan}
@@ -850,7 +876,7 @@ export function CheckoutView() {
                     ? `Opening ${gatewayLabel}…`
                     : 'Placing your order…'
                   : online
-                    ? `Pay ${quote ? `${formatPrice(advanceFor(quote.total, plan))} ` : ''}with ${ONLINE_METHOD_LABELS[online].replace(/ \(.*\)$/, '')}`
+                    ? `Pay ${quote ? `${formatPrice(adv ? Math.min(adv, quote.total) : advanceFor(quote.total, plan))} ` : ''}with ${ONLINE_METHOD_LABELS[online].replace(/ \(.*\)$/, '')}`
                     : `Place order · ${formatPrice(totalShown)}`}
               </button>
             </div>
