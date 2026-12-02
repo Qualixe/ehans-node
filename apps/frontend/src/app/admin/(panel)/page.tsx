@@ -1,16 +1,21 @@
-import { canView, type DashboardOverview } from '@ehans/shared';
+import {
+  canView,
+  DASHBOARD_PRESETS,
+  type DashboardOverview,
+  type DashboardPreset,
+} from '@ehans/shared';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { AdminIcon } from '@/components/admin/icon';
-import { DashboardView } from '@/components/admin/panel/reports-view';
+import { DashboardView } from '@/components/admin/panel/dashboard-view';
 import { adminHomePath } from '@/lib/admin/menu';
 import { adminApi, getCurrentAdmin } from '@/lib/admin/session';
 
 export const metadata: Metadata = { title: 'Dashboard' };
 
-/** Dashboard (order-panel demo): KPIs, money, 7-day orders, alerts, status mix, teams, best sellers. */
-export default async function DashboardPage() {
+/** Dashboard (client's final demo): sales hero + KPIs vs the period before, order flow, charts, team race. */
+export default async function DashboardPage({ searchParams }: PageProps<'/admin'>) {
   const user = await getCurrentAdmin();
   // staff without sales figures land on the first section they can use (glowy DashboardController)
   if (!canView(user, 'analytics')) {
@@ -18,8 +23,41 @@ export default async function DashboardPage() {
     if (home !== '/admin') redirect(home);
     return <NoAccess name={user.name} />;
   }
-  const data = await adminApi<DashboardOverview>('/reports/dashboard');
-  return <DashboardView d={data} ordersHref={canView(user, 'orders')} />;
+  const sp = await searchParams;
+  const preset = (DASHBOARD_PRESETS as readonly string[]).includes(String(sp.preset))
+    ? (sp.preset as DashboardPreset)
+    : '7d';
+  const day = (v: unknown) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
+  const q = new URLSearchParams({ preset });
+  const from = day(sp.from);
+  const to = day(sp.to);
+  if (preset === 'custom') {
+    if (!from || !to) q.set('preset', '7d');
+    else {
+      q.set('from', from);
+      q.set('to', to);
+    }
+  }
+  const data = await adminApi<DashboardOverview>(`/reports/dashboard?${q.toString()}`);
+  const now = new Date();
+  const hour = Number(
+    now.toLocaleString('en-GB', { hour: 'numeric', hour12: false, timeZone: 'Asia/Dhaka' }),
+  );
+  const greet = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+  return (
+    <DashboardView
+      d={data}
+      meId={user.id}
+      greeting={`${greet}, ${user.name.split(' ')[0]}`}
+      dateLine={now.toLocaleDateString('en-GB', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+        timeZone: 'Asia/Dhaka',
+      })}
+      canOrders={canView(user, 'orders')}
+    />
+  );
 }
 
 function NoAccess({ name }: { name: string }) {

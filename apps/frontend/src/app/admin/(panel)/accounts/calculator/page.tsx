@@ -12,5 +12,11 @@ export default async function ProfitCalculatorPage() {
     adminApi<CashFlowPage>('/accounts/cash-flow?days=1'),
     getStoreSettings(),
   ]);
-  return <ProfitCalculator products={d.products} deliveryCharge={store.deliveryInsideDhaka} />;
+  return (
+    <ProfitCalculator
+      products={d.products}
+      inside={store.deliveryInsideDhaka}
+      outside={store.deliveryOutsideDhaka}
+    />
+  );
 }

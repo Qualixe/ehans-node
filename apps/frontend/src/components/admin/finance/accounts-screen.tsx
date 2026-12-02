@@ -98,7 +98,7 @@ function Screen({
         {active.map((a) => (
           <Link
             key={a.id}
-            href={`/admin/accounts?account=${a.id}`}
+            href={`/admin/accounts/bank?account=${a.id}`}
             className={selected?.id === a.id ? 'card kpi acc-pick on' : 'card kpi acc-pick'}
             style={{
               ['--k' as string]: accountColour(a),

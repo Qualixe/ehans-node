@@ -55,14 +55,20 @@ const ACCORDION = [
   },
 ];
 
-function Accordion() {
-  const [open, setOpen] = useState(0); // first item open by default (template)
+function Accordion({
+  items = ACCORDION,
+  startOpen = 0,
+}: {
+  items?: { title: string; items: string[] }[];
+  startOpen?: number;
+}) {
+  const [open, setOpen] = useState(startOpen); // first item open by default (template)
   const refs = useRef<(HTMLDivElement | null)[]>([]);
   const [heights, setHeights] = useState<Record<number, number>>({});
   return (
     <div className="product-description-accordion">
       <div className="product-accordion-items">
-        {ACCORDION.map((item, i) => (
+        {items.map((item, i) => (
           <div key={item.title} className={`product-accordion-item${open === i ? ' active' : ''}`}>
             <div
               className="item-title-wrapper product-accordion-toggle-btn"
@@ -123,7 +129,7 @@ export function ProductInfo() {
   } = useProduct();
   const { state, add } = useAddToCart();
   const store = useStoreSettings();
-  const [tab, setTab] = useState<'description' | 'specification'>('description');
+  const [tab, setTab] = useState<'description' | 'specification' | 'faq'>('description');
   const btn = addButtonProps(
     state,
     unit.inStock ? 'add to cart' : 'sold out',
@@ -473,6 +479,18 @@ export function ProductInfo() {
           >
             Specification
           </button>
+          {product.faqs.length ? (
+            <>
+              {' '}
+              <button
+                className={`product-tab-nav-item${tab === 'faq' ? ' active' : ''}`}
+                type="button"
+                onClick={() => setTab('faq')}
+              >
+                FAQ
+              </button>
+            </>
+          ) : null}
         </div>
         <div
           className={`product-tab-panel${tab === 'description' ? ' active' : ''}`}
@@ -499,6 +517,17 @@ export function ProductInfo() {
             </tbody>
           </table>
         </div>
+        {product.faqs.length ? (
+          <div
+            className={`product-tab-panel${tab === 'faq' ? ' active' : ''}`}
+            id="product-tab-faq"
+          >
+            <Accordion
+              items={product.faqs.map((f) => ({ title: f.question, items: [f.answer] }))}
+              startOpen={-1}
+            />
+          </div>
+        ) : null}
       </div>
       <Accordion />
     </div>

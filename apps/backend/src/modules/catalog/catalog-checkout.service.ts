@@ -5,13 +5,17 @@ import {
   MAX_QUANTITY_PER_ITEM,
   type PosCatalog,
   type ProductEconomics,
+  type StockChoice,
 } from '@ehans/shared';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 
 /** A priced line plus what the order needs to reserve stock and apply delivery rules. */
 /** What reserving or releasing stock needs from an order line. */
-export type StockLine = Pick<CheckoutLine, 'productId' | 'variantId' | 'name' | 'quantity'>;
+export type StockLine = Pick<CheckoutLine, 'productId' | 'variantId' | 'name' | 'quantity'> & {
+  /** the product takes orders when out of stock: its stock may go below zero */
+  preorder?: boolean;
+};
 
 export interface ProductFacts {
   name: string;
@@ -25,6 +29,8 @@ export interface ProductFacts {
 export interface ResolvedLine extends CheckoutLine {
   /** The bundle tier applied to this line gives free delivery. */
   freeDelivery: boolean;
+  /** pre-order product: sold even when out of stock */
+  preorder?: boolean;
 }
 
 /**
@@ -62,6 +68,8 @@ export class CatalogCheckoutService {
         price: true,
         stock: true,
         bundlesEnabled: true,
+        maxPerOrder: true,
+        allowPreorder: true,
         images: { orderBy: { position: 'asc' }, take: 1, select: { path: true } },
         options: { select: { name: true }, orderBy: { position: 'asc' } },
         variants: {
@@ -106,16 +114,20 @@ export class CatalogCheckoutService {
       // a product without options may still have its single "Default Title" variant (admin-made)
       if (!hasOptions && !variant && product.variants.length === 1) variant = product.variants[0];
 
-      if (item.quantity > maxQuantity) {
+      // the product's own "max pieces in one order" applies to storefront orders
+      const limit =
+        bundles && product.maxPerOrder ? Math.min(maxQuantity, product.maxPerOrder) : maxQuantity;
+      if (item.quantity > limit) {
         throw new BadRequestException([
-          `You can order at most ${maxQuantity} of “${product.name}” at a time.`,
+          `You can order at most ${limit} of “${product.name}” at a time.`,
         ]);
       }
       const available = variant ? variant.stock : product.stock;
-      if (checkStock && available <= 0) {
+      const stockChecked = checkStock && !product.allowPreorder;
+      if (stockChecked && available <= 0) {
         throw new BadRequestException([`Sorry, “${product.name}” is out of stock.`]);
       }
-      if (checkStock && item.quantity > available) {
+      if (stockChecked && item.quantity > available) {
         throw new BadRequestException([`Only ${available} of “${product.name}” left in stock.`]);
       }
 
@@ -140,6 +152,7 @@ export class CatalogCheckoutService {
         lineDiscount: Math.round((lineSubtotal * discountPercent) / 100),
         stock: available,
         freeDelivery: tier?.freeDelivery ?? false,
+        preorder: product.allowPreorder,
       };
     });
   }
@@ -276,19 +289,117 @@ export class CatalogCheckoutService {
    */
   async reserve(tx: Prisma.TransactionClient, lines: StockLine[]): Promise<void> {
     for (const line of lines) {
+      // pre-order products may go below zero (the shortfall is what to buy in)
+      const enough = line.preorder ? {} : { stock: { gte: line.quantity } };
       if (line.variantId) {
         const v = await tx.productVariant.updateMany({
-          where: { id: line.variantId, productId: line.productId, stock: { gte: line.quantity } },
+          where: { id: line.variantId, productId: line.productId, ...enough },
           data: { stock: { decrement: line.quantity } },
         });
         if (v.count === 0) throw outOfStock(line.name);
       }
       const p = await tx.product.updateMany({
-        where: { id: line.productId, stock: { gte: line.quantity } },
+        where: { id: line.productId, ...enough },
         data: { stock: { decrement: line.quantity }, soldCount: { increment: line.quantity } },
       });
       if (p.count === 0) throw outOfStock(line.name);
     }
+  }
+
+  /** Accounts → Suppliers: every product line that can be bought in, with its cost now. */
+  async stockChoices(): Promise<StockChoice[]> {
+    const rows = await this.prisma.product.findMany({
+      orderBy: [{ isActive: 'desc' }, { name: 'asc' }],
+      select: {
+        id: true,
+        name: true,
+        stock: true,
+        images: { orderBy: { position: 'asc' }, take: 1, select: { path: true } },
+        options: { select: { id: true }, take: 1 },
+        variants: {
+          orderBy: { position: 'asc' },
+          select: { id: true, title: true, stock: true, costPerItem: true },
+        },
+      },
+    });
+    return rows.flatMap((p) => {
+      const image = p.images[0]?.path ?? null;
+      // a product without options sells its single variant (or none)
+      if (!p.options.length)
+        return [
+          {
+            productId: p.id,
+            variantId: p.variants[0]?.id ?? null,
+            name: p.name,
+            image,
+            costPerItem: p.variants[0]?.costPerItem ?? null,
+            stock: p.stock,
+          },
+        ];
+      return p.variants.map((v) => ({
+        productId: p.id,
+        variantId: v.id,
+        name: `${p.name} · ${v.title}`,
+        image,
+        costPerItem: v.costPerItem,
+        stock: v.stock,
+      }));
+    });
+  }
+
+  /**
+   * Stock bought in (Accounts → Suppliers): adds the pieces to the variant and the product, and
+   * optionally makes the price paid the cost per item.
+   */
+  async receive(
+    tx: Prisma.TransactionClient,
+    lines: { productId: string; variantId: string | null; quantity: number; unitCost: number }[],
+    { addStock, updateCost }: { addStock: boolean; updateCost: boolean },
+  ): Promise<void> {
+    for (const l of lines) {
+      if (l.variantId && (addStock || updateCost)) {
+        await tx.productVariant.updateMany({
+          where: { id: l.variantId, productId: l.productId },
+          data: {
+            ...(addStock ? { stock: { increment: l.quantity } } : {}),
+            ...(updateCost ? { costPerItem: l.unitCost } : {}),
+          },
+        });
+      }
+      if (addStock) {
+        await tx.product.updateMany({
+          where: { id: l.productId },
+          data: { stock: { increment: l.quantity } },
+        });
+      }
+    }
+  }
+
+  /** Names of products and variants (purchase lines keep the name they were bought under). */
+  async lineNames(
+    lines: { productId: string; variantId: string | null }[],
+  ): Promise<Map<string, string>> {
+    const products = await this.prisma.product.findMany({
+      where: { id: { in: [...new Set(lines.map((l) => l.productId))] } },
+      select: {
+        id: true,
+        name: true,
+        options: { select: { id: true }, take: 1 },
+        variants: { select: { id: true, title: true } },
+      },
+    });
+    const out = new Map<string, string>();
+    for (const l of lines) {
+      const p = products.find((x) => x.id === l.productId);
+      if (!p) continue;
+      const v = l.variantId ? p.variants.find((x) => x.id === l.variantId) : undefined;
+      if (l.variantId && !v) continue;
+      out.set(
+        `${l.productId}:${l.variantId ?? ''}`,
+        p.options.length && v ? `${p.name} · ${v.title}` : p.name,
+      );
+    }
+    return out;
   }
 
   /**

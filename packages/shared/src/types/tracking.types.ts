@@ -9,12 +9,18 @@ export interface TrackingSettings {
   googleTagId: string | null;
   /** TikTok Pixel ID, e.g. "C1ABCDEF2GHIJKLMN3OP". */
   tiktokPixelId: string | null;
+  /** Google Tag Manager container, e.g. "GTM-ABC1234". */
+  gtmId: string | null;
+  /** Microsoft Clarity project ID, e.g. "k8x2abcd9q". */
+  clarityId: string | null;
 }
 
 export const DEFAULT_TRACKING: TrackingSettings = {
   facebookPixelId: null,
   googleTagId: null,
   tiktokPixelId: null,
+  gtmId: null,
+  clarityId: null,
 };
 
 export const FACEBOOK_PIXEL_ID = /^\d{10,20}$/;
@@ -33,3 +39,55 @@ export interface TrackingPayload {
   /** Purchase: the order number (deduplicates repeated page loads). */
   orderNumber?: string;
 }
+
+export const GTM_ID = /^GTM-[A-Z0-9]{4,10}$/;
+export const CLARITY_ID = /^[a-z0-9]{6,14}$/;
+
+/** Meta Conversions API (server-side Purchase events; the token is never sent back). */
+export interface MetaCapiView {
+  enabled: boolean;
+  /** "••••last4" of the saved access token */
+  tokenHint: string | null;
+  /** Events Manager "Test events" code (only while testing) */
+  testCode: string;
+}
+
+export interface MetaCapiInput {
+  enabled: boolean;
+  /** empty = keep the saved token */
+  token?: string | null;
+  testCode: string;
+}
+
+/** Marketing → SEO (public: it goes into every storefront page). */
+export interface SeoSettings {
+  /** home page title in Google; empty = the store name */
+  title: string;
+  description: string;
+  keywords: string;
+  /** Google Search Console HTML-tag code (content="…") */
+  googleVerification: string;
+  /** Bing Webmaster Tools code */
+  bingVerification: string;
+  /** picture shown when a link is shared (https URL) */
+  shareImage: string;
+  /** structured data (rich results) */
+  schemaOrganization: boolean;
+  schemaProduct: boolean;
+  schemaBreadcrumb: boolean;
+  /** old link → new link (301) */
+  redirects: { from: string; to: string }[];
+}
+
+export const DEFAULT_SEO: SeoSettings = {
+  title: '',
+  description: '',
+  keywords: '',
+  googleVerification: '',
+  bingVerification: '',
+  shareImage: '',
+  schemaOrganization: true,
+  schemaProduct: true,
+  schemaBreadcrumb: true,
+  redirects: [],
+};

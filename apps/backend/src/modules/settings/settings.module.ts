@@ -3,13 +3,14 @@ import { AuthModule } from '../auth/auth.module.js';
 import { UploadsModule } from '../uploads/uploads.module.js';
 import { BrandingService } from './branding.service.js';
 import { SettingsController } from './settings.controller.js';
+import { MetaCapiService } from './meta-capi.service.js';
 import { SettingsService } from './settings.service.js';
 
 /** Store-wide admin settings: store details + delivery charges, security rules. */
 @Module({
   imports: [AuthModule, UploadsModule],
   controllers: [SettingsController],
-  providers: [SettingsService, BrandingService],
-  exports: [SettingsService],
+  providers: [SettingsService, BrandingService, MetaCapiService],
+  exports: [SettingsService, MetaCapiService],
 })
 export class SettingsModule {}

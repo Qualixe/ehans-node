@@ -2,8 +2,9 @@ import {
   type AdminCategoryTree,
   type AdminPage,
   type AdminProductRow,
-  type ProductStatusFilter,
   canManage,
+  PRODUCT_STATUS_FILTERS,
+  type ProductStatusFilter,
 } from '@ehans/shared';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -30,8 +31,11 @@ export default async function ProductsPage({ searchParams }: PageProps<'/admin/p
   const q = typeof sp.q === 'string' ? sp.q.trim().slice(0, 100) : '';
   const category =
     typeof sp.category === 'string' && /^[0-9a-f-]{36}$/i.test(sp.category) ? sp.category : '';
-  const status: ProductStatusFilter | '' =
-    sp.status === 'active' || sp.status === 'draft' ? sp.status : '';
+  const status: ProductStatusFilter | '' = (PRODUCT_STATUS_FILTERS as readonly string[]).includes(
+    String(sp.status),
+  )
+    ? (sp.status as ProductStatusFilter)
+    : '';
   const page = Math.max(1, Number(sp.page) || 1);
   const filters: Record<string, string> = {
     ...(q ? { q } : {}),
@@ -80,17 +84,6 @@ export default async function ProductsPage({ searchParams }: PageProps<'/admin/p
             )),
           ])}
         </FilterSelect>
-        <FilterSelect
-          name="status"
-          value={status}
-          basePath="/admin/products"
-          query={filters}
-          label="Status"
-        >
-          <option value="">Any status</option>
-          <option value="active">Active</option>
-          <option value="draft">Hidden</option>
-        </FilterSelect>
         {manage ? (
           <Link href="/admin/products/create" className="btn primary">
             <Icon name="plus" />
@@ -98,6 +91,30 @@ export default async function ProductsPage({ searchParams }: PageProps<'/admin/p
           </Link>
         ) : null}
       </form>
+      <div className="rchips" style={{ marginBottom: 12 }}>
+        {(
+          [
+            ['', 'All'],
+            ['active', 'Active'],
+            ['draft', 'Draft'],
+            ['hidden', 'Hidden'],
+            ['low', 'Low stock'],
+            ['out', 'Out of stock'],
+          ] as const
+        ).map(([k, l]) => {
+          const qs = new URLSearchParams({ ...filters, ...(k ? { status: k } : {}) });
+          if (!k) qs.delete('status');
+          return (
+            <Link
+              key={k || 'all'}
+              href={`/admin/products?${qs.toString()}`}
+              className={`rchip ${status === k ? 'on' : ''}`}
+            >
+              {l}
+            </Link>
+          );
+        })}
+      </div>
 
       <div className="card">
         <div className="tbl-wrap">
@@ -131,7 +148,9 @@ export default async function ProductsPage({ searchParams }: PageProps<'/admin/p
                             {p.sku}
                             {p.variantCount > 1 ? ` · ${p.variantCount} variants` : ''}
                             {p.isFeatured ? ' · Featured' : ''}
-                            {p.isActive ? null : <span className="tag src">Hidden</span>}
+                            {p.isActive ? null : (
+                              <span className="tag src">{p.isDraft ? 'Draft' : 'Hidden'}</span>
+                            )}
                           </div>
                         </div>
                       </div>
@@ -167,7 +186,7 @@ export default async function ProductsPage({ searchParams }: PageProps<'/admin/p
                     </td>
                     <td className="num">{p.soldCount}</td>
                     <td>
-                      <StockPill stock={p.stock} />
+                      <StockPill stock={p.stock} low={p.lowStockAlert} />
                     </td>
                     {manageStock ? (
                       <td>

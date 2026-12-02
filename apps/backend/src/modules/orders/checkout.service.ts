@@ -32,8 +32,11 @@ import { SmsService } from '../sms/sms.service.js';
 import { LoginThrottle } from '../auth/login-throttle.js';
 import { CatalogCheckoutService, type ResolvedLine } from '../catalog/catalog-checkout.service.js';
 import { CouponsService } from '../coupons/coupons.service.js';
+import { bestDeliveryOffer, type LiveDeliveryOffer } from '../coupons/delivery-offers.js';
+import { DeliveryOffersService } from '../coupons/delivery-offers.service.js';
 import { LandingService } from '../landing/landing.service.js';
 import { FraudService } from '../fraud/fraud.service.js';
+import { MetaCapiService } from '../settings/meta-capi.service.js';
 import { SettingsService } from '../settings/settings.service.js';
 import { IncompleteService } from './incomplete.service.js';
 import { OrderPanelService } from './order-panel.service.js';
@@ -64,18 +67,35 @@ export function totalsFor(
   district: string | null | undefined,
   fees: DeliveryFees,
   coupon: AppliedCoupon | null = null,
+  delivery: { offers: LiveDeliveryOffer[]; landingPageId?: string | null } = { offers: [] },
 ) {
   const subtotal = lines.reduce((n, l) => n + l.lineSubtotal, 0);
   const bundleDiscount = lines.reduce((n, l) => n + l.lineDiscount, 0);
   const discount = bundleDiscount + (coupon?.discount ?? 0);
   const freeShipping = lines.some((l) => l.freeDelivery) || Boolean(coupon?.freeShipping);
   const zone = district ? (districtByKey(district)?.zone ?? null) : null;
-  const shipping = freeShipping || !zone ? 0 : deliveryFee(zone, fees);
+  let shipping = freeShipping || !zone ? 0 : deliveryFee(zone, fees);
+  // a delivery offer (Marketing → Discounts) can lower the charge
+  let deliveryOffer: { id: string; name: string } | null = null;
+  if (zone && shipping > 0 && delivery.offers.length) {
+    const best = bestDeliveryOffer(delivery.offers, {
+      productIds: lines.map((l) => l.productId),
+      merchandise: merchandiseOf(lines),
+      zone,
+      landingPageId: delivery.landingPageId ?? null,
+      normalFee: shipping,
+    });
+    if (best) {
+      shipping = best.fee;
+      deliveryOffer = { id: best.offer.id, name: best.offer.name };
+    }
+  }
   return {
     subtotal,
     discount,
     bundleDiscount,
     freeShipping,
+    deliveryOffer,
     zone,
     shipping,
     total: subtotal - discount + shipping,
@@ -118,8 +138,10 @@ export class CheckoutService {
     private readonly fraud: FraudService,
     private readonly panel: OrderPanelService,
     private readonly settings: SettingsService,
+    private readonly capi: MetaCapiService,
     private readonly incomplete: IncompleteService,
     private readonly coupons: CouponsService,
+    private readonly deliveryOffers: DeliveryOffersService,
     private readonly landing: LandingService,
     private readonly sms: SmsService,
     private readonly bkash: BkashService,
@@ -129,10 +151,11 @@ export class CheckoutService {
   ) {}
 
   async quote(input: CheckoutQuoteRequest): Promise<CheckoutQuote> {
+    const landingOffer = await this.landing.offer(input.landingPageId);
     const lines = applyOffer(
       // stockReport: lines above the stock are priced too (each carries `stock`); ordering checks
       await this.catalog.resolve(input.items, { checkStock: !input.stockReport }),
-      await this.landing.offer(input.landingPageId),
+      landingOffer,
     );
     let coupon: AppliedCoupon | null = null;
     let couponError: string | null = null;
@@ -147,11 +170,15 @@ export class CheckoutService {
     }
     return {
       lines: lines.map((line) => {
-        const { freeDelivery, ...rest } = line;
+        const { freeDelivery, preorder, stock, ...rest } = line;
         void freeDelivery;
-        return rest;
+        // pre-order products sell past their stock: no "only N left" warning for them
+        return preorder ? rest : { ...rest, stock };
       }),
-      ...totalsFor(lines, input.district, await this.settings.store(), coupon),
+      ...totalsFor(lines, input.district, await this.settings.store(), coupon, {
+        offers: await this.deliveryOffers.live(),
+        landingPageId: landingOffer?.id ?? null,
+      }),
       coupon,
       couponError,
     };
@@ -232,6 +259,7 @@ export class CheckoutService {
     const lines = applyOffer(await this.catalog.resolve(input.items), offer);
     const couponCode = input.couponCode?.trim() || null;
     const token = randomBytes(24).toString('base64url');
+    const deliveryOffers = await this.deliveryOffers.live();
 
     const { order, totals } = await this.prisma.$transaction(async (tx) => {
       await this.catalog.reserve(tx, lines);
@@ -239,7 +267,10 @@ export class CheckoutService {
       const hold = couponCode
         ? await this.coupons.apply(tx, couponCode, merchandiseOf(lines), input.phone)
         : null;
-      const totals = totalsFor(lines, district.key, store, hold?.applied ?? null);
+      const totals = totalsFor(lines, district.key, store, hold?.applied ?? null, {
+        offers: deliveryOffers,
+        landingPageId,
+      });
       let number = orderNumber();
       while (await tx.order.findUnique({ where: { number }, select: { id: true } })) {
         number = orderNumber();
@@ -269,6 +300,7 @@ export class CheckoutService {
           landingPageId,
           ipAddress: ip?.slice(0, 45) ?? null,
           couponCode: hold?.applied.code ?? null,
+          deliveryOfferId: totals.deliveryOffer?.id ?? null,
           subtotal: totals.subtotal,
           discount: totals.discount,
           shippingFee: totals.shipping,
@@ -288,6 +320,7 @@ export class CheckoutService {
         select: { id: true, number: true },
       });
       if (hold) await this.coupons.record(tx, hold, created.id, input.phone);
+      if (totals.deliveryOffer) await this.deliveryOffers.recordUse(tx, totals.deliveryOffer.id);
       return { order: created, totals };
     });
     // the shopper finished: their incomplete-checkout draft is recovered
@@ -318,6 +351,15 @@ export class CheckoutService {
       name: input.customerName,
       phone: input.phone,
       total: totals.total,
+    });
+    // Marketing → Tracking: server-side Purchase (Meta Conversions API), in the background
+    this.capi.purchase({
+      number: order.number,
+      total: totals.total,
+      phone: input.phone,
+      email: input.email || null,
+      ip: ip ?? null,
+      sourceUrl: null,
     });
     // fraud check in the background: the admin list shows it without anyone pressing Check
     if (this.fraud.enabled && rules.autoCheck) {

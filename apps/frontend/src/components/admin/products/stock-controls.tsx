@@ -13,10 +13,10 @@ export interface StockLine {
 }
 
 /** Demo stock pill: out of stock / few left / plenty. */
-export function StockPill({ stock }: { stock: number }) {
+export function StockPill({ stock, low = LOW_STOCK_THRESHOLD }: { stock: number; low?: number }) {
   return (
     <span
-      className={`pill ${stock <= 0 ? 't-cancelled' : stock <= LOW_STOCK_THRESHOLD ? 't-hold' : 't-confirmed'}`}
+      className={`pill ${stock <= 0 ? 't-cancelled' : stock <= low ? 't-hold' : 't-confirmed'}`}
     >
       <span className="dot"></span>
       {stock <= 0 ? 'Out of stock' : `${stock} left`}

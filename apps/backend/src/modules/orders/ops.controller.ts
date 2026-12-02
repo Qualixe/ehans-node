@@ -7,10 +7,17 @@ import type {
   SecurityOverview,
   SecuritySettings,
   ShipmentsPage,
-  TeamPage,
+  RankingSheet,
+  TeamBoard,
 } from '@ehans/shared';
 import { AdminOnly, CurrentAdmin } from '../auth/admin.guard.js';
-import { FraudLookupQueryDto, SecuritySettingsDto, SettleDto } from './dto/ops.dto.js';
+import {
+  FraudLookupQueryDto,
+  RankingQueryDto,
+  SecuritySettingsDto,
+  SettleDto,
+  TeamQueryDto,
+} from './dto/ops.dto.js';
 import { OpsService } from './ops.service.js';
 
 /** Order panel pages: Courier & COD, Team activity, Fraud checker, Fraud & security. */
@@ -36,11 +43,18 @@ export class OpsController {
 
   @Get('team')
   @ApiOperation({
-    summary: 'Team activity: per staff counts, activity log, actions per hour today',
+    summary: 'Team activity: agent ranking for a period, last 3 months, lifetime',
   })
-  @ApiOkResponse({ description: 'TeamPage' })
-  team(): Promise<TeamPage> {
-    return this.ops.team();
+  @ApiOkResponse({ description: 'TeamBoard' })
+  team(@Query() q: TeamQueryDto): Promise<TeamBoard> {
+    return this.ops.teamBoard(q.period ?? 'today');
+  }
+
+  @Get('team/ranking')
+  @ApiOperation({ summary: 'Printable agent ranking for a period' })
+  @ApiOkResponse({ description: 'RankingSheet' })
+  ranking(@Query() q: RankingQueryDto): Promise<RankingSheet> {
+    return this.ops.rankingSheet(q.period ?? 'month');
   }
 
   @Get('fraud')

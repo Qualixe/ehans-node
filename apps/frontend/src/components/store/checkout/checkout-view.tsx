@@ -354,7 +354,7 @@ export function CheckoutView() {
   const zoneKey = quote ? quote.zone : estZone;
   const zone = zoneKey ? SHIPPING_ZONES[zoneKey].label : null;
   const delivery = quote
-    ? quote.freeShipping
+    ? quote.freeShipping || (quote.zone && quote.shipping === 0)
       ? 'Free'
       : quote.zone
         ? formatPrice(quote.shipping)

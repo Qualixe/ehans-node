@@ -1,5 +1,11 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import type { SecuritySettings } from '@ehans/shared';
+import {
+  RANKING_PERIODS,
+  type RankingPeriod,
+  type SecuritySettings,
+  TEAM_PERIODS,
+  type TeamPeriod,
+} from '@ehans/shared';
 import { Transform, Type } from 'class-transformer';
 import { IsBoolean, IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 
@@ -57,4 +63,18 @@ export class SecuritySettingsDto implements SecuritySettings {
   @ApiProperty()
   @IsBoolean()
   autoCheck: boolean;
+}
+
+export class TeamQueryDto {
+  @ApiPropertyOptional({ enum: TEAM_PERIODS, default: 'today' })
+  @IsOptional()
+  @IsIn(TEAM_PERIODS)
+  period?: TeamPeriod;
+}
+
+export class RankingQueryDto {
+  @ApiPropertyOptional({ enum: RANKING_PERIODS, default: 'month' })
+  @IsOptional()
+  @IsIn(RANKING_PERIODS)
+  period?: RankingPeriod;
 }

@@ -1,7 +1,6 @@
 'use client';
 
 import {
-  type ActivityType,
   BLOCK_IMPORT_MAX,
   type BlockImportResult,
   type BlockedContactDto,
@@ -13,7 +12,6 @@ import {
   type SecurityOverview,
   type SecuritySettings,
   type ShipmentsPage,
-  type TeamPage,
 } from '@ehans/shared';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -29,7 +27,7 @@ import {
   unblockValue,
 } from '@/app/admin/(panel)/ops-actions';
 import { syncCourier } from '@/app/admin/(panel)/orders/panel-actions';
-import { type DemoIconName, Icon } from '../demo-icon';
+import { Icon } from '../demo-icon';
 import { COURIER_COLOR, CourierHistory, FRAUD_LEVEL, FraudSummary } from './order-modals';
 import {
   ago,
@@ -1186,210 +1184,3 @@ function browserOf(ua: string | null): string {
             : '';
   return os ? `${b} · ${os}` : b;
 }
-
-// ---------------------------------------------------------------- Team activity
-
-const TYPES: Record<ActivityType, [string, DemoIconName]> = {
-  order: ['Orders', 'bag'],
-  status: ['Status', 'check'],
-  courier: ['Courier', 'truck'],
-  note: ['Notes', 'note'],
-  edit: ['Edits', 'edit'],
-  assign: ['Assign', 'users'],
-  block: ['Block', 'ban'],
-};
-const PERSON_COLOURS = ['#2F7DD1', '#7A55D6', '#13A39A', '#D98A1F', '#E3125A', '#22865A'];
-
-export function TeamScreen({ data }: { data: TeamPage }) {
-  const [who, setWho] = useState('all');
-  const [type, setType] = useState<ActivityType | 'all'>('all');
-  const list = data.events.filter(
-    (e) => (who === 'all' || e.who === who) && (type === 'all' || e.type === type),
-  );
-  const hmax = Math.max(1, ...data.hours);
-  const maxConf = Math.max(1, ...data.people.map((p) => p.confirmed));
-  return (
-    <>
-      <div className="team-grid">
-        {data.people.map((p) => (
-          <button
-            key={p.id}
-            type="button"
-            className={who === p.name ? 'card member on' : 'card member'}
-            onClick={() => setWho(who === p.name ? 'all' : p.name)}
-          >
-            <div className="row">
-              <Avatar name={p.name} size={40} />
-              <div style={{ flex: 1, minWidth: 0, textAlign: 'left' }}>
-                <b style={{ fontSize: 15 }}>{p.name}</b>
-                <div className="small muted">{p.role}</div>
-              </div>
-              <span className={p.online ? 'online on' : 'online'}>
-                {p.online ? 'Online' : 'Offline'}
-              </span>
-            </div>
-            <div className="mstats m5">
-              {(
-                [
-                  ['Confirm', p.confirmed],
-                  ['Ready', p.ready],
-                  ['Cancel', p.cancelled],
-                  ['Fake', p.fake],
-                  ['Block', p.blocked],
-                ] as const
-              ).map(([l, v]) => (
-                <div key={l}>
-                  <b className="num">{v}</b>
-                  <span>{l}</span>
-                </div>
-              ))}
-            </div>
-            <div className="small muted" style={{ textAlign: 'left' }}>
-              {p.avgConfirmMinutes !== null
-                ? `Confirms in about ${p.avgConfirmMinutes >= 60 ? `${Math.floor(p.avgConfirmMinutes / 60)} h ${p.avgConfirmMinutes % 60} m` : `${p.avgConfirmMinutes} min`} · `
-                : ''}
-              {p.lastActive ? `Last active ${ago(p.lastActive)}` : 'No activity yet'}
-            </div>
-          </button>
-        ))}
-      </div>
-      <div className="dgrid" style={{ gridTemplateColumns: '1fr 360px' }}>
-        <div className="card">
-          <div className="m-head" style={{ flexWrap: 'wrap' }}>
-            <div className="grow">
-              <h3 style={{ fontSize: 17 }}>Activity log</h3>
-              <div className="small muted">
-                {who === 'all' ? 'Everyone' : who} · {list.length} events
-              </div>
-            </div>
-            <div className="chips" style={{ margin: 0 }}>
-              <button
-                type="button"
-                className={type === 'all' ? 'chip on' : 'chip'}
-                onClick={() => setType('all')}
-              >
-                All
-              </button>
-              {(Object.keys(TYPES) as ActivityType[]).map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  className={type === t ? 'chip on' : 'chip'}
-                  onClick={() => setType(t)}
-                >
-                  {TYPES[t][0]}
-                </button>
-              ))}
-              {who !== 'all' ? (
-                <button type="button" className="chip" onClick={() => setWho('all')}>
-                  <Icon name="x" />
-                  {who}
-                </button>
-              ) : null}
-            </div>
-          </div>
-          <div className="feed">
-            {list.slice(0, 60).map((e, i) => (
-              <div key={i} className="ev">
-                <Avatar name={e.who} size={30} />
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div>
-                    <b>{e.who}</b>{' '}
-                    <span className="ev-t">
-                      <Icon name={TYPES[e.type][1]} />
-                    </span>{' '}
-                    {e.text}
-                    {e.orderNumber ? (
-                      <>
-                        {' · '}
-                        <Link
-                          href={`/admin/orders?q=${e.orderNumber}`}
-                          className="cname-link small"
-                          style={{ fontSize: 12.5 }}
-                        >
-                          #{e.orderNumber} {e.customerName}
-                        </Link>
-                      </>
-                    ) : null}
-                  </div>
-                  <div className="small muted">{ago(e.at)}</div>
-                </div>
-              </div>
-            ))}
-            {!list.length ? <div className="empty">No activity for this filter.</div> : null}
-          </div>
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          <div className="card chart-card">
-            <h2 className="section-title">Confirmed orders by agent</h2>
-            <p className="small muted" style={{ margin: '2px 0 0' }}>
-              Only Confirm, Ready, Cancel, Fake and Block count. Sending to courier does not.
-            </p>
-            <div className="list" style={{ marginTop: 8 }}>
-              {[...data.people]
-                .sort((a, b) => b.confirmed - a.confirmed)
-                .map((p, i) => (
-                  <div key={p.id} className="li">
-                    <Avatar name={p.name} size={28} />
-                    <div style={{ flex: 1 }}>
-                      <div className="row" style={{ justifyContent: 'space-between' }}>
-                        <b className="small">
-                          {i === 0 && p.confirmed ? '🏆 ' : ''}
-                          {p.name}
-                        </b>
-                        <span className="small num">
-                          <b>{p.confirmed}</b> / {p.handled}
-                        </span>
-                      </div>
-                      <div className="bar" style={{ marginTop: 5 }}>
-                        <i
-                          style={{
-                            width: `${(p.confirmed / maxConf) * 100}%`,
-                            background: PERSON_COLOURS[i % PERSON_COLOURS.length],
-                          }}
-                        ></i>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-            </div>
-          </div>
-          <div className="card chart-card">
-            <h2 className="section-title">Team activity today by hour</h2>
-            <svg viewBox="0 0 320 110" width="100%" role="img" aria-label="Actions per hour today">
-              {data.hours.map((v, h) => (
-                <rect
-                  key={h}
-                  x={h * 13.3 + 2}
-                  y={90 - (v / hmax) * 78}
-                  width={10}
-                  height={Math.max(1, (v / hmax) * 78)}
-                  rx={2}
-                  fill={v ? 'var(--brand)' : 'var(--line)'}
-                >
-                  <title>
-                    {h}:00 · {v} actions
-                  </title>
-                </rect>
-              ))}
-              {[0, 6, 12, 18, 23].map((h) => (
-                <text
-                  key={h}
-                  x={h * 13.3 + 7}
-                  y={106}
-                  textAnchor="middle"
-                  fontSize={10}
-                  fill="var(--muted)"
-                >
-                  {h === 0 ? '12a' : h < 12 ? `${h}a` : h === 12 ? '12p' : `${h - 12}p`}
-                </text>
-              ))}
-            </svg>
-          </div>
-        </div>
-      </div>
-    </>
-  );
-}
-
-export { ORDER_STATUS_LABELS };

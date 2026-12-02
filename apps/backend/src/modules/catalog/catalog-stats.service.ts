@@ -8,9 +8,20 @@ export class CatalogStatsService {
   constructor(private readonly prisma: PrismaService) {}
 
   /** Active products at or below the low-stock threshold, lowest first. */
+  /** Active products at or below their own low-stock level (else the shop default). */
+  private lowWhere() {
+    return {
+      isActive: true,
+      OR: [
+        { lowStockAlert: null, stock: { lte: LOW_STOCK_THRESHOLD } },
+        { stock: { lte: this.prisma.product.fields.lowStockAlert } },
+      ],
+    };
+  }
+
   async lowStock(limit = 6): Promise<DashboardMetrics['lowStock']> {
     const products = await this.prisma.product.findMany({
-      where: { isActive: true, stock: { lte: LOW_STOCK_THRESHOLD } },
+      where: this.lowWhere(),
       orderBy: [{ stock: 'asc' }, { name: 'asc' }],
       take: limit,
       select: {
@@ -32,7 +43,7 @@ export class CatalogStatsService {
 
   lowStockCount(): Promise<number> {
     return this.prisma.product.count({
-      where: { isActive: true, stock: { lte: LOW_STOCK_THRESHOLD } },
+      where: this.lowWhere(),
     });
   }
 

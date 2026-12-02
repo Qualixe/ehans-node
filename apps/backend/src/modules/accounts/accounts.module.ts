@@ -1,16 +1,20 @@
 import { Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module.js';
+import { CatalogModule } from '../catalog/catalog.module.js';
 import { AccountsController } from './accounts.controller.js';
 import { AccountsService } from './accounts.service.js';
+import { PayrollController } from './payroll.controller.js';
+import { PayrollService } from './payroll.service.js';
+import { SuppliersService } from './suppliers.service.js';
 
 /**
- * Accounts & finance: money accounts, income, expenses, transfers. The orders module uses the
+ * Accounts & finance: money accounts, income, expenses, transfers, suppliers, salary & bills. The orders module uses the
  * exported service for profit & loss and the reports' ads / expenses columns.
  */
 @Module({
-  imports: [AuthModule],
-  controllers: [AccountsController],
-  providers: [AccountsService],
+  imports: [AuthModule, CatalogModule],
+  controllers: [AccountsController, PayrollController],
+  providers: [AccountsService, SuppliersService, PayrollService],
   exports: [AccountsService],
 })
 export class AccountsModule {}

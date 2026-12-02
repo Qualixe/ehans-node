@@ -4,12 +4,14 @@ import {
   DEFAULT_HOME_CONTENT,
   DEFAULT_PANEL_SETTINGS,
   DEFAULT_SECURITY,
+  DEFAULT_SEO,
   DEFAULT_STORE_SETTINGS,
   DEFAULT_TRACKING,
   type FooterContent,
   type HomeContent,
   type PanelSettings,
   type SecuritySettings,
+  type SeoSettings,
   type StoreSettings,
   type TrackingSettings,
 } from '@ehans/shared';
@@ -81,6 +83,24 @@ export class SettingsService {
 
   setTracking(value: TrackingSettings): Promise<TrackingSettings> {
     return this.set('tracking', value);
+  }
+
+  /** Marketing → SEO (public: titles, verification codes, structured data, redirects). */
+  seo(): Promise<SeoSettings> {
+    return this.get('seo', DEFAULT_SEO);
+  }
+
+  setSeo(value: SeoSettings): Promise<SeoSettings> {
+    return this.set('seo', value);
+  }
+
+  /** Marketing → Meta Conversions API (the token stays on the server). */
+  metaCapi(): Promise<{ enabled: boolean; token: string | null; testCode: string }> {
+    return this.get('meta_capi', { enabled: false, token: null as string | null, testCode: '' });
+  }
+
+  setMetaCapi(value: { enabled: boolean; token: string | null; testCode: string }) {
+    return this.set('meta_capi', value);
   }
 
   /** Content → Home banners / Featured collections. */

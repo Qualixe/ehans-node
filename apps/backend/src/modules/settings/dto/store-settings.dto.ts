@@ -1,14 +1,18 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  CLARITY_ID,
   FACEBOOK_PIXEL_ID,
+  GTM_ID,
+  type MetaCapiInput,
   type PanelSettings,
+  type SeoSettings,
   GOOGLE_TAG_ID,
   type StoreSettings,
   type StoreStatus,
   TIKTOK_PIXEL_ID,
   type TrackingSettings,
 } from '@ehans/shared';
-import { Transform } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
@@ -23,6 +27,7 @@ import {
   MaxLength,
   Min,
   MinLength,
+  ValidateNested,
 } from 'class-validator';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
@@ -131,6 +136,113 @@ export class TrackingSettingsDto implements TrackingSettings {
   )
   @Matches(TIKTOK_PIXEL_ID, { message: 'The TikTok Pixel ID is 15 to 25 letters and digits.' })
   tiktokPixelId: string | null;
+
+  @ApiPropertyOptional({ nullable: true, example: 'GTM-ABC1234' })
+  @IsOptional()
+  @Transform(({ value }) =>
+    typeof value === 'string' ? value.trim().toUpperCase() || null : value,
+  )
+  @Matches(GTM_ID, { message: 'The Tag Manager container looks like GTM-ABC1234.' })
+  gtmId: string | null;
+
+  @ApiPropertyOptional({ nullable: true, example: 'k8x2abcd9q' })
+  @IsOptional()
+  @Transform(({ value }) =>
+    typeof value === 'string' ? value.trim().toLowerCase() || null : value,
+  )
+  @Matches(CLARITY_ID, { message: 'The Clarity project ID is 6 to 14 letters and digits.' })
+  clarityId: string | null;
+}
+
+export class MetaCapiDto implements MetaCapiInput {
+  @ApiProperty()
+  @IsBoolean()
+  enabled: boolean;
+
+  @ApiPropertyOptional({ description: 'Empty keeps the saved token' })
+  @IsOptional()
+  @Transform(blankToNull)
+  @IsString()
+  @MaxLength(500)
+  @Matches(/^[A-Za-z0-9_-]+$/, { message: 'The access token has only letters and digits.' })
+  token?: string | null;
+
+  @ApiProperty({ description: 'Events Manager test code ("" = live)' })
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @Matches(/^(|[A-Z0-9]{4,20})$/, { message: 'The test event code looks like TEST12345.' })
+  testCode: string;
+}
+
+const trimmed = ({ value }: { value: unknown }) =>
+  typeof value === 'string' ? value.trim() : value;
+
+export class SeoRedirectDto {
+  @ApiProperty({ example: '/old-page' })
+  @Transform(trimmed)
+  @Matches(/^\/[^\s?#]{1,200}$/, { message: 'An old link starts with / (e.g. /old-page).' })
+  from: string;
+
+  @ApiProperty({ example: '/products/new-page' })
+  @Transform(trimmed)
+  @Matches(/^(\/[^\s]{0,300}|https:\/\/\S{1,300})$/, {
+    message: 'A new link starts with / or https://',
+  })
+  to: string;
+}
+
+export class SeoSettingsDto implements SeoSettings {
+  @ApiProperty({ maxLength: 70 })
+  @Transform(trimmed)
+  @IsString()
+  @MaxLength(70)
+  title: string;
+
+  @ApiProperty({ maxLength: 160 })
+  @Transform(trimmed)
+  @IsString()
+  @MaxLength(160)
+  description: string;
+
+  @ApiProperty({ maxLength: 300 })
+  @Transform(trimmed)
+  @IsString()
+  @MaxLength(300)
+  keywords: string;
+
+  @ApiProperty()
+  @Transform(trimmed)
+  @Matches(/^[A-Za-z0-9_-]{0,100}$/, { message: 'Paste only the code from the Google meta tag.' })
+  googleVerification: string;
+
+  @ApiProperty()
+  @Transform(trimmed)
+  @Matches(/^[A-Za-z0-9_-]{0,100}$/, { message: 'Paste only the code from the Bing meta tag.' })
+  bingVerification: string;
+
+  @ApiProperty({ example: 'https://example.com/share.jpg' })
+  @Transform(trimmed)
+  @Matches(/^(|https:\/\/\S{1,500})$/, { message: 'The share image link must start with https://' })
+  shareImage: string;
+
+  @ApiProperty()
+  @IsBoolean()
+  schemaOrganization: boolean;
+
+  @ApiProperty()
+  @IsBoolean()
+  schemaProduct: boolean;
+
+  @ApiProperty()
+  @IsBoolean()
+  schemaBreadcrumb: boolean;
+
+  @ApiProperty({ type: [SeoRedirectDto] })
+  @IsArray()
+  @ArrayMaxSize(300)
+  @ValidateNested({ each: true })
+  @Type(() => SeoRedirectDto)
+  redirects: SeoRedirectDto[];
 }
 
 /** Settings → Payments & quick notes (order panel). */
@@ -157,4 +269,10 @@ export class PanelSettingsDto implements PanelSettings {
   @IsString({ each: true })
   @MaxLength(120, { each: true, message: 'Each quick note is at most 120 characters.' })
   quickNotes: string[];
+
+  @ApiProperty({ description: 'Printed at the bottom of invoices ("" = the thank-you line)' })
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @MaxLength(300, { message: 'The invoice note is at most 300 characters.' })
+  invoiceNote: string;
 }

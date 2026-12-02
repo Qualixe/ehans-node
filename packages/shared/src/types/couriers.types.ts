@@ -41,12 +41,21 @@ export interface PathaoSettingsInput {
   password?: string | null;
 }
 
+export type CourierName = 'steadfast' | 'pathao';
+
 export interface CourierSettingsView {
   steadfast: SteadfastSettingsView;
   pathao: PathaoSettingsView;
+  /** picked first when sending orders; null = the first one connected */
+  defaultCourier: CourierName | null;
+  /** book confirmed orders with the default courier straight away (Steadfast only: Pathao needs an area) */
+  autoSend: boolean;
 }
 
-export type CourierName = 'steadfast' | 'pathao';
+export interface CourierPreferencesInput {
+  defaultCourier: CourierName | null;
+  autoSend: boolean;
+}
 
 /** Settings → Couriers: the BD Courier fraud-check key (falls back to BDCOURIER_API_KEY). */
 export interface BdCourierKeyView {

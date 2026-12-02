@@ -1,5 +1,10 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import type { CourierName, PathaoSettingsInput, SteadfastSettingsInput } from '@ehans/shared';
+import type {
+  CourierName,
+  CourierPreferencesInput,
+  PathaoSettingsInput,
+  SteadfastSettingsInput,
+} from '@ehans/shared';
 import { Transform } from 'class-transformer';
 import { IsBoolean, IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
 
@@ -62,4 +67,15 @@ export class PathaoSettingsDto implements PathaoSettingsInput {
   @IsString()
   @MaxLength(200)
   password?: string | null;
+}
+
+export class CourierPreferencesDto implements CourierPreferencesInput {
+  @ApiPropertyOptional({ enum: ['steadfast', 'pathao'], nullable: true })
+  @IsOptional()
+  @IsIn(['steadfast', 'pathao'])
+  defaultCourier: CourierName | null;
+
+  @ApiProperty({ description: 'Book confirmed orders with the default courier (Steadfast only)' })
+  @IsBoolean()
+  autoSend: boolean;
 }

@@ -1,6 +1,6 @@
 'use server';
 
-import type { TrackingSettings } from '@ehans/shared';
+import type { MetaCapiInput, MetaCapiView, TrackingSettings } from '@ehans/shared';
 import { updateTag } from 'next/cache';
 import { errorMessages } from '@/lib/admin/form-errors';
 import { adminApi } from '@/lib/admin/session';
@@ -20,4 +20,19 @@ export async function saveTracking(
   // the storefront reads the pixel IDs through the store settings cache tag
   updateTag('store-settings');
   return { ok: true };
+}
+
+/** Marketing → Tracking: Meta Conversions API token (server-side Purchase events). */
+export async function saveMetaCapi(
+  body: MetaCapiInput,
+): Promise<{ ok: true; data: MetaCapiView } | { ok: false; error: string }> {
+  try {
+    const data = await adminApi<MetaCapiView>('/settings/meta-capi', {
+      method: 'PUT',
+      body: JSON.stringify(body),
+    });
+    return { ok: true, data };
+  } catch (error) {
+    return { ok: false, error: errorMessages(error).join(' ') || 'Could not save.' };
+  }
 }

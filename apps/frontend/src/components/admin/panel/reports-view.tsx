@@ -1,396 +1,60 @@
 'use client';
 
-import {
-  type DashboardOverview,
-  ORDER_STATUS_LABELS,
-  type OrderStatusName,
-  REPORT_PERIODS,
-  REPORT_TABS,
-  type ReportPage,
-  type ReportTab,
-} from '@ehans/shared';
+import { REPORT_PRESETS, type ReportPreset, type SalesReport } from '@ehans/shared';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Icon } from '../demo-icon';
 import { MissingCostNotice } from '../header-notice';
-import { Kpi } from './ops-pages';
-import { tk, ToastProvider, useCopy } from './panel-ui';
+import { Avatar, tk, ToastProvider, useCopy } from './panel-ui';
 
-const weekday = (day: string) =>
-  new Date(`${day}T00:00:00+06:00`).toLocaleDateString('en-GB', {
-    weekday: 'short',
-    timeZone: 'Asia/Dhaka',
-  });
-
-/** Status colours of the dashboard bar (demo pageDashboard). */
-const STATUS_COLOUR: Record<OrderStatusName, string> = {
-  pending: 'var(--info)',
-  confirmed: 'var(--ok)',
-  no_answer: '#D9822B',
-  follow_up: 'var(--warn)',
-  ready: 'color-mix(in srgb,var(--violet) 55%,var(--surface))',
-  shipped: 'var(--violet)',
-  delivered: 'color-mix(in srgb,var(--ok) 65%,#000)',
-  partial: '#3A9E9A',
-  returned: 'var(--slate)',
-  fake: '#8E2C38',
-  cancelled: 'var(--bad)',
+const PRESET_LABEL: Record<ReportPreset, string> = {
+  today: 'Today',
+  yesterday: 'Yesterday',
+  '7d': 'Last 7 days',
+  '30d': 'Last 30 days',
+  thismonth: 'This month',
+  lastmonth: 'Last month',
+  custom: 'Custom',
 };
 
-/** The missing-cost warning, in the top bar. */
-function CostWarning({ n }: { n: number }) {
-  return <MissingCostNotice n={n} />;
-}
+const fmtDay = (day: string, o: Intl.DateTimeFormatOptions) =>
+  new Date(`${day}T12:00:00+06:00`).toLocaleDateString('en-GB', { ...o, timeZone: 'Asia/Dhaka' });
+const long = (day: string) => fmtDay(day, { day: 'numeric', month: 'short', year: 'numeric' });
 
-// ---------------------------------------------------------------- Dashboard
-
-function OrdersChart({ days }: { days: DashboardOverview['days'] }) {
-  const W = 640;
-  const H = 230;
-  const pad = 34;
-  const max = Math.max(1, ...days.map((d) => d.orders));
-  const bw = (W - pad * 2) / days.length;
-  const y = (v: number) => H - 28 - (v / max) * (H - 60);
-  const ticks = [...new Set([0, Math.ceil(max / 2), max])];
-  return (
-    <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Orders in the last 7 days">
-      {ticks.map((t) => (
-        <g key={t}>
-          <line
-            x1={pad}
-            x2={W - 8}
-            y1={y(t)}
-            y2={y(t)}
-            stroke="var(--line)"
-            strokeDasharray={t ? '3 4' : undefined}
-          />
-          <text x={pad - 8} y={y(t) + 4} textAnchor="end" fontSize={11} fill="var(--muted)">
-            {t}
-          </text>
-        </g>
-      ))}
-      {days.map((d, i) => {
-        const x = pad + i * bw + bw * 0.18;
-        const w = bw * 0.64;
-        const last = i === days.length - 1;
-        return (
-          <g key={d.day}>
-            <rect
-              x={x}
-              y={y(d.orders)}
-              width={w}
-              height={y(0) - y(d.orders)}
-              rx={5}
-              fill={last ? 'var(--brand)' : 'color-mix(in srgb,var(--brand) 28%,var(--surface))'}
-            />
-            <rect
-              x={x + w * 0.25}
-              y={y(d.delivered)}
-              width={w * 0.5}
-              height={y(0) - y(d.delivered)}
-              rx={3}
-              fill="var(--ok)"
-              opacity={0.85}
-            />
-            <text
-              x={x + w / 2}
-              y={y(d.orders) - 6}
-              textAnchor="middle"
-              fontSize={12}
-              fontWeight={700}
-              fill="var(--ink)"
-            >
-              {d.orders}
-            </text>
-            <text
-              x={x + w / 2}
-              y={H - 8}
-              textAnchor="middle"
-              fontSize={11.5}
-              fill="var(--muted)"
-              fontWeight={last ? 700 : 500}
-            >
-              {last ? 'Today' : weekday(d.day)}
-            </text>
-          </g>
-        );
-      })}
-    </svg>
-  );
-}
-
-function Tile({
-  href,
+/** One line of the profit calculation (demo fl-r). */
+function Line({
   label,
-  value,
-  hint,
-  color,
+  n,
+  v,
+  kind = '',
+  note,
 }: {
-  href: string;
   label: string;
-  value: string;
-  hint: string;
-  color?: string;
+  n?: number;
+  v: number;
+  kind?: '' | 'minus' | 'plus' | 'eq' | 'eq big' | 'final';
+  note?: string;
 }) {
+  const sign = kind === 'minus' ? '−' : kind === 'plus' ? '+' : /eq|final/.test(kind) ? '=' : '';
   return (
-    <Link
-      href={href}
-      className="card fin-tile"
-      style={{ color: 'inherit', textDecoration: 'none' }}
-    >
-      <span className="small muted">{label}</span>
-      <b className="num" style={color ? { color } : undefined}>
-        {value}
+    <div className={`fl-r ${kind}`}>
+      <span className="fl-s">{sign}</span>
+      <span className="fl-l">
+        {label}
+        {note ? <small>{note}</small> : null}
+      </span>
+      <span className="fl-n num">
+        {n === undefined ? '' : `${n} ${n === 1 ? 'order' : 'orders'}`}
+      </span>
+      <b className="fl-v num">
+        {kind === 'minus' ? `−${tk(Math.abs(v))}` : kind === 'plus' ? `+${tk(Math.abs(v))}` : tk(v)}
       </b>
-      <span className="small muted">{hint}</span>
-    </Link>
+    </div>
   );
 }
 
-export function DashboardView({ d, ordersHref }: { d: DashboardOverview; ordersHref: boolean }) {
-  const k = d.kpis;
-  const kpis: [string, string, string, string, string][] = [
-    [
-      "Today's orders",
-      String(k.todayOrders),
-      `${tk(k.todayValue)} order value`,
-      'var(--brand)',
-      'bag',
-    ],
-    [
-      'Waiting to confirm',
-      String(k.waiting),
-      `${k.noAnswer} call not received · ${k.followUp} follow up`,
-      'var(--info)',
-      'phone',
-    ],
-    [
-      'Shipped',
-      String(k.shipped),
-      `${tk(k.codToCollect)} COD to collect`,
-      'var(--violet)',
-      'truck',
-    ],
-    [
-      'Delivery success',
-      `${k.deliverySuccess}%`,
-      `${k.delivered} delivered · ${k.returned} returned`,
-      'var(--ok)',
-      'check',
-    ],
-    ['Sales value', tk(k.salesValue), 'Excludes cancelled and returned', 'var(--warn)', 'cash'],
-    [
-      'Duplicate alerts',
-      String(k.duplicates),
-      'Open orders with same phone or IP',
-      'var(--bad)',
-      'dup',
-    ],
-  ];
-  const f = d.finance;
-  const total = d.statuses.reduce((n, s) => n + s.count, 0);
-  const topMax = d.bestSellers[0]?.quantity ?? 1;
-  const open = (number: string) => (ordersHref ? `/admin/orders?q=${number}` : '#');
-
-  return (
-    <>
-      <CostWarning n={d.missingCost} />
-      <div className="kpis">
-        {kpis.map(([l, v, h, c, i]) => (
-          <Kpi key={l} label={l} value={v} hint={h} color={c} icon={i} />
-        ))}
-      </div>
-      <div className="fin-strip">
-        <Tile
-          href="/admin/accounts/profit-loss"
-          label="Net profit · 7 days"
-          value={tk(f.profit7)}
-          hint={`on ${tk(f.revenue7)} sales`}
-          color={f.profit7 >= 0 ? 'var(--ok)' : 'var(--bad)'}
-        />
-        <Tile
-          href="/admin/accounts/transactions"
-          label="Ad spend · 7 days"
-          value={tk(f.ads7)}
-          hint={`ROAS ${f.ads7 ? (f.revenue7 / f.ads7).toFixed(1) : '—'}×`}
-        />
-        <Tile
-          href="/admin/shipments"
-          label="Money with couriers"
-          value={tk(f.withCouriers)}
-          hint={`${tk(f.readyForPayout)} ready for payout`}
-        />
-        <Tile
-          href="/admin/fraud-checker"
-          label="Unchecked new orders"
-          value={String(f.unchecked)}
-          hint="Open fraud checker"
-        />
-      </div>
-      <div className="dgrid">
-        <div className="card chart-card">
-          <div
-            className="row"
-            style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}
-          >
-            <h2 className="section-title">Orders in the last 7 days</h2>
-            <div className="legend">
-              <span>
-                <i style={{ background: 'var(--brand)' }}></i>Orders placed
-              </span>
-              <span>
-                <i style={{ background: 'var(--ok)' }}></i>Delivered
-              </span>
-            </div>
-          </div>
-          <OrdersChart days={d.days} />
-        </div>
-        <div className="card chart-card">
-          <h2 className="section-title">Needs attention</h2>
-          <div className="list" style={{ marginTop: 6 }}>
-            {d.attention.length ? (
-              d.attention.map((a, i) => (
-                <div key={i} className="li">
-                  <span style={{ color: a.kind === 'dup' ? 'var(--warn)' : 'var(--bad)' }}>
-                    <Icon name={a.kind === 'dup' ? 'dup' : a.kind === 'blocked' ? 'ban' : 'box'} />
-                  </span>
-                  <span style={{ flex: 1, fontSize: 13 }}>{a.text}</span>
-                  <Link className="btn sm" href={a.number ? open(a.number) : '/admin/inventory'}>
-                    {a.number ? 'Open' : 'View'}
-                  </Link>
-                </div>
-              ))
-            ) : (
-              <div className="empty">All clear.</div>
-            )}
-          </div>
-        </div>
-      </div>
-      <div className="dgrid">
-        <div className="card chart-card">
-          <h2 className="section-title">Order status</h2>
-          {total ? (
-            <>
-              <div className="stack">
-                {d.statuses.map((s) => (
-                  <span
-                    key={s.status}
-                    title={`${ORDER_STATUS_LABELS[s.status]}: ${s.count}`}
-                    style={{ flex: s.count, background: STATUS_COLOUR[s.status] }}
-                  ></span>
-                ))}
-              </div>
-              <div className="legend">
-                {d.statuses.map((s) => (
-                  <span key={s.status}>
-                    <i style={{ background: STATUS_COLOUR[s.status] }}></i>
-                    {ORDER_STATUS_LABELS[s.status]}{' '}
-                    <b className="num" style={{ color: 'var(--ink)' }}>
-                      {s.count}
-                    </b>
-                  </span>
-                ))}
-              </div>
-            </>
-          ) : (
-            <div className="empty" style={{ padding: 20 }}>
-              No orders in the last 30 days.
-            </div>
-          )}
-          <h2 className="section-title" style={{ marginTop: 20 }}>
-            Team performance
-          </h2>
-          <table className="simple" style={{ marginTop: 6 }}>
-            <thead>
-              <tr>
-                <th>Team</th>
-                <th>Handled</th>
-                <th>Confirmed+</th>
-                <th>Cancelled</th>
-                <th>Confirm rate</th>
-              </tr>
-            </thead>
-            <tbody>
-              {d.team.length ? (
-                d.team.map((t) => {
-                  const rate = t.handled ? Math.round((t.confirmed / t.handled) * 100) : 0;
-                  return (
-                    <tr key={t.id ?? 'none'}>
-                      <td>
-                        <b>{t.name}</b>
-                      </td>
-                      <td className="num">{t.handled}</td>
-                      <td className="num">{t.confirmed}</td>
-                      <td className="num">{t.cancelled}</td>
-                      <td>
-                        <div className="row">
-                          <div className="bar" style={{ flex: 1, minWidth: 60 }}>
-                            <i style={{ width: `${rate}%`, background: 'var(--ok)' }}></i>
-                          </div>
-                          <span className="num small">{rate}%</span>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })
-              ) : (
-                <tr>
-                  <td colSpan={5}>
-                    <div className="empty" style={{ padding: 20 }}>
-                      No orders yet.
-                    </div>
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-        <div className="card chart-card">
-          <h2 className="section-title">Best sellers</h2>
-          <div className="list" style={{ marginTop: 6 }}>
-            {d.bestSellers.length ? (
-              d.bestSellers.map((p) => (
-                <div key={p.productId} className="li">
-                  <div className="thumb">{p.image ? <img src={p.image} alt="" /> : null}</div>
-                  <div style={{ flex: 1 }}>
-                    <div style={{ fontSize: 13, fontWeight: 600 }}>{p.name}</div>
-                    <div className="bar" style={{ marginTop: 5 }}>
-                      <i
-                        style={{
-                          width: `${(p.quantity / topMax) * 100}%`,
-                          background: 'var(--brand)',
-                        }}
-                      ></i>
-                    </div>
-                  </div>
-                  <b className="num">{p.quantity}</b>
-                </div>
-              ))
-            ) : (
-              <div className="empty">No sales yet.</div>
-            )}
-          </div>
-        </div>
-      </div>
-    </>
-  );
-}
-
-// ---------------------------------------------------------------- Reports
-
-const cell = (v: string | number | null, kind: string) =>
-  v === null
-    ? '—'
-    : kind === 'money'
-      ? tk(Number(v))
-      : kind === 'pct'
-        ? `${v}%`
-        : typeof v === 'number'
-          ? v.toLocaleString('en-IN')
-          : v;
-
-export function ReportsView({ r }: { r: ReportPage }) {
+export function ReportsView({ r }: { r: SalesReport }) {
   return (
     <ToastProvider>
       <Reports r={r} />
@@ -398,210 +62,573 @@ export function ReportsView({ r }: { r: ReportPage }) {
   );
 }
 
-const shortDay = (day: string, year: boolean) =>
-  new Date(`${day}T00:00:00+06:00`).toLocaleDateString('en-GB', {
-    day: 'numeric',
-    month: 'short',
-    ...(year ? { year: 'numeric' } : {}),
-    timeZone: 'Asia/Dhaka',
-  });
-
-/** "Today", "7 days", "1 year" or "3 Nov – 18 Nov 2026" for a custom range. */
-function periodLabel(r: ReportPage): string {
-  if (r.days === 1) return 'Today';
-  if (r.days === 365) return '1 year';
-  if (r.days) return `${r.days} days`;
-  if (r.from === r.to) return shortDay(r.from, true);
-  return `${shortDay(r.from, r.from.slice(0, 4) !== r.to.slice(0, 4))} – ${shortDay(r.to, true)}`;
-}
-
-function Reports({ r }: { r: ReportPage }) {
-  const copy = useCopy();
+/** Reports (client's final demo pageReports): the profit calculation for a date range. */
+function Reports({ r }: { r: SalesReport }) {
   const router = useRouter();
-  const s = r.summary;
-  const [picking, setPicking] = useState(r.days === null);
-  const [from, setFrom] = useState(r.from);
-  const [to, setTo] = useState(r.to);
-  const todayKey = r.today;
-  const range = r.days === null ? `from=${r.from}&to=${r.to}` : `days=${r.days}`;
-  const tabHref = (tab: ReportTab) => `/admin/reports?tab=${tab}&${range}`;
-  const periodHref = (days: number) => `/admin/reports?tab=${r.tab}&days=${days}`;
-  const label = periodLabel(r);
-  const csv = () => {
-    const esc = (x: string) => `"${x.replace(/"/g, "'")}"`;
-    return [
-      r.head.map((h) => h.label),
-      ...r.rows.map((row) => row.map((v) => (v === null ? '' : String(v)))),
-    ]
-      .map((line) => line.map(esc).join(','))
-      .join('\n');
-  };
+  const copy = useCopy();
+  const [from, setFrom] = useState(r.range.from);
+  const [to, setTo] = useState(r.range.to);
+  // ads and other costs start from Accounts; the owner can type another figure to try it
+  const [ads, setAds] = useState(String(r.accounts.ads || ''));
+  const [other, setOther] = useState(
+    String(r.accounts.otherCosts > 0 ? r.accounts.otherCosts : ''),
+  );
+  const num = (s: string) => Number(s.replace(/[^\d]/g, '')) || 0;
+
+  const go = (preset: ReportPreset, f = from, t = to) =>
+    router.push(
+      preset === 'custom'
+        ? `/admin/reports?preset=custom&from=${f}&to=${t}`
+        : `/admin/reports?preset=${preset}`,
+    );
+
+  const D = r.delivery;
+  const shipCollected = D.inside.collected + D.outside.collected;
+  const courierCost = D.inside.paid + D.outside.paid;
+  const shipBal = shipCollected - courierCost;
+  const parcels = D.inside.parcels + D.outside.parcels;
+  const deliveredParcels = parcels - D.inside.returned - D.outside.returned;
+  const finalProfit = r.profit + shipBal - num(ads) - num(other);
+  const sold = r.sold.count;
+
+  const cards: [string, string | number, string][] = [
+    ['Cancelled', r.cancelled.count, `${tk(r.cancelled.value)} order value lost`],
+    ['Fake orders', r.fake.count, `${tk(r.fake.value)} order value lost`],
+    ['Returned', r.returned.count, `${tk(r.returned.value)} came back`],
+    ['Average order value', tk(sold ? r.sales / sold : 0), 'Sales ÷ sold orders, no delivery'],
+    ['Units sold', r.units, 'Pieces in sold orders'],
+    ['Discount given', tk(r.discount), `On ${r.discountOrders} orders`],
+    [
+      'Average shipping',
+      tk(deliveredParcels > 0 ? shipCollected / deliveredParcels : 0),
+      'Delivery charge per delivered parcel',
+    ],
+    [
+      'Repeat customers',
+      `${r.received.count ? Math.round((r.repeatOrders / r.received.count) * 100) : 0}%`,
+      `${r.repeatOrders} of ${r.received.count} orders came from returning customers`,
+    ],
+  ];
+  const pmax = Math.max(1, ...r.products.map((x) => x.orders));
+  const smax = Math.max(1, ...r.sources.map((x) => x.count));
+  const units = r.products.reduce((n, x) => n + x.units, 0);
+  const revenue = r.products.reduce((n, x) => n + x.revenue, 0);
+  const buying = r.products.reduce((n, x) => n + x.buyingCost, 0);
+
+  const summary = () =>
+    [
+      `Sales report ${r.range.from} to ${r.range.to}`,
+      `Orders received: ${r.received.count} (${tk(r.received.value)})`,
+      `Cancelled: ${r.cancelled.count} (${tk(r.cancelled.value)})`,
+      `Fake: ${r.fake.count} (${tk(r.fake.value)})`,
+      `Not confirmed yet: ${r.notConfirmed.count} (${tk(r.notConfirmed.value)})`,
+      `Confirmed: ${r.confirmed.count} (${tk(r.confirmed.value)})`,
+      `Returned: ${r.returned.count} (${tk(r.returned.value)})`,
+      `Sold: ${r.sold.count} (${tk(r.sold.value)})`,
+      `Discount: ${tk(r.discount)}`,
+      `Sales: ${tk(r.sales)}`,
+      `Product cost: ${tk(r.buyingCost)}`,
+      `Profit: ${tk(r.profit)}`,
+      `Delivery surplus/loss: ${tk(shipBal)}`,
+      `Ad cost: ${tk(num(ads))}`,
+      `Other costs: ${tk(num(other))}`,
+      `Final profit: ${tk(finalProfit)}`,
+      `Delivery charge collected: ${tk(shipCollected)} · paid to couriers: ${tk(courierCost)}`,
+    ].join('\n');
 
   return (
-    <>
-      <CostWarning n={r.missingCost} />
-      <div
-        className="row wrap"
-        style={{ justifyContent: 'flex-end', alignItems: 'center', gap: 8, marginBottom: 14 }}
-      >
-        {picking ? (
-          <form
-            className="row wrap"
-            style={{ alignItems: 'center', gap: 6 }}
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!from || !to) return;
-              const [a, b] = from <= to ? [from, to] : [to, from];
-              router.push(`/admin/reports?tab=${r.tab}&from=${a}&to=${b}`);
-            }}
-          >
-            <input
-              type="date"
-              className="inp"
-              style={{ width: 'auto', padding: '5px 8px' }}
-              aria-label="From"
-              value={from}
-              max={todayKey}
-              onChange={(e) => setFrom(e.target.value)}
-              required
-            />
-            <span className="small muted">to</span>
-            <input
-              type="date"
-              className="inp"
-              style={{ width: 'auto', padding: '5px 8px' }}
-              aria-label="To"
-              value={to}
-              max={todayKey}
-              onChange={(e) => setTo(e.target.value)}
-              required
-            />
-            <button type="submit" className="btn sm primary">
-              Apply
-            </button>
-          </form>
-        ) : null}
-        <div className="seg">
-          {REPORT_PERIODS.map((p) => (
-            <Link
-              key={p}
-              href={periodHref(p)}
-              className={r.days === p ? 'on' : ''}
-              onClick={() => setPicking(false)}
-            >
-              {p === 1 ? 'Today' : p === 365 ? '1 year' : `${p} days`}
-            </Link>
-          ))}
-          <button
-            type="button"
-            className={r.days === null || picking ? 'on' : ''}
-            onClick={() => setPicking((v) => !v || r.days === null)}
-          >
-            Custom
-          </button>
+    <div className="rep simple-rep">
+      <MissingCostNotice n={r.missingCost} />
+      <div className="rep-head">
+        <div>
+          <h2 className="dash-h">Sales report</h2>
+          <div className="small muted">
+            {long(r.range.from)} – {long(r.range.to)}
+          </div>
+        </div>
+        <button type="button" className="btn" onClick={() => copy(summary(), 'Summary copied')}>
+          <Icon name="copy" />
+          Copy summary
+        </button>
+      </div>
+
+      <div className="card rep-f">
+        <div className="rf-line">
+          <div className="rchips">
+            {REPORT_PRESETS.map((p) => (
+              <button
+                key={p}
+                type="button"
+                className={`rchip ${r.range.preset === p ? 'on' : ''}`}
+                onClick={() => go(p)}
+              >
+                {PRESET_LABEL[p]}
+              </button>
+            ))}
+          </div>
+          {r.range.preset === 'custom' ? (
+            <div className="rep-dates">
+              <input
+                className="inp"
+                type="date"
+                aria-label="Start date"
+                value={from}
+                max={r.range.today}
+                onChange={(e) => {
+                  setFrom(e.target.value);
+                  if (e.target.value) go('custom', e.target.value, to);
+                }}
+              />
+              <span className="muted small">to</span>
+              <input
+                className="inp"
+                type="date"
+                aria-label="End date"
+                value={to}
+                max={r.range.today}
+                onChange={(e) => {
+                  setTo(e.target.value);
+                  if (e.target.value) go('custom', from, e.target.value);
+                }}
+              />
+            </div>
+          ) : null}
         </div>
       </div>
-      <div className="kpis" style={{ gridTemplateColumns: 'repeat(4,minmax(0,1fr))' }}>
-        <Kpi
-          label={`Sales · ${label}`}
-          icon="cash"
-          value={tk(s.sales)}
-          hint={`${s.delivered} delivered orders`}
-          color="var(--info)"
-        />
-        <Kpi
-          label={`Net profit · ${label}`}
-          icon="check"
-          value={tk(s.profit)}
-          hint={`${s.sales ? Math.round((s.profit / s.sales) * 100) : 0}% margin`}
-          color="var(--ok)"
-        />
-        <Kpi
-          label="Return rate"
-          icon="undo"
-          value={`${s.delivered + s.returned ? Math.round((s.returned / (s.delivered + s.returned)) * 100) : 0}%`}
-          hint={`${s.returned} parcels returned`}
-          color="var(--bad)"
-        />
-        <Kpi
-          label="Average order"
-          icon="bag"
-          value={tk(s.delivered ? Math.round(s.sales / s.delivered) : 0)}
-          hint="Delivered orders"
-          color="var(--warn)"
-        />
+
+      <div className="top3">
+        <div className="card t3">
+          <span>Orders received</span>
+          <b className="num">{r.received.count}</b>
+          <small>{tk(r.received.value)} product value</small>
+        </div>
+        <div className="card t3">
+          <span>Sales</span>
+          <b className="num">{tk(r.sales)}</b>
+          <small>{sold} sold orders, after discount</small>
+        </div>
+        <div className="card t3">
+          <span>Profit</span>
+          <b className="num" style={{ color: r.profit >= 0 ? 'var(--ok)' : 'var(--bad)' }}>
+            {tk(r.profit)}
+          </b>
+          <small>Sales − product buying cost</small>
+        </div>
+        <div className="card t3 dark">
+          <span>{finalProfit < 0 ? 'Final loss' : 'Final profit'}</span>
+          <b className="num">{tk(finalProfit)}</b>
+          <small>After delivery, ads &amp; other costs</small>
+        </div>
       </div>
-      <div className="tabs">
-        {(Object.keys(REPORT_TABS) as ReportTab[]).map((t) => (
-          <Link key={t} href={tabHref(t)} className={r.tab === t ? 'on' : ''}>
-            {REPORT_TABS[t]}
-          </Link>
+
+      <div className="dgrid2 flowgrid">
+        <div className="card dc">
+          <div className="dc-h">
+            <h3>Profit calculation</h3>
+            <span className="small muted">Product value only · delivery charge is separate</span>
+          </div>
+          <div className="flow">
+            <Line label="All orders received" n={r.received.count} v={r.received.value} />
+            <Line label="Cancelled" n={r.cancelled.count} v={r.cancelled.value} kind="minus" />
+            <Line label="Fake orders" n={r.fake.count} v={r.fake.value} kind="minus" />
+            <Line
+              label="Not confirmed yet"
+              n={r.notConfirmed.count}
+              v={r.notConfirmed.value}
+              kind="minus"
+              note="Pending, call not received, follow up"
+            />
+            <Line label="Confirmed orders" n={r.confirmed.count} v={r.confirmed.value} kind="eq" />
+            <Line
+              label="Returned"
+              n={r.returned.count}
+              v={r.returned.value}
+              kind="minus"
+              note="Came back from courier"
+            />
+            <Line
+              label="Sold orders"
+              n={r.sold.count}
+              v={r.sold.value}
+              kind="eq"
+              note={
+                r.onTheWay.count
+                  ? `${r.onTheWay.count} still on the way · ${tk(r.onTheWay.value)}`
+                  : undefined
+              }
+            />
+            <Line label="Discount given" v={r.discount} kind="minus" />
+            <Line label="Sales" v={r.sales} kind="eq" />
+            <Line
+              label="Product buying cost"
+              v={r.buyingCost}
+              kind="minus"
+              note="Cost per item × pieces sold"
+            />
+            <Line label="Profit" v={r.profit} kind="eq big" />
+            <div className="fl-split">
+              <div>
+                <span>Sure profit</span>
+                <b className="num">{tk(r.sureProfit)}</b>
+                <small>Delivered orders</small>
+              </div>
+              <div>
+                <span>Expected profit</span>
+                <b className="num">{tk(r.expectedProfit)}</b>
+                <small>{r.onTheWay.count} orders still on the way · some may return</small>
+              </div>
+            </div>
+            <Line
+              label={shipBal >= 0 ? 'Delivery surplus' : 'Delivery loss'}
+              v={shipBal}
+              kind={shipBal >= 0 ? 'plus' : 'minus'}
+              note="Delivery charge collected − paid to couriers, incl. returns"
+            />
+            <div className="fl-r minus inp-r">
+              <span className="fl-s">−</span>
+              <span className="fl-l">
+                Facebook ad cost
+                <small>
+                  {r.accounts.ads
+                    ? `${tk(r.accounts.ads)} recorded in Accounts · type another to try`
+                    : 'Nothing recorded in Accounts for this period'}
+                </small>
+              </span>
+              <span></span>
+              <input
+                className="inp num"
+                value={ads}
+                placeholder="0"
+                inputMode="numeric"
+                aria-label="Facebook ad cost"
+                onChange={(e) => setAds(e.target.value)}
+              />
+            </div>
+            <div className="fl-r minus inp-r">
+              <span className="fl-s">−</span>
+              <span className="fl-l">
+                Other costs
+                <small>
+                  {r.accounts.otherCosts > 0 ? (
+                    `${tk(r.accounts.otherCosts)} expenses in Accounts (salary, rent, bills…)`
+                  ) : (
+                    <Link href="/admin/accounts/transactions">Record expenses in Accounts</Link>
+                  )}
+                </small>
+              </span>
+              <span></span>
+              <input
+                className="inp num"
+                value={other}
+                placeholder="0"
+                inputMode="numeric"
+                aria-label="Other costs"
+                onChange={(e) => setOther(e.target.value)}
+              />
+            </div>
+            <Line
+              label={finalProfit < 0 ? 'Final loss' : 'Final profit'}
+              v={finalProfit}
+              kind="final"
+            />
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <div className="card dc">
+            <div className="dc-h">
+              <h3>Delivery charge</h3>
+              <span className="small muted">The difference goes into final profit</span>
+            </div>
+            <div className="flow">
+              <Line
+                label="Collected from customers"
+                n={deliveredParcels}
+                v={shipCollected}
+                note="Delivery charge on parcels that weren't returned"
+              />
+              <Line
+                label="Paid to courier"
+                n={parcels}
+                v={courierCost}
+                kind="minus"
+                note="Courier fee + 1% COD, returns cost 1.5× the fee"
+              />
+              <div className="fl-r eq big">
+                <span className="fl-s">=</span>
+                <span className="fl-l">{shipBal >= 0 ? 'Delivery surplus' : 'Delivery loss'}</span>
+                <span></span>
+                <b
+                  className="fl-v num"
+                  style={{ color: shipBal >= 0 ? 'var(--ok)' : 'var(--bad)' }}
+                >
+                  {tk(shipBal)}
+                </b>
+              </div>
+            </div>
+            <div className="zsplit">
+              {(
+                [
+                  ['Inside Dhaka', D.inside],
+                  ['Outside Dhaka', D.outside],
+                ] as const
+              ).map(([l, z]) => {
+                const diff = z.collected - z.paid;
+                return (
+                  <div key={l}>
+                    <span>{l}</span>
+                    <b className="num" style={{ color: diff >= 0 ? 'var(--ok)' : 'var(--bad)' }}>
+                      {diff >= 0 ? '+' : '−'}
+                      {tk(Math.abs(diff))}
+                    </b>
+                    <small>
+                      {z.parcels} parcels{z.returned ? ` · ${z.returned} returned` : ''}
+                    </small>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+          <div className="card dc">
+            <div className="dc-h">
+              <h3>Where orders came from</h3>
+            </div>
+            <div className="clist">
+              {r.sources.length ? (
+                r.sources.map((s) => (
+                  <div
+                    className="crow"
+                    style={{ gridTemplateColumns: '100px 1fr 30px 74px' }}
+                    key={s.source}
+                  >
+                    <b className="small">{s.source}</b>
+                    <span className="pipe-b">
+                      <i style={{ width: `${(s.count / smax) * 100}%` }}></i>
+                    </span>
+                    <b className="num small" style={{ textAlign: 'right' }}>
+                      {s.count}
+                    </b>
+                    <span className="small muted num" style={{ textAlign: 'right' }}>
+                      {tk(s.value)}
+                    </span>
+                  </div>
+                ))
+              ) : (
+                <div className="empty">No orders in this period</div>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="big8">
+        {cards.map(([l, v, n]) => (
+          <div className="card b8" key={l}>
+            <div className="b8-l">{l}</div>
+            <div className="b8-v num">{v}</div>
+            <div className="b8-n">{n}</div>
+          </div>
         ))}
       </div>
-      <div className="card">
-        <div className="m-head">
-          <div className="grow">
-            <h3 style={{ fontSize: 17 }}>{REPORT_TABS[r.tab]} report</h3>
-            {r.note ? <div className="small muted">{r.note}</div> : null}
-          </div>
-          <button
-            type="button"
-            className="btn sm"
-            onClick={() => copy(csv(), 'Report copied as CSV')}
-          >
-            <Icon name="copy" />
-            Copy CSV
-          </button>
+
+      <div className="card dc">
+        <div className="dc-h">
+          <h3>Products</h3>
+          <span className="small muted">Most ordered first · sold orders · before discount</span>
         </div>
         <div className="tbl-wrap">
-          <table className="simple" style={{ minWidth: 760 }}>
+          <table className="simple st">
             <thead>
               <tr>
-                {r.head.map((h, i) => (
-                  <th key={h.label} style={i ? { textAlign: 'right' } : undefined}>
-                    {h.label}
-                  </th>
-                ))}
+                <th>Product</th>
+                <th style={{ textAlign: 'right' }}>Orders</th>
+                <th style={{ textAlign: 'right' }}>Units</th>
+                <th style={{ textAlign: 'right' }}>Avg. price</th>
+                <th style={{ textAlign: 'right' }}>Revenue</th>
+                <th style={{ textAlign: 'right' }}>Buying cost</th>
+                <th style={{ textAlign: 'right' }}>Profit</th>
+                <th style={{ textAlign: 'right' }}>Returns</th>
               </tr>
             </thead>
             <tbody>
-              {r.rows.length ? (
-                r.rows.map((row, n) => (
-                  <tr key={n}>
-                    {row.map((v, i) => (
-                      <td
-                        key={i}
-                        className={i ? 'num' : undefined}
-                        style={
-                          i
-                            ? {
-                                textAlign: 'right',
-                                color:
-                                  r.head[i]!.label.toLowerCase().includes('profit') &&
-                                  typeof v === 'number' &&
-                                  v < 0
-                                    ? 'var(--bad)'
-                                    : undefined,
-                              }
-                            : { fontWeight: 700 }
-                        }
-                      >
-                        {cell(v, r.head[i]!.kind)}
-                      </td>
-                    ))}
+              {r.products.length ? (
+                r.products.map((x) => (
+                  <tr key={x.productId}>
+                    <td>
+                      <div className="row">
+                        <div
+                          className="thumb"
+                          style={{ width: 28, height: 28, overflow: 'hidden' }}
+                        >
+                          {x.image ? <img className="pi-photo" src={x.image} alt="" /> : null}
+                        </div>
+                        <div style={{ minWidth: 0 }}>
+                          <b className="small">{x.name}</b>
+                          <span
+                            className="pipe-b"
+                            style={{ display: 'block', width: 140, height: 4, marginTop: 4 }}
+                          >
+                            <i style={{ width: `${(x.orders / pmax) * 100}%` }}></i>
+                          </span>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="num" style={{ textAlign: 'right' }}>
+                      <b>{x.orders}</b>
+                    </td>
+                    <td className="num" style={{ textAlign: 'right' }}>
+                      {x.units}
+                    </td>
+                    <td className="num" style={{ textAlign: 'right' }}>
+                      {tk(x.units ? x.revenue / x.units : 0)}
+                    </td>
+                    <td className="num" style={{ textAlign: 'right' }}>
+                      <b>{tk(x.revenue)}</b>
+                    </td>
+                    <td className="num muted" style={{ textAlign: 'right' }}>
+                      {tk(x.buyingCost)}
+                    </td>
+                    <td
+                      className="num"
+                      style={{ textAlign: 'right', color: 'var(--ok)', fontWeight: 700 }}
+                    >
+                      {tk(x.revenue - x.buyingCost)}
+                    </td>
+                    <td className="num" style={{ textAlign: 'right' }}>
+                      {x.returns || '—'}
+                    </td>
                   </tr>
                 ))
               ) : (
                 <tr>
-                  <td colSpan={r.head.length}>
-                    <div className="empty">No data.</div>
+                  <td colSpan={8}>
+                    <div className="empty">No sales in this period</div>
                   </td>
                 </tr>
               )}
+              {r.products.length ? (
+                <tr className="tot">
+                  <td>Total</td>
+                  <td></td>
+                  <td className="num" style={{ textAlign: 'right' }}>
+                    {units}
+                  </td>
+                  <td></td>
+                  <td className="num" style={{ textAlign: 'right' }}>
+                    {tk(revenue)}
+                  </td>
+                  <td className="num" style={{ textAlign: 'right' }}>
+                    {tk(buying)}
+                  </td>
+                  <td className="num" style={{ textAlign: 'right' }}>
+                    {tk(revenue - buying)}
+                  </td>
+                  <td className="num" style={{ textAlign: 'right' }}>
+                    {r.returned.count}
+                  </td>
+                </tr>
+              ) : null}
             </tbody>
           </table>
         </div>
       </div>
-    </>
+
+      <div className="dgrid2">
+        <div className="card dc">
+          <div className="dc-h">
+            <h3>Day by day</h3>
+            <span className="small muted">Newest day first</span>
+          </div>
+          <div className="tbl-wrap">
+            <table className="simple st">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th style={{ textAlign: 'right' }}>Orders</th>
+                  <th style={{ textAlign: 'right' }}>Order value</th>
+                  <th style={{ textAlign: 'right' }}>Confirmed</th>
+                  <th style={{ textAlign: 'right' }}>Cancel / fake</th>
+                  <th style={{ textAlign: 'right' }}>Sales</th>
+                  <th style={{ textAlign: 'right' }}>Profit</th>
+                </tr>
+              </thead>
+              <tbody>
+                {r.days.length ? (
+                  r.days.map((d) => (
+                    <tr key={d.day}>
+                      <td>
+                        <b>{fmtDay(d.day, { weekday: 'short', day: 'numeric', month: 'short' })}</b>
+                      </td>
+                      <td className="num" style={{ textAlign: 'right' }}>
+                        {d.orders}
+                      </td>
+                      <td className="num" style={{ textAlign: 'right' }}>
+                        {tk(d.value)}
+                      </td>
+                      <td className="num" style={{ textAlign: 'right' }}>
+                        {d.confirmed}
+                      </td>
+                      <td className="num" style={{ textAlign: 'right' }}>
+                        {d.cancelled || '—'}
+                      </td>
+                      <td className="num" style={{ textAlign: 'right' }}>
+                        <b>{tk(d.sales)}</b>
+                      </td>
+                      <td className="num" style={{ textAlign: 'right', color: 'var(--ok)' }}>
+                        {tk(d.profit)}
+                      </td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td colSpan={7}>
+                      <div className="empty">No orders in this period</div>
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div className="card dc">
+          <div className="dc-h">
+            <h3>Team work</h3>
+          </div>
+          {r.team.length ? (
+            <table className="mini st">
+              <thead>
+                <tr>
+                  <th></th>
+                  <th>Confirm</th>
+                  <th>Ready</th>
+                  <th>Cancel</th>
+                  <th>Fake</th>
+                </tr>
+              </thead>
+              <tbody>
+                {r.team.map((t) => (
+                  <tr key={t.id}>
+                    <td>
+                      <div className="row" style={{ gap: 8 }}>
+                        <Avatar name={t.name} size={28} />
+                        <b className="small">{t.name}</b>
+                      </div>
+                    </td>
+                    <td className="num">
+                      <b>{t.confirmed}</b>
+                    </td>
+                    <td className="num">{t.ready}</td>
+                    <td className="num">{t.cancelled}</td>
+                    <td className="num">{t.fake}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : (
+            <div className="empty">No team activity in this period</div>
+          )}
+        </div>
+      </div>
+    </div>
   );
 }

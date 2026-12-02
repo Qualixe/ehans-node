@@ -1,15 +1,46 @@
-import { canManage, type FraudCheckerPage } from '@ehans/shared';
+import {
+  type BdCourierKeyView,
+  canManage,
+  canView,
+  type FraudCheckerPage,
+  type SecuritySettings,
+} from '@ehans/shared';
 import type { Metadata } from 'next';
+import { FraudSources, FraudTabs } from '@/components/admin/panel/fraud-sources';
 import { FraudCheckerScreen } from '@/components/admin/panel/ops-pages';
 import { adminApi, getCurrentAdmin } from '@/lib/admin/session';
 
 export const metadata: Metadata = { title: 'Fraud checker' };
 
-/** Look up any number's courier history (BD Courier), plus orders waiting to confirm. */
-export default async function FraudCheckerRoute() {
-  const [user, page] = await Promise.all([
-    getCurrentAdmin(),
-    adminApi<FraudCheckerPage>('/ops/fraud'),
-  ]);
-  return <FraudCheckerScreen page={page} manage={canManage(user, 'orders')} />;
+/** Look up any number's courier history (BD Courier), plus orders waiting to confirm; Integrations tab. */
+export default async function FraudCheckerRoute({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string }>;
+}) {
+  const [{ tab }, user] = await Promise.all([searchParams, getCurrentAdmin()]);
+  const canSettings = canView(user, 'settings');
+  const keyView = canSettings ? await adminApi<BdCourierKeyView>('/fraud-key') : null;
+  const main = keyView ? (keyView.complete ? 'BD Courier' : 'not connected') : 'BD Courier';
+  if (tab === 'sources') {
+    const security = await adminApi<SecuritySettings>('/ops/security').catch(() => null);
+    return (
+      <>
+        <FraudTabs on="sources" main={main} />
+        <FraudSources
+          keyView={keyView}
+          security={security}
+          canSettings={canSettings}
+          canManageSettings={canManage(user, 'settings')}
+        />
+      </>
+    );
+  }
+  const page = await adminApi<FraudCheckerPage>('/ops/fraud');
+  return (
+    <>
+      <FraudTabs on="check" main={main} />
+      <FraudCheckerScreen page={page} manage={canManage(user, 'orders')} />
+    </>
+  );
 }

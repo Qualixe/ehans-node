@@ -89,7 +89,8 @@ export function toProductCard(p: ProductCardRecord): ProductCard {
     hoverImage: image(p.images[1], p.name),
     ratingAverage: p.ratingAverage === null ? null : Number(p.ratingAverage),
     ratingCount: p.ratingCount,
-    inStock: p.stock > 0,
+    // pre-order products stay orderable when out of stock
+    inStock: p.stock > 0 || p.allowPreorder,
     category: toCategorySummary(p.category),
     hasVariants: p.options.length > 0,
   };
@@ -104,6 +105,19 @@ function specifications(value: Prisma.JsonValue | null): ProductSpecification[] 
     typeof row.label === 'string' &&
     typeof row.value === 'string'
       ? [{ label: row.label, value: row.value }]
+      : [],
+  );
+}
+
+function faqsOf(value: Prisma.JsonValue | null): { question: string; answer: string }[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((row) =>
+    row &&
+    typeof row === 'object' &&
+    !Array.isArray(row) &&
+    typeof row.question === 'string' &&
+    typeof row.answer === 'string'
+      ? [{ question: row.question, answer: row.answer }]
       : [],
   );
 }
@@ -170,7 +184,10 @@ export function toProductDetail(p: ProductDetailRecord, related: ProductCard[]):
       ...specifications(p.specifications),
       { label: 'Category', value: p.category.name },
     ],
-    images: p.images.map((img) => ({ url: img.path, alt: img.alt ?? p.name })),
+    images: p.images.map((img, i) => ({
+      url: img.path,
+      alt: img.alt ?? (i === 0 ? p.imageAlt : null) ?? p.name,
+    })),
     stock: p.stock,
     soldCount: p.soldCount,
     options: p.options.map((o) => ({
@@ -197,5 +214,7 @@ export function toProductDetail(p: ProductDetailRecord, related: ProductCard[]):
     breadcrumbs: [p.category.parent, p.category]
       .filter((c): c is NonNullable<typeof c> => Boolean(c))
       .map(toCategorySummary),
+    preorder: p.allowPreorder,
+    faqs: faqsOf(p.faqs),
   };
 }

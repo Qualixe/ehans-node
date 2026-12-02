@@ -1,7 +1,8 @@
-import { canManage, type SmsOverview } from '@ehans/shared';
+import { canManage, canView, type SmsOverview } from '@ehans/shared';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ReadOnlyNotice } from '@/components/admin/feedback';
+import { MarketingTabs } from '@/components/admin/marketing/marketing-tabs';
 import { SmsSettingsForm } from '@/components/admin/sms-settings-form';
 import { PageHeader, StatCard } from '@/components/admin/ui';
 import { adminApi, getCurrentAdmin } from '@/lib/admin/session';
@@ -35,6 +36,7 @@ export default async function SmsSettingsPage() {
   const { settings } = data;
   return (
     <>
+      {canView(user, 'marketing') ? <MarketingTabs on="sms" smsGateway /> : null}
       {readOnly ? <ReadOnlyNotice /> : null}
       <PageHeader
         title="SMS"

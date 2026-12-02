@@ -64,6 +64,8 @@ export interface PanelSettings {
   advanceMessage: string;
   /** One quick note per entry. */
   quickNotes: string[];
+  /** Printed at the bottom of every invoice ("" = the default thank-you line). */
+  invoiceNote: string;
 }
 
 export const DEFAULT_ADVANCE_MESSAGE =
@@ -73,6 +75,7 @@ export const DEFAULT_PANEL_SETTINGS: PanelSettings = {
   payNumber: '',
   advanceMessage: DEFAULT_ADVANCE_MESSAGE,
   quickNotes: [],
+  invoiceNote: '',
 };
 
 /** The advance-request message for one order (placeholders filled in). */

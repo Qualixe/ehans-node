@@ -119,6 +119,22 @@ export class OrderCourierService {
     return { booked, failed };
   }
 
+  /**
+   * Couriers → "Send confirmed orders automatically": books just-confirmed orders with the
+   * default courier (Steadfast) in the background. Failures are logged and the order stays
+   * confirmed, to be sent by hand.
+   */
+  autoSend(numbers: string[], actor: AdminUser): void {
+    const courier = this.couriers.autoSendCourier();
+    if (!courier || !numbers.length) return;
+    void this.bookMany(numbers, courier, actor).then((r) => {
+      if (r.booked.length)
+        this.logger.log('auto-sent to courier', { count: r.booked.length, courier });
+      for (const f of r.failed)
+        this.logger.warn('auto-send failed', { number: f.number, reason: f.reason });
+    });
+  }
+
   /** Pulls the courier's status; delivered / partial / returned move the order too. */
   async sync(number: string, actor: AdminUser) {
     const order = await this.prisma.order.findUnique({

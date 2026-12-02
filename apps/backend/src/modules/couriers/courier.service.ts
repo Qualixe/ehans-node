@@ -26,6 +26,7 @@ interface StoredCouriers {
     storeId: string | null;
     sandbox: boolean | null;
   };
+  prefs?: { defaultCourier: CourierName | null; autoSend: boolean };
 }
 
 const EMPTY: StoredCouriers = {
@@ -116,6 +117,7 @@ export class CourierService implements OnModuleInit {
     this.saved = {
       steadfast: { ...EMPTY.steadfast, ...s.steadfast },
       pathao: { ...EMPTY.pathao, ...s.pathao },
+      prefs: s.prefs,
     };
     // new keys: sign in to Pathao again, forget its address lists
     this.pathaoToken = null;
@@ -168,7 +170,35 @@ export class CourierService implements OnModuleInit {
             'PATHAO_STORE_ID',
           ]) && !pa.clientId,
       },
+      ...this.preferences(),
     };
+  }
+
+  /** Default courier and auto-send (Couriers page). */
+  preferences(): { defaultCourier: CourierName | null; autoSend: boolean } {
+    return {
+      defaultCourier: this.saved.prefs?.defaultCourier ?? null,
+      autoSend: this.saved.prefs?.autoSend ?? false,
+    };
+  }
+
+  async savePreferences(
+    input: { defaultCourier: CourierName | null; autoSend: boolean },
+    actor: AdminUser,
+  ): Promise<CourierSettingsView> {
+    await this.reload();
+    await this.settings.set<StoredCouriers>('couriers', { ...this.saved, prefs: input });
+    await this.reload();
+    this.logger.log('courier preferences saved', { staffId: actor.id, autoSend: input.autoSend });
+    return this.view();
+  }
+
+  /** Auto-send is on and possible: Steadfast is the default and has its keys. */
+  autoSendCourier(): CourierName | null {
+    const p = this.preferences();
+    return p.autoSend && p.defaultCourier === 'steadfast' && this.steadfastReady()
+      ? 'steadfast'
+      : null;
   }
 
   async saveSteadfast(

@@ -16,6 +16,7 @@ import { AdminOnly, CurrentAdmin } from '../auth/admin.guard.js';
 import { CourierService } from './courier.service.js';
 import {
   CourierParamDto,
+  CourierPreferencesDto,
   PathaoSettingsDto,
   SteadfastSettingsDto,
 } from './dto/courier-settings.dto.js';
@@ -33,6 +34,15 @@ export class CouriersController {
   @ApiOkResponse({ description: 'CourierSettingsView' })
   view(): Promise<CourierSettingsView> {
     return this.couriers.view();
+  }
+
+  @Put('preferences')
+  @ApiOperation({ summary: 'Default courier and sending confirmed orders automatically' })
+  savePreferences(
+    @Body() body: CourierPreferencesDto,
+    @CurrentAdmin() admin: AdminUser,
+  ): Promise<CourierSettingsView> {
+    return this.couriers.savePreferences(body, admin);
   }
 
   @Put('steadfast')

@@ -48,6 +48,8 @@ export interface CheckoutQuote {
   couponError: string | null;
   /** Delivery is free (a bundle tier or a free-delivery coupon). */
   freeShipping: boolean;
+  /** the delivery offer that lowered the delivery charge, if any */
+  deliveryOffer: { id: string; name: string } | null;
   /** null until a district is chosen. */
   zone: ShippingZone | null;
   shipping: number;

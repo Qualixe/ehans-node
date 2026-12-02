@@ -117,7 +117,9 @@ export function QuickView() {
   const selected = hasOptions ? findVariant(chosen) : variants[0];
   const price = selected?.price ?? product?.price ?? 0;
   const compare = selected ? selected.compareAtPrice : (product?.compareAtPrice ?? null);
-  const available = selected ? selected.stock > 0 : Boolean(product?.inStock);
+  const available = selected
+    ? selected.stock > 0 || Boolean(detail?.preorder)
+    : Boolean(product?.inStock);
   const images = detail?.images ?? (product?.image ? [product.image] : []);
   const priceOf = (value: string) =>
     options.length === 1 ? variants.find((v) => v.options[0] === value)?.price : undefined;

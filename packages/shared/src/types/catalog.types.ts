@@ -108,6 +108,10 @@ export interface ProductDetail extends ProductCard {
   upsellTitle: string | null;
   related: ProductCard[];
   breadcrumbs: CategorySummary[];
+  /** sold even when out of stock */
+  preorder: boolean;
+  /** questions customers often ask (product page FAQ tab) */
+  faqs: { question: string; answer: string }[];
 }
 
 /** The home page "Trending Items" grid: the first page of a collection in manual order. */

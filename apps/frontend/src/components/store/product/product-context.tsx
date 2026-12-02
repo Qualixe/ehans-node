@@ -127,7 +127,7 @@ export function ProductProvider({
           price: variant.price,
           compareAtPrice: variant.compareAtPrice,
           stock: variant.stock,
-          inStock: variant.stock > 0,
+          inStock: variant.stock > 0 || product.preorder,
           image: variant.imageUrl ?? product.images[0]?.url ?? null,
         }
       : {

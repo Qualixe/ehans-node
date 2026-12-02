@@ -8,6 +8,7 @@ import {
 } from '@ehans/shared';
 import type { Metadata } from 'next';
 import { ReadOnlyNotice } from '@/components/admin/feedback';
+import { FinTabs } from '@/components/admin/finance/fin-tabs';
 import { Ledger, type LedgerFilters } from '@/components/admin/finance/ledger';
 import { adminApi, getCurrentAdmin } from '@/lib/admin/session';
 
@@ -40,6 +41,7 @@ export default async function LedgerPage({
   const manage = canManage(user, 'accounts');
   return (
     <>
+      <FinTabs on={type === 'income' ? 'income' : type === 'expense' ? 'expense' : null} />
       {manage ? null : <ReadOnlyNotice />}
       <Ledger
         accounts={accounts}

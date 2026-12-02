@@ -7,6 +7,7 @@ import type {
   AdminProductOption,
   AdminProductSuggestions,
   AdminVariantInput,
+  ProductFaq,
 } from '@ehans/shared';
 import Link from 'next/link';
 import { startTransition, useActionState, useMemo, useState } from 'react';
@@ -79,7 +80,13 @@ export function ProductForm({
     tags: (product?.tags ?? []).join(', '),
     shortDescription: product?.shortDescription ?? '',
     description: product?.description ?? '',
-    status: product ? (product.isActive ? 'active' : 'draft') : 'active',
+    status: product
+      ? product.isActive
+        ? 'active'
+        : product.isDraft
+          ? 'draft'
+          : 'hidden'
+      : 'active',
     isFeatured: product?.isFeatured ?? false,
     bundlesEnabled: product?.bundlesEnabled ?? true,
     variantPickerEnabled: product?.variantPickerEnabled ?? true,
@@ -87,7 +94,18 @@ export function ProductForm({
     metaDescription: product?.metaDescription ?? '',
     buyWithTitle: product?.buyWithTitle ?? '',
     upsellTitle: product?.upsellTitle ?? '',
+    lowStockAlert: product?.lowStockAlert === null || !product ? '' : String(product.lowStockAlert),
+    maxPerOrder: product?.maxPerOrder === null || !product ? '' : String(product.maxPerOrder),
+    allowPreorder: product?.allowPreorder ?? false,
+    videoUrl: product?.videoUrl ?? '',
+    focusKeyword: product?.focusKeyword ?? '',
+    imageAlt: product?.imageAlt ?? '',
   }));
+  const [faqs, setFaqs] = useState<ProductFaq[]>(product?.faqs ?? []);
+  const setFaq = (i: number, patch: Partial<ProductFaq>) => {
+    setDirty(true);
+    setFaqs((xs) => xs.map((x, k) => (k === i ? { ...x, ...patch } : x)));
+  };
   const [options, setOptions] = useState<AdminProductOption[]>(product?.options ?? []);
   const [variants, setVariants] = useState<AdminVariantInput[]>(
     product?.variants.map((v) => ({ ...v, id: v.id || null })) ?? [EMPTY_VARIANT],
@@ -145,6 +163,16 @@ export function ProductForm({
       upsellIds: upsells.map((p) => p.id),
       buyWithTitle: f.buyWithTitle || null,
       upsellTitle: f.upsellTitle || null,
+      isDraft: f.status === 'draft',
+      lowStockAlert: f.lowStockAlert === '' ? null : Number(f.lowStockAlert),
+      maxPerOrder: f.maxPerOrder === '' ? null : Number(f.maxPerOrder),
+      allowPreorder: f.allowPreorder,
+      faqs: faqs
+        .map((x) => ({ question: x.question.trim(), answer: x.answer.trim() }))
+        .filter((x) => x.question || x.answer),
+      videoUrl: f.videoUrl.trim() || null,
+      focusKeyword: f.focusKeyword.trim() || null,
+      imageAlt: f.imageAlt.trim() || null,
     };
     const fd = new FormData();
     fd.set('data', JSON.stringify(input));
@@ -553,6 +581,120 @@ export function ProductForm({
                     />
                   </div>
                 </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label htmlFor="focusKeyword" className={label}>
+                      Focus keyword
+                    </label>
+                    <input
+                      id="focusKeyword"
+                      maxLength={100}
+                      className="admin-input"
+                      placeholder="e.g. magic eraser price in bd"
+                      value={f.focusKeyword}
+                      onChange={(e) => set('focusKeyword', e.target.value)}
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="imageAlt" className={label}>
+                      Main photo alt text
+                    </label>
+                    <input
+                      id="imageAlt"
+                      maxLength={200}
+                      className="admin-input"
+                      placeholder="Describes the main photo"
+                      value={f.imageAlt}
+                      onChange={(e) => set('imageAlt', e.target.value)}
+                    />
+                  </div>
+                </div>
+                {f.focusKeyword.trim() ? (
+                  <p className="flex flex-wrap gap-3 text-xs">
+                    {(
+                      [
+                        [(f.metaTitle || f.name).toLowerCase(), 'in title'],
+                        [(f.metaDescription || f.shortDescription).toLowerCase(), 'in description'],
+                        [f.slug.toLowerCase(), 'in URL'],
+                      ] as const
+                    ).map(([hay, where]) => {
+                      const kw = f.focusKeyword.trim().toLowerCase();
+                      const ok = where === 'in URL' ? hay.includes(slugify(kw)) : hay.includes(kw);
+                      return (
+                        <span key={where} className={ok ? 'text-emerald-400' : 'text-slate-500'}>
+                          {ok ? '✓' : '○'} Keyword {where}
+                        </span>
+                      );
+                    })}
+                  </p>
+                ) : null}
+              </div>
+            </section>
+
+            <section className="admin-card space-y-3 p-5">
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-semibold text-fg">FAQ</h2>
+                <span className="text-xs text-slate-500">
+                  Shown in a FAQ tab on the product page
+                </span>
+              </div>
+              {faqs.map((x, i) => (
+                <div key={i} className="flex gap-2 rounded-xl border border-ink-600 p-3">
+                  <div className="flex-1 space-y-2">
+                    <input
+                      className="admin-input font-semibold"
+                      maxLength={300}
+                      placeholder="Question, e.g. Is cash on delivery available?"
+                      value={x.question}
+                      onChange={(e) => setFaq(i, { question: e.target.value })}
+                    />
+                    <textarea
+                      className="admin-input"
+                      rows={2}
+                      maxLength={2000}
+                      placeholder="Answer"
+                      value={x.answer}
+                      onChange={(e) => setFaq(i, { answer: e.target.value })}
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    className="admin-btn-secondary self-start"
+                    aria-label="Remove question"
+                    onClick={() => {
+                      setDirty(true);
+                      setFaqs((xs) => xs.filter((_, k) => k !== i));
+                    }}
+                  >
+                    <AdminIcon name="x" className="size-4" />
+                  </button>
+                </div>
+              ))}
+              {faqs.length < 20 ? (
+                <button
+                  type="button"
+                  className="admin-btn-secondary"
+                  onClick={() => {
+                    setDirty(true);
+                    setFaqs((xs) => [...xs, { question: '', answer: '' }]);
+                  }}
+                >
+                  <AdminIcon name="plus" className="size-4" />
+                  Add question
+                </button>
+              ) : null}
+              <div>
+                <label htmlFor="videoUrl" className={label}>
+                  Product video link
+                </label>
+                <input
+                  id="videoUrl"
+                  maxLength={300}
+                  className="admin-input"
+                  placeholder="https://youtube.com/…"
+                  value={f.videoUrl}
+                  onChange={(e) => set('videoUrl', e.target.value)}
+                />
               </div>
             </section>
           </div>
@@ -570,10 +712,59 @@ export function ProductForm({
               >
                 <option value="active">Active</option>
                 <option value="draft">Draft</option>
+                <option value="hidden">Hidden</option>
               </select>
               <p className="mt-2 text-xs text-slate-500">
-                Draft products are hidden from your store.
+                {f.status === 'active'
+                  ? 'Customers can order it.'
+                  : f.status === 'draft'
+                    ? 'Not finished yet, hidden from customers.'
+                    : 'Stopped selling. Old orders keep it.'}
               </p>
+            </section>
+            <section className="admin-card space-y-3 p-5">
+              <h2 className="text-sm font-semibold text-fg">Stock &amp; ordering</h2>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor="lowStockAlert" className={label}>
+                    Low stock alert
+                  </label>
+                  <input
+                    id="lowStockAlert"
+                    inputMode="numeric"
+                    className="admin-input"
+                    placeholder="5"
+                    value={f.lowStockAlert}
+                    onChange={(e) => set('lowStockAlert', e.target.value.replace(/\D/g, ''))}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="maxPerOrder" className={label}>
+                    Max per order
+                  </label>
+                  <input
+                    id="maxPerOrder"
+                    inputMode="numeric"
+                    className="admin-input"
+                    placeholder="10"
+                    value={f.maxPerOrder}
+                    onChange={(e) => set('maxPerOrder', e.target.value.replace(/\D/g, ''))}
+                  />
+                </div>
+              </div>
+              <p className="text-xs text-slate-500">
+                Empty uses the shop default (alert at 5, up to 10 per order). A lower max stops
+                reseller bulk orders.
+              </p>
+              <label className="flex items-center gap-3 text-sm text-slate-200">
+                <input
+                  type="checkbox"
+                  className="size-4 accent-blue-600"
+                  checked={f.allowPreorder}
+                  onChange={(e) => set('allowPreorder', e.target.checked)}
+                />
+                Take orders when out of stock (pre-order)
+              </label>
             </section>
             <section className="admin-card p-5">
               <h2 className="mb-3 text-sm font-semibold text-fg">Publishing</h2>

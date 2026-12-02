@@ -289,7 +289,9 @@ export interface StockAdjustment {
   quantity: number;
 }
 
-export type ProductStatusFilter = 'active' | 'draft';
+export const PRODUCT_STATUS_FILTERS = ['active', 'draft', 'hidden', 'low', 'out'] as const;
+/** Products list tabs: Active, Draft, Hidden, Low stock, Out of stock. */
+export type ProductStatusFilter = (typeof PRODUCT_STATUS_FILTERS)[number];
 
 /** A row of the admin Products list. */
 export interface AdminProductRow {
@@ -309,6 +311,9 @@ export interface AdminProductRow {
   stockLine: { kind: 'variant' | 'product'; id: string } | null;
   soldCount: number;
   isActive: boolean;
+  isDraft: boolean;
+  /** "Low stock" at or below this (the product's own level, else the shop default) */
+  lowStockAlert: number;
   isFeatured: boolean;
   image: string | null;
 }
@@ -382,6 +387,27 @@ export interface AdminProductInput {
   upsellIds: string[];
   buyWithTitle: string | null;
   upsellTitle: string | null;
+  /** inactive + draft = Draft (not finished), inactive + not draft = Hidden (stopped selling) */
+  isDraft: boolean;
+  /** "Low stock" below this many; null = the shop default */
+  lowStockAlert: number | null;
+  /** most pieces of this product in one order; null = the shop default */
+  maxPerOrder: number | null;
+  /** take orders when out of stock */
+  allowPreorder: boolean;
+  /** questions customers often ask (shown on the product page) */
+  faqs: ProductFaq[];
+  /** YouTube or Facebook video link */
+  videoUrl: string | null;
+  /** SEO: the phrase this page should rank for */
+  focusKeyword: string | null;
+  /** alt text of the main photo */
+  imageAlt: string | null;
+}
+
+export interface ProductFaq {
+  question: string;
+  answer: string;
 }
 
 /** A product picked as a cross-sell (shown in the product form). */

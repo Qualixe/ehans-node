@@ -1,6 +1,7 @@
-import { type MarketingOverview, canManage } from '@ehans/shared';
+import { type MarketingOverview, canManage, canView } from '@ehans/shared';
 import type { Metadata } from 'next';
 import { ReadOnlyNotice } from '@/components/admin/feedback';
+import { MarketingTabs } from '@/components/admin/marketing/marketing-tabs';
 import { MarketingScreen } from '@/components/admin/marketing/marketing-screen';
 import { adminApi, getCurrentAdmin } from '@/lib/admin/session';
 
@@ -15,6 +16,7 @@ export default async function MarketingPage() {
   const manage = canManage(user, 'marketing');
   return (
     <>
+      <MarketingTabs on="campaigns" smsGateway={canView(user, 'settings')} />
       {manage ? null : <ReadOnlyNotice />}
       <MarketingScreen d={d} manage={manage} />
     </>

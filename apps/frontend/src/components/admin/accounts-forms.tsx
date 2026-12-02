@@ -112,7 +112,7 @@ export function MoneyAccountForm({
             <button type="submit" className="admin-btn-primary" aria-busy={pending}>
               {pending ? 'Saving…' : account ? 'Save account' : 'Add account'}
             </button>
-            <Link href="/admin/accounts" className="admin-btn-secondary">
+            <Link href="/admin/accounts/bank" className="admin-btn-secondary">
               Cancel
             </Link>
           </div>
@@ -303,7 +303,7 @@ export function TransactionForm({
             <button type="submit" name="again" value="1" className="admin-btn-secondary">
               Save and add another
             </button>
-            <Link href="/admin/accounts" className="admin-btn-secondary">
+            <Link href="/admin/accounts/bank" className="admin-btn-secondary">
               Cancel
             </Link>
           </div>

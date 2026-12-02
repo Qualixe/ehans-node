@@ -1,5 +1,6 @@
 import { CASH_FLOW_DAYS, type CashFlowDays, type CashFlowPage } from '@ehans/shared';
 import type { Metadata } from 'next';
+import { FinTabs } from '@/components/admin/finance/fin-tabs';
 import { ProfitCashFlow } from '@/components/admin/finance/profit-cash-flow';
 import { adminApi } from '@/lib/admin/session';
 
@@ -14,5 +15,10 @@ export default async function ProfitCashFlowPage({
     ? (Number(sp.days) as CashFlowDays)
     : 30;
   const d = await adminApi<CashFlowPage>(`/accounts/cash-flow?days=${days}`);
-  return <ProfitCashFlow d={d} />;
+  return (
+    <>
+      <FinTabs on="pl" />
+      <ProfitCashFlow d={d} />
+    </>
+  );
 }

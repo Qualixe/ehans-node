@@ -43,6 +43,9 @@ export default async function StaffPage() {
         title="Staff & permissions"
         description="Who can sign in to the admin, and which sections each person can see or change."
       >
+        <Link href="/admin/staff/roles" className="admin-btn-secondary">
+          Roles &amp; access
+        </Link>
         <Link href="/admin/staff/create" className="admin-btn-primary">
           <AdminIcon name="plus" className="size-4" /> Add staff member
         </Link>

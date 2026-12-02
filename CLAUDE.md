@@ -91,12 +91,48 @@ eCommerce **modular monolith** in a pnpm workspace:
   `DEFAULT_HOME_CONTENT` / `DEFAULT_FOOTER`; the storefront reads them through `lib/content.ts` (tags `store-settings`, `home-content`, `footer`). **Never fake a success
   screen** for an action that wasn't performed.
 
-- **Dashboard + Reports** (demo layout; `ReportsService`, `/admin/reports/dashboard` and `/admin/reports?tab&days`,
-  section `analytics`): `/admin` and `/admin/reports` (Daily P&L, Products, Districts, Sources, Couriers, Teams,
-  Status; Today/7/30/90/365 days or a custom from–to range in Dhaka days, max 366; Copy CSV). Realised profit per order is `orderProfit()` (product cost = variant
-  `cost_per_item`, courier = booked fee else delivery fee, 1% COD, returns lose 1.5× the fee). Ads/expenses come
-  from Accounts (dated entries); never fill them with sample numbers. Products missing a cost are
-  counted and flagged on both screens.
+- **Dashboard + Reports** (client's final demo `ehans-mart-panel-final.html`; `ReportsService`, section `analytics`):
+  `/admin?preset&from&to` (`GET /admin/reports/dashboard`, `DASHBOARD_PRESETS`): sales hero + KPIs vs the same-length
+  period before, order flow, daily sales / orders-by-hour line charts (`panel/line-chart.tsx`), low stock, top
+  performer + monthly race (credits = order events via `classifyActivity()`, ranked by orders made Ready), top
+  products, zones, sources. `/admin/reports?preset&from&to` (`GET /admin/reports`, `SalesReport`, `REPORT_PRESETS`):
+  the profit sheet (received → cancelled/fake/not confirmed → confirmed → returned → sold → discount → sales → buying
+  cost → profit; delivery charge collected vs paid to couriers; ads and other costs prefilled from Accounts, editable
+  on screen only → final profit), products, day by day, team. Dhaka days, custom max 366. Realised profit per order is
+  `orderProfit()` (product cost = variant `cost_per_item`, courier = booked fee else delivery fee, 1% COD, returns lose
+  1.5× the fee). Never fill anything with sample numbers. Products missing a cost are counted and flagged.
+- **Rest of the client's final demo** (same file):
+  - **Team activity** (`/admin/team`, `OpsService.teamBoard` / `rankingSheet`, `TEAM_PERIODS` / `RANKING_PERIODS`;
+    credits from `order_events` via `classifyActivity()`); printable ranking + CSV at `/admin/print/ranking`.
+  - **Profit calculator** (`/admin/accounts/calculator`): per-product what-if using the store's delivery charges.
+  - **Delivery offers** (Marketing → Coupons → Delivery tab, `/admin/coupons/delivery`; `modules/coupons`
+    `DeliveryOffersService`, `bestDeliveryOffer()`): free / reduced delivery by product, zone or minimum total, with
+    dates; checkout quote and order pick the best live offer (`totalsFor(..., delivery)`), `orders.delivery_offer_id`
+    records it. POS/manual orders don't apply offers.
+  - **Product extras** (migration `product_extras`): draft/hidden status, low-stock alert level, max per order,
+    pre-order (sells past zero stock; `reserve` may go negative), FAQs (storefront FAQ tab), video link, focus
+    keyword checks, image alt. Products list tabs `PRODUCT_STATUS_FILTERS` (active/draft/hidden/low/out).
+  - **Accounts hub** (`/admin/accounts` = dashboard; tabs Bank & cash `/accounts/bank`, Suppliers, Salary & bills,
+    Transactions, Profit & loss; `FinTabs`): suppliers with purchases (add stock + set cost per item) and payments
+    (dues), employees with salary/advances, monthly bills (`SuppliersService`, `PayrollService`). Each money movement
+    is also an `account_transactions` row; linked entries can't be deleted from Transactions.
+  - **Couriers** (`/admin/shipments`, tabs Setup / Parcels): default courier + auto-send on confirm
+    (`CourierService.savePreferences`, `OrderCourierService.autoSend`). CarryBee has no API: "Coming later".
+  - **Marketing tabs** (`MarketingTabs`: Campaigns & SMS, SEO, Tracking & pixels, SMS gateway).
+    **SEO** (`/admin/marketing/seo`, app_settings key `seo`, public `GET /store/seo`, tag `seo`): home title /
+    description / keywords (`generateMetadata` in `(store)/layout.tsx` and the home page), Google + Bing verification,
+    share image, Organization / Product / Breadcrumb JSON-LD switches, 301 redirects applied by `src/proxy.ts` (list
+    cached 60 s; files with an extension are skipped in code, not in the matcher). Tracking also takes GTM and
+    Microsoft Clarity IDs. **Meta Conversions API** (app_settings key `meta_capi`, token shown as `••••last4`):
+    `MetaCapiService.purchase()` sends Purchase server-side (COD when placed, online when paid) with event id = order
+    number, matching the pixel. No TikTok Events API; no custom code injection (security).
+  - **Roles & access** (`/admin/staff/roles`, owner only; `staff_roles` table, `users.staff_role_id`,
+    `users.access_paused`; `admin/staff-roles`, `PUT admin/staff/:id/role|access`): roles are named section-permission
+    sets (`DEFAULT_STAFF_ROLES` created on first open); giving a member a role copies its permissions, editing a role
+    updates its members, hand-picked permissions make a member "Custom". Access off = signed out and sign-in refused.
+  - **Fraud checker → Integrations** (`/admin/fraud-checker?tab=sources`): BD Courier is the real source (key card);
+    the demo's courier-login sources have no API and show "Not available yet".
+  - **Invoice note** (Settings → Store settings, `PanelSettings.invoiceNote`): printed at the bottom of invoices.
 - **Coupons** (Marketing → Coupons, section `marketing`; `modules/coupons`, `/admin/coupons`): percent (optional taka
   cap), fixed taka or free delivery; minimum products total, total and per-phone limits, start/end dates (Dhaka time),
   on/off. The shopper types the code in the cart checkout or Buy now popup; `POST /checkout/quote` returns `coupon` /

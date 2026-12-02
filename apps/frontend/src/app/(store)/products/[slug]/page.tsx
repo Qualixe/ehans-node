@@ -13,7 +13,10 @@ import { RecentlyViewed } from '@/components/store/product/recently-viewed';
 import { ReviewTabSection } from '@/components/store/product/review-tab-section';
 import { StickyAddToCart } from '@/components/store/product/sticky-add-to-cart';
 import { getCategories, getHomeCatalog, getProduct } from '@/lib/catalog';
+import { getSeoSettings } from '@/lib/content';
+import { getPublicEnv } from '@/lib/env';
 import { collectionUrl } from '@/lib/format';
+import type { ProductDetail } from '@ehans/shared';
 
 export async function generateMetadata({
   params,
@@ -30,6 +33,73 @@ export async function generateMetadata({
   } catch {
     return { title: 'Product' };
   }
+}
+
+/** Structured data for Google (Marketing → SEO): Product (price, stock, rating) and Breadcrumb. */
+async function ProductJsonLd({ product }: { product: ProductDetail }) {
+  const seo = await getSeoSettings();
+  const site = getPublicEnv().NEXT_PUBLIC_SITE_URL.replace(/\/+$/, '');
+  const url = `${site}/products/${product.slug}`;
+  const abs = (u: string) => (u.startsWith('http') ? u : `${site}${u}`);
+  const blocks: object[] = [];
+  if (seo.schemaProduct)
+    blocks.push({
+      '@context': 'https://schema.org',
+      '@type': 'Product',
+      name: product.name,
+      sku: product.sku,
+      ...(product.images.length ? { image: product.images.map((i) => abs(i.url)) } : {}),
+      ...(product.shortDescription ? { description: product.shortDescription } : {}),
+      ...(product.brand ? { brand: { '@type': 'Brand', name: product.brand } } : {}),
+      offers: {
+        '@type': 'Offer',
+        url,
+        priceCurrency: 'BDT',
+        price: product.price,
+        availability: product.inStock
+          ? product.stock > 0
+            ? 'https://schema.org/InStock'
+            : 'https://schema.org/PreOrder'
+          : 'https://schema.org/OutOfStock',
+      },
+      ...(product.ratingCount && product.ratingAverage
+        ? {
+            aggregateRating: {
+              '@type': 'AggregateRating',
+              ratingValue: product.ratingAverage,
+              reviewCount: product.ratingCount,
+            },
+          }
+        : {}),
+    });
+  if (seo.schemaBreadcrumb)
+    blocks.push({
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Home', item: `${site}/` },
+        ...product.breadcrumbs.map((c, i) => ({
+          '@type': 'ListItem',
+          position: i + 2,
+          name: c.name,
+          item: abs(collectionUrl(c.slug)),
+        })),
+        {
+          '@type': 'ListItem',
+          position: product.breadcrumbs.length + 2,
+          name: product.name,
+          item: url,
+        },
+      ],
+    });
+  return blocks.map((b, i) => (
+    <script
+      key={i}
+      type="application/ld+json"
+      // JSON built from the catalog; "<" is escaped so it can't close the tag
+      dangerouslySetInnerHTML={{ __html: JSON.stringify(b).replace(/</g, '\\u003c') }}
+    />
+  ));
 }
 
 async function ProductContent({ params }: { params: PageProps<'/products/[slug]'>['params'] }) {
@@ -93,6 +163,7 @@ async function ProductContent({ params }: { params: PageProps<'/products/[slug]'
         categories={topCategory?.children.length ? topCategory.children : categories}
       />
       <StickyAddToCart />
+      <ProductJsonLd product={product} />
     </ProductProvider>
   );
 }

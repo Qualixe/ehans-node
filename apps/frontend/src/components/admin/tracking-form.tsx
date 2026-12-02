@@ -31,6 +31,18 @@ const FIELDS: {
     placeholder: 'C1ABCDEF2GHIJKLMN3OP',
     hint: 'TikTok Ads Manager → Tools → Events → your web pixel.',
   },
+  {
+    name: 'gtmId',
+    title: 'Google Tag Manager container',
+    placeholder: 'GTM-ABC1234',
+    hint: 'One container for all Google and other tags (tagmanager.google.com).',
+  },
+  {
+    name: 'clarityId',
+    title: 'Microsoft Clarity project ID',
+    placeholder: 'k8x2abcd9q',
+    hint: 'Free screen recordings and heatmaps of visitors (clarity.microsoft.com → Settings).',
+  },
 ];
 
 /** Settings → Pixels & tracking (demo settings card). */
@@ -51,6 +63,8 @@ function Form({ settings, readOnly }: { settings: TrackingSettings; readOnly: bo
     facebookPixelId: settings.facebookPixelId ?? '',
     googleTagId: settings.googleTagId ?? '',
     tiktokPixelId: settings.tiktokPixelId ?? '',
+    gtmId: settings.gtmId ?? '',
+    clarityId: settings.clarityId ?? '',
   });
   const save = () => {
     setError(null);
@@ -59,6 +73,8 @@ function Form({ settings, readOnly }: { settings: TrackingSettings; readOnly: bo
         facebookPixelId: v.facebookPixelId.trim() || null,
         googleTagId: v.googleTagId.trim() || null,
         tiktokPixelId: v.tiktokPixelId.trim() || null,
+        gtmId: v.gtmId.trim() || null,
+        clarityId: v.clarityId.trim() || null,
       });
       if (!r.ok) return setError(r.error);
       toast('Pixels saved');
@@ -68,7 +84,7 @@ function Form({ settings, readOnly }: { settings: TrackingSettings; readOnly: bo
   return (
     <div className="card set-card" style={{ alignSelf: 'start' }}>
       <h2 className="section-title">
-        <Icon name="pulse" /> Ad pixels
+        <Icon name="pulse" /> Pixels &amp; tags
       </h2>
       {FIELDS.map((f) => (
         <label key={f.name} className="fl">

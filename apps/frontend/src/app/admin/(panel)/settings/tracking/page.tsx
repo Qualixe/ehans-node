@@ -1,6 +1,8 @@
-import { type TrackingSettings, canManage } from '@ehans/shared';
+import { type MetaCapiView, type TrackingSettings, canManage, canView } from '@ehans/shared';
 import type { Metadata } from 'next';
 import { ReadOnlyNotice } from '@/components/admin/feedback';
+import { MarketingTabs } from '@/components/admin/marketing/marketing-tabs';
+import { MetaCapiCard } from '@/components/admin/marketing/meta-capi-card';
 import { TrackingForm } from '@/components/admin/tracking-form';
 import { adminApi, getCurrentAdmin } from '@/lib/admin/session';
 
@@ -24,16 +26,21 @@ const EVENTS: [string, string, string][] = [
 
 /** Settings → Pixels & tracking: Meta, Google and TikTok pixels on the storefront. */
 export default async function TrackingSettingsPage() {
-  const [user, settings] = await Promise.all([
+  const [user, settings, capi] = await Promise.all([
     getCurrentAdmin(),
     adminApi<TrackingSettings>('/settings/tracking'),
+    adminApi<MetaCapiView>('/settings/meta-capi'),
   ]);
   const readOnly = !canManage(user, 'marketing');
   return (
     <>
+      <MarketingTabs on="tracking" smsGateway={canView(user, 'settings')} />
       {readOnly ? <ReadOnlyNotice /> : null}
       <div className="set-grid">
-        <TrackingForm settings={settings} readOnly={readOnly} />
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <TrackingForm settings={settings} readOnly={readOnly} />
+          <MetaCapiCard view={capi} readOnly={readOnly} />
+        </div>
         <div className="card set-card" style={{ alignSelf: 'start' }}>
           <h2 className="section-title">Events sent</h2>
           <div className="list">
@@ -48,8 +55,9 @@ export default async function TrackingSettingsPage() {
             ))}
           </div>
           <p className="small muted" style={{ margin: 0 }}>
-            Purchases are cash-on-delivery orders, counted when placed. Fake or cancelled orders are
-            still reported by the browser pixels.
+            Purchases are counted when the order is placed (online payments once paid). With the
+            Conversions API on, the server also sends each Purchase to Meta with the same event ID,
+            so Meta counts it once.
           </p>
         </div>
       </div>

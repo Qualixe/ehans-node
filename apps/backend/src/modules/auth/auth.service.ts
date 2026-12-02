@@ -56,7 +56,7 @@ export class AuthService {
 
     const user = await this.prisma.user.findUnique({
       where: { email },
-      select: { ...userAccessSelect, passwordHash: true },
+      select: { ...userAccessSelect, passwordHash: true, accessPaused: true },
     });
     // always run the hash so unknown emails take as long as wrong passwords
     const valid = await verifyPassword(input.password, user?.passwordHash ?? DUMMY_PASSWORD_HASH);
@@ -67,6 +67,11 @@ export class AuthService {
       throw new UnauthorizedException('These credentials do not match our records.');
     }
     this.throttle.clear(email);
+    if (user.accessPaused) {
+      await this.recordLogin(email, user.id, false, input);
+      this.logger.warn('admin login refused', { reason: 'paused', userId: user.id });
+      throw new UnauthorizedException('Your access is paused. Ask the owner to switch it back on.');
+    }
 
     const token = randomBytes(32).toString('base64url');
     const expiresAt = new Date(
@@ -97,7 +102,12 @@ export class AuthService {
     if (!token || token.length > 200) return null;
     const session = await this.prisma.session.findUnique({
       where: { tokenHash: hashToken(token) },
-      select: { id: true, expiresAt: true, lastUsedAt: true, user: { select: userAccessSelect } },
+      select: {
+        id: true,
+        expiresAt: true,
+        lastUsedAt: true,
+        user: { select: { ...userAccessSelect, accessPaused: true } },
+      },
     });
     if (!session) return null;
     const now = Date.now();
@@ -106,7 +116,7 @@ export class AuthService {
       return null;
     }
     const user: UserAccessRow = session.user;
-    if (!user.isAdmin || !user.role) return null;
+    if (!user.isAdmin || !user.role || session.user.accessPaused) return null;
     if (now - session.lastUsedAt.getTime() > TOUCH_INTERVAL_MS) {
       await this.prisma.session
         .update({ where: { id: session.id }, data: { lastUsedAt: new Date(now) } })

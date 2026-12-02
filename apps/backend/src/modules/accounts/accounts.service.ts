@@ -207,6 +207,24 @@ export class AccountsService {
   }
 
   async removeTransaction(id: string, admin: AdminUser): Promise<void> {
+    // entries made by Suppliers or Salary & bills are deleted there (they keep both in step)
+    const linked = await this.prisma.accountTransaction.findUnique({
+      where: { id },
+      select: {
+        supplierPurchase: { select: { id: true } },
+        supplierPayment: { select: { id: true } },
+        salaryPayment: { select: { id: true } },
+        billPayment: { select: { id: true } },
+      },
+    });
+    if (linked?.supplierPurchase || linked?.supplierPayment)
+      throw new ConflictException(
+        'This entry belongs to a supplier purchase or payment. Delete it in Suppliers.',
+      );
+    if (linked?.salaryPayment || linked?.billPayment)
+      throw new ConflictException(
+        'This entry belongs to a salary or bill payment. Delete it in Salary & bills.',
+      );
     await this.prisma.accountTransaction.delete({ where: { id } }).catch(notFound('Transaction'));
     this.logger.log('transaction deleted', { transactionId: id, staffId: admin.id });
   }

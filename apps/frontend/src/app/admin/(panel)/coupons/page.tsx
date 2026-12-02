@@ -6,6 +6,7 @@ import {
 } from '@ehans/shared';
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { DiscountTabs } from '@/components/admin/coupons/discount-tabs';
 import { Icon } from '@/components/admin/demo-icon';
 import { ReadOnlyNotice } from '@/components/admin/feedback';
 import { Kpi } from '@/components/admin/panel/ops-pages';
@@ -84,6 +85,7 @@ export default async function CouponsPage({ searchParams }: PageProps<'/admin/co
 
   return (
     <ToastProvider>
+      <DiscountTabs on="coupons" coupons={all.length} offers={null} />
       {manage ? null : <ReadOnlyNotice />}
       <div className="kpis" style={{ gridTemplateColumns: 'repeat(4,minmax(0,1fr))' }}>
         <Kpi

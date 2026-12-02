@@ -373,7 +373,9 @@
   color: var(--ink);
   text-decoration: none;
   box-shadow: var(--shadow);
-  transition: border-color 0.15s, transform 0.15s;
+  transition:
+    border-color 0.15s,
+    transform 0.15s;
 }
 
 :where(.ehd) .ib2-tab:hover {
@@ -703,7 +705,12 @@
   padding: 18px 22px;
   overflow-y: auto;
   background:
-    radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--ink) 5%, transparent) 1px, transparent 0) 0 0 / 18px 18px,
+    radial-gradient(
+        circle at 1px 1px,
+        color-mix(in srgb, var(--ink) 5%, transparent) 1px,
+        transparent 0
+      )
+      0 0 / 18px 18px,
     var(--surface-2);
 }
 
@@ -914,7 +921,9 @@
   border-radius: 50%;
   color: #fff;
   cursor: pointer;
-  transition: transform 0.12s, opacity 0.12s;
+  transition:
+    transform 0.12s,
+    opacity 0.12s;
 }
 
 :where(.ehd) .ib2-send:hover:not(:disabled) {

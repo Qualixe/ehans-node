@@ -2,11 +2,13 @@ import {
   type BlogCard,
   DEFAULT_FOOTER,
   DEFAULT_HOME_CONTENT,
+  DEFAULT_SEO,
   type FooterContent,
   type HomeContent,
   type PublicBlogPost,
   type PublicFaq,
   type PublicPage,
+  type SeoSettings,
 } from '@ehans/shared';
 import { cacheLife, cacheTag } from 'next/cache';
 import { ApiError, apiFetch } from './api-client';
@@ -60,6 +62,18 @@ export async function getBlogPost(slug: string): Promise<PublicBlogPost | null> 
   } catch (error) {
     if (error instanceof ApiError && (error.status === 404 || error.status === 400)) return null;
     throw error;
+  }
+}
+
+/** Marketing → SEO (defaults when the API is unreachable). */
+export async function getSeoSettings(): Promise<SeoSettings> {
+  'use cache';
+  cacheLife('minutes');
+  cacheTag('store-settings', 'seo');
+  try {
+    return await apiFetch<SeoSettings>('/store/seo');
+  } catch {
+    return DEFAULT_SEO;
   }
 }
 

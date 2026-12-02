@@ -364,7 +364,7 @@ export function BuyNowPopup() {
                   <div>
                     <dt>Shipping</dt>
                     <dd>
-                      {quote.freeShipping
+                      {quote.freeShipping || (quote.zone && quote.shipping === 0)
                         ? 'Free'
                         : quote.zone
                           ? formatTaka(quote.shipping)

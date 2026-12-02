@@ -20,6 +20,7 @@ function Cards({ settings, readOnly }: { settings: PanelSettings; readOnly: bool
   const [payNumber, setPayNumber] = useState(settings.payNumber);
   const [message, setMessage] = useState(settings.advanceMessage);
   const [notes, setNotes] = useState(settings.quickNotes.join('\n'));
+  const [invoiceNote, setInvoiceNote] = useState(settings.invoiceNote);
   const [pending, start] = useTransition();
   const save = () =>
     start(async () => {
@@ -30,6 +31,7 @@ function Cards({ settings, readOnly }: { settings: PanelSettings; readOnly: bool
           .split('\n')
           .map((n) => n.trim())
           .filter(Boolean),
+        invoiceNote,
       });
       toast(r.ok ? 'Settings saved' : r.error);
     });
@@ -100,6 +102,20 @@ function Cards({ settings, readOnly }: { settings: PanelSettings; readOnly: bool
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
           />
+          <h2 className="section-title" style={{ marginTop: 8 }}>
+            <Icon name="print" /> Invoice
+          </h2>
+          <label className="fl">
+            Note at the bottom
+            <textarea
+              className="inp"
+              rows={2}
+              maxLength={300}
+              placeholder="Thank you for shopping with us!"
+              value={invoiceNote}
+              onChange={(e) => setInvoiceNote(e.target.value)}
+            />
+          </label>
           {readOnly ? null : (
             <button
               type="button"
@@ -108,7 +124,7 @@ function Cards({ settings, readOnly }: { settings: PanelSettings; readOnly: bool
               onClick={save}
             >
               <Icon name="check" />
-              {pending ? 'Saving…' : 'Save payments & notes'}
+              {pending ? 'Saving…' : 'Save payments, notes & invoice'}
             </button>
           )}
         </div>
