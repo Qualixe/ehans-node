@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import {
   type CashFlowDays,
   type CashFlowPage,
@@ -20,6 +20,7 @@ import {
   type ReportPage,
   type ReportPeriod,
   type ReportTab,
+  REPORT_MAX_RANGE_DAYS,
 } from '@ehans/shared';
 import type { OrderStatus } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
@@ -32,6 +33,7 @@ import {
   addMonths,
   bucketKey,
   bucketLabel,
+  dhakaDay,
   startOfDay,
   startOfMonth,
 } from './dhaka-time.js';
@@ -177,9 +179,10 @@ export class ReportsService {
   /** Orders placed since `from`, with product cost and realised profit. */
   private async orders(
     from: Date,
+    until?: Date,
   ): Promise<{ orders: Costed[]; facts: Map<string, ProductFacts>; missingCost: number }> {
     const rows = await this.prisma.order.findMany({
-      where: { createdAt: { gte: from } },
+      where: { createdAt: { gte: from, ...(until ? { lt: until } : {}) } },
       orderBy: { createdAt: 'asc' },
       select: orderSelect,
     });
@@ -230,14 +233,11 @@ export class ReportsService {
    * The daily profit statement: realised order profit, minus ads and other expenses recorded in
    * Accounts that day, plus other income.
    */
-  private async profitDays(orders: Costed[], days: number, now: Date): Promise<ProfitDay[]> {
-    const money = await this.accounts.dailyMoney(
-      bucketKey(addDays(now, -(days - 1)), 'day'),
-      bucketKey(now, 'day'),
-    );
+  private async profitDays(orders: Costed[], first: Date, last: Date): Promise<ProfitDay[]> {
+    const money = await this.accounts.dailyMoney(bucketKey(first, 'day'), bucketKey(last, 'day'));
     const out = new Map<string, ProfitDay>();
-    for (let d = days - 1; d >= 0; d--) {
-      const day = bucketKey(addDays(now, -d), 'day');
+    for (let at = startOfDay(first); at <= last; at = addDays(at, 1)) {
+      const day = bucketKey(at, 'day');
       out.set(day, {
         day,
         delivered: 0,
@@ -284,7 +284,7 @@ export class ReportsService {
       this.prisma.order.findMany({ where: { status: 'PENDING' }, select: { phone: true } }),
     ]);
     const saved = await this.fraud.saved(pending.map((p) => p.phone));
-    const f7 = await this.profitDays(orders, 7, now);
+    const f7 = await this.profitDays(orders, addDays(startOfDay(now), -6), now);
     const payout = ship.payouts.reduce((n, p) => n + p.net, 0);
 
     const days = f7.map(({ day }) => {
@@ -470,7 +470,7 @@ export class ReportsService {
       this.catalog.productEconomics(),
       this.accounts.categoryTotals(bucketKey(fromDate, 'day'), bucketKey(now, 'day')),
     ]);
-    const rows = await this.profitDays(orders, days, now);
+    const rows = await this.profitDays(orders, fromDate, now);
     const units = new Map<string, number>();
     for (const o of orders) {
       if (!isSale(o.status)) continue;
@@ -496,14 +496,39 @@ export class ReportsService {
     };
   }
 
-  async report(tab: ReportTab, days: ReportPeriod, now = new Date()): Promise<ReportPage> {
-    const { orders, facts, missingCost } = await this.orders(addDays(startOfDay(now), -(days - 1)));
-    const daily = await this.profitDays(orders, days, now);
+  async report(
+    tab: ReportTab,
+    range: { days: ReportPeriod } | { from: string; to: string },
+    now = new Date(),
+  ): Promise<ReportPage> {
+    const today = startOfDay(now);
+    let first: Date;
+    let last: Date;
+    let days: ReportPeriod | null = null;
+    if ('days' in range) {
+      days = range.days;
+      first = addDays(today, -(days - 1));
+      last = today;
+    } else {
+      const a = dhakaDay(range.from);
+      const b = dhakaDay(range.to);
+      if (!a || !b) throw new BadRequestException('Pick a real date.');
+      [first, last] = a <= b ? [a, b] : [b, a];
+      if (first > today) throw new BadRequestException('That range is in the future.');
+      if (last > today) last = today;
+      if ((last.getTime() - first.getTime()) / 86_400_000 + 1 > REPORT_MAX_RANGE_DAYS)
+        throw new BadRequestException(`Pick at most ${REPORT_MAX_RANGE_DAYS} days.`);
+    }
+    const { orders, facts, missingCost } = await this.orders(first, addDays(last, 1));
+    const daily = await this.profitDays(orders, first, last);
     const sum = (k: 'revenue' | 'delivered' | 'profit' | 'returned') =>
       daily.reduce((n, d) => n + d[k], 0);
     const base = {
       tab,
       days,
+      from: bucketKey(first, 'day'),
+      to: bucketKey(last, 'day'),
+      today: bucketKey(today, 'day'),
       summary: {
         sales: sum('revenue'),
         delivered: sum('delivered'),
@@ -519,7 +544,7 @@ export class ReportsService {
     });
 
     if (tab === 'daily') {
-      const today = bucketKey(now, 'day');
+      const todayKey = bucketKey(now, 'day');
       return {
         ...base,
         head: [
@@ -537,7 +562,7 @@ export class ReportsService {
         rows: [...daily]
           .reverse()
           .map((d) => [
-            d.day === today ? 'Today' : bucketLabel(new Date(`${d.day}T06:00:00Z`), 'day'),
+            d.day === todayKey ? 'Today' : bucketLabel(new Date(`${d.day}T06:00:00Z`), 'day'),
             d.delivered,
             d.returned,
             d.revenue,

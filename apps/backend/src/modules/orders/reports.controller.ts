@@ -26,6 +26,9 @@ export class ReportsController {
   })
   @ApiOkResponse({ description: 'ReportPage' })
   report(@Query() q: ReportQueryDto): Promise<ReportPage> {
-    return this.reports.report(q.tab ?? 'daily', q.days ?? 30);
+    return this.reports.report(
+      q.tab ?? 'daily',
+      q.from && q.to ? { from: q.from, to: q.to } : { days: q.days ?? 30 },
+    );
   }
 }

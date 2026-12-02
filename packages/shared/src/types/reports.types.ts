@@ -77,7 +77,10 @@ export const REPORT_TABS = {
 } as const;
 export type ReportTab = keyof typeof REPORT_TABS;
 
-export const REPORT_PERIODS = [7, 30, 90, 365] as const;
+/** Today, then days back from today (custom ranges use `from` / `to`). */
+export const REPORT_PERIODS = [1, 7, 30, 90, 365] as const;
+/** Longest custom range, in days. */
+export const REPORT_MAX_RANGE_DAYS = 366;
 export type ReportPeriod = (typeof REPORT_PERIODS)[number];
 
 export type ReportColumnKind = 'text' | 'int' | 'money' | 'pct';
@@ -88,7 +91,13 @@ export interface ReportColumn {
 
 export interface ReportPage {
   tab: ReportTab;
-  days: ReportPeriod;
+  /** null = a custom range */
+  days: ReportPeriod | null;
+  /** first and last Dhaka day covered (YYYY-MM-DD) */
+  from: string;
+  to: string;
+  /** today in Dhaka (the latest day a range can reach) */
+  today: string;
   summary: { sales: number; delivered: number; profit: number; returned: number };
   head: ReportColumn[];
   /** values match `head` kinds: text = string, the rest = numbers (pct = whole percent, null = —) */

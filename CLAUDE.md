@@ -93,7 +93,7 @@ eCommerce **modular monolith** in a pnpm workspace:
 
 - **Dashboard + Reports** (demo layout; `ReportsService`, `/admin/reports/dashboard` and `/admin/reports?tab&days`,
   section `analytics`): `/admin` and `/admin/reports` (Daily P&L, Products, Districts, Sources, Couriers, Teams,
-  Status; 7/30/90/365 days; Copy CSV). Realised profit per order is `orderProfit()` (product cost = variant
+  Status; Today/7/30/90/365 days or a custom from–to range in Dhaka days, max 366; Copy CSV). Realised profit per order is `orderProfit()` (product cost = variant
   `cost_per_item`, courier = booked fee else delivery fee, 1% COD, returns lose 1.5× the fee). Ads/expenses come
   from Accounts (dated entries); never fill them with sample numbers. Products missing a cost are
   counted and flagged on both screens.

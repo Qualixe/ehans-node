@@ -10,6 +10,8 @@ import {
   type ReportTab,
 } from '@ehans/shared';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
 import { Icon } from '../demo-icon';
 import { MissingCostNotice } from '../header-notice';
 import { Kpi } from './ops-pages';
@@ -396,10 +398,35 @@ export function ReportsView({ r }: { r: ReportPage }) {
   );
 }
 
+const shortDay = (day: string, year: boolean) =>
+  new Date(`${day}T00:00:00+06:00`).toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    ...(year ? { year: 'numeric' } : {}),
+    timeZone: 'Asia/Dhaka',
+  });
+
+/** "Today", "7 days", "1 year" or "3 Nov – 18 Nov 2026" for a custom range. */
+function periodLabel(r: ReportPage): string {
+  if (r.days === 1) return 'Today';
+  if (r.days === 365) return '1 year';
+  if (r.days) return `${r.days} days`;
+  if (r.from === r.to) return shortDay(r.from, true);
+  return `${shortDay(r.from, r.from.slice(0, 4) !== r.to.slice(0, 4))} – ${shortDay(r.to, true)}`;
+}
+
 function Reports({ r }: { r: ReportPage }) {
   const copy = useCopy();
+  const router = useRouter();
   const s = r.summary;
-  const tabHref = (tab: ReportTab, days = r.days) => `/admin/reports?tab=${tab}&days=${days}`;
+  const [picking, setPicking] = useState(r.days === null);
+  const [from, setFrom] = useState(r.from);
+  const [to, setTo] = useState(r.to);
+  const todayKey = r.today;
+  const range = r.days === null ? `from=${r.from}&to=${r.to}` : `days=${r.days}`;
+  const tabHref = (tab: ReportTab) => `/admin/reports?tab=${tab}&${range}`;
+  const periodHref = (days: number) => `/admin/reports?tab=${r.tab}&days=${days}`;
+  const label = periodLabel(r);
   const csv = () => {
     const esc = (x: string) => `"${x.replace(/"/g, "'")}"`;
     return [
@@ -413,25 +440,77 @@ function Reports({ r }: { r: ReportPage }) {
   return (
     <>
       <CostWarning n={r.missingCost} />
-      <div className="row wrap" style={{ justifyContent: 'flex-end', marginBottom: 14 }}>
+      <div
+        className="row wrap"
+        style={{ justifyContent: 'flex-end', alignItems: 'center', gap: 8, marginBottom: 14 }}
+      >
+        {picking ? (
+          <form
+            className="row wrap"
+            style={{ alignItems: 'center', gap: 6 }}
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!from || !to) return;
+              const [a, b] = from <= to ? [from, to] : [to, from];
+              router.push(`/admin/reports?tab=${r.tab}&from=${a}&to=${b}`);
+            }}
+          >
+            <input
+              type="date"
+              className="inp"
+              style={{ width: 'auto', padding: '5px 8px' }}
+              aria-label="From"
+              value={from}
+              max={todayKey}
+              onChange={(e) => setFrom(e.target.value)}
+              required
+            />
+            <span className="small muted">to</span>
+            <input
+              type="date"
+              className="inp"
+              style={{ width: 'auto', padding: '5px 8px' }}
+              aria-label="To"
+              value={to}
+              max={todayKey}
+              onChange={(e) => setTo(e.target.value)}
+              required
+            />
+            <button type="submit" className="btn sm primary">
+              Apply
+            </button>
+          </form>
+        ) : null}
         <div className="seg">
           {REPORT_PERIODS.map((p) => (
-            <Link key={p} href={tabHref(r.tab, p)} className={r.days === p ? 'on' : ''}>
-              {p === 365 ? '1 year' : `${p} days`}
+            <Link
+              key={p}
+              href={periodHref(p)}
+              className={r.days === p ? 'on' : ''}
+              onClick={() => setPicking(false)}
+            >
+              {p === 1 ? 'Today' : p === 365 ? '1 year' : `${p} days`}
             </Link>
           ))}
+          <button
+            type="button"
+            className={r.days === null || picking ? 'on' : ''}
+            onClick={() => setPicking((v) => !v || r.days === null)}
+          >
+            Custom
+          </button>
         </div>
       </div>
       <div className="kpis" style={{ gridTemplateColumns: 'repeat(4,minmax(0,1fr))' }}>
         <Kpi
-          label={`Sales · ${r.days} days`}
+          label={`Sales · ${label}`}
           icon="cash"
           value={tk(s.sales)}
           hint={`${s.delivered} delivered orders`}
           color="var(--info)"
         />
         <Kpi
-          label={`Net profit · ${r.days} days`}
+          label={`Net profit · ${label}`}
           icon="check"
           value={tk(s.profit)}
           hint={`${s.sales ? Math.round((s.profit / s.sales) * 100) : 0}% margin`}
