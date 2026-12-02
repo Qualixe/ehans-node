@@ -1103,3 +1103,9 @@
     0 1px 3px rgb(16 16 24 / 0.12),
     inset 0 -2px 0 var(--brand);
 }
+
+/* the demo's empty states center an inline icon above the text; Tailwind's base makes svg a block */
+:where(.ehd) .empty > svg.i {
+  display: inline-block;
+  vertical-align: middle;
+}
