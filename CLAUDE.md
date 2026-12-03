@@ -371,8 +371,8 @@ integer money, explicit relations and indexes, expand → migrate → contract f
   `if:` on the deploy job switches it to every push): `.github/workflows/deploy.yml` runs lint, typecheck and tests, then
   SSHes to the VPS (`deploy` user, key limited to `/usr/local/bin/ehans-deploy` = `infrastructure/scripts/ci-deploy.sh`)
   which fast-forwards `/opt/ehans` and runs `deploy.sh` (builds on the VPS). Run the full verification before pushing.
-  Live at `https://ehans.io` (API `https://api.ehans.io`, `www` redirects; DNS at Hostinger). The old
-  `200-97-176-45.sslip.io` address still works and stays in `CORS_ORIGINS` until it is retired.
+  Live at `https://ehans.io` (API `https://api.ehans.io`, `www` redirects; DNS at Hostinger). Any other
+  host name or the bare IP is refused by a catch-all Nginx server (`00-default.conf`).
 - App ports bind to `127.0.0.1`. PostgreSQL publishes no port and sits on an `internal` network. Keep it that way.
 - Containers run as non-root with `no-new-privileges` and `cap_drop: ALL`. The backend has a read-only root FS.
 - Shell scripts use `set -Eeuo pipefail`, never `source .env`, and must pass shellcheck.
