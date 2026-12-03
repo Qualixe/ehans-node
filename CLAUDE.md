@@ -364,7 +364,8 @@ integer money, explicit relations and indexes, expand → migrate → contract f
 ## Infrastructure
 
 - `docker-compose.yml` is **production**. `docker-compose.dev.yml` is local Postgres only.
-- **Pushing to `main` deploys to production**: `.github/workflows/deploy.yml` runs lint, typecheck and tests, then
+- **Deploys** (manual for now: Actions → "CI and deploy" → Run workflow; pushes to `main` only run the checks; the
+  `if:` on the deploy job switches it to every push): `.github/workflows/deploy.yml` runs lint, typecheck and tests, then
   SSHes to the VPS (`deploy` user, key limited to `/usr/local/bin/ehans-deploy` = `infrastructure/scripts/ci-deploy.sh`)
   which fast-forwards `/opt/ehans` and runs `deploy.sh` (builds on the VPS). Run the full verification before pushing.
   Until the real domain is bought the site runs at `https://200-97-176-45.sslip.io` (API `api.` prefix).
