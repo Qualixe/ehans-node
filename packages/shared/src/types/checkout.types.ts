@@ -31,6 +31,8 @@ export interface CheckoutLine {
   lineSubtotal: number;
   /** Taka taken off by the bundle tier. */
   lineDiscount: number;
+  /** Units in stock right now (the checkout page warns when the quantity is above it). */
+  stock?: number;
 }
 
 export interface CheckoutQuote {
@@ -46,10 +48,16 @@ export interface CheckoutQuote {
   couponError: string | null;
   /** Delivery is free (a bundle tier or a free-delivery coupon). */
   freeShipping: boolean;
+  /** the delivery offer that lowered the delivery charge, if any */
+  deliveryOffer: { id: string; name: string } | null;
   /** null until a district is chosen. */
   zone: ShippingZone | null;
   shipping: number;
   total: number;
+  /** Fraud & security: the phone must be confirmed with an SMS code before ordering. */
+  otpRequired: boolean;
+  /** Fraud & security: this number must pay this much online first (cash on delivery refused). */
+  advanceRequired: number | null;
 }
 
 export interface CheckoutQuoteRequest {
@@ -58,6 +66,25 @@ export interface CheckoutQuoteRequest {
   couponCode?: string | null;
   /** Lets the per-customer coupon limit be checked before ordering. */
   phone?: string | null;
+  /** Quoted on a landing page: its offer price applies. */
+  landingPageId?: string | null;
+  /**
+   * Checkout page: price lines above the stock too (each line carries `stock`) instead of
+   * refusing the quote, so the page can point at the product. Ordering still checks stock.
+   */
+  stockReport?: boolean;
+}
+
+/** Checkout "Billing address", when it differs from the delivery address. */
+export interface BillingAddress {
+  name: string;
+  phone: string;
+  /** Address with the district or city and the country (one line). */
+  address: string;
+  /** Optional */
+  email?: string | null;
+  /** Billing country; Bangladesh when missing (then the phone must be a BD mobile). */
+  country?: string;
 }
 
 export interface PlaceOrderRequest {
@@ -65,20 +92,40 @@ export interface PlaceOrderRequest {
   items: CheckoutItemInput[];
   customerName: string;
   phone: string;
+  /** Optional (checkout page). */
+  email?: string | null;
   address: string;
+  billing?: BillingAddress | null;
   district: string;
   note?: string | null;
   couponCode?: string | null;
   /** Placed from a landing page (/lp/<slug>): source "Landing page" + the page's id. */
   landingPageId?: string | null;
+  /** 'bkash' = pay online now (Settings → Payments), else cash on delivery */
+  paymentMethod?: 'cod' | 'bkash' | 'nagad' | 'sslcommerz';
+  /** bKash: percent paid now (50 / 75 / 100, default 100); the rest is paid on delivery */
+  paymentPlan?: 50 | 75 | 100;
+  /** bKash only: the storefront's callback page (its origin must be an allowed origin) */
+  paymentReturnUrl?: string | null;
   /** The browser's incomplete-checkout draft, marked recovered by this order */
   sessionKey?: string | null;
+  /** Fraud & security OTP: the code sent by SMS to `phone` */
+  otpCode?: string | null;
+  /** Pay only the advance asked from a risky number online (the rest on delivery) */
+  advanceOnly?: boolean;
+}
+
+/** POST /checkout/otp: a code is on its way; ask again after `retryAfter` seconds. */
+export interface CheckoutOtpSent {
+  retryAfter: number;
 }
 
 /** Where the customer goes after ordering: /orders/<number>?t=<token> (valid 30 days). */
 export interface PlacedOrder {
   number: string;
   token: string;
+  /** bKash: send the shopper here to pay (the order waits until bKash confirms) */
+  redirectUrl?: string | null;
 }
 
 /** The customer's order confirmation page. */
@@ -91,6 +138,12 @@ export interface OrderConfirmation {
   address: string;
   city: string;
   paymentMethod: string;
+  /** online payments: pending / paid / … (null for cash on delivery) */
+  paymentStatus: string | null;
+  /** bKash transaction ID once paid */
+  paymentReference: string | null;
+  /** Taka paid in advance (bKash); the rest is collected on delivery */
+  advance: number;
   note: string | null;
   couponCode: string | null;
   items: {

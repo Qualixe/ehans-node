@@ -13,7 +13,10 @@ import type {
   AdminUser,
   StaffInput,
   StaffMember,
+  StaffRole,
+  StaffRoleInput,
 } from '@ehans/shared';
+import { DEFAULT_STAFF_ROLES } from '@ehans/shared';
 import { Prisma, UserRole } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { hashToken } from './auth.service.js';
@@ -23,8 +26,13 @@ import { effectivePermissions } from './permissions.js';
 /** Keeps only granted sections, so the stored map stays small and clean. */
 const cleanPermissions = (map: AdminPermissions): AdminPermissions =>
   Object.fromEntries(
-    Object.entries(map).filter(([, level]) => level === 'view' || level === 'manage'),
+    Object.entries(map)
+      .filter(([, level]) => level === 'view' || level === 'manage')
+      .sort(([a], [b]) => a.localeCompare(b)),
   );
+
+const samePermissions = (a: AdminPermissions, b: AdminPermissions): boolean =>
+  JSON.stringify(cleanPermissions(a)) === JSON.stringify(cleanPermissions(b));
 
 /**
  * Settings → Staff & permissions (owner only: add, edit, reset password, sign out, remove staff)
@@ -51,6 +59,9 @@ export class StaffService {
         permissions: true,
         lastLoginAt: true,
         createdAt: true,
+        accessPaused: true,
+        totpEnabledAt: true,
+        staffRole: { select: { id: true, name: true } },
         _count: { select: { sessions: { where: { expiresAt: { gt: new Date() } } } } },
       },
     });
@@ -63,6 +74,9 @@ export class StaffService {
       lastLoginAt: u.lastLoginAt?.toISOString() ?? null,
       activeSessions: u._count.sessions,
       createdAt: u.createdAt.toISOString(),
+      staffRole: u.role === UserRole.OWNER ? null : u.staffRole,
+      accessPaused: u.role === UserRole.OWNER ? false : u.accessPaused,
+      twoFactorEnabled: !!u.totpEnabledAt,
     }));
   }
 
@@ -96,12 +110,22 @@ export class StaffService {
   async update(id: string, input: StaffInput, owner: AdminUser): Promise<StaffMember> {
     const member = await this.staffRow(id);
     await this.refuseTakenEmail(input.email, member.id);
+    const role = member.staffRoleId
+      ? await this.prisma.staffRole.findUnique({
+          where: { id: member.staffRoleId },
+          select: { permissions: true },
+        })
+      : null;
+    // hand-picked permissions that differ from the role make the member "custom"
+    const keepRole =
+      role && samePermissions(role.permissions as AdminPermissions, input.permissions);
     await this.prisma.$transaction(async (tx) => {
       await tx.user.update({
         where: { id },
         data: {
           name: input.name,
           email: input.email,
+          ...(keepRole ? {} : { staffRoleId: null }),
           permissions: cleanPermissions(input.permissions) as Prisma.InputJsonValue,
           ...(input.password ? { passwordHash: await hashPassword(input.password) } : {}),
         },
@@ -132,6 +156,107 @@ export class StaffService {
     await this.staffRow(id);
     await this.prisma.user.delete({ where: { id } });
     this.logger.log('staff member removed', { staffId: id, ownerId: owner.id });
+  }
+
+  // ---------------------------------------------------------------- roles & access
+
+  /** The roles with their member counts; the defaults are created the first time. */
+  async roles(): Promise<StaffRole[]> {
+    if ((await this.prisma.staffRole.count()) === 0) {
+      await this.prisma.staffRole.createMany({
+        data: DEFAULT_STAFF_ROLES.map((r, k) => ({
+          name: r.name,
+          permissions: cleanPermissions(r.permissions) as Prisma.InputJsonValue,
+          sortOrder: k,
+        })),
+        skipDuplicates: true,
+      });
+    }
+    const rows = await this.prisma.staffRole.findMany({
+      orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+      select: {
+        id: true,
+        name: true,
+        permissions: true,
+        _count: { select: { members: { where: { isAdmin: true, role: UserRole.STAFF } } } },
+      },
+    });
+    return rows.map((r) => ({
+      id: r.id,
+      name: r.name,
+      permissions: cleanPermissions((r.permissions ?? {}) as AdminPermissions),
+      members: r._count.members,
+    }));
+  }
+
+  async createRole(input: StaffRoleInput, owner: AdminUser): Promise<StaffRole[]> {
+    await this.refuseTakenRole(input.name);
+    const last = await this.prisma.staffRole.aggregate({ _max: { sortOrder: true } });
+    const role = await this.prisma.staffRole.create({
+      data: {
+        name: input.name,
+        permissions: cleanPermissions(input.permissions) as Prisma.InputJsonValue,
+        sortOrder: (last._max.sortOrder ?? -1) + 1,
+      },
+      select: { id: true },
+    });
+    this.logger.log('staff role added', { roleId: role.id, ownerId: owner.id });
+    return this.roles();
+  }
+
+  /** Renames a role or changes its permissions; every member following it gets the new ones at once. */
+  async updateRole(id: string, input: StaffRoleInput, owner: AdminUser): Promise<StaffRole[]> {
+    await this.roleRow(id);
+    await this.refuseTakenRole(input.name, id);
+    const permissions = cleanPermissions(input.permissions) as Prisma.InputJsonValue;
+    const [, members] = await this.prisma.$transaction([
+      this.prisma.staffRole.update({ where: { id }, data: { name: input.name, permissions } }),
+      this.prisma.user.updateMany({
+        where: { staffRoleId: id, isAdmin: true, role: UserRole.STAFF },
+        data: { permissions },
+      }),
+    ]);
+    this.logger.log('staff role updated', {
+      roleId: id,
+      ownerId: owner.id,
+      members: members.count,
+    });
+    return this.roles();
+  }
+
+  /** Members keep the permissions they had; they just no longer follow a role. */
+  async removeRole(id: string, owner: AdminUser): Promise<StaffRole[]> {
+    await this.roleRow(id);
+    await this.prisma.staffRole.delete({ where: { id } });
+    this.logger.log('staff role removed', { roleId: id, ownerId: owner.id });
+    return this.roles();
+  }
+
+  /** Gives a member a role (and its permissions), or keeps their permissions with no role. */
+  async setMemberRole(id: string, roleId: string | null, owner: AdminUser): Promise<StaffMember> {
+    await this.staffRow(id);
+    if (roleId) {
+      const role = await this.roleRow(roleId);
+      await this.prisma.user.update({
+        where: { id },
+        data: { staffRoleId: role.id, permissions: role.permissions as Prisma.InputJsonValue },
+      });
+    } else {
+      await this.prisma.user.update({ where: { id }, data: { staffRoleId: null } });
+    }
+    this.logger.log('staff role assigned', { staffId: id, roleId, ownerId: owner.id });
+    return this.get(id);
+  }
+
+  /** Access off = signed out everywhere and can't sign in until it is switched back on. */
+  async setAccess(id: string, paused: boolean, owner: AdminUser): Promise<StaffMember> {
+    await this.staffRow(id);
+    await this.prisma.$transaction([
+      this.prisma.user.update({ where: { id }, data: { accessPaused: paused } }),
+      ...(paused ? [this.prisma.session.deleteMany({ where: { userId: id } })] : []),
+    ]);
+    this.logger.log('staff access changed', { staffId: id, paused, ownerId: owner.id });
+    return this.get(id);
   }
 
   // ---------------------------------------------------------------- my account
@@ -173,13 +298,32 @@ export class StaffService {
   private async staffRow(id: string) {
     const user = await this.prisma.user.findUnique({
       where: { id },
-      select: { id: true, isAdmin: true, role: true },
+      select: { id: true, isAdmin: true, role: true, staffRoleId: true },
     });
     if (!user?.isAdmin || !user.role) throw new NotFoundException('Staff member not found');
     if (user.role === UserRole.OWNER) {
       throw new ForbiddenException(['The owner account is changed under My account.']);
     }
     return user;
+  }
+
+  private async roleRow(id: string) {
+    const role = await this.prisma.staffRole.findUnique({
+      where: { id },
+      select: { id: true, permissions: true },
+    });
+    if (!role) throw new NotFoundException('Role not found');
+    return role;
+  }
+
+  private async refuseTakenRole(name: string, exceptId?: string): Promise<void> {
+    const other = await this.prisma.staffRole.findFirst({
+      where: { name: { equals: name, mode: 'insensitive' } },
+      select: { id: true },
+    });
+    if (other && other.id !== exceptId) {
+      throw new ConflictException(['Another role already has this name.']);
+    }
   }
 
   private async refuseTakenEmail(email: string, exceptId?: string): Promise<void> {

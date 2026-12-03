@@ -1,65 +1,64 @@
 'use server';
 
-import type { AdminLandingPage } from '@ehans/shared';
-import { redirect } from 'next/navigation';
-import { flash } from '@/lib/admin/flash';
+import type { AdminLandingPage, LandingStatus } from '@ehans/shared';
 import { errorMessages } from '@/lib/admin/form-errors';
 import { refreshStorefront } from '@/lib/admin/refresh-storefront';
 import { adminApi } from '@/lib/admin/session';
 
-export interface LandingFormState {
-  errors?: string[];
+type Result<T = undefined> = { ok: true; data: T } | { ok: false; error: string };
+
+async function run<T>(fn: () => Promise<T>): Promise<Result<T>> {
+  try {
+    const data = await fn();
+    // the public /lp page reads the catalog cache
+    refreshStorefront();
+    return { ok: true, data };
+  } catch (error) {
+    return { ok: false, error: errorMessages(error).join(' ') };
+  }
 }
 
-/** Create (id null) or edit a landing page. Lists go as JSON, the hero image as a file. */
-export async function saveLandingPage(
+/** Create (id null) or edit a landing page from the popup (multipart: fields + hero image). */
+export async function saveLanding(
   id: string | null,
-  _prev: LandingFormState,
   form: FormData,
-): Promise<LandingFormState> {
+): Promise<Result<AdminLandingPage>> {
   const body = new FormData();
-  for (const key of [
-    'title',
-    'slug',
-    'productId',
-    'headline',
-    'subheadline',
-    'bodyHtml',
-    'ctaText',
-    'metaDescription',
-    'highlights',
-    'faqs',
-  ]) {
-    body.set(key, String(form.get(key) ?? ''));
+  for (const [key, value] of form.entries()) {
+    if (value instanceof File) {
+      if (key === 'heroImage' && value.size > 0) body.set(key, value, value.name);
+    } else body.set(key, value);
   }
-  body.set('isActive', form.get('isActive') === '1' ? '1' : '0');
-  if (form.get('removeHeroImage') === '1') body.set('removeHeroImage', '1');
-  const image = form.get('heroImage');
-  if (image instanceof File && image.size > 0) body.set('heroImage', image, image.name);
-
-  let saved: AdminLandingPage;
-  try {
-    saved = await adminApi<AdminLandingPage>(id ? `/landing-pages/${id}` : '/landing-pages', {
+  return run(() =>
+    adminApi<AdminLandingPage>(id ? `/landing-pages/${id}` : '/landing-pages', {
       method: id ? 'PUT' : 'POST',
       body,
-    });
-  } catch (error) {
-    return { errors: errorMessages(error) };
-  }
-  refreshStorefront();
-  await flash(
-    id ? `“${saved.title}” saved.` : `“${saved.title}” created. Its address is /lp/${saved.slug}.`,
+    }),
   );
-  redirect('/admin/landing-pages');
 }
 
-export async function deleteLandingPage(id: string): Promise<void> {
-  try {
+/** Card buttons Publish / Pause. */
+export async function setLandingStatus(
+  id: string,
+  status: LandingStatus,
+): Promise<Result<AdminLandingPage>> {
+  return run(() =>
+    adminApi<AdminLandingPage>(`/landing-pages/${id}/status`, {
+      method: 'PUT',
+      body: JSON.stringify({ status }),
+    }),
+  );
+}
+
+export async function duplicateLanding(id: string): Promise<Result<AdminLandingPage>> {
+  return run(() =>
+    adminApi<AdminLandingPage>(`/landing-pages/${id}/duplicate`, { method: 'POST' }),
+  );
+}
+
+export async function removeLanding(id: string): Promise<Result<null>> {
+  return run(async () => {
     await adminApi(`/landing-pages/${id}`, { method: 'DELETE' });
-    refreshStorefront();
-    await flash('Landing page deleted.');
-  } catch (error) {
-    await flash(errorMessages(error)[0] ?? 'The landing page could not be deleted.', 'error');
-  }
-  redirect('/admin/landing-pages');
+    return null;
+  });
 }

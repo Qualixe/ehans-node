@@ -44,7 +44,7 @@ export async function saveMoneyAccount(
     return { errors: errorMessages(error) };
   }
   await flash(id ? 'Account saved.' : `Account “${body.name}” added.`);
-  redirect('/admin/accounts');
+  redirect('/admin/accounts/bank');
 }
 
 export async function deleteMoneyAccount(id: string): Promise<void> {
@@ -54,7 +54,7 @@ export async function deleteMoneyAccount(id: string): Promise<void> {
   } catch (error) {
     await flash(errorMessages(error)[0] ?? 'The account could not be deleted.', 'error');
   }
-  redirect('/admin/accounts');
+  redirect('/admin/accounts/bank');
 }
 
 const LABEL: Record<TransactionType, string> = {
@@ -99,4 +99,25 @@ export async function deleteTransaction(id: string, returnTo: string): Promise<v
     await flash(errorMessages(error)[0] ?? 'The entry could not be deleted.', 'error');
   }
   redirect(back(returnTo));
+}
+
+type Result = { ok: true } | { ok: false; error: string };
+
+/** In-page "Add an entry" and "Move money between accounts" (demo ledger / accounts). */
+export async function recordEntry(body: TransactionInput): Promise<Result> {
+  try {
+    await adminApi('/accounts/transactions', { method: 'POST', body: JSON.stringify(body) });
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, error: errorMessages(error).join(' ') };
+  }
+}
+
+export async function removeEntry(id: string): Promise<Result> {
+  try {
+    await adminApi(`/accounts/transactions/${id}`, { method: 'DELETE' });
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, error: errorMessages(error).join(' ') };
+  }
 }

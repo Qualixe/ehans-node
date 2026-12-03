@@ -65,6 +65,22 @@ export interface AdminUser {
   role: AdminRole;
   /** Effective permissions (every section is "manage" for the owner). */
   permissions: AdminPermissions;
+  /** Two-step login (authenticator app) is on for this account. */
+  twoFactorEnabled?: boolean;
+  /** Fraud & security requires two-step login and this staff member hasn't set it up yet. */
+  twoFactorSetupNeeded?: boolean;
+}
+
+/** Sign-in step 1 for an account with two-step login: send the app code with this ticket. */
+export interface AdminLoginChallenge {
+  twoFactor: true;
+  ticket: string;
+}
+
+/** Two-step login setup: type this key into the authenticator app (or open the link). */
+export interface TwoFactorSetup {
+  secret: string;
+  otpauthUrl: string;
 }
 
 export interface AdminLoginResponse {
@@ -198,14 +214,24 @@ export interface AdminNavigation {
     pendingReviews: number;
     pendingComments: number;
     unreadMessages: number;
+    /** Inbox conversations with unread messages */
+    inboxUnread: number;
   };
-  notifications: {
-    id: string;
-    number: string;
-    customerName: string;
-    total: number;
-    createdAt: string;
-  }[];
+  /** Bell feed, newest first: only sections the admin may open. */
+  notifications: AdminNotification[];
+}
+
+export type AdminNotificationKind = 'order' | 'message' | 'review' | 'comment' | 'inbox';
+
+/** One entry of the admin bell (new order, contact message, review or blog comment). */
+export interface AdminNotification {
+  /** `<kind>:<row id>` */
+  id: string;
+  kind: AdminNotificationKind;
+  title: string;
+  text: string;
+  href: string;
+  at: string;
 }
 
 // ---------------------------------------------------------------- catalog admin
@@ -275,11 +301,13 @@ export interface InventoryPage extends AdminPage<InventoryRow> {
 }
 
 export interface StockAdjustment {
-  mode: 'set' | 'add';
+  mode: 'set' | 'add' | 'remove';
   quantity: number;
 }
 
-export type ProductStatusFilter = 'active' | 'draft';
+export const PRODUCT_STATUS_FILTERS = ['active', 'draft', 'hidden', 'low', 'out'] as const;
+/** Products list tabs: Active, Draft, Hidden, Low stock, Out of stock. */
+export type ProductStatusFilter = (typeof PRODUCT_STATUS_FILTERS)[number];
 
 /** A row of the admin Products list. */
 export interface AdminProductRow {
@@ -291,10 +319,17 @@ export interface AdminProductRow {
   categoryName: string | null;
   price: number;
   compareAtPrice: number | null;
+  /** Cost per item of the cheapest variant (the one `price` comes from); null when not entered. */
+  costPerItem: number | null;
   stock: number;
   variantCount: number;
+  /** The only stock line of the product (quick stock buttons); null with several variants. */
+  stockLine: { kind: 'variant' | 'product'; id: string } | null;
   soldCount: number;
   isActive: boolean;
+  isDraft: boolean;
+  /** "Low stock" at or below this (the product's own level, else the shop default) */
+  lowStockAlert: number;
   isFeatured: boolean;
   image: string | null;
 }
@@ -368,6 +403,27 @@ export interface AdminProductInput {
   upsellIds: string[];
   buyWithTitle: string | null;
   upsellTitle: string | null;
+  /** inactive + draft = Draft (not finished), inactive + not draft = Hidden (stopped selling) */
+  isDraft: boolean;
+  /** "Low stock" below this many; null = the shop default */
+  lowStockAlert: number | null;
+  /** most pieces of this product in one order; null = the shop default */
+  maxPerOrder: number | null;
+  /** take orders when out of stock */
+  allowPreorder: boolean;
+  /** questions customers often ask (shown on the product page) */
+  faqs: ProductFaq[];
+  /** YouTube or Facebook video link */
+  videoUrl: string | null;
+  /** SEO: the phrase this page should rank for */
+  focusKeyword: string | null;
+  /** alt text of the main photo */
+  imageAlt: string | null;
+}
+
+export interface ProductFaq {
+  question: string;
+  answer: string;
 }
 
 /** A product picked as a cross-sell (shown in the product form). */

@@ -1,5 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import type { ProductStatusFilter } from '@ehans/shared';
+import { PRODUCT_STATUS_FILTERS, type ProductStatusFilter } from '@ehans/shared';
 import { Type } from 'class-transformer';
 import { IsIn, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
 
@@ -15,9 +15,9 @@ export class ListAdminProductsQueryDto {
   @IsUUID()
   category?: string;
 
-  @ApiPropertyOptional({ enum: ['active', 'draft'] })
+  @ApiPropertyOptional({ enum: PRODUCT_STATUS_FILTERS })
   @IsOptional()
-  @IsIn(['active', 'draft'])
+  @IsIn(PRODUCT_STATUS_FILTERS)
   status?: ProductStatusFilter;
 
   @ApiPropertyOptional({ minimum: 1, default: 1 })

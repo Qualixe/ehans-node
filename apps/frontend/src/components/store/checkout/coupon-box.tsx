@@ -16,6 +16,7 @@ export function CouponBox({
   checking,
   onApply,
   onRemove,
+  defaultOpen = false,
 }: {
   look: 'checkout' | 'qc';
   /** The code being quoted, or null. */
@@ -25,9 +26,11 @@ export function CouponBox({
   checking: boolean;
   onApply: (code: string) => void;
   onRemove: () => void;
+  /** Show the code field straight away (the checkout's own card already says "coupon"). */
+  defaultOpen?: boolean;
 }) {
   const [value, setValue] = useState(code ?? '');
-  const [open, setOpen] = useState(Boolean(code));
+  const [open, setOpen] = useState(defaultOpen || Boolean(code));
   const id = `${look}-coupon`;
 
   if (applied) {

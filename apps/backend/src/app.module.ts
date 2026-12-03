@@ -9,11 +9,14 @@ import { AccountsModule } from './modules/accounts/accounts.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { ContentModule } from './modules/content/content.module.js';
 import { LandingModule } from './modules/landing/landing.module.js';
+import { MarketingModule } from './modules/marketing/marketing.module.js';
 import { CatalogModule } from './modules/catalog/catalog.module.js';
 import { CouponsModule } from './modules/coupons/coupons.module.js';
 import { DashboardModule } from './modules/dashboard/dashboard.module.js';
 import { OrdersModule } from './modules/orders/orders.module.js';
 import { SettingsModule } from './modules/settings/settings.module.js';
+import { PaymentsModule } from './modules/payments/payments.module.js';
+import { InboxModule } from './modules/inbox/inbox.module.js';
 import { SmsModule } from './modules/sms/sms.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 
@@ -35,8 +38,11 @@ import { PrismaModule } from './prisma/prisma.module.js';
     DashboardModule,
     CouponsModule,
     SettingsModule,
+    PaymentsModule,
+    InboxModule,
     AccountsModule,
     LandingModule,
+    MarketingModule,
     ContentModule,
     SmsModule,
   ],

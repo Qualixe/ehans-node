@@ -1,27 +1,57 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import {
   DEFAULT_FOOTER,
   DEFAULT_HOME_CONTENT,
+  DEFAULT_PANEL_SETTINGS,
   DEFAULT_SECURITY,
+  DEFAULT_SEO,
   DEFAULT_STORE_SETTINGS,
   DEFAULT_TRACKING,
   type FooterContent,
   type HomeContent,
+  type PanelSettings,
   type SecuritySettings,
+  type SeoSettings,
   type StoreSettings,
   type TrackingSettings,
 } from '@ehans/shared';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { AuthService } from '../auth/auth.service.js';
 
 const CACHE_MS = 30_000;
 
 /** Store-wide settings saved from the admin (app_settings, one JSON value per key). */
 @Injectable()
-export class SettingsService {
+export class SettingsService implements OnModuleInit {
+  private readonly logger = new Logger(SettingsService.name);
   private cache = new Map<string, { value: unknown; at: number }>();
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly auth: AuthService,
+  ) {}
+
+  /** Two-step login rule and the store name (authenticator label) live here; auth needs them. */
+  async onModuleInit(): Promise<void> {
+    await this.pushToAuth();
+  }
+
+  /** Never fails startup: when the database can't be read yet, it tries again in 30 s. */
+  private async pushToAuth(): Promise<void> {
+    try {
+      const [security, store] = await Promise.all([this.security(), this.store()]);
+      this.auth.configureTwoFactor({
+        issuer: store.name,
+        requiredForStaff: security.twoFactorStaff,
+      });
+    } catch (error) {
+      this.logger.warn('could not load the two-step login rule, retrying', {
+        error: error instanceof Error ? error.message : String(error),
+      });
+      setTimeout(() => void this.pushToAuth(), 30_000).unref();
+    }
+  }
 
   async get<T extends object>(key: string, defaults: T): Promise<T> {
     const hit = this.cache.get(key);
@@ -50,8 +80,10 @@ export class SettingsService {
     return this.get('security', DEFAULT_SECURITY);
   }
 
-  setSecurity(value: SecuritySettings): Promise<SecuritySettings> {
-    return this.set('security', value);
+  async setSecurity(value: SecuritySettings): Promise<SecuritySettings> {
+    const saved = await this.set('security', value);
+    this.auth.configureTwoFactor({ requiredForStaff: saved.twoFactorStaff });
+    return saved;
   }
 
   /** Contact details, online ordering switch, delivery charges (Settings → Store settings). */
@@ -59,8 +91,19 @@ export class SettingsService {
     return this.get('store', DEFAULT_STORE_SETTINGS);
   }
 
-  setStore(value: StoreSettings): Promise<StoreSettings> {
-    return this.set('store', value);
+  async setStore(value: StoreSettings): Promise<StoreSettings> {
+    const saved = await this.set('store', value);
+    this.auth.configureTwoFactor({ issuer: saved.name });
+    return saved;
+  }
+
+  /** Order panel: advance-request number and message, team quick notes (admin only). */
+  panel(): Promise<PanelSettings> {
+    return this.get('panel', DEFAULT_PANEL_SETTINGS);
+  }
+
+  setPanel(value: PanelSettings): Promise<PanelSettings> {
+    return this.set('panel', value);
   }
 
   /** Marketing → Pixels & tracking (public IDs only). */
@@ -70,6 +113,24 @@ export class SettingsService {
 
   setTracking(value: TrackingSettings): Promise<TrackingSettings> {
     return this.set('tracking', value);
+  }
+
+  /** Marketing → SEO (public: titles, verification codes, structured data, redirects). */
+  seo(): Promise<SeoSettings> {
+    return this.get('seo', DEFAULT_SEO);
+  }
+
+  setSeo(value: SeoSettings): Promise<SeoSettings> {
+    return this.set('seo', value);
+  }
+
+  /** Marketing → Meta Conversions API (the token stays on the server). */
+  metaCapi(): Promise<{ enabled: boolean; token: string | null; testCode: string }> {
+    return this.get('meta_capi', { enabled: false, token: null as string | null, testCode: '' });
+  }
+
+  setMetaCapi(value: { enabled: boolean; token: string | null; testCode: string }) {
+    return this.set('meta_capi', value);
   }
 
   /** Content → Home banners / Featured collections. */

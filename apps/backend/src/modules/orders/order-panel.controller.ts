@@ -22,6 +22,7 @@ import {
 import type {
   AdminUser,
   BlockedContactDto,
+  BlockImportResult,
   CustomerHint,
   PanelOrderDetail,
   PanelOrdersPage,
@@ -30,6 +31,7 @@ import { AdminOnly, CurrentAdmin } from '../auth/admin.guard.js';
 import { CourierService } from '../couriers/courier.service.js';
 import {
   BlockContactDto,
+  BulkBlockDto,
   PanelBlockDto,
   PanelBulkCourierDto,
   PanelBulkDto,
@@ -88,7 +90,10 @@ export class OrderPanelController {
     if (body.action === 'delete') {
       return { updated: await this.panel.remove(body.numbers, admin), skipped: [] };
     }
-    return this.panel.bulkStatus(body.numbers, body.status ?? 'confirmed', admin);
+    const status = body.status ?? 'confirmed';
+    const result = await this.panel.bulkStatus(body.numbers, status, admin);
+    if (status === 'confirmed') this.booking.autoSend(body.numbers, admin);
+    return result;
   }
 
   @Get('hint')
@@ -155,6 +160,15 @@ export class OrderPanelController {
     await this.panel.addBlock(body.kind, body.value, body.reason ?? null, admin);
   }
 
+  @Post('blocked/bulk')
+  @ApiOperation({ summary: 'Block several phone numbers / IPs (comma list or CSV import)' })
+  addBlocks(
+    @Body() body: BulkBlockDto,
+    @CurrentAdmin() admin: AdminUser,
+  ): Promise<BlockImportResult> {
+    return this.panel.addBlocks(body.entries, admin);
+  }
+
   @Delete('blocked/:id')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiNoContentResponse()
@@ -191,6 +205,7 @@ export class OrderPanelController {
     @CurrentAdmin() admin: AdminUser,
   ): Promise<void> {
     await this.panel.setStatus(number, body.status, admin);
+    if (body.status === 'confirmed') this.booking.autoSend([number], admin);
   }
 
   @Post('orders/:number/courier')

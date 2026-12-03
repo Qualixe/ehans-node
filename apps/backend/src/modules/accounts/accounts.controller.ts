@@ -12,7 +12,9 @@ import {
 } from '@nestjs/common';
 import { ApiNoContentResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type {
+  AccountStatement,
   AccountTransaction,
+  CategoryAmount,
   AccountsOverview,
   AdminUser,
   MoneyAccount,
@@ -38,6 +40,20 @@ export class AccountsController {
   @ApiOkResponse({ description: 'AccountsOverview' })
   overview(): Promise<AccountsOverview> {
     return this.accounts.overview();
+  }
+
+  @Get('spending')
+  @ApiOperation({ summary: 'Money out by category over the last 30 days' })
+  @ApiOkResponse({ description: 'CategoryAmount[]' })
+  spending(): Promise<CategoryAmount[]> {
+    return this.accounts.spending(30);
+  }
+
+  @Get('money/:id/statement')
+  @ApiOperation({ summary: 'An account’s entries with the running balance' })
+  @ApiOkResponse({ description: 'AccountStatement' })
+  statement(@Param() { id }: AccountIdParamDto): Promise<AccountStatement> {
+    return this.accounts.statement(id);
   }
 
   @Get('money')

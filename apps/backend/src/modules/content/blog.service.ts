@@ -11,6 +11,7 @@ import type {
   AdminBlogComment,
   AdminBlogPost,
   AdminUser,
+  AdminNotification,
   BlogCard,
   BlogCategory,
   BlogCommentInput,
@@ -288,6 +289,30 @@ export class BlogService {
   }
 
   /** Sidebar badge. */
+  /** Bell feed: comments waiting for approval, newest first. */
+  async pendingCommentNotifications(limit = 10): Promise<AdminNotification[]> {
+    const rows = await this.prisma.blogComment.findMany({
+      where: { approved: false },
+      orderBy: { createdAt: 'desc' },
+      take: limit,
+      select: {
+        id: true,
+        name: true,
+        body: true,
+        createdAt: true,
+        post: { select: { title: true } },
+      },
+    });
+    return rows.map((c) => ({
+      id: `comment:${c.id}`,
+      kind: 'comment',
+      title: `Comment from ${c.name}`,
+      text: `On “${c.post.title}”: ${c.body}`.slice(0, 120),
+      href: '/admin/comments',
+      at: c.createdAt.toISOString(),
+    }));
+  }
+
   pendingCommentCount(): Promise<number> {
     return this.prisma.blogComment.count({ where: { approved: false } });
   }

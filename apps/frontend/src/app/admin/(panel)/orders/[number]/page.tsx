@@ -1,4 +1,5 @@
 import {
+  type OrderPaymentInfo,
   type AdminOrderDetail,
   canManage,
   ORDER_CHANNEL_INFO,
@@ -14,6 +15,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ReadOnlyNotice } from '@/components/admin/feedback';
 import { FraudCheck } from '@/components/admin/fraud-check';
+import { PaymentBox } from '@/components/admin/payment-box';
 import { SmsBox } from '@/components/admin/sms-box';
 import { AdminIcon } from '@/components/admin/icon';
 import { PageHeader, StatusBadge } from '@/components/admin/ui';
@@ -62,6 +64,11 @@ export default async function OrderPage({
     throw error;
   }
   const manage = canManage(user, 'orders');
+  // Settings → Payments: an order paid (or being paid) online with bKash
+  const payment =
+    order.paymentMethod === 'bkash'
+      ? await adminApi<OrderPaymentInfo>(`/order-payments/${number}`).catch(() => null)
+      : null;
   const phone = order.phone.replace(/\D/g, '').replace(/^88(?=01)/, '');
   const zone =
     SHIPPING_ZONES[order.shippingZone as ShippingZone]?.label ??
@@ -262,6 +269,13 @@ export default async function OrderPage({
             />
           </section>
 
+          {payment ? (
+            <section className="admin-card p-6">
+              <h2 className="mb-3 font-bold text-fg">Online payment</h2>
+              <PaymentBox number={order.number} initial={payment} manage={manage} />
+            </section>
+          ) : null}
+
           <section className="admin-card p-6">
             <h2 className="mb-3 font-bold text-fg">SMS</h2>
             <SmsBox number={order.number} phone={order.phone} manage={manage} />
@@ -307,6 +321,17 @@ export default async function OrderPage({
                   {order.address}, {order.city}
                 </dd>
               </div>
+              {order.billing ? (
+                <div>
+                  <dt className="text-xs text-slate-500">Billing address</dt>
+                  <dd className="text-slate-200">
+                    {order.billing.name} · {order.billing.phone}
+                    {order.billing.email ? ` · ${order.billing.email}` : ''}
+                    <br />
+                    {order.billing.address}
+                  </dd>
+                </div>
+              ) : null}
               {order.ipAddress ? (
                 <div>
                   <dt className="text-xs text-slate-500">IP address</dt>

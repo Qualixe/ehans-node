@@ -12,15 +12,25 @@ import { FileFieldsInterceptor } from '@nestjs/platform-express';
 import { ApiConsumes, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   type AdminUser,
+  type MetaCapiView,
+  type PanelSettings,
   type PublicStoreSettings,
   type StoreSettings,
+  type SeoSettings,
   type TrackingSettings,
   publicStoreSettings,
 } from '@ehans/shared';
 import { AdminOnly, CurrentAdmin } from '../auth/admin.guard.js';
 import { MAX_IMAGE_BYTES, type UploadedImage } from '../uploads/uploads.service.js';
 import { BrandingService } from './branding.service.js';
-import { BrandingDto, StoreSettingsDto, TrackingSettingsDto } from './dto/store-settings.dto.js';
+import {
+  BrandingDto,
+  MetaCapiDto,
+  PanelSettingsDto,
+  SeoSettingsDto,
+  StoreSettingsDto,
+  TrackingSettingsDto,
+} from './dto/store-settings.dto.js';
 import { SettingsService } from './settings.service.js';
 
 @ApiTags('settings')
@@ -107,6 +117,32 @@ export class SettingsController {
     return saved;
   }
 
+  @Get('admin/settings/panel')
+  @AdminOnly('orders')
+  @ApiOperation({ summary: 'Order panel settings: advance number and message, quick notes' })
+  @ApiOkResponse({ description: 'PanelSettings' })
+  panel(): Promise<PanelSettings> {
+    return this.settings.panel();
+  }
+
+  @Put('admin/settings/panel')
+  @AdminOnly('settings')
+  @ApiOperation({ summary: 'Save the order panel settings' })
+  @ApiOkResponse({ description: 'PanelSettings' })
+  async savePanel(
+    @Body() body: PanelSettingsDto,
+    @CurrentAdmin() admin: AdminUser,
+  ): Promise<PanelSettings> {
+    const saved = await this.settings.setPanel({
+      payNumber: body.payNumber,
+      advanceMessage: body.advanceMessage,
+      quickNotes: body.quickNotes,
+      invoiceNote: body.invoiceNote,
+    });
+    this.logger.log('panel settings saved', { staffId: admin.id });
+    return saved;
+  }
+
   @Get('store/tracking')
   @Header('Cache-Control', 'public, max-age=60')
   @ApiOperation({ summary: 'Pixel IDs the storefront loads (public by nature)' })
@@ -124,7 +160,7 @@ export class SettingsController {
 
   @Put('admin/settings/tracking')
   @AdminOnly('marketing')
-  @ApiOperation({ summary: 'Save Marketing → Pixels & tracking' })
+  @ApiOperation({ summary: 'Save Settings → Pixels & tracking' })
   @ApiOkResponse({ description: 'TrackingSettings' })
   async saveTracking(
     @Body() body: TrackingSettingsDto,
@@ -134,6 +170,8 @@ export class SettingsController {
       facebookPixelId: body.facebookPixelId ?? null,
       googleTagId: body.googleTagId ?? null,
       tiktokPixelId: body.tiktokPixelId ?? null,
+      gtmId: body.gtmId ?? null,
+      clarityId: body.clarityId ?? null,
     });
     this.logger.log('tracking settings saved', {
       staffId: admin.id,
@@ -142,5 +180,84 @@ export class SettingsController {
       tiktok: Boolean(saved.tiktokPixelId),
     });
     return saved;
+  }
+
+  @Get('store/seo')
+  @Header('Cache-Control', 'public, max-age=60')
+  @ApiOperation({ summary: 'SEO: titles, verification codes, structured data, redirects (public)' })
+  @ApiOkResponse({ description: 'SeoSettings' })
+  publicSeo(): Promise<SeoSettings> {
+    return this.settings.seo();
+  }
+
+  @Get('admin/settings/seo')
+  @AdminOnly('marketing')
+  @ApiOkResponse({ description: 'SeoSettings' })
+  seo(): Promise<SeoSettings> {
+    return this.settings.seo();
+  }
+
+  @Put('admin/settings/seo')
+  @AdminOnly('marketing')
+  @ApiOperation({ summary: 'Save Marketing → SEO' })
+  @ApiOkResponse({ description: 'SeoSettings' })
+  async saveSeo(
+    @Body() body: SeoSettingsDto,
+    @CurrentAdmin() admin: AdminUser,
+  ): Promise<SeoSettings> {
+    const seen = new Set<string>();
+    const saved = await this.settings.setSeo({
+      title: body.title,
+      description: body.description,
+      keywords: body.keywords,
+      googleVerification: body.googleVerification,
+      bingVerification: body.bingVerification,
+      shareImage: body.shareImage,
+      schemaOrganization: body.schemaOrganization,
+      schemaProduct: body.schemaProduct,
+      schemaBreadcrumb: body.schemaBreadcrumb,
+      // one rule per old link, never a link to itself
+      redirects: body.redirects
+        .filter((r) => {
+          const key = r.from.toLowerCase();
+          if (seen.has(key) || r.from === r.to) return false;
+          seen.add(key);
+          return true;
+        })
+        .map((r) => ({ from: r.from, to: r.to })),
+    });
+    this.logger.log('seo settings saved', { staffId: admin.id, redirects: saved.redirects.length });
+    return saved;
+  }
+
+  @Get('admin/settings/meta-capi')
+  @AdminOnly('marketing')
+  @ApiOkResponse({ description: 'MetaCapiView' })
+  async metaCapi(): Promise<MetaCapiView> {
+    const c = await this.settings.metaCapi();
+    return {
+      enabled: c.enabled,
+      tokenHint: c.token ? `••••${c.token.slice(-4)}` : null,
+      testCode: c.testCode,
+    };
+  }
+
+  @Put('admin/settings/meta-capi')
+  @AdminOnly('marketing')
+  @ApiOperation({ summary: 'Save the Meta Conversions API token (server-side Purchase events)' })
+  @ApiOkResponse({ description: 'MetaCapiView' })
+  async saveMetaCapi(
+    @Body() body: MetaCapiDto,
+    @CurrentAdmin() admin: AdminUser,
+  ): Promise<MetaCapiView> {
+    const current = await this.settings.metaCapi();
+    const token = body.token ?? current.token;
+    await this.settings.setMetaCapi({
+      enabled: body.enabled && Boolean(token),
+      token,
+      testCode: body.testCode,
+    });
+    this.logger.log('meta capi saved', { staffId: admin.id, enabled: body.enabled });
+    return this.metaCapi();
   }
 }

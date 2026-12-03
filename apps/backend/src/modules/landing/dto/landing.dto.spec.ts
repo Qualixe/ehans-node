@@ -14,7 +14,15 @@ const form = (over: Record<string, string> = {}) => ({
   faqs: '[{"question":"How long is delivery?","answer":"1-3 days."}]',
   ctaText: 'Order now',
   metaDescription: '',
-  isActive: '1',
+  status: 'live',
+  offerPrice: '',
+  regularPrice: '',
+  offerText: '',
+  upsellProductId: '',
+  videoUrl: '',
+  showCountdown: '1',
+  showReviews: '1',
+  showWhatsapp: '0',
   ...over,
 });
 
@@ -35,7 +43,11 @@ describe('LandingPageDto (multipart form)', () => {
     expect(messages).toEqual([]);
     expect(dto.highlights).toEqual(['Waterproof', 'Washable']);
     expect(dto.faqs).toEqual([{ question: 'How long is delivery?', answer: '1-3 days.' }]);
-    expect(dto.isActive).toBe(true);
+    expect(dto.status).toBe('live');
+    expect(dto.showCountdown).toBe(true);
+    expect(dto.showWhatsapp).toBe(false);
+    expect(dto.offerPrice).toBeNull();
+    expect(dto.upsellProductId).toBeNull();
     expect(dto.subheadline).toBeNull();
   });
 
@@ -47,5 +59,18 @@ describe('LandingPageDto (multipart form)', () => {
   it('refuses addresses with spaces or capitals', async () => {
     const { messages } = await check(form({ slug: 'Fridge Cover!' }));
     expect(messages.join(' ')).toContain('small letters, numbers and dashes');
+  });
+
+  it('reads the offer prices as whole taka', async () => {
+    const { dto, messages } = await check(form({ offerPrice: '1,250', regularPrice: '৳1800' }));
+    expect(messages).toEqual([]);
+    expect(dto.offerPrice).toBe(1250);
+    expect(dto.regularPrice).toBe(1800);
+  });
+
+  it('refuses an unknown status and a non-https video link', async () => {
+    const { messages } = await check(form({ status: 'hidden', videoUrl: 'youtube.com/x' }));
+    expect(messages).toContain('Choose Live, Draft or Paused.');
+    expect(messages.join(' ')).toContain('https://');
   });
 });

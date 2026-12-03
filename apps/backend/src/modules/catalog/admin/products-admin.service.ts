@@ -1,5 +1,10 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
-import type { AdminPage, AdminProductRow, ProductStatusFilter } from '@ehans/shared';
+import {
+  type AdminPage,
+  type AdminProductRow,
+  LOW_STOCK_THRESHOLD,
+  type ProductStatusFilter,
+} from '@ehans/shared';
 import type { Prisma } from '../../../generated/prisma/client.js';
 import { PrismaService } from '../../../prisma/prisma.service.js';
 import { UploadsService } from '../../uploads/uploads.service.js';
@@ -17,18 +22,32 @@ const rowSelect = {
   stock: true,
   soldCount: true,
   isActive: true,
+  isDraft: true,
+  lowStockAlert: true,
   isFeatured: true,
   category: { select: { name: true } },
   images: { orderBy: { position: 'asc' }, take: 1, select: { path: true } },
+  variants: {
+    orderBy: [{ price: 'asc' }, { position: 'asc' }],
+    take: 1,
+    select: { id: true, costPerItem: true },
+  },
   _count: { select: { variants: true } },
 } as const satisfies Prisma.ProductSelect;
 
 type Row = Prisma.ProductGetPayload<{ select: typeof rowSelect }>;
 
-const toRow = ({ category, images, _count, ...p }: Row): AdminProductRow => ({
+const toRow = ({ category, images, variants, _count, ...p }: Row): AdminProductRow => ({
   ...p,
+  lowStockAlert: p.lowStockAlert ?? LOW_STOCK_THRESHOLD,
   categoryName: category?.name ?? null,
+  costPerItem: variants[0]?.costPerItem ?? null,
   variantCount: _count.variants,
+  stockLine: variants[0]
+    ? _count.variants === 1
+      ? { kind: 'variant', id: variants[0].id }
+      : null
+    : { kind: 'product', id: p.id },
   image: images[0]?.path ?? null,
 });
 
@@ -72,7 +91,7 @@ export class ProductsAdminService {
         OR: [{ categoryId: { in: ids } }, { collections: { some: { categoryId: { in: ids } } } }],
       });
     }
-    if (filter.status) and.push({ isActive: filter.status === 'active' });
+    if (filter.status) and.push(this.statusWhere(filter.status));
     const where: Prisma.ProductWhereInput = { AND: and };
 
     const [total, rows] = await Promise.all([
@@ -92,6 +111,28 @@ export class ProductsAdminService {
       total,
       totalPages: Math.max(1, Math.ceil(total / PAGE_SIZE)),
     };
+  }
+
+  /** A Products list tab: Active, Draft, Hidden, Low stock (own level, else the default), Out. */
+  private statusWhere(status: ProductStatusFilter): Prisma.ProductWhereInput {
+    const f = this.prisma.product.fields;
+    switch (status) {
+      case 'active':
+        return { isActive: true };
+      case 'draft':
+        return { isActive: false, isDraft: true };
+      case 'hidden':
+        return { isActive: false, isDraft: false };
+      case 'out':
+        return { stock: { lte: 0 } };
+      case 'low':
+        return {
+          OR: [
+            { lowStockAlert: null, stock: { gt: 0, lte: LOW_STOCK_THRESHOLD } },
+            { stock: { gt: 0, lte: f.lowStockAlert } },
+          ],
+        };
+    }
   }
 
   /** Topbar search: up to 20 products by name, SKU or brand. */

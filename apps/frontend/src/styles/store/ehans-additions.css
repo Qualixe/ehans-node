@@ -320,54 +320,6 @@ html.quick-checkout-open { overflow: hidden; }
 .coupon-box-remove { flex: none; font-size: 13px; font-weight: 600; color: var(--muted); text-decoration: underline; }
 .coupon-box-remove:hover { color: var(--black); }
 
-/* Landing pages (/lp/<slug>): single-product sales pages (the theme has no such page) */
-.lp-hero { padding: 40px 0 24px; background: linear-gradient(180deg, var(--section-bg-start, #fff6f5) 0%, #fff 100%); }
-.lp-hero-inner { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px; align-items: center; }
-.lp-hero-media img { width: 100%; max-height: 560px; border-radius: 16px; object-fit: cover; box-shadow: 0 18px 40px #0000001a; }
-.lp-headline { font-family: var(--heading-font); font-size: clamp(26px, 3.4vw, 42px); font-weight: 800; line-height: 1.2; color: var(--black); }
-.lp-subheadline { margin-top: 12px; font-size: 17px; line-height: 1.6; color: var(--paragraph-text-color, #555); }
-.lp-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; margin-top: 18px; }
-.lp-price-now { font-family: var(--heading-font); font-size: 32px; font-weight: 800; color: var(--brand-color); }
-.lp-price-was { font-size: 18px; color: var(--muted, #888); }
-.lp-price-save { padding: 3px 10px; border-radius: 999px; background: var(--product-green, #1a9b55); font-size: 13px; font-weight: 700; color: #fff; }
-.lp-highlights { display: grid; gap: 10px; margin: 20px 0 0; padding: 0; list-style: none; }
-.lp-highlights li { position: relative; padding-left: 30px; font-size: 16px; line-height: 1.5; color: var(--black); }
-.lp-highlights li::before { position: absolute; top: 1px; left: 0; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--product-green, #1a9b55); content: "✓"; font-size: 12px; font-weight: 700; color: #fff; }
-.lp-cta-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 24px; }
-.lp-cta-row .lp-cta { grid-column: 1 / -1; }
-.lp-cta-row .btn { width: 100%; }
-/* the page's main action: solid brand colour (the theme's primary-btn is outlined) */
-.btn.lp-cta { display: inline-flex; align-items: center; justify-content: center; min-height: 56px; padding: 0 32px; border-color: var(--brand-color); background: var(--brand-color); font-size: 18px; font-weight: 700; color: #fff; }
-.btn.lp-cta:hover:not(:disabled) { border-color: var(--black); background: var(--black); color: #fff; }
-.lp-cta:disabled { opacity: .6; cursor: not-allowed; }
-.lp-call, .lp-whatsapp { display: inline-flex; align-items: center; justify-content: center; min-height: 50px; padding: 0 20px; border: 1px solid var(--border-color2, #e6e6e6); background: #fff; font-weight: 600; color: var(--black); }
-.lp-whatsapp { border-color: #25d366; color: #128c4a; }
-.lp-cod { margin-top: 12px; font-size: 14px; color: var(--muted, #777); }
-.lp-offer { padding-top: 32px; }
-.lp-body { padding: 24px 0 40px; }
-.lp-body-content { max-width: 860px; margin: 0 auto; font-size: 17px; line-height: 1.75; color: var(--paragraph-text-color, #444); }
-.lp-body-content img { max-width: 100%; height: auto; margin: 16px auto; border-radius: 12px; }
-.lp-body-content h2, .lp-body-content h3 { margin: 24px 0 10px; font-family: var(--heading-font); color: var(--black); }
-.lp-body-content ul, .lp-body-content ol { margin: 12px 0; padding-left: 22px; }
-.lp-body-content ul { list-style: disc; }
-.lp-body-content ol { list-style: decimal; }
-.lp-faq { padding: 24px 0 40px; }
-.lp-faq .faq-items { max-width: 860px; margin: 0 auto; }
-.lp-closing { padding: 40px 0 120px; background: var(--section-bg-start, #fff6f5); text-align: center; }
-.lp-closing .lp-price { justify-content: center; }
-.lp-closing .lp-cta { margin-top: 16px; }
-.lp-closing-title { font-family: var(--heading-font); font-size: clamp(22px, 2.6vw, 32px); font-weight: 800; color: var(--black); }
-.lp-sticky { display: none; }
-@media only screen and (max-width: 767px) {
-  .lp-hero { padding-top: 20px; }
-  .lp-hero-inner { grid-template-columns: 1fr; gap: 20px; }
-  .lp-sticky { position: fixed; right: 0; bottom: 0; left: 0; z-index: 50; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border-top: 1px solid var(--border-color2, #e6e6e6); background: #fff; box-shadow: 0 -6px 20px #00000014; }
-  .lp-sticky .lp-price { margin: 0; }
-  .lp-sticky .lp-price-now { font-size: 22px; }
-  .lp-sticky .lp-price-was, .lp-sticky .lp-price-save { display: none; }
-  .lp-sticky .btn.lp-cta { min-height: 46px; padding: 0 20px; font-size: 15px; }
-}
-
 /* Content → Pages: tables in a policy section (the theme's table was div-based) */
 .policy-item table { width: 100%; margin: 16px 0; border-collapse: collapse; border: 1px solid var(--border-color2, #e6e6e6); font-size: 15px; }
 .policy-item th, .policy-item td { padding: 10px 14px; border-bottom: 1px solid var(--border-color2, #e6e6e6); text-align: left; }
@@ -390,3 +342,400 @@ html.quick-checkout-open { overflow: hidden; }
 .blog-comment-note { font-size: 13px; color: var(--muted, #888); }
 .blog-comment-sent { margin-top: 28px; padding: 20px 22px; border-radius: 12px; background: #f2faf5; color: var(--black); }
 .blog-comment-again { margin-top: 8px; font-size: 14px; font-weight: 600; color: var(--brand-color); text-decoration: underline; }
+
+/* Checkout page (two columns of white cards, like the reference checkout the owner chose) */
+.ck-section { padding-bottom: 60px; background: #f6f5f3; }
+.ck-head { padding: 18px 0 20px; margin-bottom: 20px; background: var(--white); text-align: center; }
+.ck-title { font-family: var(--heading-font); font-size: 28px; font-weight: 700; color: var(--black); }
+.ck-crumbs { display: flex; justify-content: center; gap: 6px; margin-top: 4px; font-size: 14px; color: #6f6f6f; }
+.ck-crumbs [aria-current] { color: var(--brand-color); }
+.ck-account { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; padding: 10px 14px; border: 1px solid #8a8a8a; border-radius: 6px; background: var(--white); font-size: 15px; }
+.ck-account-btns { display: flex; gap: 10px; }
+.ck-btn { display: inline-flex; align-items: center; padding: 6px 16px; border: 1px solid var(--brand-color); border-radius: 4px; background: var(--brand-color); color: var(--white); font-size: 14px; font-weight: 500; }
+.ck-btn-outline { background: var(--white); color: var(--black); }
+.ck-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.ck-col { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.ck-card { padding: 18px 20px; border-radius: 12px; background: var(--white); }
+.ck-card-flush { padding: 0; overflow: hidden; }
+.ck-card-title { margin-bottom: 14px; padding-left: 8px; border-left: 3px solid var(--brand-color); font-family: var(--paragraph-font); font-size: 16px; font-weight: 600; line-height: 1.2; color: var(--black); }
+.ck-card-title small { font-size: 12px; font-weight: 500; }
+.ck-items { display: flex; flex-direction: column; gap: 14px; }
+.ck-item { display: flex; align-items: center; gap: 12px; }
+.ck-item-img { flex: none; width: 54px; height: 54px; border: 1px solid #e6e6e6; border-radius: 6px; overflow: hidden; }
+.ck-item-img img { width: 100%; height: 100%; object-fit: cover; }
+.ck-item-info { flex: 1; min-width: 0; }
+.ck-item-name { font-size: 14px; font-weight: 500; color: var(--black); }
+.ck-item-offer { font-size: 12px; color: var(--brand-color); }
+.ck-item-row { display: flex; align-items: center; gap: 10px; margin-top: 6px; font-size: 14px; }
+.ck-item-price { font-weight: 600; }
+.ck-qty { display: inline-flex; align-items: center; gap: 2px; padding: 2px; border-radius: 20px; background: #f3f3f3; }
+.ck-qty button { width: 24px; height: 24px; border: 0; border-radius: 50%; background: var(--white); color: var(--brand-color); font-size: 15px; line-height: 1; cursor: pointer; }
+.ck-qty button:disabled { color: #b8b8b8; cursor: default; }
+.ck-qty span { min-width: 22px; text-align: center; font-weight: 600; }
+.ck-item-remove { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border: 0; border-radius: 5px; background: var(--brand-color); cursor: pointer; }
+.ck-item-remove svg { width: 15px; height: 15px; fill: var(--white); }
+.ck-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 18px; }
+.ck-wide { grid-column: 1 / -1; }
+.ck-field input, .ck-field select, .ck-note { width: 100%; height: 44px; padding: 0 12px; border: 1px solid #cfcfcf; border-radius: 6px; background: var(--white); color: var(--black); font-family: var(--paragraph-font); font-size: 14px; }
+.ck-field select { appearance: auto; }
+.ck-field select:disabled { background: #fafafa; color: #9b9b9b; }
+.ck-field input:focus, .ck-field select:focus, .ck-note:focus { border-color: var(--brand-color); outline: none; }
+.ck-field.invalid input, .ck-field.invalid select { border-color: #d62020; }
+.ck-phone { display: flex; align-items: center; gap: 8px; height: 44px; padding-left: 6px; border: 1px solid #cfcfcf; border-radius: 6px; }
+.ck-phone:focus-within { border-color: var(--brand-color); }
+.ck-field.invalid .ck-phone { border-color: #d62020; }
+.ck-phone input { height: 40px; padding: 0 6px; border: 0; }
+.ck-phone-code { padding: 4px 8px; border-radius: 4px; background: #f1f1f1; font-size: 13px; font-weight: 600; }
+.ck-error-text { display: none; margin-top: 4px; font-size: 12px; color: #d62020; }
+.ck-field.invalid .ck-error-text, .ck-error-text.ck-show, .ck-item-info .ck-error-text { display: block; }
+.ck-hint { margin-top: 10px; font-size: 13px; color: #22865a; }
+.ck-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.ck-pay { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ck-pay-option { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid #cfcfcf; border-radius: 6px; font-size: 14px; cursor: pointer; }
+.ck-pay-option.on { border-color: var(--brand-color); background: #fff3f3; }
+.ck-pay-option input { position: absolute; opacity: 0; }
+.ck-pay-icon { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 5px; background: #22865a; color: var(--white); font-weight: 700; }
+.ck-pay-check { display: grid; place-items: center; width: 18px; height: 18px; margin-left: auto; border-radius: 50%; background: var(--brand-color); color: var(--white); font-size: 11px; }
+.ck-collapse { display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 14px 12px; border: 0; border-bottom: 1px solid #ececec; background: none; font-family: var(--paragraph-font); font-size: 15px; font-weight: 600; color: var(--black); text-align: left; cursor: pointer; }
+.ck-collapse span { color: var(--brand-color); }
+.ck-coupon { padding: 12px; }
+.ck-coupon .coupon-box { margin: 0; }
+.ck-totals { display: flex; flex-direction: column; gap: 12px; font-size: 15px; color: #6f6f6f; }
+.ck-total-row { display: flex; justify-content: space-between; gap: 12px; }
+.ck-total-row span:last-child { color: var(--black); }
+.ck-grand { padding-top: 12px; border-top: 1px solid #ececec; font-weight: 700; color: var(--black); }
+.ck-note { height: auto; min-height: 56px; padding: 10px 12px; resize: vertical; }
+.ck-count { margin-top: 6px; font-size: 11px; color: #6f6f6f; }
+.ck-terms { display: flex; align-items: flex-start; gap: 8px; font-size: 14px; color: #444; cursor: pointer; }
+.ck-terms input { flex: none; width: 18px; height: 18px; margin-top: 1px; accent-color: var(--brand-color); }
+.ck-terms a { color: var(--brand-color); }
+.ck-terms.invalid { color: #d62020; }
+.ck-place { width: 100%; min-height: 48px; border: 0; border-radius: 4px; background: var(--brand-color); color: var(--white); font-family: var(--paragraph-font); font-size: 15px; font-weight: 600; text-transform: uppercase; cursor: pointer; }
+.ck-place:disabled { opacity: 0.6; cursor: not-allowed; }
+@media only screen and (max-width: 992px) {
+  .ck-grid { grid-template-columns: 1fr; }
+}
+@media only screen and (max-width: 575px) {
+  .ck-fields, .ck-pay { grid-template-columns: 1fr; }
+  .ck-card { padding: 16px 14px; }
+  .ck-title { font-size: 24px; }
+}
+.ck-billing-toggle { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; }
+.ck-billing-toggle .ck-card-title { margin-bottom: 0; }
+.ck-radio { flex: none; width: 20px; height: 20px; border: 2px solid var(--brand-color); border-radius: 50%; }
+.ck-radio.on { background: radial-gradient(circle, var(--brand-color) 0 5px, transparent 6px); }
+.ck-billing { margin-top: 16px; }
+.ck-billing-note { font-size: 13px; color: #6f6f6f; }
+
+/* Checkout: roomier cards (owner's request) */
+.ck-grid { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 22px; }
+.ck-col { gap: 22px; }
+.ck-card { padding: 26px 30px; border-radius: 14px; box-shadow: 0 1px 3px rgb(16 16 24 / 0.04); }
+.ck-card-flush { padding: 0; }
+.ck-card-title { margin-bottom: 20px; font-size: 18px; }
+.ck-items { gap: 0; }
+.ck-item { gap: 16px; padding: 16px 0; border-bottom: 1px solid #efefef; }
+.ck-item:first-child { padding-top: 0; }
+.ck-item:last-child { padding-bottom: 0; border-bottom: 0; }
+.ck-item-img { width: 76px; height: 76px; border-radius: 8px; }
+.ck-item-name { font-size: 16px; }
+.ck-item-row { gap: 14px; margin-top: 10px; font-size: 15px; }
+.ck-qty button { width: 30px; height: 30px; font-size: 17px; }
+.ck-qty span { min-width: 30px; }
+.ck-item-remove { width: 32px; height: 32px; border-radius: 6px; }
+.ck-item-remove svg { width: 17px; height: 17px; }
+.ck-fields { gap: 16px 20px; }
+.ck-field input, .ck-field select, .ck-note { height: 50px; padding: 0 14px; border-radius: 8px; font-size: 15px; }
+.ck-phone { height: 50px; border-radius: 8px; }
+.ck-phone input { height: 46px; }
+.ck-phone-code { padding: 6px 10px; font-size: 14px; }
+.ck-note { height: auto; min-height: 90px; padding: 12px 14px; }
+.ck-hint { margin-top: 14px; font-size: 14px; }
+.ck-collapse { padding: 18px 30px; font-size: 16px; }
+.ck-coupon { padding: 16px 30px 22px; }
+.ck-totals { gap: 14px; font-size: 16px; }
+.ck-place { min-height: 54px; font-size: 16px; letter-spacing: 0.02em; }
+
+/* tablets and phones: one column (after the desktop rule above, so it wins) */
+@media only screen and (max-width: 992px) {
+  .ck-grid { grid-template-columns: 1fr; }
+}
+
+@media only screen and (max-width: 767px) {
+  .ck-section { padding-bottom: 100px; }
+  .ck-head { margin-bottom: 14px; }
+  .ck-account { flex-direction: column; justify-content: center; text-align: center; }
+  .ck-grid, .ck-col { gap: 16px; }
+  .ck-item-row { flex-wrap: wrap; }
+  .ck-card { padding: 20px 16px; border-radius: 14px; }
+  .ck-collapse { padding: 16px; }
+  .ck-coupon { padding: 14px 16px 18px; }
+  .ck-fields { grid-template-columns: 1fr; gap: 14px; }
+  .ck-pay { grid-template-columns: 1fr; }
+  .ck-item-img { width: 64px; height: 64px; }
+  .ck-item-name { font-size: 15px; }
+  /* the order button stays on screen while the shopper scrolls (like the reference) */
+  .ck-place { position: fixed; left: 14px; right: 14px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 60; width: auto; border-radius: 6px; box-shadow: 0 6px 20px rgb(0 0 0 / 0.18); }
+}
+
+/* checkout account bar on phones: smaller text and buttons */
+@media only screen and (max-width: 767px) {
+  .ck-account { gap: 8px; margin-bottom: 14px; padding: 10px 12px; font-size: 13px; line-height: 1.4; }
+  .ck-account-btns { gap: 8px; }
+  .ck-account .ck-btn { padding: 4px 14px; font-size: 13px; }
+}
+
+/* phones: the account bar is one line ("Have an account?" + the two buttons) */
+@media only screen and (max-width: 767px) {
+  .ck-account { flex-direction: row; flex-wrap: nowrap; justify-content: space-between; text-align: left; }
+  .ck-account p { white-space: nowrap; }
+  .ck-account-more { display: none; }
+}
+
+/* checkout on phones: everything a size smaller; each product one compact row
+   (picture · name on one line with − qty + and price under it · delete) */
+@media only screen and (max-width: 767px) {
+  .ck-head { padding: 12px 0 14px; }
+  .ck-title { font-size: 21px; }
+  .ck-crumbs { font-size: 12.5px; }
+  .ck-card { padding: 14px 12px; border-radius: 12px; }
+  .ck-card-flush { padding: 0; }
+  .ck-card-title { margin-bottom: 12px; font-size: 15px; }
+  .ck-item { gap: 10px; padding: 10px 0; }
+  .ck-item-img { width: 48px; height: 48px; border-radius: 6px; }
+  .ck-item-name { display: block; overflow: hidden; font-size: 13px; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
+  .ck-item-offer { font-size: 11px; }
+  .ck-item-row { flex-wrap: nowrap; gap: 8px; margin-top: 5px; font-size: 13px; }
+  .ck-item-row > span:first-child { display: none; }
+  .ck-qty button { width: 24px; height: 24px; font-size: 14px; }
+  .ck-qty span { min-width: 22px; font-size: 13px; }
+  .ck-item-price { margin-left: auto; font-size: 13px; white-space: nowrap; }
+  .ck-item-remove { width: 26px; height: 26px; border-radius: 5px; }
+  .ck-item-remove svg { width: 14px; height: 14px; }
+  .ck-fields { gap: 10px; }
+  .ck-field input, .ck-field select { height: 42px; padding: 0 11px; border-radius: 7px; font-size: 14px; }
+  .ck-phone { height: 42px; border-radius: 7px; }
+  .ck-phone input { height: 38px; }
+  .ck-phone-code { padding: 3px 7px; font-size: 12.5px; }
+  .ck-note { min-height: 64px; padding: 9px 11px; font-size: 14px; }
+  .ck-hint, .ck-billing-note { font-size: 12px; }
+  .ck-pay-option { padding: 8px 10px; font-size: 13.5px; }
+  .ck-pay-icon { width: 22px; height: 22px; font-size: 13px; }
+  .ck-collapse { padding: 12px; font-size: 14px; }
+  .ck-coupon { padding: 10px 12px 14px; }
+  .ck-totals { gap: 9px; font-size: 14px; }
+  .ck-grand { padding-top: 9px; }
+  .ck-terms { font-size: 12.5px; }
+  .ck-terms input { width: 16px; height: 16px; }
+  .ck-place { min-height: 46px; font-size: 14.5px; }
+  .ck-section { padding-bottom: 84px; }
+}
+
+/* checkout without the visible title: room above the first card */
+.ck-section { padding-top: 24px; }
+@media only screen and (max-width: 767px) {
+  .ck-section { padding-top: 12px; }
+  .ck-item-name { font-size: 12px; }
+}
+
+/* the store's base CSS sets appearance:none on every input, which hid the policies checkbox */
+.ck-terms input[type='checkbox'] { appearance: auto; -webkit-appearance: auto; flex-shrink: 0; width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--brand-color); cursor: pointer; }
+
+/* checkout "Your address" preview: the site's warm background; new words settle in */
+.ck-address-preview { padding: 10px 14px; border: 1px solid var(--border-color2); border-left: 3px solid var(--brand-color); border-radius: 8px; background: var(--color-background, #fcf7f5); }
+.ck-address-label { display: block; margin-bottom: 3px; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--brand-color); }
+.ck-address-text { margin: 0; font-size: 14px; font-weight: 600; line-height: 1.45; color: var(--black); word-break: break-word; }
+.ck-address-word { display: inline-block; animation: ck-word-settle 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+@keyframes ck-word-settle {
+  0% { opacity: 0; color: var(--brand-color); filter: blur(4px); transform: translateY(7px) scale(0.96); }
+  60% { opacity: 1; color: var(--brand-color); filter: blur(0); transform: translateY(-1px) scale(1.02); }
+  100% { opacity: 1; color: var(--black); filter: blur(0); transform: none; }
+}
+@media (prefers-reduced-motion: reduce) { .ck-address-word { animation: none; } }
+@media only screen and (max-width: 767px) {
+  .ck-address-preview { padding: 8px 11px; }
+  .ck-address-text { font-size: 13px; }
+}
+
+/* checkout on computers: a size smaller so the whole form fits on one screen */
+@media only screen and (min-width: 768px) {
+  .ck-section { padding-top: 16px; padding-bottom: 32px; }
+  .ck-account { margin-bottom: 14px; padding: 7px 12px; font-size: 14px; }
+  .ck-account .ck-btn { padding: 4px 14px; font-size: 13px; }
+  .ck-grid, .ck-col { gap: 14px; }
+  .ck-card { padding: 16px 20px; border-radius: 12px; }
+  .ck-card-flush { padding: 0; }
+  .ck-card-title { margin-bottom: 12px; font-size: 15px; }
+  .ck-item { gap: 12px; padding: 10px 0; }
+  .ck-item-img { width: 56px; height: 56px; border-radius: 7px; }
+  .ck-item-name { font-size: 14px; }
+  .ck-item-offer { font-size: 11.5px; }
+  .ck-item-row { gap: 10px; margin-top: 6px; font-size: 14px; }
+  .ck-qty button { width: 26px; height: 26px; font-size: 15px; }
+  .ck-qty span { min-width: 26px; }
+  .ck-item-remove { width: 28px; height: 28px; }
+  .ck-item-remove svg { width: 15px; height: 15px; }
+  .ck-fields { gap: 10px 14px; }
+  .ck-field input, .ck-field select { height: 42px; padding: 0 12px; border-radius: 7px; font-size: 14px; }
+  .ck-phone { height: 42px; border-radius: 7px; }
+  .ck-phone input { height: 38px; }
+  .ck-phone-code { padding: 3px 8px; font-size: 13px; }
+  .ck-hint { margin-top: 10px; font-size: 12.5px; }
+  .ck-address-preview { padding: 7px 12px; }
+  .ck-address-text { font-size: 13.5px; }
+  .ck-pay-option { padding: 8px 10px; font-size: 13.5px; }
+  .ck-pay-icon { width: 22px; height: 22px; font-size: 13px; }
+  .ck-collapse { padding: 12px 20px; font-size: 14.5px; }
+  .ck-coupon { padding: 10px 20px 14px; }
+  .ck-totals { gap: 9px; font-size: 14px; }
+  .ck-grand { padding-top: 9px; }
+  .ck-note { min-height: 58px; padding: 9px 12px; font-size: 14px; }
+  .ck-count { margin-top: 4px; }
+  .ck-terms { font-size: 13px; }
+  .ck-place { min-height: 46px; font-size: 15px; }
+}
+
+/* order review: price of one piece after the quantity, the line total on the right */
+.ck-item-price { margin-left: 0; font-weight: 500; color: #6f6f6f; white-space: nowrap; }
+.ck-item-total { flex: none; margin-left: auto; font-size: 15px; font-weight: 700; color: var(--black); white-space: nowrap; }
+@media only screen and (max-width: 767px) {
+  .ck-item-price { margin-left: 0; font-size: 12px; }
+  .ck-item-total { font-size: 13px; }
+}
+
+/* billing card: title with a tick circle and a line under it when open; country · district · thana row */
+.ck-billing-toggle.on { padding-bottom: 14px; border-bottom: 1px solid #ececec; }
+.ck-radio { display: grid; place-items: center; color: var(--white); font-size: 12px; font-weight: 700; line-height: 1; }
+.ck-radio.on { background: var(--brand-color); }
+.ck-billing { margin-top: 16px; }
+.ck-billing-place { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.ck-billing-place .ck-span2 { grid-column: span 2; }
+@media only screen and (max-width: 767px) {
+  .ck-billing-toggle.on { padding-bottom: 10px; }
+  .ck-billing { margin-top: 12px; }
+  .ck-billing-place { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .ck-billing-place > .ck-field:first-child { grid-column: 1 / -1; }
+  .ck-billing-place .ck-span2 { grid-column: 1 / -1; }
+}
+
+/* checkout coupon: code field and Apply joined into one control in the shop's red */
+.ck-coupon .coupon-box > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.ck-coupon .coupon-box-row { gap: 0; }
+.ck-coupon .coupon-box-input input { height: 44px; padding: 0 14px; border: 1px solid #cfcfcf; border-right: 0; border-radius: 8px 0 0 8px; font-size: 14px; }
+.ck-coupon .coupon-box-input input:focus { border-color: var(--brand-color); outline: none; }
+.ck-coupon .coupon-box-apply { height: 44px; padding: 0 22px; border: 1px solid var(--brand-color); border-radius: 0 8px 8px 0; background: var(--brand-color); font-size: 14px; letter-spacing: 0.02em; color: var(--white); }
+.ck-coupon .coupon-box-apply:hover:not(:disabled) { border-color: #e0403f; background: #e0403f; }
+.ck-coupon .coupon-box-apply:disabled { border-color: #ffc4c3; background: #ffc4c3; opacity: 1; }
+@media only screen and (max-width: 767px) {
+  .ck-coupon .coupon-box-input input, .ck-coupon .coupon-box-apply { height: 42px; }
+  .ck-coupon .coupon-box-apply { padding: 0 18px; }
+}
+
+/* coupon card arrow: a round button with a chevron that turns when the card opens */
+.ck-chevron { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 50%; background: #fff1f0; transition: background-color 0.2s ease; }
+.ck-chevron svg { width: 16px; height: 16px; fill: none; stroke: var(--brand-color); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.25s ease; }
+.ck-chevron.open svg { transform: rotate(180deg); }
+.ck-collapse:hover .ck-chevron { background: #ffe1df; }
+
+/* checkout dropdowns (district, thana, billing country): the browser's arrow replaced by a
+   small red chevron, so they match the coupon card */
+.ck-field select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 40px;
+  background-color: var(--white);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ff5554' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-position: right 14px center;
+  background-repeat: no-repeat;
+  background-size: 15px 15px;
+  cursor: pointer;
+  text-overflow: ellipsis;
+}
+.ck-field select:disabled {
+  background-color: #fafafa;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b8b8b8' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  cursor: default;
+}
+/* an older ".ck-field select:disabled { background: … }" resets these; set them again */
+.ck-field select:disabled { background-position: right 14px center; background-repeat: no-repeat; background-size: 15px 15px; }
+
+/* checkout: a product asked for in a larger quantity than is in stock */
+.ck-stock-warn { margin-top: 6px; padding: 5px 9px; border-radius: 6px; background: #fff1f0; font-size: 12.5px; font-weight: 500; color: #c62828; }
+.ck-stock-warn button { margin-left: 4px; padding: 0; border: 0; background: none; font: inherit; font-weight: 700; color: var(--brand-color); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+
+/* checkout title: computers only (phones keep it for screen readers) */
+.ck-head { margin: -24px 0 18px; padding: 14px 0 16px; }
+@media only screen and (min-width: 768px) {
+  .ck-head { margin-top: -16px; }
+  .ck-title { font-size: 24px; }
+}
+@media only screen and (max-width: 767px) {
+  .ck-head { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+
+/* cash on delivery icon: the drawing itself, no coloured tile behind it */
+.ck-pay-icon { width: 32px; height: 32px; border-radius: 0; background: none; }
+.ck-pay-icon svg { width: 100%; height: 100%; }
+@media only screen and (max-width: 767px) {
+  .ck-pay-icon { width: 28px; height: 28px; }
+}
+.ck-pay-icon img { width: 100%; height: 100%; object-fit: contain; }
+/* cash on delivery icon a little smaller */
+.ck-pay-icon { width: 24px; height: 24px; }
+@media only screen and (max-width: 767px) {
+  .ck-pay-icon { width: 22px; height: 22px; }
+}
+
+/* bKash online payment (Settings → Payments): checkout option and the Buy now popup choice */
+.ck-pay-bkash { overflow: hidden; border-radius: 5px; }
+.ck-pay-note { margin-top: 10px; font-size: 13px; color: var(--paragraph-text-color); }
+.qc-pay { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+.qc-pay-option { min-height: 40px; padding: 0 10px; border: 1px solid var(--qc-line, #e6e6e6); border-radius: 2px; background: #fff; font-size: 14px; font-weight: 600; color: var(--qc-ink, #111); cursor: pointer; }
+.qc-pay-option.on { border-color: var(--brand-color); background: #fff3f3; }
+.qc-pay-option { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.qc-pay-option img { width: 22px; height: 22px; border-radius: 4px; }
+
+/* bKash: choose payment plan (part now, the rest on delivery) */
+.ck-plan { margin: 14px 0 0; padding: 0; border: 1px solid #ececec; border-radius: 10px; overflow: hidden; }
+.ck-plan-title { width: 100%; margin: 0; padding: 10px 14px; border-bottom: 1px solid #ececec; background: #fafafa; font-size: 14px; font-weight: 600; color: var(--black); float: left; }
+.ck-plan-option { clear: both; display: flex; align-items: flex-start; gap: 12px; padding: 11px 14px; border-bottom: 1px solid #f3f3f3; cursor: pointer; }
+.ck-plan-option:last-of-type { border-bottom: 0; }
+.ck-plan-option input { position: absolute; opacity: 0; pointer-events: none; }
+.ck-plan-radio { flex: none; width: 18px; height: 18px; margin-top: 1px; border: 2px solid var(--brand-color); border-radius: 50%; }
+.ck-plan-option.on .ck-plan-radio { background: radial-gradient(circle, var(--brand-color) 0 4px, transparent 5px); }
+.ck-plan-option input:focus-visible + .ck-plan-radio { outline: 2px solid var(--brand-color); outline-offset: 2px; }
+.ck-plan-text { display: flex; flex-direction: column; gap: 2px; font-size: 13.5px; line-height: 1.4; color: #333; }
+.ck-plan-text small { font-size: 12px; font-weight: 600; color: var(--brand-color); }
+.ck-plan .ck-pay-note { clear: both; margin: 0; padding: 9px 14px 11px; border-top: 1px solid #f3f3f3; }
+@media only screen and (max-width: 767px) {
+  .ck-plan-option { padding: 9px 12px; }
+  .ck-plan-text { font-size: 13px; }
+}
+
+/* payment gateway icons (our own drawings for Nagad and cards) and the Buy now plan picker */
+.ck-pay-icon svg { width: 100%; height: 100%; }
+.qc-pay-option svg { width: 22px; height: 22px; flex: none; }
+.qc-pay { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+.qc-plan { margin: 0 0 10px; }
+.qc-plan .ck-plan-option { padding: 8px 12px; }
+.qc-plan .ck-plan-text { font-size: 13px; }
+
+/* checkout: a placeholder product row while the browser reads the cart (a split second) */
+.ck-item-loading .ck-item-img { background: #f1f1f1; }
+.ck-skel { display: block; height: 12px; margin: 6px 0; border-radius: 6px; background: linear-gradient(90deg, #f1f1f1 25%, #e8e8e8 37%, #f1f1f1 63%); background-size: 400% 100%; animation: ck-skel 1.2s ease infinite; }
+.ck-skel.short { width: 40%; }
+@keyframes ck-skel { 0% { background-position: 100% 50%; } 100% { background-position: 0 50%; } }
+
+/* Fraud & security: phone code (OTP) and the advance asked from a risky number */
+.ck-otp-row, .qc-otp-row { display: flex; gap: 8px; align-items: stretch; }
+.ck-otp-row input { flex: 1; min-width: 0; }
+.qc-otp-row .qc-input { flex: 1; min-width: 0; }
+.ck-otp-btn { justify-content: center; white-space: nowrap; }
+.qc-otp-btn { padding: 0 14px; border: 1px solid var(--qc-ink); border-radius: 2px; background: var(--qc-ink); color: #fff; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.ck-otp-btn:disabled, .qc-otp-btn:disabled { opacity: .55; cursor: default; }
+.ck-otp-note, .qc-otp-note { margin: 6px 0 0; font-size: 12px; color: #6f6f6f; }
+.ck-advance, .qc-advance { margin: 0 0 10px; padding: 8px 10px; border-radius: 6px; background: #fff4e5; color: #8a5300; font-size: 13px; }
+
+/* "Add to cart" floating bubble (components/store/fly-to-cart.ts) */
+.ehans-cart-bubble { position: fixed; z-index: 2147483000; pointer-events: none; }
+.ehans-cart-bubble > img, .ehans-cart-bubble > span { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 14px; background: var(--brand-color); box-shadow: 0 10px 25px rgba(0, 0, 0, .25); }

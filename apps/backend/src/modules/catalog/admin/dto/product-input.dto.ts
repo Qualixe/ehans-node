@@ -1,5 +1,11 @@
 import { ApiProperty } from '@nestjs/swagger';
-import type { AdminProductInput, AdminProductOption, AdminVariantInput } from '@ehans/shared';
+import {
+  type AdminProductInput,
+  type AdminProductOption,
+  type AdminVariantInput,
+  MAX_QUANTITY_PER_ITEM,
+  type ProductFaq,
+} from '@ehans/shared';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -10,6 +16,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
   Max,
   MaxLength,
   Min,
@@ -18,6 +25,18 @@ import {
 } from 'class-validator';
 
 const MONEY_MAX = 10_000_000;
+
+export class ProductFaqDto implements ProductFaq {
+  @IsString()
+  @MinLength(1, { message: 'Each FAQ needs a question.' })
+  @MaxLength(300)
+  question: string;
+
+  @IsString()
+  @MinLength(1, { message: 'Each FAQ needs an answer.' })
+  @MaxLength(2000)
+  answer: string;
+}
 
 export class ProductOptionDto implements AdminProductOption {
   @IsString()
@@ -205,6 +224,48 @@ export class ProductInputDto implements AdminProductInput {
   @IsString()
   @MaxLength(120)
   upsellTitle: string | null;
+
+  @IsBoolean()
+  isDraft: boolean;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(100_000)
+  lowStockAlert: number | null;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1, { message: 'Max pieces per order must be at least 1.' })
+  @Max(MAX_QUANTITY_PER_ITEM, {
+    message: `Max pieces per order can be at most ${MAX_QUANTITY_PER_ITEM}.`,
+  })
+  maxPerOrder: number | null;
+
+  @IsBoolean()
+  allowPreorder: boolean;
+
+  @IsArray()
+  @ArrayMaxSize(20, { message: 'Add at most 20 questions.' })
+  @ValidateNested({ each: true })
+  @Type(() => ProductFaqDto)
+  faqs: ProductFaqDto[];
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  @Matches(/^$|^https:\/\/\S+$/, { message: 'The video link must start with https://' })
+  videoUrl: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  focusKeyword: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  imageAlt: string | null;
 }
 
 /** Multipart body: the form as JSON in `data`, plus up to 20 `images` files. */

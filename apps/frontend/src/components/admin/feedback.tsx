@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { Icon } from './demo-icon';
 import { AdminIcon } from './icon';
 
 const FLASH_COOKIE = 'admin_flash';
@@ -27,14 +28,23 @@ export function Flash({
   }, [message]);
 
   if (!message || hidden === message.id) return null;
+  // the demo's toast (bottom right); errors keep a red mark
   return (
-    <div
-      className={`mb-6 flex items-center gap-3 rounded-xl border px-4 py-3 text-sm ${message.error ? 'border-rose-500/30 bg-rose-500/10 text-rose-300' : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'}`}
-      role={message.error ? 'alert' : 'status'}
-      style={{ transition: 'opacity .4s', opacity: fading === message.id ? 0 : 1 }}
-    >
-      <AdminIcon name={message.error ? 'alert' : 'check'} className="size-4 shrink-0" />
-      <span>{message.text}</span>
+    <div className="toasts">
+      <div
+        className="toast"
+        role={message.error ? 'alert' : 'status'}
+        style={{ transition: 'opacity .4s', opacity: fading === message.id ? 0 : 1 }}
+      >
+        <Icon
+          name={message.error ? 'alert' : 'check'}
+          className={message.error ? 'toast-bad' : undefined}
+        />
+        <span>{message.text}</span>
+        <button type="button" onClick={() => setHidden(message.id)}>
+          OK
+        </button>
+      </div>
     </div>
   );
 }

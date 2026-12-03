@@ -1,13 +1,17 @@
 'use client';
 
 /**
- * Port of the live ehansmart.com "fly to cart" effect (theme script.js flyToCart):
- * the product image pops, arcs into the visible header cart icon, then the icon bumps.
- * Styles: `.ehans-fly-to-cart` in styles/store/card.css.
+ * "Add to cart" floating bubble: a rounded copy of the product photo floats from where the
+ * shopper tapped into the header cart icon, which then pops.
+ *
+ * The float comes from moving the two axes separately: the outer box slides across with an
+ * ease-in-out, while the photo inside first lifts a little (an easing that dips below zero)
+ * and then drops into the cart, shrinking and fading on the way. Together they draw a soft arc.
+ * Styles: `.ehans-cart-bubble` in styles/store/ehans-additions.css.
  */
-const FLY_DURATION = 700;
-const FLY_POP_SHARE = 0.18;
-const FLY_DROP = 120;
+const DURATION = 750;
+const MIN_SIZE = 48;
+const MAX_SIZE = 110;
 
 export function flyToCart(
   source: Element | null | undefined,
@@ -18,67 +22,75 @@ export function flyToCart(
   const cartIcon = [
     ...document.querySelectorAll<HTMLElement>('.navbar-icon.cart-drawer-open'),
   ].find((icon) => icon.getClientRects().length > 0);
-  if (
-    !source ||
-    !cartIcon ||
-    !image ||
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  )
+  if (!source || !cartIcon || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     return;
+  }
 
   const from = source.getBoundingClientRect();
   const to = cartIcon.getBoundingClientRect();
-  const size = fromImage ? Math.min(from.width, from.height) : 120;
-  if (!size) return;
+  const base = fromImage ? Math.min(from.width, from.height) : from.width;
+  if (!base) return;
+  const size = Math.min(MAX_SIZE, Math.max(MIN_SIZE, base));
+  const left = from.left + from.width / 2 - size / 2;
+  const top = from.top + from.height / 2 - size / 2;
+  const dx = to.left + to.width / 2 - size / 2 - left;
+  const dy = to.top + to.height / 2 - size / 2 - top;
 
-  const startX = from.left + from.width / 2;
-  const startY = from.top + from.height / 2;
-  const flyer = document.createElement('div');
-  flyer.className = 'ehans-fly-to-cart';
-  flyer.setAttribute('aria-hidden', 'true');
-  Object.assign(flyer.style, {
+  const box = document.createElement('div');
+  box.className = 'ehans-cart-bubble';
+  box.setAttribute('aria-hidden', 'true');
+  Object.assign(box.style, {
+    left: `${left}px`,
+    top: `${top}px`,
     width: `${size}px`,
     height: `${size}px`,
-    left: `${startX - size / 2}px`,
-    top: `${startY - size / 2}px`,
-    backgroundImage: `url("${image.replace(/"/g, '%22')}")`,
   });
-  document.body.appendChild(flyer);
-
-  const popScale = fromImage ? 0.6 : 0.9;
-  const endScale = Math.min(1, 40 / size);
-  const p0 = { x: 0, y: FLY_DROP };
-  const p2 = { x: to.left + to.width / 2 - startX, y: to.top + to.height / 2 - startY };
-  const p1 = { x: p2.x * 0.3, y: Math.min(p0.y, p2.y) - 160 };
-  const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-  const frames: Keyframe[] = [
-    {
-      offset: 0,
-      transform: 'translate(0px, 0px) scale(1)',
-      easing: 'cubic-bezier(0.2, 0.8, 0.3, 1)',
-    },
-    { offset: FLY_POP_SHARE, transform: `translate(0px, ${FLY_DROP}px) scale(${popScale})` },
-  ];
-  const steps = 30;
-  for (let i = 1; i <= steps; i += 1) {
-    const t = easeInOut(i / steps);
-    const x = (1 - t) ** 2 * p0.x + 2 * (1 - t) * t * p1.x + t * t * p2.x;
-    const y = (1 - t) ** 2 * p0.y + 2 * (1 - t) * t * p1.y + t * t * p2.y;
-    const scale = popScale + (endScale - popScale) * t;
-    frames.push({
-      offset: FLY_POP_SHARE + (1 - FLY_POP_SHARE) * (i / steps),
-      transform: `translate(${x}px, ${y}px) scale(${scale})`,
-    });
+  // the product photo, or a plain brand-coloured bubble when there is none
+  const bubble = document.createElement(image ? 'img' : 'span');
+  if (bubble instanceof HTMLImageElement && image) {
+    bubble.src = image;
+    bubble.alt = '';
   }
+  box.appendChild(bubble);
+  document.body.appendChild(box);
 
-  flyer
-    .animate(frames, { duration: FLY_DURATION, fill: 'forwards' })
+  // across: smooth in and out
+  box.animate([{ transform: 'translateX(0)' }, { transform: `translateX(${dx}px)` }], {
+    duration: DURATION,
+    easing: 'cubic-bezier(.4, 0, .6, 1)',
+    fill: 'forwards',
+  });
+  // up a little first, then down into the cart, shrinking and fading
+  bubble
+    .animate(
+      [
+        { transform: 'translateY(0) scale(1)', opacity: 1 },
+        { transform: `translateY(${dy}px) scale(.18)`, opacity: 0.5 },
+      ],
+      { duration: DURATION, easing: 'cubic-bezier(.45, -0.55, .85, .45)', fill: 'forwards' },
+    )
     .finished.then(() => {
-      flyer.remove();
+      box.remove();
+      // the cart icon pops when the bubble lands
       cartIcon.animate(
-        [{ transform: 'scale(1)' }, { transform: 'scale(1.25)' }, { transform: 'scale(1)' }],
-        { duration: 320, easing: 'ease-out' },
+        [
+          { transform: 'scale(1)' },
+          { transform: 'scale(1.3)' },
+          { transform: 'scale(.92)' },
+          { transform: 'scale(1)' },
+        ],
+        { duration: 450, easing: 'ease-out' },
       );
     })
-    .catch(() => flyer.remove());
+    .catch(() => box.remove());
+}
+
+/** The product page's current gallery photo while it is on screen (the bubble starts there). */
+export function productPhotoOnScreen(): Element | null {
+  const img =
+    document.querySelector('.product-slider .swiper-slide-active .product-slider-img img') ??
+    document.querySelector('.product-slider .product-slider-img img');
+  if (!img) return null;
+  const r = img.getBoundingClientRect();
+  return r.width > 0 && r.bottom > 0 && r.top < window.innerHeight ? img : null;
 }

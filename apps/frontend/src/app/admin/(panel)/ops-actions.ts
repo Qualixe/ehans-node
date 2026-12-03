@@ -1,6 +1,6 @@
 'use server';
 
-import type { FraudLookup, SecuritySettings } from '@ehans/shared';
+import type { BlockImportResult, FraudLookup, SecuritySettings } from '@ehans/shared';
 import { errorMessages } from '@/lib/admin/form-errors';
 import { refreshStorefront } from '@/lib/admin/refresh-storefront';
 import { adminApi } from '@/lib/admin/session';
@@ -49,6 +49,18 @@ export async function blockValue(kind: 'phone' | 'ip', value: string, reason: st
       adminApi<void>('/order-panel/blocked', {
         method: 'POST',
         body: JSON.stringify({ kind, value, reason: reason || null }),
+      }),
+    'Could not block.',
+  );
+}
+
+/** Several numbers / IPs at once (comma list or CSV import). */
+export async function blockValues(entries: { value: string; reason: string | null }[]) {
+  return run(
+    () =>
+      adminApi<BlockImportResult>('/order-panel/blocked/bulk', {
+        method: 'POST',
+        body: JSON.stringify({ entries }),
       }),
     'Could not block.',
   );

@@ -1,22 +1,24 @@
 'use client';
 
 import {
-  type ActivityType,
+  BLOCK_IMPORT_MAX,
+  type BlockImportResult,
   type BlockedContactDto,
   type FraudCheckerPage,
   type FraudLookup,
   fraudRisk,
   ORDER_STATUS_LABELS,
+  parseBlockValue,
   type SecurityOverview,
   type SecuritySettings,
   type ShipmentsPage,
-  type TeamPage,
 } from '@ehans/shared';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { type ReactNode, useState, useTransition } from 'react';
+import { type ReactNode, useRef, useState, useTransition } from 'react';
 import {
   blockValue,
+  blockValues,
   fraudLookup,
   runSecurityRules,
   saveSecurity,
@@ -25,82 +27,78 @@ import {
   unblockValue,
 } from '@/app/admin/(panel)/ops-actions';
 import { syncCourier } from '@/app/admin/(panel)/orders/panel-actions';
-import { AdminIcon } from '../icon';
+import { Icon } from '../demo-icon';
+import { COURIER_COLOR, CourierHistory, FRAUD_LEVEL, FraudSummary } from './order-modals';
 import {
   ago,
   Avatar,
   clock,
   fmtPhone,
-  StatusPill,
+  PIcon,
+  STATUS_PILL,
   tk,
   ToastProvider,
   useCopy,
   useToast,
 } from './panel-ui';
 
-const COLOR: Record<string, string> = {
-  steadfast: '#0E9F6E',
-  pathao: '#E5322D',
-  redx: '#C8102E',
-  paperfly: '#1C6FD1',
-};
-
-export function Head({
-  title,
-  sub,
-  children,
-}: {
-  title: string;
-  sub: string;
-  children?: ReactNode;
-}) {
-  return (
-    <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-      <div>
-        <h1 className="text-2xl font-extrabold tracking-tight text-fg sm:text-[28px]">{title}</h1>
-        <p className="mt-1 text-sm text-slate-400">{sub}</p>
-      </div>
+/**
+ * Page header actions. The title and subtitle live in the top bar (demo), so only the
+ * optional action row is drawn here.
+ */
+export function Head({ children }: { title?: string; sub?: string; children?: ReactNode }) {
+  return children ? (
+    <div className="row wrap" style={{ justifyContent: 'flex-end', marginBottom: 14, gap: 10 }}>
       {children}
     </div>
-  );
+  ) : null;
 }
 
+/** Demo .card.kpi */
 export function Kpi({
   label,
   value,
   hint,
   color,
   icon,
+  valueColor,
 }: {
   label: ReactNode;
   value: string;
-  hint: string;
+  hint: ReactNode;
   color: string;
   icon?: string;
+  valueColor?: string;
 }) {
   return (
-    <div className="admin-card relative overflow-hidden p-4">
-      <span className="absolute inset-y-0 left-0 w-1" style={{ background: color }} />
-      <div className="flex items-center gap-2 text-xs font-semibold text-slate-400">
-        {icon ? (
-          <span style={{ color }}>
-            <AdminIcon name={icon} className="size-4" />
-          </span>
-        ) : null}
+    <div className="card kpi" style={{ ['--k' as string]: color }}>
+      <div className="lbl">
+        {icon ? <PIcon name={icon} /> : null}
         {label}
       </div>
-      <div className="mt-1.5 text-2xl font-extrabold text-fg tabular-nums">{value}</div>
-      <div className="mt-0.5 truncate text-xs text-slate-500">{hint}</div>
+      <div className="val num" style={valueColor ? { color: valueColor } : undefined}>
+        {value}
+      </div>
+      <div className="hint">{hint}</div>
     </div>
   );
 }
 
 const Courier = ({ id, name }: { id: string; name: string }) => (
-  <span className="inline-flex items-center gap-1.5 font-semibold text-slate-200">
-    <i className="size-2 rounded-full" style={{ background: COLOR[id] ?? '#5E6470' }} />
+  <span className="clogo">
+    <i style={{ background: COURIER_COLOR[id] ?? '#5E6470' }}></i>
     {name}
   </span>
 );
+
+function Pill({ status }: { status: keyof typeof ORDER_STATUS_LABELS }) {
+  return (
+    <span className={STATUS_PILL[status]}>
+      <span className="dot"></span>
+      {ORDER_STATUS_LABELS[status]}
+    </span>
+  );
+}
 
 // ---------------------------------------------------------------- Courier & COD
 
@@ -126,61 +124,60 @@ function Shipments({ data, manage }: { data: ShipmentsPage; manage: boolean }) {
 
   return (
     <>
-      <Head
-        title="Courier & COD"
-        sub="Parcels with couriers, cash they're collecting, and payouts still to receive."
-      />
-      <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="kpis" style={{ gridTemplateColumns: 'repeat(4,minmax(0,1fr))' }}>
         {data.couriers.map((c) => (
           <Kpi
             key={c.id}
             label={<Courier id={c.id} name={c.name} />}
             value={tk(c.inTransitCod)}
             hint={`${c.inTransit} parcels in transit · ${c.delivered} delivered · ${c.returned} returned`}
-            color={COLOR[c.id] ?? '#5E6470'}
+            color={COURIER_COLOR[c.id] ?? '#5E6470'}
           />
         ))}
       </div>
-      <section className="admin-card mb-4">
-        <div className="border-b border-ink-600 px-5 py-4">
-          <h2 className="font-bold text-fg">Courier payouts to receive</h2>
-          <p className="text-xs text-slate-500">COD minus the courier charge and 1% COD fee</p>
+      <div className="card" style={{ marginBottom: 16 }}>
+        <div className="m-head">
+          <div className="grow">
+            <h3 style={{ fontSize: 17 }}>Courier payouts to receive</h3>
+            <div className="small muted">COD minus courier charge and 1% COD fee</div>
+          </div>
         </div>
-        <div className="divide-y divide-ink-700 px-5">
+        <div className="list" style={{ padding: '0 16px 6px' }}>
           {data.payouts.length ? (
             data.payouts.map((p) => (
-              <div key={p.courier} className="flex flex-wrap items-center gap-3 py-3 text-sm">
-                <span className="w-28">
+              <div key={p.courier} className="li">
+                <span style={{ width: 90 }}>
                   <Courier id={p.courier} name={p.name} />
                 </span>
-                <span className="flex-1 text-slate-400">
-                  {p.parcels} delivered parcels not paid yet · COD {tk(p.cod)} − fees {tk(p.fees)}
+                <span className="small muted" style={{ flex: 1 }}>
+                  {p.parcels} delivered parcels not paid yet
                 </span>
-                <b className="text-fg tabular-nums">{tk(p.net)}</b>
+                <b className="num">{tk(p.net)}</b>
                 {manage ? (
                   <button
                     type="button"
-                    className="admin-btn-secondary h-8 px-3 text-xs text-emerald-600"
+                    className="btn sm ok"
                     disabled={pending}
                     onClick={() =>
-                      act(() => settlePayout(p.courier), `${p.name} payout marked received`)
+                      act(() => settlePayout(p.courier), `${tk(p.net)} added from ${p.name}`)
                     }
                   >
-                    <AdminIcon name="check" className="size-3.5" /> Mark received
+                    <Icon name="check" />
+                    Mark received
                   </button>
                 ) : null}
               </div>
             ))
           ) : (
-            <p className="py-5 text-center text-sm text-slate-500">
+            <div className="empty" style={{ padding: 16 }}>
               All delivered parcels are paid out.
-            </p>
+            </div>
           )}
         </div>
-      </section>
-      <div className="admin-card overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="admin-table min-w-[980px]">
+      </div>
+      <div className="card">
+        <div className="tbl-wrap">
+          <table className="simple" style={{ minWidth: 960 }}>
             <thead>
               <tr>
                 <th>Order</th>
@@ -190,97 +187,99 @@ function Shipments({ data, manage }: { data: ShipmentsPage; manage: boolean }) {
                 <th>Booked</th>
                 <th>COD</th>
                 <th>Status</th>
-                <th />
+                <th></th>
               </tr>
             </thead>
             <tbody>
               {data.rows.length ? (
                 data.rows.map((r) => (
                   <tr key={r.number}>
-                    <td className="font-mono font-bold text-fg">#{r.number}</td>
+                    <td className="oid">#{r.number}</td>
                     <td>
-                      <b className="text-slate-200">{r.customerName}</b>
-                      <div className="text-xs text-slate-500">
+                      <b>{r.customerName}</b>
+                      <div className="small muted">
                         {r.district} · {fmtPhone(r.phone)}
                       </div>
                     </td>
                     <td>
                       <Courier id={r.courier} name={r.courierName} />
                     </td>
-                    <td className="tabular-nums">
-                      <div className="flex items-center gap-1">
+                    <td className="num">
+                      <div className="row" style={{ gap: 4 }}>
                         <b>{r.consignmentId ?? '—'}</b>
                         {r.consignmentId ? (
                           <button
                             type="button"
-                            className="text-slate-500 hover:text-fg"
-                            aria-label="Copy CN"
+                            className="ibtn sm"
+                            aria-label="Copy"
                             onClick={() => copy(r.consignmentId!)}
                           >
-                            <AdminIcon name="copy" className="size-3.5" />
+                            <Icon name="copy" />
                           </button>
                         ) : null}
                       </div>
-                      {r.trackingUrl ? (
-                        <a
-                          href={r.trackingUrl}
-                          target="_blank"
-                          rel="noopener"
-                          className="admin-link text-xs"
-                        >
-                          {r.trackingCode ?? 'Track'}
-                        </a>
-                      ) : (
-                        <span className="text-xs text-slate-500">{r.trackingCode}</span>
-                      )}
-                      {r.courierStatus ? (
-                        <div className="text-[11px] text-violet-500">
-                          {r.courierStatus.replace(/_/g, ' ')}
+                      <div className="small muted">
+                        {r.trackingUrl ? (
+                          <a
+                            href={r.trackingUrl}
+                            target="_blank"
+                            rel="noopener"
+                            style={{ color: 'inherit' }}
+                          >
+                            {r.trackingCode ?? 'Track'}
+                          </a>
+                        ) : (
+                          r.trackingCode
+                        )}
+                        {r.courierStatus ? ` · ${r.courierStatus.replace(/_/g, ' ')}` : ''}
+                      </div>
+                    </td>
+                    <td className="small muted">{r.sentAt ? ago(r.sentAt) : '—'}</td>
+                    <td className="num">
+                      <b>{tk(r.cod)}</b>
+                      {r.settled ? (
+                        <div className="small" style={{ color: 'var(--ok)', fontWeight: 600 }}>
+                          Paid out
                         </div>
                       ) : null}
                     </td>
-                    <td className="text-xs text-slate-500">{r.sentAt ? ago(r.sentAt) : '—'}</td>
-                    <td className="font-bold tabular-nums">
-                      {tk(r.cod)}
-                      {r.settled ? (
-                        <div className="text-[11px] font-semibold text-emerald-600">Paid out</div>
-                      ) : null}
-                    </td>
                     <td>
-                      <StatusPill status={r.status} />
+                      <Pill status={r.status} />
                     </td>
                     <td>
                       {manage && r.status === 'shipped' ? (
-                        <div className="flex flex-wrap gap-1.5">
+                        <div className="acts">
                           <button
                             type="button"
-                            className="admin-btn-secondary h-7 px-2.5 text-xs text-emerald-600"
+                            className="btn sm ok"
                             disabled={pending}
                             onClick={() =>
                               act(
                                 () => shipmentStatus(r.number, 'delivered'),
-                                `#${r.number} delivered`,
+                                `#${r.number} → Delivered`,
                               )
                             }
                           >
-                            <AdminIcon name="check" className="size-3.5" /> Delivered
+                            <Icon name="check" />
+                            Delivered
                           </button>
                           <button
                             type="button"
-                            className="admin-btn-secondary h-7 px-2.5 text-xs"
+                            className="btn sm"
                             disabled={pending}
                             onClick={() =>
                               act(
                                 () => shipmentStatus(r.number, 'returned'),
-                                `#${r.number} returned`,
+                                `#${r.number} → Return`,
                               )
                             }
                           >
-                            <AdminIcon name="undo" className="size-3.5" /> Returned
+                            <Icon name="undo" />
+                            Returned
                           </button>
                           <button
                             type="button"
-                            className="admin-btn-secondary h-7 px-2.5 text-xs"
+                            className="ibtn sm"
                             title="Ask the courier for the latest status"
                             disabled={pending}
                             onClick={() =>
@@ -290,7 +289,7 @@ function Shipments({ data, manage }: { data: ShipmentsPage; manage: boolean }) {
                               }, 'Courier status updated')
                             }
                           >
-                            <AdminIcon name="refresh" className="size-3.5" />
+                            <Icon name="refresh" />
                           </button>
                         </div>
                       ) : null}
@@ -299,8 +298,10 @@ function Shipments({ data, manage }: { data: ShipmentsPage; manage: boolean }) {
                 ))
               ) : (
                 <tr>
-                  <td colSpan={8} className="py-14 text-center text-slate-500">
-                    No parcels sent to a courier yet. Use “Assign courier” on an order.
+                  <td colSpan={8}>
+                    <div className="empty">
+                      No parcels sent to a courier yet. Use “Assign courier” on an order.
+                    </div>
                   </td>
                 </tr>
               )}
@@ -322,168 +323,330 @@ export function BlockListScreen({ list, manage }: { list: BlockedContactDto[]; m
   );
 }
 
+/** Splits a CSV text into rows of cells (quoted cells may hold commas, quotes and line breaks). */
+function parseCsv(text: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = '';
+  let quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quoted) {
+      if (c === '"' && text[i + 1] === '"') {
+        cell += '"';
+        i++;
+      } else if (c === '"') quoted = false;
+      else cell += c;
+    } else if (c === '"' && !cell) quoted = true;
+    else if (c === ',' || c === ';' || c === '\t') {
+      row.push(cell);
+      cell = '';
+    } else if (c === '\n' || c === '\r') {
+      if (c === '\r' && text[i + 1] === '\n') i++;
+      row.push(cell);
+      rows.push(row);
+      row = [];
+      cell = '';
+    } else cell += c;
+  }
+  row.push(cell);
+  rows.push(row);
+  return rows.filter((r) => r.some((x) => x.trim()));
+}
+
+/**
+ * CSV rows → block entries. With a header row the "value" (or phone / ip / number) column and
+ * the "reason" column are used; without one, every cell that is a number or IP is taken.
+ */
+function csvEntries(rows: string[][]): { value: string; reason: string | null }[] {
+  const head = (rows[0] ?? []).map((h) => h.trim().toLowerCase());
+  const valueCol = head.findIndex((h) =>
+    ['value', 'phone', 'ip', 'number', 'mobile', 'phone number', 'ip address'].includes(h),
+  );
+  if (valueCol >= 0) {
+    const reasonCol = head.indexOf('reason');
+    return rows.slice(1).map((r) => ({
+      value: r[valueCol] ?? '',
+      reason: reasonCol >= 0 ? r[reasonCol]?.trim() || null : null,
+    }));
+  }
+  return rows.flatMap((r) =>
+    r.filter((c) => parseBlockValue(c)).map((value) => ({ value, reason: null })),
+  );
+}
+
+const csvCell = (v: string) => (/[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+
+function downloadCsv(list: BlockedContactDto[]) {
+  const lines = [
+    ['type', 'value', 'reason', 'blocked_at', 'blocked_by'],
+    ...list.map((b) => [b.kind, b.value, b.reason ?? '', b.createdAt, b.createdBy ?? '']),
+  ].map((r) => r.map(csvCell).join(','));
+  const url = URL.createObjectURL(
+    new Blob([`﻿${lines.join('\r\n')}\r\n`], { type: 'text/csv;charset=utf-8' }),
+  );
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `block-list-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function importMessage(r: BlockImportResult): string {
+  const parts = [`${r.added} added`];
+  if (r.alreadyBlocked) parts.push(`${r.alreadyBlocked} already blocked`);
+  if (r.invalid)
+    parts.push(
+      `${r.invalid} not a number or IP (${r.invalidSample.join(', ')}${r.invalid > r.invalidSample.length ? ', …' : ''})`,
+    );
+  return parts.join(' · ');
+}
+
 function BlockList({ list, manage }: { list: BlockedContactDto[]; manage: boolean }) {
   const router = useRouter();
   const toast = useToast();
-  const [kind, setKind] = useState<'phone' | 'ip'>('phone');
   const [value, setValue] = useState('');
   const [reason, setReason] = useState('');
+  const [query, setQuery] = useState('');
   const [pending, start] = useTransition();
-  const add = () =>
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  // what the box holds right now: numbers, IPs and values that are neither
+  const typed = value.split(/[\s,;]+/).filter(Boolean);
+  const parsed = typed.map(parseBlockValue);
+  const phones = parsed.filter((p) => p?.kind === 'phone').length;
+  const ips = parsed.filter((p) => p?.kind === 'ip').length;
+  const bad = typed.filter((_, i) => !parsed[i]);
+
+  const send = (entries: { value: string; reason: string | null }[], after?: () => void) =>
     start(async () => {
-      const v = kind === 'phone' ? value.replace(/\D/g, '').replace(/^88(?=01)/, '') : value.trim();
-      if (kind === 'phone' && !/^01[3-9]\d{8}$/.test(v))
-        return toast('Enter an 11-digit mobile number starting with 01');
-      const r = await blockValue(kind, v, reason);
-      toast(r.ok ? `${kind === 'phone' ? fmtPhone(v) : v} blocked` : r.error);
-      if (r.ok) {
+      const r = await blockValues(entries);
+      if (!r.ok) return toast(r.error);
+      toast(importMessage(r.data));
+      after?.();
+      router.refresh();
+    });
+
+  const add = () => {
+    if (!typed.length) return toast('Enter a phone number or IP');
+    if (bad.length) return toast(`Not a phone number or IP: ${bad.slice(0, 3).join(', ')}`);
+    if (typed.length > BLOCK_IMPORT_MAX) return toast(`Up to ${BLOCK_IMPORT_MAX} at a time`);
+    send(
+      typed.map((v) => ({ value: v, reason: reason.trim() || null })),
+      () => {
         setValue('');
         setReason('');
-        router.refresh();
-      }
-    });
+      },
+    );
+  };
+
+  const importFile = async (file: File) => {
+    if (file.size > 2_000_000) return toast('That file is too big (2 MB at most)');
+    const entries = csvEntries(parseCsv(await file.text())).filter((e) => e.value.trim());
+    if (!entries.length) return toast('No phone numbers or IPs found in that file');
+    if (entries.length > BLOCK_IMPORT_MAX)
+      return toast(
+        `That file has ${entries.length} rows; import up to ${BLOCK_IMPORT_MAX} at a time`,
+      );
+    send(entries);
+  };
+
+  const q = query.trim().toLowerCase();
+  const qDigits = q.replace(/\D/g, '');
+  const shown = q
+    ? list.filter(
+        (b) =>
+          b.value.toLowerCase().includes(q) ||
+          (qDigits.length >= 3 && b.value.includes(qDigits.replace(/^88(?=01)/, ''))) ||
+          (b.reason ?? '').toLowerCase().includes(q),
+      )
+    : list;
+
   return (
-    <>
-      <Head
-        title="Block list"
-        sub={`${list.length} blocked · they can't order on the website, and their orders are flagged red.`}
-      />
-      <div className="grid items-start gap-4 xl:grid-cols-[1fr_340px]">
-        <div className="admin-card overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="admin-table min-w-[600px]">
-              <thead>
-                <tr>
-                  <th>Type</th>
-                  <th>Value</th>
-                  <th>Reason</th>
-                  <th>Blocked</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {list.length ? (
-                  list.map((b) => (
-                    <tr key={b.id}>
-                      <td>
-                        <span
-                          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ${b.kind === 'phone' ? 'bg-rose-500/10 text-rose-600' : 'bg-slate-500/10 text-slate-500'}`}
+    <div
+      className="grid2"
+      style={{ gridTemplateColumns: manage ? '1fr 340px' : '1fr', alignItems: 'start', gap: 16 }}
+    >
+      <div className="card">
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            gap: 8,
+            padding: 12,
+            borderBottom: '1px solid var(--line)',
+          }}
+        >
+          <input
+            className="inp"
+            style={{ flex: '1 1 200px', maxWidth: 320 }}
+            placeholder="Search number, IP or reason"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          <span className="small muted" style={{ marginRight: 'auto' }}>
+            {list.filter((b) => b.kind === 'phone').length} numbers ·{' '}
+            {list.filter((b) => b.kind === 'ip').length} IPs
+          </span>
+          {manage ? (
+            <>
+              <input
+                ref={fileRef}
+                type="file"
+                accept=".csv,.txt,text/csv,text/plain"
+                hidden
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  e.target.value = '';
+                  if (f) void importFile(f);
+                }}
+              />
+              <button
+                type="button"
+                className="btn sm"
+                disabled={pending}
+                onClick={() => fileRef.current?.click()}
+                title="CSV with a value (phone or IP) column and an optional reason column, or just one number / IP per line"
+              >
+                <Icon name="upload" />
+                {pending ? 'Importing…' : 'Import CSV'}
+              </button>
+            </>
+          ) : null}
+          <button
+            type="button"
+            className="btn sm"
+            disabled={!list.length}
+            onClick={() => downloadCsv(list)}
+          >
+            <Icon name="download" />
+            Export CSV
+          </button>
+        </div>
+        <div className="tbl-wrap">
+          <table className="simple" style={{ minWidth: 600 }}>
+            <thead>
+              <tr>
+                <th>Type</th>
+                <th>Value</th>
+                <th>Reason</th>
+                <th>Blocked</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.length ? (
+                shown.map((b) => (
+                  <tr key={b.id}>
+                    <td>
+                      <span className={b.kind === 'phone' ? 'pill t-cancelled' : 'pill t-returned'}>
+                        <Icon name={b.kind === 'phone' ? 'phone' : 'globe'} />
+                        {b.kind === 'phone' ? 'Phone' : 'IP address'}
+                      </span>
+                    </td>
+                    <td className="num">
+                      <b>{b.kind === 'phone' ? fmtPhone(b.value) : b.value}</b>
+                    </td>
+                    <td className="small">{b.reason ?? '—'}</td>
+                    <td className="small muted" title={clock(b.createdAt)}>
+                      {ago(b.createdAt)}
+                      {b.createdBy ? ` · ${b.createdBy}` : ''}
+                    </td>
+                    <td>
+                      {manage ? (
+                        <button
+                          type="button"
+                          className="btn sm"
+                          disabled={pending}
+                          onClick={() =>
+                            start(async () => {
+                              const r = await unblockValue(b.id);
+                              toast(
+                                r.ok
+                                  ? `${b.kind === 'phone' ? fmtPhone(b.value) : b.value} unblocked`
+                                  : r.error,
+                              );
+                              if (r.ok) router.refresh();
+                            })
+                          }
                         >
-                          <AdminIcon
-                            name={b.kind === 'phone' ? 'phone' : 'globe'}
-                            className="size-3.5"
-                          />
-                          {b.kind === 'phone' ? 'Phone' : 'IP address'}
-                        </span>
-                      </td>
-                      <td className="font-bold tabular-nums text-fg">
-                        {b.kind === 'phone' ? fmtPhone(b.value) : b.value}
-                      </td>
-                      <td className="text-sm text-slate-300">{b.reason ?? '—'}</td>
-                      <td className="text-xs text-slate-500">
-                        {ago(b.createdAt)}
-                        {b.createdBy ? ` · ${b.createdBy}` : ''}
-                      </td>
-                      <td>
-                        {manage ? (
-                          <button
-                            type="button"
-                            className="admin-btn-secondary h-8 px-3 text-xs"
-                            disabled={pending}
-                            onClick={() =>
-                              start(async () => {
-                                const r = await unblockValue(b.id);
-                                toast(r.ok ? 'Unblocked' : r.error);
-                                if (r.ok) router.refresh();
-                              })
-                            }
-                          >
-                            Unblock
-                          </button>
-                        ) : null}
-                      </td>
-                    </tr>
-                  ))
-                ) : (
-                  <tr>
-                    <td colSpan={5} className="py-14 text-center text-slate-500">
-                      Nobody is blocked.
+                          Unblock
+                        </button>
+                      ) : null}
                     </td>
                   </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan={5}>
+                    <div className="empty">
+                      {list.length ? 'Nothing matches that search.' : 'Nobody is blocked.'}
+                    </div>
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
         </div>
-        {manage ? (
-          <div className="admin-card flex flex-col gap-3 p-4">
-            <h2 className="font-bold text-fg">Add to block list</h2>
-            <div className="inline-flex rounded-lg bg-ink-800 p-0.5 text-sm">
-              {(['phone', 'ip'] as const).map((k) => (
-                <button
-                  key={k}
-                  type="button"
-                  className={`flex-1 rounded-md px-3 py-1.5 font-semibold ${kind === k ? 'bg-white text-fg shadow dark:bg-ink-600' : 'text-slate-400'}`}
-                  onClick={() => setKind(k)}
-                >
-                  {k === 'phone' ? 'Phone' : 'IP address'}
-                </button>
-              ))}
-            </div>
-            <label className="flex flex-col gap-1.5 text-xs font-semibold text-slate-400">
-              Phone number or IP
-              <input
-                className="admin-input"
-                placeholder={kind === 'phone' ? '01XXXXXXXXX' : '103.x.x.x'}
-                value={value}
-                onChange={(e) => setValue(e.target.value)}
-              />
-            </label>
-            <label className="flex flex-col gap-1.5 text-xs font-semibold text-slate-400">
-              Reason
-              <textarea
-                className="admin-input"
-                rows={2}
-                maxLength={300}
-                value={reason}
-                onChange={(e) => setReason(e.target.value)}
-              />
-            </label>
-            <button
-              type="button"
-              className="admin-btn-primary justify-center"
-              disabled={pending || !value.trim()}
-              onClick={add}
-            >
-              <AdminIcon name="ban" className="size-4" /> Block
-            </button>
-            <p className="text-xs text-slate-500">
-              Orders from a blocked number or IP are flagged red, can&apos;t be confirmed or sent to
-              a courier, and the website refuses new orders from them.
-            </p>
-          </div>
-        ) : null}
       </div>
-    </>
+      {manage ? (
+        <div
+          className="card"
+          style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}
+        >
+          <h2 className="section-title">Add to block list</h2>
+          <label className="fl">
+            Phone numbers or IPs
+            <textarea
+              className="inp"
+              rows={3}
+              placeholder="01XXXXXXXXX, 103.112.4.20, 01YYYYYYYYY"
+              value={value}
+              onChange={(e) => setValue(e.target.value)}
+            />
+          </label>
+          {typed.length ? (
+            <p className="small muted" style={{ margin: '-6px 0 0' }}>
+              {phones} number{phones === 1 ? '' : 's'} · {ips} IP{ips === 1 ? '' : 's'}
+              {bad.length ? (
+                <span style={{ color: 'var(--bad)' }}>
+                  {' '}
+                  · not valid: {bad.slice(0, 3).join(', ')}
+                  {bad.length > 3 ? ', …' : ''}
+                </span>
+              ) : null}
+            </p>
+          ) : (
+            <p className="small muted" style={{ margin: '-6px 0 0' }}>
+              Separate several with commas, spaces or new lines.
+            </p>
+          )}
+          <label className="fl">
+            Reason
+            <textarea
+              className="inp"
+              rows={2}
+              maxLength={300}
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+            />
+          </label>
+          <button type="button" className="btn primary" disabled={pending} onClick={add}>
+            <Icon name="ban" />
+            {typed.length > 1 ? `Block ${typed.length}` : 'Block'}
+          </button>
+          <p className="small muted" style={{ margin: 0 }}>
+            Orders from a blocked number or IP are flagged red and can&apos;t be confirmed or sent
+            to a courier.
+          </p>
+        </div>
+      ) : null}
+    </div>
   );
 }
 
 // ---------------------------------------------------------------- Fraud checker
-
-const LEVEL = {
-  safe: { t: 'Safe customer', c: '#22865A', tip: '. Safe to ship.' },
-  watch: { t: 'Check before shipping', c: '#A8690F', tip: '. Call and confirm before sending.' },
-  risky: {
-    t: 'High return risk',
-    c: '#C2414B',
-    tip: '. Take the delivery charge in advance or skip this order.',
-  },
-  new: {
-    t: 'No courier history',
-    c: '#2F6DB0',
-    tip: '. No courier history yet, confirm by phone.',
-  },
-} as const;
 
 export function FraudCheckerScreen({ page, manage }: { page: FraudCheckerPage; manage: boolean }) {
   return (
@@ -501,315 +664,285 @@ function FraudChecker({ page, manage }: { page: FraudCheckerPage; manage: boolea
   const [pending, start] = useTransition();
   const check = (p = phone, fresh = false) =>
     start(async () => {
-      setPhone(p);
-      const r = await fraudLookup(p, true, fresh);
+      const clean = p.replace(/\D/g, '').replace(/^880/, '0').replace(/^88/, '');
+      if (!/^01\d{9}$/.test(clean))
+        return toast('Enter an 11-digit mobile number starting with 01');
+      setPhone(clean);
+      const r = await fraudLookup(clean, true, fresh);
       if (!r.ok) return toast(r.error);
       setResult(r.data);
       router.refresh();
     });
-  const level = result?.check ? fraudRisk(result.check) : 'new';
-  const L = LEVEL[level];
-  const ratio = result?.check?.successRatio ?? null;
 
   return (
-    <>
-      <Head
-        title="Fraud checker"
-        sub="Delivery and return history across Steadfast, Pathao, RedX and Paperfly (BD Courier)."
-      />
-      <div className="grid items-start gap-4 xl:grid-cols-[1.2fr_1fr]">
-        <div className="flex flex-col gap-4">
-          <div className="admin-card p-5">
-            <h2 className="text-lg font-bold text-fg">Check any customer before you ship</h2>
-            <p className="mt-1 mb-3 text-sm text-slate-400">
-              Type a mobile number to see their courier history.
-            </p>
-            <form
-              className="flex gap-2"
-              onSubmit={(e) => {
-                e.preventDefault();
-                check();
-              }}
+    <div className="pos" style={{ gridTemplateColumns: '1.2fr 1fr' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <div className="card fc-hero">
+          <h2 className="section-title" style={{ fontSize: 20 }}>
+            Check any customer before you ship
+          </h2>
+          <p className="small muted" style={{ margin: '4px 0 12px' }}>
+            Type a mobile number to see delivery and return history across Steadfast, Pathao, RedX
+            and Paperfly.
+          </p>
+          <form
+            className="row"
+            onSubmit={(e) => {
+              e.preventDefault();
+              check();
+            }}
+          >
+            <div className="search" style={{ minWidth: 0 }}>
+              <Icon name="phone" />
+              <input
+                className="inp"
+                inputMode="numeric"
+                maxLength={14}
+                placeholder="01XXXXXXXXX"
+                value={phone}
+                style={{ fontSize: 16, fontWeight: 700, paddingTop: 11, paddingBottom: 11 }}
+                onChange={(e) => setPhone(e.target.value.replace(/[^\d+]/g, ''))}
+              />
+            </div>
+            <button
+              type="submit"
+              className="btn primary"
+              style={{ padding: '11px 18px' }}
+              disabled={pending || !page.enabled}
             >
-              <div className="relative flex-1">
-                <AdminIcon
-                  name="phone"
-                  className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-500"
-                />
-                <input
-                  className="admin-input py-3 pl-9 text-base font-bold tabular-nums"
-                  inputMode="numeric"
-                  maxLength={14}
-                  placeholder="01XXXXXXXXX"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value.replace(/[^\d+]/g, ''))}
-                />
-              </div>
-              <button
-                type="submit"
-                className="admin-btn-primary px-5"
-                disabled={pending || !page.enabled}
-              >
-                <AdminIcon name="shield" className="size-4" /> {pending ? 'Checking…' : 'Check'}
-              </button>
-            </form>
-            {!page.enabled ? (
-              <p className="mt-2 text-xs text-amber-600">
-                The fraud check is not set up (BDCOURIER_API_KEY).
-              </p>
-            ) : null}
-            {page.recent.length ? (
-              <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                <span className="text-xs text-slate-500">Recent:</span>
-                {page.recent.map((p) => (
-                  <button
-                    key={p}
-                    type="button"
-                    className="rounded-full px-2.5 py-1 text-xs text-slate-300 ring-1 ring-ink-600 hover:bg-ink-800"
-                    onClick={() => check(p)}
-                  >
-                    {fmtPhone(p)}
-                  </button>
-                ))}
-              </div>
-            ) : null}
-          </div>
+              <Icon name="shield" />
+              {pending ? 'Checking…' : 'Check'}
+            </button>
+          </form>
+          {!page.enabled ? (
+            <div
+              className="cust-hint"
+              style={{ marginTop: 12, background: 'var(--warn-soft)', color: 'var(--warn)' }}
+            >
+              <Icon name="alert" />
+              <span>
+                The fraud check is not set up: add the BD Courier key in{' '}
+                <Link href="/admin/settings/fraud">Settings → Fraud checker</Link>.
+              </span>
+            </div>
+          ) : null}
+          {page.recent.length ? (
+            <div className="chips" style={{ margin: '12px 0 0' }}>
+              <span className="small muted" style={{ alignSelf: 'center' }}>
+                Recent:
+              </span>
+              {page.recent.slice(0, 6).map((p) => (
+                <button key={p} type="button" className="chip" onClick={() => check(p)}>
+                  {fmtPhone(p)}
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </div>
 
-          {result ? (
-            <div className="admin-card flex flex-col gap-4 p-5">
-              <div className="flex flex-wrap items-center gap-5">
-                <div
-                  className="grid size-24 place-items-center rounded-full"
-                  style={{
-                    background: `conic-gradient(${L.c} ${(ratio ?? 100) * 3.6}deg, color-mix(in srgb, currentColor 12%, transparent) 0)`,
-                  }}
-                >
-                  <div className="grid size-[78px] place-items-center rounded-full bg-white text-center dark:bg-ink-900">
-                    <div>
-                      <b className="block text-xl" style={{ color: L.c }}>
-                        {ratio === null ? '—' : `${ratio}%`}
-                      </b>
-                      <span className="text-[11px] text-slate-500">success</span>
-                    </div>
-                  </div>
+        {result ? (
+          <div
+            className="card"
+            style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 16 }}
+          >
+            <div className="row wrap" style={{ gap: 20, alignItems: 'center' }}>
+              {result.check ? (
+                <FraudSummaryWithHead result={result} />
+              ) : (
+                <div className="row wrap">
+                  <b style={{ fontFamily: 'var(--font-display)', fontSize: 20 }}>
+                    {fmtPhone(result.phone)}
+                  </b>
+                  <span className="muted">No courier check yet.</span>
                 </div>
-                <div className="flex min-w-60 flex-1 flex-col gap-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <b className="text-xl text-fg tabular-nums">{fmtPhone(result.phone)}</b>
-                    {result.name ? <span className="text-slate-400">{result.name}</span> : null}
-                    {result.blocked ? (
-                      <span className="rounded-md bg-rose-500/10 px-1.5 py-0.5 text-xs font-semibold text-rose-600">
-                        Blocked
-                      </span>
-                    ) : null}
-                    <a className="admin-link text-xs" href={`tel:+88${result.phone}`}>
-                      Call
-                    </a>
-                    <a
-                      className="admin-link text-xs"
-                      href={`https://wa.me/88${result.phone}`}
-                      target="_blank"
-                      rel="noopener"
-                    >
-                      WhatsApp
-                    </a>
+              )}
+            </div>
+            {result.check?.couriers.length ? <CourierHistory check={result.check} /> : null}
+            <div>
+              <h4 className="section-title" style={{ fontSize: 14.5, marginBottom: 8 }}>
+                With Ehans Mart
+              </h4>
+              {result.orders.length ? (
+                <>
+                  <div className="small muted" style={{ marginBottom: 8 }}>
+                    {result.orders.length} orders in total
                   </div>
-                  {result.check ? (
-                    <div className="grid grid-cols-3 gap-2">
-                      <div>
-                        <div className="text-xs text-slate-500">Courier parcels</div>
-                        <div className="text-xl font-extrabold text-fg">
-                          {result.check.totalParcels}
-                        </div>
-                      </div>
-                      <div>
-                        <div className="text-xs text-slate-500">Delivered</div>
-                        <div className="text-xl font-extrabold text-emerald-600">
-                          {result.check.successParcels}
-                        </div>
-                      </div>
-                      <div>
-                        <div className="text-xs text-slate-500">Returned</div>
-                        <div className="text-xl font-extrabold text-rose-600">
-                          {result.check.cancelledParcels}
-                        </div>
-                      </div>
-                    </div>
-                  ) : null}
-                  <div
-                    className="rounded-lg px-3 py-2 text-sm font-semibold"
-                    style={{
-                      color: L.c,
-                      background: `color-mix(in srgb, ${L.c} 10%, transparent)`,
-                    }}
-                  >
-                    {L.t}
-                    {L.tip}
-                  </div>
-                </div>
-              </div>
-              {result.check?.couriers.length ? (
-                <table className="admin-table text-sm">
-                  <thead>
-                    <tr>
-                      <th>Courier</th>
-                      <th>Total</th>
-                      <th>Delivered</th>
-                      <th>Returned</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {result.check.couriers.map((c) => (
-                      <tr key={c.name}>
-                        <td>{c.name}</td>
-                        <td className="tabular-nums">{c.total}</td>
-                        <td className="tabular-nums">{c.success}</td>
-                        <td className="tabular-nums">{c.cancelled}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              ) : null}
-              <div>
-                <h3 className="mb-2 text-sm font-bold text-fg">With Ehans Mart</h3>
-                {result.orders.length ? (
-                  <div className="divide-y divide-ink-700 text-sm">
+                  <div className="list">
                     {result.orders.map((o) => (
-                      <div key={o.number} className="flex items-center gap-3 py-2">
-                        <Link
-                          href={`/admin/orders?q=${o.number}`}
-                          className="font-mono font-bold text-fg hover:text-blue-500"
-                        >
+                      <div key={o.number} className="li">
+                        <b className="oid" style={{ fontSize: 13 }}>
                           #{o.number}
-                        </Link>
-                        <span className="flex-1 text-xs text-slate-500">
+                        </b>
+                        <span className="small muted" style={{ flex: 1 }}>
                           {ago(o.createdAt)} · {tk(o.total)}
                         </span>
-                        <StatusPill status={o.status} />
+                        <span className={STATUS_PILL[o.status]}>
+                          {ORDER_STATUS_LABELS[o.status]}
+                        </span>
+                        <Link className="btn sm" href={`/admin/orders?q=${o.number}`}>
+                          <Icon name="edit" />
+                          Edit
+                        </Link>
                       </div>
                     ))}
                   </div>
-                ) : (
-                  <p className="text-sm text-slate-500">Never ordered from us before.</p>
-                )}
-              </div>
-              <div className="flex flex-wrap gap-2">
+                </>
+              ) : (
+                <div className="small muted">Never ordered from us before.</div>
+              )}
+            </div>
+            <div className="row">
+              {page.enabled ? (
                 <button
                   type="button"
-                  className="admin-btn-secondary"
+                  className="btn ghost"
                   disabled={pending}
                   onClick={() => check(result.phone, true)}
                 >
-                  <AdminIcon name="refresh" className="size-4" /> Re-check
+                  <Icon name="refresh" />
+                  Check again
                 </button>
-                {manage && !result.blocked ? (
-                  <button
-                    type="button"
-                    className="admin-btn-secondary text-rose-500"
-                    disabled={pending}
-                    onClick={() =>
-                      start(async () => {
-                        const r = await blockValue(
-                          'phone',
-                          result.phone,
-                          'Blocked from the fraud checker',
-                        );
-                        toast(r.ok ? 'Number blocked' : r.error);
-                        if (r.ok) setResult({ ...result, blocked: true });
-                      })
-                    }
-                  >
-                    <AdminIcon name="ban" className="size-4" /> Block this number
-                  </button>
-                ) : null}
-              </div>
+              ) : null}
+              {manage && !result.blocked ? (
+                <button
+                  type="button"
+                  className="btn danger"
+                  disabled={pending}
+                  onClick={() =>
+                    start(async () => {
+                      const r = await blockValue(
+                        'phone',
+                        result.phone,
+                        'Blocked from fraud checker',
+                      );
+                      toast(r.ok ? `${fmtPhone(result.phone)} blocked` : r.error);
+                      if (r.ok) setResult({ ...result, blocked: true });
+                    })
+                  }
+                >
+                  <Icon name="ban" />
+                  Block this number
+                </button>
+              ) : null}
             </div>
+          </div>
+        ) : (
+          <div className="card empty">
+            <Icon name="shield" />
+            <br />
+            Results show here.
+          </div>
+        )}
+      </div>
+
+      <div className="card">
+        <div className="m-head">
+          <div className="grow">
+            <h3 style={{ fontSize: 17 }}>Orders waiting to confirm</h3>
+            <div className="small muted">{page.waiting.length} new or on hold</div>
+          </div>
+          <button
+            type="button"
+            className="btn sm primary"
+            disabled={pending || !page.enabled}
+            onClick={() =>
+              start(async () => {
+                const todo = page.waiting.filter((w) => !w.check);
+                let risky = 0;
+                for (const w of todo) {
+                  const r = await fraudLookup(w.phone, true, false);
+                  if (r.ok && r.data.check && fraudRisk(r.data.check) === 'risky') risky++;
+                }
+                toast(
+                  todo.length
+                    ? `${todo.length} orders checked · ${risky} risky`
+                    : 'All are already checked',
+                );
+                router.refresh();
+              })
+            }
+          >
+            <Icon name="shield" />
+            Check all
+          </button>
+        </div>
+        <div className="list" style={{ padding: '0 16px 8px' }}>
+          {page.waiting.length ? (
+            page.waiting.map((w) => {
+              const lv = w.check ? fraudRisk(w.check) : null;
+              return (
+                <div key={w.number} className="li">
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <button type="button" className="cname-link" onClick={() => check(w.phone)}>
+                      {w.customerName}
+                    </button>
+                    <div className="small muted num">
+                      #{w.number} · {fmtPhone(w.phone)}
+                    </div>
+                  </div>
+                  {lv ? (
+                    <span
+                      className="pill"
+                      style={{ background: FRAUD_LEVEL[lv].bg, color: FRAUD_LEVEL[lv].c }}
+                    >
+                      {w.check!.successRatio === null ? 'New' : `${w.check!.successRatio}%`} ·{' '}
+                      {lv === 'safe'
+                        ? 'Safe'
+                        : lv === 'risky'
+                          ? 'Risky'
+                          : lv === 'watch'
+                            ? 'Medium'
+                            : 'No history'}
+                    </span>
+                  ) : (
+                    <button type="button" className="btn sm" onClick={() => check(w.phone)}>
+                      Check
+                    </button>
+                  )}
+                </div>
+              );
+            })
           ) : (
-            <div className="admin-card py-12 text-center text-sm text-slate-500">
-              <AdminIcon name="shield" className="mx-auto mb-1 size-6" />
-              Results show here.
-            </div>
+            <div className="empty">Nothing waiting.</div>
           )}
         </div>
-
-        <div className="admin-card">
-          <div className="flex items-center justify-between border-b border-ink-600 px-5 py-4">
-            <div>
-              <h2 className="font-bold text-fg">Orders waiting to confirm</h2>
-              <p className="text-xs text-slate-500">
-                {page.waiting.length} pending, call not received or follow up
-              </p>
-            </div>
-            <button
-              type="button"
-              className="admin-btn-primary h-8 px-3 text-xs"
-              disabled={pending || !page.enabled}
-              onClick={() =>
-                start(async () => {
-                  const todo = page.waiting.filter((w) => !w.check);
-                  for (const w of todo) await fraudLookup(w.phone, true, false);
-                  toast(todo.length ? `${todo.length} checked` : 'All are already checked');
-                  router.refresh();
-                })
-              }
-            >
-              <AdminIcon name="shield" className="size-3.5" /> Check all
-            </button>
-          </div>
-          <div className="divide-y divide-ink-700 px-5">
-            {page.waiting.length ? (
-              page.waiting.map((w) => {
-                const lv = w.check ? fraudRisk(w.check) : null;
-                return (
-                  <div key={w.number} className="flex items-center gap-3 py-2.5">
-                    <div className="min-w-0 flex-1">
-                      <button
-                        type="button"
-                        className="font-semibold text-fg hover:text-blue-500"
-                        onClick={() => check(w.phone)}
-                      >
-                        {w.customerName}
-                      </button>
-                      <div className="text-xs text-slate-500 tabular-nums">
-                        #{w.number} · {fmtPhone(w.phone)}
-                      </div>
-                    </div>
-                    {lv ? (
-                      <span
-                        className="rounded-full px-2.5 py-0.5 text-xs font-semibold"
-                        style={{
-                          color: LEVEL[lv].c,
-                          background: `color-mix(in srgb, ${LEVEL[lv].c} 12%, transparent)`,
-                        }}
-                      >
-                        {w.check!.successRatio === null ? 'New' : `${w.check!.successRatio}%`} ·{' '}
-                        {lv === 'safe'
-                          ? 'Safe'
-                          : lv === 'risky'
-                            ? 'Risky'
-                            : lv === 'watch'
-                              ? 'Medium'
-                              : 'No history'}
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
-                        className="admin-btn-secondary h-7 px-2.5 text-xs"
-                        onClick={() => check(w.phone)}
-                      >
-                        Check
-                      </button>
-                    )}
-                  </div>
-                );
-              })
-            ) : (
-              <p className="py-8 text-center text-sm text-slate-500">Nothing waiting.</p>
-            )}
-          </div>
-        </div>
       </div>
-    </>
+    </div>
+  );
+}
+
+/** Fraud checker result header: ring, then phone line + totals + verdict (demo fraudPanel). */
+function FraudSummaryWithHead({ result }: { result: FraudLookup }) {
+  return (
+    <FraudSummary
+      check={result.check!}
+      head={
+        <div className="row wrap">
+          <b style={{ fontFamily: 'var(--font-display)', fontSize: 20 }}>
+            {fmtPhone(result.phone)}
+          </b>
+          {result.name ? <span className="muted">{result.name}</span> : null}
+          {result.blocked ? (
+            <span className="tag blocked">
+              <Icon name="ban" />
+              Blocked
+            </span>
+          ) : null}
+          <a className="ibtn sm call" href={`tel:+88${result.phone}`} title="Call">
+            <Icon name="phone" />
+          </a>
+          <a
+            className="ibtn sm wa"
+            href={`https://wa.me/88${result.phone}`}
+            target="_blank"
+            rel="noopener"
+            title="WhatsApp"
+          >
+            <Icon name="wa" />
+          </a>
+        </div>
+      }
+    />
   );
 }
 
@@ -829,394 +962,291 @@ function Security({ data, manage }: { data: SecurityOverview; manage: boolean })
   const [s, setS] = useState<SecuritySettings>(data.settings);
   const [pending, start] = useTransition();
   const num = (v: string) => Math.max(0, Math.floor(Number(v.replace(/\D/g, '')) || 0));
-  const row = 'flex items-center justify-between gap-4 border-b border-ink-700 py-3 last:border-0';
+  // the demo saves each rule as soon as it changes
+  const save = (next: SecuritySettings) =>
+    start(async () => {
+      const r = await saveSecurity({ ...next, dupWindowHours: Math.max(1, next.dupWindowHours) });
+      toast(r.ok ? 'Rule saved' : r.error);
+      if (r.ok) router.refresh();
+    });
+  const toggleRule = (
+    k: 'advanceRisky' | 'autoCheck' | 'otp' | 'twoFactorStaff',
+    label: string,
+    hint: string,
+  ) => (
+    <label className="tg-row">
+      <div>
+        <b>{label}</b>
+        <div className="small muted">{hint}</div>
+      </div>
+      <span className="tg">
+        <input
+          type="checkbox"
+          disabled={!manage || pending}
+          checked={s[k]}
+          onChange={(e) => {
+            const next = { ...s, [k]: e.target.checked };
+            setS(next);
+            save(next);
+          }}
+        />
+        <span></span>
+      </span>
+    </label>
+  );
   const numberRule = (
-    k: 'autoHoldBelow' | 'maxPerDay' | 'dupWindowHours',
+    k: 'autoHoldBelow' | 'maxPerDay' | 'dupWindowHours' | 'advanceAmount',
     label: string,
     hint: string,
     suffix: string,
   ) => (
-    <label className={row}>
-      <span>
-        <b className="text-sm text-fg">{label}</b>
-        <span className="block text-xs text-slate-500">{hint}</span>
-      </span>
-      <span className="flex items-center gap-1.5">
+    <label className="tg-row">
+      <div>
+        <b>{label}</b>
+        <div className="small muted">{hint}</div>
+      </div>
+      <span className="row" style={{ gap: 6 }}>
         <input
-          className="admin-input w-20 text-right tabular-nums"
+          className="inp num"
+          style={{ width: 80, textAlign: 'right' }}
           inputMode="numeric"
           disabled={!manage}
           value={s[k]}
           onChange={(e) => setS({ ...s, [k]: num(e.target.value) })}
+          onBlur={() => s[k] !== data.settings[k] && save(s)}
         />
-        <span className="w-10 text-xs text-slate-500">{suffix}</span>
+        <span className="small muted">{suffix}</span>
       </span>
     </label>
   );
   return (
     <>
-      <Head
-        title="Fraud & security"
-        sub="Rules that protect orders, and who signed in to the admin."
-      />
-      <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="kpis" style={{ gridTemplateColumns: 'repeat(4,minmax(0,1fr))' }}>
         <Kpi
           label="Blocked"
           icon="ban"
           value={String(data.blockedPhones + data.blockedIps)}
           hint={`${data.blockedPhones} numbers · ${data.blockedIps} IPs`}
-          color="#C2414B"
+          color="var(--bad)"
         />
         <Kpi
           label="Risky open orders"
           icon="alert"
           value={String(data.riskyOpen)}
           hint={s.autoHoldBelow ? `Below ${s.autoHoldBelow}% courier success` : 'Hold rule is off'}
-          color="#A8690F"
+          color="var(--warn)"
         />
         <Kpi
           label="Duplicate window"
           icon="dup"
           value={`${s.dupWindowHours} h`}
           hint="Same phone or IP is flagged"
-          color="#2F6DB0"
+          color="var(--info)"
         />
         <Kpi
           label="Failed logins"
           icon="shield"
           value={String(data.failedLogins48h)}
           hint="Last 48 hours"
-          color={data.failedLogins48h ? '#C2414B' : '#22865A'}
+          color={data.failedLogins48h ? 'var(--bad)' : 'var(--ok)'}
         />
       </div>
-      <div className="grid items-start gap-4 xl:grid-cols-2">
-        <section className="admin-card p-5">
-          <div className="mb-2 flex items-center justify-between gap-2">
-            <h2 className="font-bold text-fg">Order protection rules</h2>
+      <div className="dgrid" style={{ gridTemplateColumns: '1fr 1fr' }}>
+        <div className="card" style={{ padding: 16 }}>
+          <div className="row" style={{ justifyContent: 'space-between' }}>
+            <h2 className="section-title">Order protection rules</h2>
             {manage ? (
               <button
                 type="button"
-                className="admin-btn-secondary h-8 px-3 text-xs"
+                className="btn sm primary"
                 disabled={pending || !data.settings.autoHoldBelow}
-                title={data.settings.autoHoldBelow ? undefined : 'Save a hold % first'}
+                title={data.settings.autoHoldBelow ? undefined : 'Set a hold % first'}
                 onClick={() =>
                   start(async () => {
                     const r = await runSecurityRules();
-                    toast(r.ok ? `${r.data.held} orders put on Follow up` : r.error);
+                    toast(
+                      r.ok
+                        ? r.data.held
+                          ? `${r.data.held} risky orders put on hold`
+                          : `No new orders below ${data.settings.autoHoldBelow}%`
+                        : r.error,
+                    );
                     if (r.ok) router.refresh();
                   })
                 }
               >
-                <AdminIcon name="shield" className="size-3.5" /> Run on open orders
+                <Icon name="shield" />
+                Run on open orders
               </button>
             ) : null}
           </div>
-          {numberRule(
-            'autoHoldBelow',
-            'Put risky orders on hold',
-            'New orders go to Follow up when courier success is below this (0 = off)',
-            '%',
-          )}
-          {numberRule(
-            'maxPerDay',
-            'Orders per number per day',
-            'More than this is refused at checkout (0 = no limit)',
-            'max',
-          )}
-          {numberRule(
-            'dupWindowHours',
-            'Duplicate order window',
-            'Flag open orders with the same phone or IP within',
-            'hours',
-          )}
-          <label className={row}>
-            <span>
-              <b className="text-sm text-fg">Check new orders automatically</b>
-              <span className="block text-xs text-slate-500">
-                Runs the courier check as soon as an order arrives (uses BD Courier credit)
+          <div className="tg-list">
+            {numberRule(
+              'autoHoldBelow',
+              'Put risky orders on hold',
+              'Hold new orders when courier success is below (0 = off)',
+              '%',
+            )}
+            {numberRule(
+              'maxPerDay',
+              'Orders per number per day',
+              'More than this is blocked at checkout (0 = no limit)',
+              'max',
+            )}
+            {numberRule(
+              'dupWindowHours',
+              'Duplicate order window',
+              'Flag same phone or IP within',
+              'hours',
+            )}
+            {toggleRule(
+              'advanceRisky',
+              'Ask advance from risky customers',
+              s.autoHoldBelow
+                ? `Numbers below ${s.autoHoldBelow}% must pay the advance by bKash / Nagad at checkout`
+                : 'Uses the hold % above: set it first',
+            )}
+            {numberRule(
+              'advanceAmount',
+              'Advance amount',
+              'Paid online before the order is placed (0 = the delivery charge)',
+              '৳',
+            )}
+            {toggleRule(
+              'autoCheck',
+              'Check new orders automatically',
+              'Runs the courier check as soon as an order arrives',
+            )}
+            {toggleRule(
+              'otp',
+              'OTP check on checkout',
+              data.smsReady
+                ? 'Customer verifies the phone number by SMS code (1 SMS per order)'
+                : 'Needs the SMS gateway connected (Marketing → SMS gateway)',
+            )}
+            <label className="tg-row">
+              <div>
+                <b>Bangladesh numbers only</b>
+                <div className="small muted">
+                  Always on: 11-digit numbers starting with 01 at checkout
+                </div>
+              </div>
+              <span className="tg">
+                <input type="checkbox" checked disabled readOnly />
+                <span></span>
               </span>
-            </span>
-            <input
-              type="checkbox"
-              className="size-5 accent-blue-600"
-              disabled={!manage}
-              checked={s.autoCheck}
-              onChange={(e) => setS({ ...s, autoCheck: e.target.checked })}
-            />
-          </label>
-          {manage ? (
-            <button
-              type="button"
-              className="admin-btn-primary mt-3"
-              disabled={pending}
-              onClick={() =>
-                start(async () => {
-                  const r = await saveSecurity({
-                    ...s,
-                    dupWindowHours: Math.max(1, s.dupWindowHours),
-                  });
-                  toast(r.ok ? 'Rules saved' : r.error);
-                  if (r.ok) router.refresh();
-                })
-              }
-            >
-              <AdminIcon name="check" className="size-4" /> Save rules
-            </button>
-          ) : null}
-        </section>
-        <section className="admin-card p-5">
-          <h2 className="mb-3 font-bold text-fg">Login history</h2>
-          <div className="divide-y divide-ink-700">
+            </label>
+          </div>
+        </div>
+        <div className="card" style={{ padding: 16 }}>
+          <h2 className="section-title">Admin security</h2>
+          <div className="tg-list">
+            {toggleRule(
+              'twoFactorStaff',
+              'Two-step login for staff',
+              'Code from an authenticator app after the password; staff set it up at their next sign-in',
+            )}
+          </div>
+          <p className="small muted" style={{ margin: '8px 0 0' }}>
+            Your own two-step login is in <Link href="/admin/account">My account</Link>.
+          </p>
+          <h3
+            className="small muted"
+            style={{ margin: '14px 0 6px', textTransform: 'uppercase', letterSpacing: '.08em' }}
+          >
+            Login history
+          </h3>
+          <div className="list">
             {data.logins.length ? (
               data.logins.map((l, i) => (
-                <div key={i} className="flex items-center gap-3 py-2.5">
+                <div key={i} className="li">
                   {l.name ? (
                     <Avatar name={l.name} size={30} />
                   ) : (
-                    <span className="grid size-[30px] place-items-center rounded-full bg-rose-600 text-sm font-bold text-white">
+                    <span className="avatar" style={{ background: 'var(--bad)', color: '#fff' }}>
                       ?
                     </span>
                   )}
-                  <div className="min-w-0 flex-1">
-                    <b className="text-sm text-slate-200">{l.name ?? l.email}</b>
-                    <div className="truncate text-xs text-slate-500" title={l.userAgent ?? ''}>
-                      {l.ipAddress ?? 'unknown IP'} · {(l.userAgent ?? '').slice(0, 60)}
-                    </div>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <b className="small">{l.name ?? l.email}</b>{' '}
+                    <span className="small muted" title={l.userAgent ?? ''}>
+                      {browserOf(l.userAgent)}
+                    </span>
+                    <div className="small muted num">{l.ipAddress ?? 'unknown IP'}</div>
                   </div>
-                  <div className="text-right">
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${l.success ? 'bg-emerald-500/10 text-emerald-600' : 'bg-rose-500/10 text-rose-600'}`}
-                    >
+                  <div style={{ textAlign: 'right' }}>
+                    <span className={l.success ? 'pill t-confirmed' : 'pill t-cancelled'}>
                       {l.success ? 'Success' : 'Failed'}
                     </span>
-                    <div className="text-xs text-slate-500" title={clock(l.createdAt)}>
+                    <div className="small muted" title={clock(l.createdAt)}>
                       {ago(l.createdAt)}
                     </div>
                   </div>
+                  {!l.success && l.ipAddress && manage ? (
+                    <button
+                      type="button"
+                      className="ibtn sm red"
+                      title="Block this IP"
+                      onClick={() =>
+                        start(async () => {
+                          const r = await blockValue('ip', l.ipAddress!, 'Failed admin login');
+                          toast(r.ok ? `${l.ipAddress} blocked` : r.error);
+                          if (r.ok) router.refresh();
+                        })
+                      }
+                    >
+                      <Icon name="ban" />
+                    </button>
+                  ) : null}
                 </div>
               ))
             ) : (
-              <p className="py-6 text-center text-sm text-slate-500">No sign-ins recorded yet.</p>
+              <div className="empty">No sign-ins recorded yet.</div>
             )}
           </div>
-        </section>
-      </div>
-    </>
-  );
-}
-
-// ---------------------------------------------------------------- Team activity
-
-const TYPES: Record<ActivityType, [string, string]> = {
-  order: ['Orders', 'bag'],
-  status: ['Status', 'check'],
-  courier: ['Courier', 'truck'],
-  note: ['Notes', 'note'],
-  edit: ['Edits', 'edit'],
-  assign: ['Assign', 'users'],
-  block: ['Block', 'ban'],
-};
-
-export function TeamScreen({ data }: { data: TeamPage }) {
-  const [who, setWho] = useState('all');
-  const [type, setType] = useState<ActivityType | 'all'>('all');
-  const list = data.events.filter(
-    (e) => (who === 'all' || e.who === who) && (type === 'all' || e.type === type),
-  );
-  const hmax = Math.max(1, ...data.hours);
-  const maxConf = Math.max(1, ...data.people.map((p) => p.confirmed));
-  const chip = (on: boolean) =>
-    `rounded-full px-2.5 py-1 text-xs ring-1 ${on ? 'bg-blue-600 text-white ring-blue-600' : 'text-slate-300 ring-ink-600 hover:bg-ink-800'}`;
-  return (
-    <>
-      <Head
-        title="Team activity"
-        sub="Who confirmed, cancelled, sent and noted what (last 30 days)."
-      />
-      <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {data.people.map((p) => (
-          <button
-            key={p.id}
-            type="button"
-            className={`admin-card p-4 text-left transition ${who === p.name ? 'ring-2 ring-blue-500' : ''}`}
-            onClick={() => setWho(who === p.name ? 'all' : p.name)}
-          >
-            <div className="flex items-center gap-3">
-              <Avatar name={p.name} size={40} />
-              <div className="min-w-0 flex-1">
-                <b className="text-fg">{p.name}</b>
-                <div className="text-xs text-slate-500">{p.role}</div>
-              </div>
-              <span
-                className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${p.online ? 'bg-emerald-500/10 text-emerald-600' : 'bg-slate-500/10 text-slate-500'}`}
-              >
-                {p.online ? 'Online' : 'Offline'}
-              </span>
-            </div>
-            <div className="mt-3 grid grid-cols-5 gap-1 text-center">
-              {(
-                [
-                  ['Confirm', p.confirmed],
-                  ['Ready', p.ready],
-                  ['Cancel', p.cancelled],
-                  ['Fake', p.fake],
-                  ['Block', p.blocked],
-                ] as const
-              ).map(([l, v]) => (
-                <div key={l}>
-                  <b className="block text-fg tabular-nums">{v}</b>
-                  <span className="text-[10px] text-slate-500">{l}</span>
-                </div>
-              ))}
-            </div>
-            <div className="mt-2 text-xs text-slate-500">
-              {p.avgConfirmMinutes !== null
-                ? `Confirms in about ${p.avgConfirmMinutes >= 60 ? `${Math.floor(p.avgConfirmMinutes / 60)} h ${p.avgConfirmMinutes % 60} m` : `${p.avgConfirmMinutes} min`} · `
-                : ''}
-              {p.lastActive ? `Last active ${ago(p.lastActive)}` : 'No activity yet'}
-            </div>
-          </button>
-        ))}
-      </div>
-      <div className="grid items-start gap-4 xl:grid-cols-[1fr_360px]">
-        <section className="admin-card">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ink-600 px-5 py-4">
-            <div>
-              <h2 className="font-bold text-fg">Activity log</h2>
-              <p className="text-xs text-slate-500">
-                {who === 'all' ? 'Everyone' : who} · {list.length} events
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              <button type="button" className={chip(type === 'all')} onClick={() => setType('all')}>
-                All
-              </button>
-              {(Object.keys(TYPES) as ActivityType[]).map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  className={chip(type === t)}
-                  onClick={() => setType(t)}
-                >
-                  {TYPES[t][0]}
-                </button>
-              ))}
-              {who !== 'all' ? (
-                <button type="button" className={chip(false)} onClick={() => setWho('all')}>
-                  × {who}
-                </button>
-              ) : null}
-            </div>
-          </div>
-          <div className="divide-y divide-ink-700 px-5">
-            {list.slice(0, 120).map((e, i) => (
-              <div key={i} className="flex items-start gap-3 py-2.5">
-                <Avatar name={e.who} size={28} />
-                <div className="min-w-0 flex-1 text-sm">
-                  <b className="text-fg">{e.who}</b>{' '}
-                  <span className="inline-flex translate-y-0.5 text-slate-500">
-                    <AdminIcon name={TYPES[e.type][1]} className="size-3.5" />
-                  </span>{' '}
-                  <span className="text-slate-300">{e.text}</span>
-                  {e.orderNumber ? (
-                    <>
-                      {' · '}
-                      <Link
-                        href={`/admin/orders?q=${e.orderNumber}`}
-                        className="admin-link text-xs"
-                      >
-                        #{e.orderNumber} {e.customerName}
-                      </Link>
-                    </>
-                  ) : null}
-                  <div className="text-xs text-slate-500">{ago(e.at)}</div>
-                </div>
-              </div>
-            ))}
-            {!list.length ? (
-              <p className="py-10 text-center text-sm text-slate-500">
-                No activity for this filter.
-              </p>
-            ) : null}
-          </div>
-        </section>
-        <div className="flex flex-col gap-4">
-          <section className="admin-card p-5">
-            <h2 className="font-bold text-fg">Confirmed orders by staff</h2>
-            <p className="mt-0.5 text-xs text-slate-500">
-              Confirm, Ready, Cancel, Fake and Block count. Sending to courier does not.
-            </p>
-            <div className="mt-3 space-y-2.5">
-              {[...data.people]
-                .sort((a, b) => b.confirmed - a.confirmed)
-                .map((p, i) => (
-                  <div key={p.id} className="flex items-center gap-2">
-                    <Avatar name={p.name} size={26} />
-                    <div className="flex-1">
-                      <div className="flex justify-between text-xs">
-                        <b className="text-slate-200">
-                          {i === 0 && p.confirmed ? '🏆 ' : ''}
-                          {p.name}
-                        </b>
-                        <span className="tabular-nums text-slate-400">
-                          <b className="text-fg">{p.confirmed}</b> / {p.handled}
-                        </span>
-                      </div>
-                      <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-ink-700">
-                        <i
-                          className="block h-full bg-blue-600"
-                          style={{ width: `${(p.confirmed / maxConf) * 100}%` }}
-                        />
-                      </div>
-                    </div>
-                  </div>
-                ))}
-            </div>
-          </section>
-          <section className="admin-card p-5">
-            <h2 className="font-bold text-fg">Team activity today by hour</h2>
-            <svg
-              viewBox="0 0 320 110"
-              width="100%"
-              role="img"
-              aria-label="Actions per hour today"
-              className="mt-2"
-            >
-              {data.hours.map((v, h) => (
-                <rect
-                  key={h}
-                  x={h * 13.3 + 2}
-                  y={90 - (v / hmax) * 78}
-                  width={10}
-                  height={Math.max(1, (v / hmax) * 78)}
-                  rx={2}
-                  fill={v ? '#ff5554' : 'currentColor'}
-                  opacity={v ? 1 : 0.15}
-                >
-                  <title>
-                    {h}:00 · {v} actions
-                  </title>
-                </rect>
-              ))}
-              {[0, 6, 12, 18, 23].map((h) => (
-                <text
-                  key={h}
-                  x={h * 13.3 + 7}
-                  y={106}
-                  textAnchor="middle"
-                  fontSize={10}
-                  fill="currentColor"
-                  opacity={0.6}
-                >
-                  {h === 0 ? '12a' : h < 12 ? `${h}a` : h === 12 ? '12p' : `${h - 12}p`}
-                </text>
-              ))}
-            </svg>
-          </section>
         </div>
       </div>
+      <div
+        className="card mk-card"
+        style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
+      >
+        <div>
+          <h3>Staff roles &amp; page access</h3>
+          <div className="small muted">
+            Moved to its own page: who can open what, and what each role may do.
+          </div>
+        </div>
+        <Link className="btn" href="/admin/staff/roles">
+          <Icon name="lock" />
+          Open Roles &amp; access
+        </Link>
+      </div>
     </>
   );
 }
 
-export { ORDER_STATUS_LABELS };
+/** "Chrome · Windows" from a user agent. */
+function browserOf(ua: string | null): string {
+  if (!ua) return '';
+  const b = /Edg\//.test(ua)
+    ? 'Edge'
+    : /Firefox\//.test(ua)
+      ? 'Firefox'
+      : /Chrome\//.test(ua)
+        ? 'Chrome'
+        : /Safari\//.test(ua)
+          ? 'Safari'
+          : 'Browser';
+  const os = /Android/.test(ua)
+    ? 'Android'
+    : /iPhone|iPad/.test(ua)
+      ? 'iOS'
+      : /Windows/.test(ua)
+        ? 'Windows'
+        : /Mac OS/.test(ua)
+          ? 'macOS'
+          : /Linux/.test(ua)
+            ? 'Linux'
+            : '';
+  return os ? `${b} · ${os}` : b;
+}

@@ -1,6 +1,7 @@
 import { DEFAULT_SECURITY } from '@ehans/shared';
 import { describe, expect, it, vi } from 'vitest';
 import type { PrismaService } from '../../prisma/prisma.service.js';
+import type { AuthService } from '../auth/auth.service.js';
 import { SettingsService } from './settings.service.js';
 
 const make = (value: unknown) => {
@@ -9,7 +10,8 @@ const make = (value: unknown) => {
     .mockResolvedValue(value === undefined ? null : { key: 'security', value });
   const upsert = vi.fn().mockResolvedValue({});
   const prisma = { appSetting: { findUnique, upsert } } as unknown as PrismaService;
-  return { service: new SettingsService(prisma), findUnique, upsert };
+  const auth = { configureTwoFactor: vi.fn() } as unknown as AuthService;
+  return { service: new SettingsService(prisma, auth), findUnique, upsert };
 };
 
 describe('SettingsService', () => {

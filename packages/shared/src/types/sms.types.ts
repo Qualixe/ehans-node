@@ -13,7 +13,7 @@ export const SMS_EVENT_LABELS: Record<SmsEvent, string> = {
 };
 
 /** What a log row was sent for. */
-export type SmsKind = SmsEvent | 'manual' | 'test';
+export type SmsKind = SmsEvent | 'manual' | 'test' | 'campaign' | 'otp';
 
 export interface SmsTemplate {
   on: boolean;

@@ -6,9 +6,8 @@ import {
 } from '@ehans/shared';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { DeleteButton, ReadOnlyNotice } from '@/components/admin/feedback';
-import { Pagination } from '@/components/admin/pagination';
-import { PageHeader } from '@/components/admin/ui';
+import { ReadOnlyNotice } from '@/components/admin/feedback';
+import { Pager, RemoveButton } from '@/components/admin/products/list-ui';
 import { timeAgo } from '@/lib/admin/format';
 import { adminApi, getCurrentAdmin } from '@/lib/admin/session';
 import { deleteReview, setReviewApproved } from './actions';
@@ -21,7 +20,7 @@ const TABS: [ReviewStatusFilter, string][] = [
   ['all', 'All'],
 ];
 
-/** glowy admin/reviews/index: approve reviews before they appear on product pages. */
+/** Approve reviews before they appear on product pages (demo look). */
 export default async function ReviewsPage({ searchParams }: PageProps<'/admin/reviews'>) {
   const sp = await searchParams;
   const status = TABS.some(([v]) => v === sp.status)
@@ -38,74 +37,96 @@ export default async function ReviewsPage({ searchParams }: PageProps<'/admin/re
   return (
     <>
       {manage ? null : <ReadOnlyNotice />}
-      <PageHeader
-        title="Product reviews"
-        description="Approve reviews before they appear on product pages."
-      />
-
-      <div className="mb-4 flex gap-2">
-        {TABS.map(([value, label]) => (
-          <Link
-            key={value}
-            href={`/admin/reviews?status=${value}`}
-            className={`rounded-full px-3.5 py-1.5 text-sm font-medium ring-1 ${status === value ? 'bg-blue-600 text-white ring-blue-600' : 'text-slate-300 ring-ink-600 hover:bg-ink-800'}`}
-          >
-            {label}
-          </Link>
-        ))}
+      <div className="toolbar">
+        <div className="seg">
+          {TABS.map(([value, label]) => (
+            <Link
+              key={value}
+              href={`/admin/reviews?status=${value}`}
+              className={status === value ? 'on' : undefined}
+              aria-current={status === value ? 'page' : undefined}
+              style={{ textDecoration: 'none' }}
+            >
+              {label}
+            </Link>
+          ))}
+        </div>
       </div>
-
-      <div className="admin-card divide-y divide-ink-700 overflow-hidden">
-        {reviews.items.length ? (
-          reviews.items.map((r) => (
-            <article key={r.id} className="flex flex-wrap items-start gap-4 p-5">
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-amber-400">
-                    {'★'.repeat(r.rating)}
-                    <span className="text-ink-500">{'★'.repeat(5 - r.rating)}</span>
-                  </span>
-                  <strong className="text-slate-100">{r.name}</strong>
-                  {r.email ? <span className="text-xs text-slate-500">{r.email}</span> : null}
-                  <span className="text-xs text-slate-500">· {timeAgo(r.createdAt)}</span>
-                </div>
-                <p className="mt-2 text-sm text-slate-300">{r.body}</p>
-                <p className="mt-2 text-xs text-slate-500">
-                  On{' '}
-                  <a
-                    href={`/products/${r.product.slug}`}
-                    target="_blank"
-                    rel="noopener"
-                    className="admin-link"
+      <div className="card">
+        <div className="tbl-wrap">
+          <table className="simple" style={{ minWidth: 860 }}>
+            <thead>
+              <tr>
+                <th>Customer</th>
+                <th>Rating</th>
+                <th>Review</th>
+                <th>Product</th>
+                <th>Status</th>
+                {manage ? <th></th> : null}
+              </tr>
+            </thead>
+            <tbody>
+              {reviews.items.map((r) => (
+                <tr key={r.id}>
+                  <td>
+                    <b>{r.name}</b>
+                    {r.email ? <div className="small muted">{r.email}</div> : null}
+                    <div className="small muted">{timeAgo(r.createdAt)}</div>
+                  </td>
+                  <td
+                    style={{ color: 'var(--warn)', whiteSpace: 'nowrap' }}
+                    aria-label={`${r.rating} out of 5`}
                   >
-                    {r.product.name}
-                  </a>
-                </p>
-              </div>
-              {manage ? (
-                <div className="flex items-center gap-2">
-                  <form action={setReviewApproved.bind(null, r.id, !r.isApproved, returnTo)}>
-                    <button
-                      type="submit"
-                      className={r.isApproved ? 'admin-btn-secondary' : 'admin-btn-primary'}
-                    >
-                      {r.isApproved ? 'Hide' : 'Approve'}
-                    </button>
-                  </form>
-                  <DeleteButton
-                    action={deleteReview.bind(null, r.id, returnTo)}
-                    iconOnly
-                    confirm="Delete this review?"
-                  />
-                </div>
-              ) : null}
-            </article>
-          ))
-        ) : (
-          <p className="p-12 text-center text-slate-500">No reviews here.</p>
-        )}
-        <Pagination {...reviews} basePath="/admin/reviews" query={{ status }} />
+                    {'★'.repeat(r.rating)}
+                    <span style={{ color: 'var(--line-2)' }}>{'★'.repeat(5 - r.rating)}</span>
+                  </td>
+                  <td className="small" style={{ maxWidth: 380, whiteSpace: 'normal' }}>
+                    {r.body}
+                  </td>
+                  <td className="small">
+                    <a href={`/products/${r.product.slug}`} target="_blank" rel="noopener">
+                      {r.product.name}
+                    </a>
+                  </td>
+                  <td>
+                    <span className={`pill ${r.isApproved ? 't-confirmed' : 't-hold'}`}>
+                      <span className="dot"></span>
+                      {r.isApproved ? 'Approved' : 'Pending'}
+                    </span>
+                  </td>
+                  {manage ? (
+                    <td>
+                      <div className="acts">
+                        <form action={setReviewApproved.bind(null, r.id, !r.isApproved, returnTo)}>
+                          <button
+                            type="submit"
+                            className={`btn sm${r.isApproved ? '' : ' primary'}`}
+                          >
+                            {r.isApproved ? 'Hide' : 'Approve'}
+                          </button>
+                        </form>
+                        <RemoveButton
+                          action={deleteReview.bind(null, r.id, returnTo)}
+                          title="Delete review?"
+                          text={`Delete the review by ${r.name}? This cannot be undone.`}
+                        />
+                      </div>
+                    </td>
+                  ) : null}
+                </tr>
+              ))}
+              {reviews.items.length ? null : (
+                <tr>
+                  <td colSpan={manage ? 6 : 5}>
+                    <div className="empty">No reviews here.</div>
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
+      <Pager {...reviews} basePath="/admin/reviews" query={{ status }} />
     </>
   );
 }

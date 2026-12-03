@@ -77,6 +77,8 @@ export interface AdminOrdersPage extends AdminPage<AdminOrderRow> {
 /** The admin order page (glowy admin/orders/show). */
 export interface AdminOrderDetail extends Omit<AdminOrderRow, 'items' | 'quantity'> {
   shippingZone: string;
+  /** Billing address the customer gave at checkout (null = same as delivery). */
+  billing: { name: string; phone: string; email: string | null; address: string } | null;
   paymentReference: string | null;
   paymentAccount: string | null;
   couponCode: string | null;
@@ -171,9 +173,17 @@ export interface AdminCustomerRow {
   name: string;
   email: string | null;
   city: string;
+  /** Address of their latest order. */
+  address: string;
   ordersCount: number;
   /** Total of their non-cancelled, non-returned orders. */
   spent: number;
+  /** Total of their delivered orders. */
+  delivered: number;
+  /** The phone is on the block list. */
+  blocked: boolean;
+  /** Saved BD Courier result (null = never checked; no new lookups are made for the list). */
+  courier: { totalParcels: number; successRatio: number | null } | null;
   firstOrderAt: string;
   lastOrderAt: string;
 }

@@ -1,11 +1,20 @@
 'use client';
 
-import { type CheckoutQuote, MAX_QUANTITY_PER_ITEM } from '@ehans/shared';
+import {
+  advanceFor,
+  type CheckoutPaymentMethod,
+  type CheckoutQuote,
+  MAX_QUANTITY_PER_ITEM,
+  ONLINE_METHOD_LABELS,
+  type PaymentPlan,
+} from '@ehans/shared';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useEffect, useRef, useState, useTransition } from 'react';
 import { myCheckoutDetails } from '@/lib/account/actions';
 import { checkoutSessionKey, resetCheckoutSession, saveDraft } from '../checkout/incomplete';
-import { placeOrder, quoteCheckout } from '@/lib/checkout-actions';
+import { AdvanceNote, OtpBox } from '@/components/store/checkout/checkout-guards';
+import { placeOrder } from '@/lib/checkout-actions';
+import { quoteCheckout } from '@/lib/checkout-quote';
 import { formatTaka } from '@/lib/format';
 import { trackEvent } from '@/lib/tracking';
 import { CouponBox } from '../checkout/coupon-box';
@@ -19,6 +28,8 @@ import {
 } from '../checkout/order-form';
 import { QcIcon } from '../checkout/qc-icons';
 import { useProduct } from './product-context';
+import { gatewayReturnUrl, goToGateway, usePaymentOptions } from '../checkout/payment';
+import { availableGateways, GatewayIcon, PlanPicker } from '../checkout/payment-choice';
 
 type Values = Record<OrderField, string>;
 
@@ -64,6 +75,19 @@ export function BuyNowPopup() {
   // the coupon code the last finished quote was for ("Checking…" until it catches up)
   const [quotedCode, setQuotedCode] = useState<string | null>(null);
   const [placing, startPlacing] = useTransition();
+  // Settings → Payments: bKash next to cash on delivery when it is switched on
+  const payments = usePaymentOptions();
+  const [pay, setPay] = useState<CheckoutPaymentMethod>('cod');
+  const gateways = availableGateways(payments);
+  // Fraud & security: a risky number pays this much online first (no cash on delivery)
+  const adv = quote?.advanceRequired ?? null;
+  // the chosen online gateway, while it is switched on (else cash on delivery; never for `adv`)
+  const online = pay !== 'cod' && payments[pay] ? pay : adv ? (gateways[0]?.key ?? null) : null;
+  // Fraud & security OTP: the code texted to the phone
+  const [otpCode, setOtpCode] = useState('');
+  const gatewayLabel = online ? ONLINE_METHOD_LABELS[online].replace(/ \(.*\)$/, '') : '';
+  // part now (50 / 75 %) or all of it; the rest is cash on delivery
+  const [plan, setPlan] = useState<PaymentPlan>(50);
   // InitiateCheckout once per opening, with the first priced total
   const checkoutTracked = useRef(false);
   const [shown, setShown] = useState(false);
@@ -106,9 +130,8 @@ export function BuyNowPopup() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- items is rebuilt each render
   }, [buyNowOpen, values, product.id, variant?.id, quantity]);
   const itemsKey = JSON.stringify(items);
-  // the per-customer coupon limit needs the phone, once it's a valid number
-  const couponPhone =
-    couponCode && ORDER_RULES.phone(values.phone) ? normalizePhone(values.phone) : null;
+  // a valid phone goes with the quote: the per-customer coupon limit and the advance rule need it
+  const quotePhone = ORDER_RULES.phone(values.phone) ? normalizePhone(values.phone) : null;
   useEffect(() => {
     if (!buyNowOpen) return;
     let cancelled = false;
@@ -117,7 +140,7 @@ export function BuyNowPopup() {
         JSON.parse(itemsKey),
         values.district || null,
         couponCode,
-        couponPhone,
+        quotePhone,
       );
       if (cancelled) return;
       setQuotedCode(couponCode);
@@ -141,7 +164,7 @@ export function BuyNowPopup() {
       cancelled = true;
       window.clearTimeout(t);
     };
-  }, [buyNowOpen, itemsKey, values.district, couponCode, couponPhone]);
+  }, [buyNowOpen, itemsKey, values.district, couponCode, quotePhone]);
 
   const set = (field: OrderField, v: string) => {
     setValues((s) => ({ ...s, [field]: v }));
@@ -161,6 +184,11 @@ export function BuyNowPopup() {
       document.getElementById(`qc-${first}`)?.focus();
       return;
     }
+    if (quote?.otpRequired && otpCode.length !== 6) {
+      setAlert('Please type the 6-digit code we texted to your phone (tap Send code).');
+      document.getElementById('qc-otp')?.focus();
+      return;
+    }
     setAlert(null);
     startPlacing(async () => {
       const result = await placeOrder({
@@ -174,6 +202,11 @@ export function BuyNowPopup() {
         couponCode: quote?.coupon?.code ?? null,
         landingPageId,
         sessionKey: checkoutSessionKey() || null,
+        paymentMethod: online ?? 'cod',
+        paymentPlan: online && !adv ? plan : undefined,
+        paymentReturnUrl: online ? gatewayReturnUrl(online) : null,
+        otpCode: quote?.otpRequired ? otpCode : null,
+        advanceOnly: !!adv,
       });
       if ('errors' in result) {
         setAlert(result.errors[0] ?? 'Something went wrong. Please try again.');
@@ -185,6 +218,11 @@ export function BuyNowPopup() {
         // storage unavailable
       }
       resetCheckoutSession();
+      if (result.order.redirectUrl) {
+        // Buy now leaves the cart alone; pay on the gateway's page
+        goToGateway(result.order.redirectUrl, result.order.number, false);
+        return;
+      }
       router.push(confirmationUrl(result.order));
       setBuyNowOpen(false);
     });
@@ -271,6 +309,9 @@ export function BuyNowPopup() {
             inputMode: 'tel',
             maxLength: 20,
           })}
+          {quote?.otpRequired ? (
+            <OtpBox phone={quotePhone} code={otpCode} onCode={setOtpCode} look="qc" />
+          ) : null}
           <div className={`qc-field${errors.district ? ' has-error' : ''}`}>
             <DistrictPicker
               id="qc-district"
@@ -337,7 +378,7 @@ export function BuyNowPopup() {
                   <div>
                     <dt>Shipping</dt>
                     <dd>
-                      {quote.freeShipping
+                      {quote.freeShipping || (quote.zone && quote.shipping === 0)
                         ? 'Free'
                         : quote.zone
                           ? formatTaka(quote.shipping)
@@ -360,6 +401,38 @@ export function BuyNowPopup() {
         </div>
 
         <footer className="qc-foot">
+          {gateways.length ? (
+            <div className="qc-pay" role="radiogroup" aria-label="Payment">
+              <button
+                type="button"
+                role="radio"
+                aria-checked={!online}
+                className={`qc-pay-option${online ? '' : ' on'}`}
+                disabled={!!adv}
+                title={adv ? 'This order needs an advance paid online' : undefined}
+                onClick={() => setPay('cod')}
+              >
+                Cash on delivery
+              </button>
+              {gateways.map((g) => (
+                <button
+                  key={g.key}
+                  type="button"
+                  role="radio"
+                  aria-checked={online === g.key}
+                  className={`qc-pay-option${online === g.key ? ' on' : ''}`}
+                  onClick={() => setPay(g.key)}
+                >
+                  <GatewayIcon method={g.key} />
+                  {g.short}
+                </button>
+              ))}
+            </div>
+          ) : null}
+          {adv && quote ? <AdvanceNote amount={adv} total={quote.total} look="qc" /> : null}
+          {online && !adv ? (
+            <PlanPicker plan={plan} onChange={setPlan} total={quote?.total ?? null} look="qc" />
+          ) : null}
           <button
             type="submit"
             className="qc-submit"
@@ -368,11 +441,23 @@ export function BuyNowPopup() {
           >
             <b className="qc-submit-label">
               {placing
-                ? 'Placing your order…'
-                : `Place order${quote ? ` · ${formatTaka(quote.total)}` : ''}`}
+                ? online
+                  ? `Opening ${gatewayLabel}…`
+                  : 'Placing your order…'
+                : online
+                  ? `Pay ${quote ? `${formatTaka(adv ? Math.min(adv, quote.total) : advanceFor(quote.total, plan))} ` : ''}with ${gatewayLabel}`
+                  : `Place order${quote ? ` · ${formatTaka(quote.total)}` : ''}`}
             </b>
           </button>
-          <p className="qc-cod">Cash on delivery · Pay when you receive it</p>
+          <p className="qc-cod">
+            {online && adv
+              ? `Pay the advance now on ${gatewayLabel}’s secure page, the rest on delivery`
+              : online
+                ? plan === 100
+                  ? `Pay the full amount now on ${gatewayLabel}’s secure page`
+                  : `Pay ${plan}% now on ${gatewayLabel}’s secure page, the rest on delivery`
+                : 'Cash on delivery · Pay when you receive it'}
+          </p>
         </footer>
       </form>
     </dialog>

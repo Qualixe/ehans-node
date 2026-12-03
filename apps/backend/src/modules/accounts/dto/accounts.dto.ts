@@ -1,5 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  CASH_FLOW_DAYS,
+  type CashFlowDays,
   MONEY_ACCOUNT_KINDS,
   type MoneyAccountInput,
   type MoneyAccountKind,
@@ -141,6 +143,14 @@ export class PlQueryDto {
   @IsOptional()
   @IsIn(Object.keys(PL_PERIODS))
   period?: PlPeriod;
+}
+
+export class CashFlowQueryDto {
+  @ApiPropertyOptional({ enum: CASH_FLOW_DAYS })
+  @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? Number(value) : value))
+  @IsIn([...CASH_FLOW_DAYS])
+  days?: CashFlowDays;
 }
 
 export class AccountIdParamDto {

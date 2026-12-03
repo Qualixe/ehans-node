@@ -4,7 +4,7 @@ import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { PrintButton } from '../invoice/[number]/print-button';
 import { adminApi } from '@/lib/admin/session';
-import type { PublicStoreSettings } from '@ehans/shared';
+import type { PanelSettings, PublicStoreSettings } from '@ehans/shared';
 import { getStoreSettings } from '@/lib/store-settings';
 
 export const metadata: Metadata = { title: 'Print', robots: { index: false } };
@@ -55,7 +55,15 @@ const CSS = `
 @media print{.pr{background:#fff;padding:0}.pr .bar{display:none}.pr .inv{padding:0;border-radius:0}.pr .slips{gap:6px}}
 `;
 
-function Invoice({ o, store }: { o: PanelOrderDetail; store: PublicStoreSettings }) {
+function Invoice({
+  o,
+  store,
+  note,
+}: {
+  o: PanelOrderDetail;
+  store: PublicStoreSettings;
+  note: string;
+}) {
   const date = new Date(o.createdAt).toLocaleDateString('en-US', {
     timeZone: 'Asia/Dhaka',
     month: 'long',
@@ -161,7 +169,7 @@ function Invoice({ o, store }: { o: PanelOrderDetail; store: PublicStoreSettings
         ) : null}
       </div>
       <p className="muted" style={{ marginTop: 32, textAlign: 'center' }}>
-        Thank you for shopping with {store.name}!
+        {note || `Thank you for shopping with ${store.name}!`}
       </p>
     </div>
   );
@@ -223,6 +231,7 @@ async function Sheets({
   const sp = await searchParams;
   await connection(); // request time: the store settings cache is short-lived
   const store = await getStoreSettings();
+  const panel = await adminApi<PanelSettings>('/settings/panel').catch(() => null);
   const type = sp.type === 'slip' ? 'slip' : 'invoice';
   const size: Size = typeof sp.size === 'string' && sp.size in SIZES ? (sp.size as Size) : '4x3';
   const numbers = String(sp.numbers ?? '')
@@ -258,7 +267,9 @@ async function Sheets({
         </p>
       ) : null}
       {type === 'invoice' ? (
-        orders.map((o) => <Invoice key={o.number} o={o} store={store} />)
+        orders.map((o) => (
+          <Invoice key={o.number} o={o} store={store} note={panel?.invoiceNote ?? ''} />
+        ))
       ) : (
         <div className={`slips sz-${size}`}>
           {orders.map((o) => (

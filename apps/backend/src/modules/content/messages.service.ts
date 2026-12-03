@@ -1,6 +1,7 @@
 import { HttpException, HttpStatus, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import type {
   AdminContactMessage,
+  AdminNotification,
   AdminUser,
   ContactMessageInput,
   ContactSubject,
@@ -126,6 +127,24 @@ export class MessagesService {
   }
 
   /** Sidebar badge. */
+  /** Bell feed: unread contact messages, newest first. */
+  async unreadNotifications(limit = 10): Promise<AdminNotification[]> {
+    const rows = await this.prisma.contactMessage.findMany({
+      where: { archived: false, readAt: null },
+      orderBy: { createdAt: 'desc' },
+      take: limit,
+      select: { id: true, name: true, subject: true, message: true, createdAt: true },
+    });
+    return rows.map((m) => ({
+      id: `message:${m.id}`,
+      kind: 'message',
+      title: `Message from ${m.name}`,
+      text: `${m.subject}: ${m.message}`.slice(0, 120),
+      href: '/admin/messages',
+      at: m.createdAt.toISOString(),
+    }));
+  }
+
   unreadCount(): Promise<number> {
     return this.prisma.contactMessage.count({ where: { archived: false, readAt: null } });
   }

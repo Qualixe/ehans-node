@@ -1,164 +1,266 @@
-import { type AccountsOverview, MONEY_ACCOUNT_KIND_LABELS, canManage } from '@ehans/shared';
+import {
+  type AccountsOverview,
+  type CategoryAmount,
+  canManage,
+  canView,
+  type PayrollMonth,
+  type ShipmentsPage,
+  type SuppliersPage,
+} from '@ehans/shared';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { DeleteButton, ReadOnlyNotice } from '@/components/admin/feedback';
-import { AdminIcon } from '@/components/admin/icon';
-import { TransactionsTable } from '@/components/admin/transactions-table';
-import { PageHeader } from '@/components/admin/ui';
-import { money } from '@/lib/admin/format';
+import { Icon } from '@/components/admin/demo-icon';
+import { ReadOnlyNotice } from '@/components/admin/feedback';
+import { FinTabs } from '@/components/admin/finance/fin-tabs';
+import { tk } from '@/components/admin/panel/fmt';
 import { adminApi, getCurrentAdmin } from '@/lib/admin/session';
-import { deleteMoneyAccount, deleteTransaction } from './actions';
 
 export const metadata: Metadata = { title: 'Accounts' };
 
-/** Accounts → Overview: balances, this month, recent entries. */
-export default async function AccountsPage() {
-  const [user, o] = await Promise.all([
-    getCurrentAdmin(),
+const KIND_ICON = { cash: 'cash', mobile: 'wa', bank: 'bank' } as const;
+const KIND_LABEL = { cash: 'Cash box', mobile: 'Mobile wallet', bank: 'Bank account' } as const;
+const KIND_COLOUR = { cash: '#0F8A57', mobile: '#E2136E', bank: '#1C6FD1' } as const;
+
+function Row({
+  label,
+  note,
+  value,
+  href,
+}: {
+  label: string;
+  note: string;
+  value: number;
+  href: string;
+}) {
+  return (
+    <Link className="fo-li" href={href}>
+      <span>
+        <b>{label}</b>
+        <small>{note}</small>
+      </span>
+      <b className="num">{tk(value)}</b>
+    </Link>
+  );
+}
+
+/** Accounts → Dashboard (client's final demo finOverview): money in hand, in and out, to receive, to pay. */
+export default async function AccountsDashboard() {
+  const user = await getCurrentAdmin();
+  const [o, spending, suppliers, payroll, ship] = await Promise.all([
     adminApi<AccountsOverview>('/accounts/overview'),
+    adminApi<CategoryAmount[]>('/accounts/spending'),
+    adminApi<SuppliersPage>('/accounts/suppliers'),
+    adminApi<PayrollMonth>('/accounts/payroll'),
+    // Courier & COD lives in the orders section
+    canView(user, 'orders') ? adminApi<ShipmentsPage>('/ops/shipments') : Promise.resolve(null),
   ]);
   const manage = canManage(user, 'accounts');
+  const net = o.month.income - o.month.expense;
+  const inTransit = ship ? ship.couriers.reduce((n, c) => n + c.inTransitCod, 0) : 0;
+  const payout = ship ? ship.payouts.reduce((n, p) => n + p.net, 0) : 0;
+  const payoutParcels = ship ? ship.payouts.reduce((n, p) => n + p.parcels, 0) : 0;
+  const salaryLeft = payroll.employees.filter((e) => e.isActive).reduce((n, e) => n + e.left, 0);
+  const unpaidBills = payroll.bills.filter((b) => b.isActive && !b.paid);
+  const billLeft = unpaidBills.reduce((n, b) => n + b.amount, 0);
+  const supplierDue = suppliers.suppliers.reduce((n, s) => n + s.due, 0);
+  const owed = suppliers.suppliers.filter((s) => s.due > 0).length;
+  const spent = spending.filter((c) => c.amount > 0);
+  const cmax = Math.max(1, ...spent.map((c) => c.amount));
 
   return (
     <>
+      <FinTabs on="overview" />
       {manage ? null : <ReadOnlyNotice />}
-      <PageHeader
-        title="Accounts"
-        description="Where your money is, and what came in and went out."
-      >
-        {manage ? (
-          <>
-            <Link href="/admin/accounts/new?type=income" className="admin-btn-secondary">
-              <AdminIcon name="plus" className="size-4" /> Income
-            </Link>
-            <Link href="/admin/accounts/new?type=expense" className="admin-btn-primary">
-              <AdminIcon name="plus" className="size-4" /> Expense
-            </Link>
-          </>
-        ) : null}
-      </PageHeader>
-
-      <div className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="admin-card p-5">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-            Total balance
-          </p>
-          <p className="mt-2 text-2xl font-extrabold tabular-nums text-fg">{money(o.total)}</p>
-          <p className="mt-1 text-xs text-slate-500">across accounts in use</p>
-        </div>
-        <div className="admin-card p-5">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-            Income · {o.month.label}
-          </p>
-          <p className="mt-2 text-2xl font-extrabold tabular-nums text-emerald-400">
-            {money(o.month.income)}
-          </p>
-        </div>
-        <div className="admin-card p-5">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-            Expenses · {o.month.label}
-          </p>
-          <p className="mt-2 text-2xl font-extrabold tabular-nums text-rose-400">
-            {money(o.month.expense)}
-          </p>
-          {o.month.expense !== o.month.plExpense ? (
-            <p className="mt-1 text-xs text-slate-500">
-              {money(o.month.plExpense)} counts in profit
-            </p>
-          ) : null}
-        </div>
-        <Link
-          href="/admin/accounts/profit-loss"
-          className="admin-card block p-5 hover:ring-blue-500/40"
-        >
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-            Profit & loss
-          </p>
-          <p className="mt-2 text-sm text-slate-300">
-            Order profit minus your expenses, by month or period →
-          </p>
-        </Link>
-      </div>
-
-      <section className="admin-card mb-6 overflow-hidden">
-        <div className="flex items-center justify-between gap-3 border-b border-ink-700 px-5 py-4">
-          <h2 className="font-bold text-fg">Money accounts</h2>
+      <div className="rep">
+        <div className="rep-head">
+          <div>
+            <h2 className="dash-h">{o.month.label}</h2>
+            <div className="small muted">Money in and out this month</div>
+          </div>
           {manage ? (
-            <Link href="/admin/accounts/money/new" className="admin-btn-secondary text-xs">
-              <AdminIcon name="plus" className="size-4" /> Add account
-            </Link>
+            <div className="row">
+              <Link className="btn" href="/admin/accounts/new?type=income">
+                <Icon name="plus" />
+                Income
+              </Link>
+              <Link className="btn" href="/admin/accounts/new?type=expense">
+                <Icon name="plus" />
+                Expense
+              </Link>
+              <Link className="btn primary" href="/admin/accounts/suppliers?buy=1">
+                <Icon name="plus" />
+                Product purchase
+              </Link>
+            </div>
           ) : null}
         </div>
-        {o.accounts.length ? (
-          <div className="grid gap-px bg-ink-700 sm:grid-cols-2 xl:grid-cols-3">
-            {o.accounts.map((a) => (
-              <div key={a.id} className={`bg-ink-900 p-5 ${a.isActive ? '' : 'opacity-60'}`}>
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="truncate font-semibold text-fg">{a.name}</p>
-                    <p className="text-xs text-slate-500">
-                      {MONEY_ACCOUNT_KIND_LABELS[a.kind]}
-                      {a.note ? ` · ${a.note}` : ''}
-                      {a.isActive ? '' : ' · not in use'}
-                    </p>
-                  </div>
-                  {manage ? (
-                    <div className="flex shrink-0 items-center gap-1">
-                      <Link
-                        href={`/admin/accounts/money/${a.id}/edit`}
-                        className="grid size-8 place-items-center rounded-lg text-slate-400 hover:bg-ink-700 hover:text-fg"
-                        title="Edit"
-                      >
-                        <AdminIcon name="edit" className="size-4" />
-                      </Link>
-                      {a.transactions === 0 ? (
-                        <DeleteButton
-                          action={deleteMoneyAccount.bind(null, a.id)}
-                          iconOnly
-                          confirm={`Delete the account “${a.name}”?`}
-                        />
-                      ) : null}
-                    </div>
-                  ) : null}
+        <div className="top3">
+          <div className="card t3">
+            <span>Money in hand</span>
+            <b className="num">{tk(o.total)}</b>
+            <small>All accounts that are switched on</small>
+          </div>
+          <div className="card t3">
+            <span>Income this month</span>
+            <b className="num" style={{ color: 'var(--ok)' }}>
+              {tk(o.month.income)}
+            </b>
+            <small>Mostly COD payouts from couriers</small>
+          </div>
+          <div className="card t3">
+            <span>Expense this month</span>
+            <b className="num">{tk(o.month.expense)}</b>
+            <small>{tk(o.month.plExpense)} of it counts against profit</small>
+          </div>
+          <div className="card t3 dark">
+            <span>{net >= 0 ? 'Money left this month' : 'Spent more than came in'}</span>
+            <b className="num">{tk(net)}</b>
+            <small>Income − expense</small>
+          </div>
+        </div>
+        <div className="acc-row">
+          {o.accounts
+            .filter((a) => a.isActive)
+            .map((a) => (
+              <Link
+                key={a.id}
+                className="card acc-mini"
+                href={`/admin/accounts/bank?account=${a.id}`}
+              >
+                <i className="acc-ic" style={{ '--k': KIND_COLOUR[a.kind] } as React.CSSProperties}>
+                  <Icon name={KIND_ICON[a.kind]} />
+                </i>
+                <span>
+                  <span>{a.name}</span>
+                  <small>{KIND_LABEL[a.kind]}</small>
+                </span>
+                <b className="num">{tk(a.balance)}</b>
+              </Link>
+            ))}
+        </div>
+        <div className="dgrid2">
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            <div className="card dc">
+              <div className="dc-h">
+                <h3>Money to receive</h3>
+                <span className="small muted num">{ship ? tk(inTransit + payout) : '—'}</span>
+              </div>
+              {ship ? (
+                <div className="fo-list">
+                  <Row
+                    label="With couriers"
+                    note="Parcels on the way, COD not collected yet"
+                    value={inTransit}
+                    href="/admin/shipments"
+                  />
+                  <Row
+                    label="Delivered, payout not received"
+                    note={`${payoutParcels} parcels · after courier charge`}
+                    value={payout}
+                    href="/admin/shipments"
+                  />
                 </div>
-                <p
-                  className={`mt-3 text-xl font-extrabold tabular-nums ${a.balance < 0 ? 'text-rose-400' : 'text-fg'}`}
-                >
-                  {money(a.balance)}
+              ) : (
+                <p className="small muted" style={{ margin: 0 }}>
+                  Courier money is shown to staff who can open Orders.
                 </p>
-                <Link
-                  href={`/admin/accounts/transactions?accountId=${a.id}`}
-                  className="text-xs text-slate-400 hover:text-blue-300"
-                >
-                  {a.transactions} {a.transactions === 1 ? 'entry' : 'entries'} →
+              )}
+            </div>
+            <div className="card dc">
+              <div className="dc-h">
+                <h3>Money to pay</h3>
+                <span className="small muted num">{tk(salaryLeft + billLeft + supplierDue)}</span>
+              </div>
+              <div className="fo-list">
+                <Row
+                  label="Salary left this month"
+                  note={`${payroll.employees.filter((e) => e.isActive && e.left).length} employees not fully paid`}
+                  value={salaryLeft}
+                  href="/admin/accounts/salary"
+                />
+                <Row
+                  label="Rent & bills not paid"
+                  note={`${unpaidBills.length} bills this month`}
+                  value={billLeft}
+                  href="/admin/accounts/salary"
+                />
+                <Row
+                  label="Supplier due"
+                  note={`${owed} supplier${owed === 1 ? '' : 's'} you owe`}
+                  value={supplierDue}
+                  href="/admin/accounts/suppliers"
+                />
+              </div>
+            </div>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            <div className="card dc">
+              <div className="dc-h">
+                <h3>Where the money went</h3>
+                <span className="small muted">Last 30 days</span>
+              </div>
+              <div className="clist">
+                {spent.length ? (
+                  spent.map((c) => (
+                    <div
+                      className="crow"
+                      style={{ gridTemplateColumns: '130px 1fr 84px' }}
+                      key={c.label}
+                    >
+                      <b className="small">{c.label}</b>
+                      <span className="pipe-b">
+                        <i style={{ width: `${(c.amount / cmax) * 100}%` }}></i>
+                      </span>
+                      <b className="num small" style={{ textAlign: 'right' }}>
+                        {tk(c.amount)}
+                      </b>
+                    </div>
+                  ))
+                ) : (
+                  <div className="empty">No expenses yet</div>
+                )}
+              </div>
+            </div>
+            <div className="card dc">
+              <div className="dc-h">
+                <h3>Latest entries</h3>
+                <Link className="linkbtn" href="/admin/accounts/transactions">
+                  See all
                 </Link>
               </div>
-            ))}
+              <div className="fo-list">
+                {o.recent.length ? (
+                  o.recent.slice(0, 8).map((e) => (
+                    <div className="fo-row" key={e.id}>
+                      <span>
+                        <b className="small">{e.categoryLabel}</b>
+                        <small>
+                          {new Date(`${e.date}T12:00:00+06:00`).toLocaleDateString('en-GB', {
+                            day: 'numeric',
+                            month: 'short',
+                            timeZone: 'Asia/Dhaka',
+                          })}{' '}
+                          · {e.account.name}
+                          {e.note ? ` · ${e.note}` : ''}
+                        </small>
+                      </span>
+                      <b
+                        className="num"
+                        style={{ color: e.type === 'income' ? 'var(--ok)' : 'var(--ink)' }}
+                      >
+                        {e.type === 'income' ? '+' : e.type === 'expense' ? '−' : ''}
+                        {tk(e.amount)}
+                      </b>
+                    </div>
+                  ))
+                ) : (
+                  <div className="empty">Nothing recorded yet</div>
+                )}
+              </div>
+            </div>
           </div>
-        ) : (
-          <p className="px-5 py-10 text-center text-sm text-slate-500">
-            No accounts yet. Add your cash box, bKash/Nagad and bank accounts to start recording.
-          </p>
-        )}
-      </section>
-
-      <section className="admin-card overflow-hidden">
-        <div className="flex items-center justify-between gap-3 border-b border-ink-700 px-5 py-4">
-          <h2 className="font-bold text-fg">Recent entries</h2>
-          <Link
-            href="/admin/accounts/transactions"
-            className="text-sm text-slate-400 hover:text-blue-300"
-          >
-            All transactions →
-          </Link>
         </div>
-        <TransactionsTable
-          items={o.recent}
-          onDelete={
-            manage ? (id) => deleteTransaction.bind(null, id, '/admin/accounts') : undefined
-          }
-        />
-      </section>
+      </div>
     </>
   );
 }

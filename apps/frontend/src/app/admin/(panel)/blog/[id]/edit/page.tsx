@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { BlogForm } from '@/components/admin/blog-form';
 import { ReadOnlyNotice } from '@/components/admin/feedback';
-import type { ProductChoice } from '@/components/admin/landing-form';
+import type { LandingProductChoice as ProductChoice } from '@ehans/shared';
 import { PageHeader } from '@/components/admin/ui';
 import { ApiError } from '@/lib/api-client';
 import { adminApi, getCurrentAdmin } from '@/lib/admin/session';

@@ -33,7 +33,14 @@ export async function OrderSummary({ order }: { order: OrderConfirmation }) {
             </div>
             <div className="cart-summary-item">
               <p className="title">Payment:</p>
-              <p className="price">{PAYMENT[order.paymentMethod] ?? order.paymentMethod}</p>
+              <p className="price">
+                {PAYMENT[order.paymentMethod] ?? order.paymentMethod}
+                {order.paymentStatus === 'paid'
+                  ? ` · Paid ${formatPrice(order.advance)}${order.paymentReference ? ` (TrxID ${order.paymentReference})` : ''}${order.advance < order.total ? `, ${formatPrice(order.total - order.advance)} on delivery` : ''}`
+                  : order.paymentStatus === 'refunded'
+                    ? ' · Refunded'
+                    : ''}
+              </p>
             </div>
             {order.note ? (
               <div className="cart-summary-item">

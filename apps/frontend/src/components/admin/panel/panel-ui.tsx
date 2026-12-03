@@ -10,21 +10,22 @@ import {
   useRef,
   useState,
 } from 'react';
+import { hasDemoIcon, Icon, type DemoIconName } from '../demo-icon';
 import { AdminIcon } from '../icon';
 
-/** The order panel's status colours (demo .t-* classes). */
+/** The order panel's status colours: the demo's .pill .t-* classes. */
 export const STATUS_PILL: Record<OrderStatusName, string> = {
-  pending: 'bg-sky-500/10 text-sky-600 dark:text-sky-400',
-  confirmed: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400',
-  no_answer: 'bg-orange-500/10 text-orange-700 dark:text-orange-400',
-  follow_up: 'bg-amber-500/10 text-amber-700 dark:text-amber-400',
-  ready: 'bg-violet-500/10 text-violet-700 dark:text-violet-400',
-  shipped: 'bg-purple-500/10 text-purple-700 dark:text-purple-400',
-  delivered: 'bg-green-500/10 text-green-700 ring-1 ring-green-600/30 dark:text-green-400',
-  partial: 'bg-teal-500/10 text-teal-700 dark:text-teal-400',
-  returned: 'bg-slate-500/10 text-slate-600 dark:text-slate-300',
-  fake: 'bg-rose-500/10 text-rose-700 ring-1 ring-rose-600/35 dark:text-rose-400',
-  cancelled: 'bg-rose-500/10 text-rose-700 dark:text-rose-400',
+  pending: 'pill t-new',
+  confirmed: 'pill t-confirmed',
+  no_answer: 'pill t-noanswer',
+  follow_up: 'pill t-hold',
+  ready: 'pill t-packed',
+  shipped: 'pill t-shipped',
+  delivered: 'pill t-delivered',
+  partial: 'pill t-partial',
+  returned: 'pill t-returned',
+  fake: 'pill t-fake',
+  cancelled: 'pill t-cancelled',
 };
 
 /** Tab dots (demo TAB_DOT). */
@@ -52,13 +53,34 @@ export function StatusPill({
   children?: ReactNode;
 }) {
   return (
-    <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap ${STATUS_PILL[status]}`}
-    >
-      <span className="size-1.5 rounded-full bg-current"></span>
+    <span className={STATUS_PILL[status]}>
+      <span className="dot"></span>
       {ORDER_STATUS_LABELS[status]}
       {children}
     </span>
+  );
+}
+
+/** Icons by name: the demo set first, the older admin set for names it lacks. */
+const ICON_ALIAS: Record<string, DemoIconName> = {
+  printer: 'print',
+  message: 'msg',
+  clock: 'hist',
+  cart: 'bag',
+  settings: 'gear',
+  wallet: 'bank',
+  megaphone: 'mega',
+  chart: 'hist',
+  monitor: 'pos',
+  warehouse: 'box',
+  external: 'globe',
+};
+export function PIcon({ name, className }: { name: string; className?: string }) {
+  const n = hasDemoIcon(name) ? name : ICON_ALIAS[name];
+  return n ? (
+    <Icon name={n} className={className} />
+  ) : (
+    <AdminIcon name={name} className={className ? `i ${className}` : 'i'} />
   );
 }
 
@@ -74,15 +96,18 @@ export const initials = (name: string) =>
     .join('')
     .toUpperCase();
 
+/** The demo's avatar: initials on a soft tint of the person's colour. */
 export function Avatar({ name, size = 22 }: { name: string; size?: number }) {
+  const c = AV[hash(name) % AV.length];
   return (
     <span
-      className="inline-grid shrink-0 place-items-center rounded-full font-bold text-white"
+      className="avatar"
       style={{
         width: size,
         height: size,
-        fontSize: size * 0.42,
-        background: AV[hash(name) % AV.length],
+        background: `color-mix(in srgb,${c} 14%,var(--surface))`,
+        color: c,
+        fontSize: Math.round(size * 0.38),
       }}
       title={name}
       aria-hidden="true"
@@ -94,8 +119,7 @@ export function Avatar({ name, size = 22 }: { name: string; size?: number }) {
 
 // ---------------------------------------------------------------- formatting
 
-export const tk = (n: number) => `৳${Math.round(n).toLocaleString('en-US')}`;
-export const fmtPhone = (p: string) => (/^01\d{9}$/.test(p) ? `${p.slice(0, 5)}-${p.slice(5)}` : p);
+export { fmtPhone, tk } from './fmt';
 export function ago(iso: string, now = Date.now()): string {
   const s = Math.max(0, Math.round((now - new Date(iso).getTime()) / 1000));
   if (s < 60) return 'just now';
@@ -128,17 +152,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastCtx.Provider value={push}>
       {children}
-      <div
-        className="pointer-events-none fixed right-4 bottom-4 z-[80] flex flex-col items-end gap-2"
-        role="status"
-        aria-live="polite"
-      >
+      <div className="toasts" role="status" aria-live="polite">
         {toasts.map((t) => (
-          <div
-            key={t.id}
-            className="rounded-xl bg-ink-900 px-4 py-2.5 text-sm font-medium text-white shadow-2xl ring-1 ring-ink-600 dark:bg-ink-700"
-          >
-            {t.text}
+          <div key={t.id} className="toast">
+            <Icon name="check" />
+            <span>{t.text}</span>
           </div>
         ))}
       </div>
@@ -167,39 +185,28 @@ export function Modal({
   useEffect(() => {
     ref.current?.showModal();
   }, []);
-  const width = {
-    sm: 'w-[min(420px,calc(100%-24px))]',
-    md: 'w-[min(540px,calc(100%-24px))]',
-    mid: 'w-[min(760px,calc(100%-24px))]',
-    wide: 'w-[min(1080px,calc(100%-24px))]',
-  }[size];
+  // demo sizes: default 520px, .mid 720px, .wide 1020px
+  const cls = { sm: 'modal sm', md: 'modal', mid: 'modal mid', wide: 'modal wide' }[size];
   return (
     <dialog
       ref={ref}
-      className={`${width} m-auto flex max-h-[calc(100dvh-32px)] flex-col rounded-2xl bg-white p-0 text-slate-200 shadow-2xl ring-1 ring-ink-600 backdrop:bg-black/50 backdrop:backdrop-blur-[2px] open:flex dark:bg-ink-900`}
+      className="overlay"
       onClose={onClose}
       onClick={(e) => e.target === e.currentTarget && onClose()}
     >
-      <header className="flex items-start justify-between gap-3 border-b border-ink-600 px-5 py-4">
-        <div className="min-w-0">
-          <h2 className="text-lg font-bold text-fg">{title}</h2>
-          {subtitle ? <p className="mt-0.5 text-sm text-slate-400">{subtitle}</p> : null}
+      <div className={cls} role="document">
+        <div className="m-head">
+          <div className="grow">
+            <h3>{title}</h3>
+            {subtitle ? <div className="small muted">{subtitle}</div> : null}
+          </div>
+          <button type="button" className="ibtn" aria-label="Close" onClick={onClose}>
+            <Icon name="x" />
+          </button>
         </div>
-        <button
-          type="button"
-          className="grid size-8 shrink-0 place-items-center rounded-lg text-slate-400 hover:bg-ink-800 hover:text-fg"
-          aria-label="Close"
-          onClick={onClose}
-        >
-          <AdminIcon name="x" className="size-4" />
-        </button>
-      </header>
-      <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">{children}</div>
-      {footer ? (
-        <footer className="flex flex-wrap items-center gap-2 border-t border-ink-600 px-5 py-3">
-          {footer}
-        </footer>
-      ) : null}
+        <div className="m-body">{children}</div>
+        {footer ? <div className="m-foot">{footer}</div> : null}
+      </div>
     </dialog>
   );
 }
@@ -242,27 +249,22 @@ export function PopMenu({
     };
   }, [anchor, onClose]);
   return (
-    <div
-      ref={ref}
-      role="menu"
-      className="fixed z-[70] min-w-52 rounded-xl bg-white p-1.5 shadow-2xl ring-1 ring-ink-600 dark:bg-ink-850"
-      style={{ top: pos.top, left: pos.left }}
-    >
+    <div ref={ref} role="menu" className="pop" style={{ top: pos.top, left: pos.left }}>
       {items.map((it, i) =>
         it === '-' ? (
-          <div key={i} className="my-1 h-px bg-ink-600" />
+          <hr key={i} />
         ) : (
           <button
             key={i}
             type="button"
             role="menuitem"
-            className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm hover:bg-ink-800 ${it.danger ? 'text-rose-500' : 'text-slate-200'}`}
+            className={it.danger ? 'danger' : undefined}
             onClick={() => {
               onClose();
               it.onSelect();
             }}
           >
-            {it.icon ? <AdminIcon name={it.icon} className="size-4 opacity-80" /> : null}
+            {it.icon ? <PIcon name={it.icon} /> : null}
             {it.label}
           </button>
         ),

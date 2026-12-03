@@ -1,53 +1,26 @@
 'use server';
 
-import type {
-  CheckoutItemInput,
-  CheckoutQuote,
-  IncompleteCapture,
-  PlacedOrder,
-  PlaceOrderRequest,
-} from '@ehans/shared';
+import type { IncompleteCapture, PlacedOrder, PlaceOrderRequest } from '@ehans/shared';
 import { headers } from 'next/headers';
 import { getCustomerToken } from './account/session';
 import { ApiError, apiFetch } from './api-client';
 
-export type QuoteResult = { quote: CheckoutQuote } | { error: string };
 export type PlaceResult = { order: PlacedOrder } | { errors: string[] };
 
 const messages = (error: unknown, fallback: string): string[] => {
   if (error instanceof ApiError) {
     const m = error.body?.message ?? error.message;
-    return Array.isArray(m) ? m : [m];
+    // nested checks come back as "items.0.…" / "billing.…": the shopper only needs the sentence
+    return (Array.isArray(m) ? m : [m]).map((s) => s.replace(/^(?:[a-z]+\.(?:\d+\.)?)+/i, ''));
   }
   return [fallback];
 };
 
 /**
- * Prices and totals from the API (the browser never decides prices). A coupon code that doesn't
- * apply comes back as `quote.couponError`, not as an error.
- */
-export async function quoteCheckout(
-  items: CheckoutItemInput[],
-  district: string | null,
-  couponCode: string | null = null,
-  phone: string | null = null,
-): Promise<QuoteResult> {
-  try {
-    const quote = await apiFetch<CheckoutQuote>('/checkout/quote', {
-      method: 'POST',
-      body: JSON.stringify({ items, district, couponCode, phone }),
-      cache: 'no-store',
-    });
-    return { quote };
-  } catch (error) {
-    return { error: messages(error, 'We could not load your order total. Please try again.')[0]! };
-  }
-}
-
-/**
  * Places a cash-on-delivery order. The visitor's IP goes along so the API's per-visitor
  * order limit (10 a minute, like glowy) counts the shopper, not this server.
  */
+
 export async function placeOrder(input: PlaceOrderRequest): Promise<PlaceResult> {
   const h = await headers();
   // our proxy (nginx) overwrites X-Forwarded-For with the real visitor, so it can't be faked
@@ -85,4 +58,22 @@ export async function captureIncomplete(input: IncompleteCapture): Promise<void>
     cache: 'no-store',
     headers: ip ? { 'X-Forwarded-For': ip } : {},
   }).catch(() => undefined);
+}
+
+/** Fraud & security OTP: texts a code to the shopper's phone (rate-limited by the API). */
+export async function sendCheckoutOtp(
+  phone: string,
+): Promise<{ retryAfter: number } | { error: string }> {
+  const h = await headers();
+  const ip = h.get('x-forwarded-for')?.split(',')[0]?.trim() || h.get('x-real-ip');
+  try {
+    return await apiFetch<{ retryAfter: number }>('/checkout/otp', {
+      method: 'POST',
+      body: JSON.stringify({ phone }),
+      cache: 'no-store',
+      headers: ip ? { 'X-Forwarded-For': ip } : {},
+    });
+  } catch (error) {
+    return { error: messages(error, 'We could not send the code. Please try again.')[0]! };
+  }
 }

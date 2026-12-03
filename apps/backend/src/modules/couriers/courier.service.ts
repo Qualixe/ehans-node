@@ -1,6 +1,60 @@
-import { Injectable, Logger, UnprocessableEntityException } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  type OnModuleInit,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import type {
+  AdminUser,
+  CourierName,
+  CourierSettingsView,
+  PathaoSettingsInput,
+  SteadfastSettingsInput,
+} from '@ehans/shared';
 import type { Env } from '../../config/env.schema.js';
+import { SettingsService } from '../settings/settings.service.js';
+
+/** Settings → Couriers, app_settings key `couriers` (secrets never sent back). */
+interface StoredCouriers {
+  steadfast: { apiKey: string | null; secretKey: string | null };
+  pathao: {
+    clientId: string | null;
+    clientSecret: string | null;
+    username: string | null;
+    password: string | null;
+    storeId: string | null;
+    sandbox: boolean | null;
+  };
+  prefs?: { defaultCourier: CourierName | null; autoSend: boolean };
+}
+
+const EMPTY: StoredCouriers = {
+  steadfast: { apiKey: null, secretKey: null },
+  pathao: {
+    clientId: null,
+    clientSecret: null,
+    username: null,
+    password: null,
+    storeId: null,
+    sandbox: null,
+  },
+};
+
+/** The key names the couriers use, and the environment variable each falls back to. */
+const ENV_FALLBACK = {
+  STEADFAST_API_KEY: ['steadfast', 'apiKey'],
+  STEADFAST_SECRET_KEY: ['steadfast', 'secretKey'],
+  PATHAO_CLIENT_ID: ['pathao', 'clientId'],
+  PATHAO_CLIENT_SECRET: ['pathao', 'clientSecret'],
+  PATHAO_USERNAME: ['pathao', 'username'],
+  PATHAO_PASSWORD: ['pathao', 'password'],
+  PATHAO_STORE_ID: ['pathao', 'storeId'],
+} as const;
+type KeyName = keyof typeof ENV_FALLBACK;
+
+const hint = (v: string | null | undefined) => (v ? `••••${v.slice(-4)}` : null);
+const keep = (v: string | null | undefined, old: string | null) => v?.trim() || old;
 
 export interface ParcelRequest {
   /** Our order number (merchant invoice) */
@@ -37,16 +91,182 @@ const STEADFAST = 'https://portal.packzy.com/api/v1';
 
 /**
  * Courier merchant APIs (glowy App\Support\Couriers): Steadfast (Packzy) and Pathao (Aladdin).
- * Keys come from the server environment; a courier without keys shows as "not set up".
+ * Keys come from Settings → Couriers (loaded at start and after every save), else from the
+ * server environment; a courier without keys shows as "not set up".
  * This module only talks to the couriers; the orders module stores the consignment.
  */
 @Injectable()
-export class CourierService {
+export class CourierService implements OnModuleInit {
   private readonly logger = new Logger(CourierService.name);
+  /** what Settings → Couriers saved (re-read after each save) */
+  private saved: StoredCouriers = EMPTY;
   private pathaoToken: { value: string; expiresAt: number } | null = null;
   private readonly cache = new Map<string, { value: unknown; expiresAt: number }>();
 
-  constructor(private readonly config: ConfigService<Env, true>) {}
+  constructor(
+    private readonly config: ConfigService<Env, true>,
+    private readonly settings: SettingsService,
+  ) {}
+
+  async onModuleInit(): Promise<void> {
+    await this.reload().catch(() => this.logger.warn('courier settings could not be read'));
+  }
+
+  private async reload(): Promise<void> {
+    const s = await this.settings.get<StoredCouriers>('couriers', EMPTY);
+    this.saved = {
+      steadfast: { ...EMPTY.steadfast, ...s.steadfast },
+      pathao: { ...EMPTY.pathao, ...s.pathao },
+      prefs: s.prefs,
+    };
+    // new keys: sign in to Pathao again, forget its address lists
+    this.pathaoToken = null;
+    this.cache.clear();
+  }
+
+  /** A key from Settings → Couriers, else the server environment. */
+  private key(name: KeyName): string | undefined {
+    const [courier, field] = ENV_FALLBACK[name];
+    const saved = (this.saved[courier] as Record<string, unknown>)[field];
+    if (typeof saved === 'string' && saved) return saved;
+    const env = this.config.get(name, { infer: true }) as unknown;
+    return typeof env === 'string' && env ? env : undefined;
+  }
+
+  private fromEnv(names: KeyName[]): boolean {
+    return names.some((n) => {
+      const [courier, field] = ENV_FALLBACK[n];
+      return !(this.saved[courier] as Record<string, unknown>)[field] && Boolean(this.key(n));
+    });
+  }
+
+  // ---------------------------------------------------------------- Settings → Couriers
+
+  async view(): Promise<CourierSettingsView> {
+    await this.reload();
+    const sf = this.saved.steadfast;
+    const pa = this.saved.pathao;
+    return {
+      steadfast: {
+        apiKeyHint: hint(this.key('STEADFAST_API_KEY')),
+        secretKeyHint: hint(this.key('STEADFAST_SECRET_KEY')),
+        complete: this.steadfastReady(),
+        fromEnv: this.fromEnv(['STEADFAST_API_KEY', 'STEADFAST_SECRET_KEY']) && !sf.apiKey,
+      },
+      pathao: {
+        clientId: this.key('PATHAO_CLIENT_ID') ?? '',
+        clientSecretHint: hint(this.key('PATHAO_CLIENT_SECRET')),
+        username: this.key('PATHAO_USERNAME') ?? '',
+        passwordHint: hint(this.key('PATHAO_PASSWORD')),
+        storeId: this.key('PATHAO_STORE_ID') ?? '',
+        sandbox: this.pathaoSandbox(),
+        complete: this.pathaoReady(),
+        fromEnv:
+          this.fromEnv([
+            'PATHAO_CLIENT_ID',
+            'PATHAO_CLIENT_SECRET',
+            'PATHAO_USERNAME',
+            'PATHAO_PASSWORD',
+            'PATHAO_STORE_ID',
+          ]) && !pa.clientId,
+      },
+      ...this.preferences(),
+    };
+  }
+
+  /** Default courier and auto-send (Couriers page). */
+  preferences(): { defaultCourier: CourierName | null; autoSend: boolean } {
+    return {
+      defaultCourier: this.saved.prefs?.defaultCourier ?? null,
+      autoSend: this.saved.prefs?.autoSend ?? false,
+    };
+  }
+
+  async savePreferences(
+    input: { defaultCourier: CourierName | null; autoSend: boolean },
+    actor: AdminUser,
+  ): Promise<CourierSettingsView> {
+    await this.reload();
+    await this.settings.set<StoredCouriers>('couriers', { ...this.saved, prefs: input });
+    await this.reload();
+    this.logger.log('courier preferences saved', { staffId: actor.id, autoSend: input.autoSend });
+    return this.view();
+  }
+
+  /** Auto-send is on and possible: Steadfast is the default and has its keys. */
+  autoSendCourier(): CourierName | null {
+    const p = this.preferences();
+    return p.autoSend && p.defaultCourier === 'steadfast' && this.steadfastReady()
+      ? 'steadfast'
+      : null;
+  }
+
+  async saveSteadfast(
+    input: SteadfastSettingsInput,
+    actor: AdminUser,
+  ): Promise<CourierSettingsView> {
+    await this.reload();
+    const current = this.saved.steadfast;
+    await this.settings.set<StoredCouriers>('couriers', {
+      ...this.saved,
+      steadfast: {
+        apiKey: keep(input.apiKey, current.apiKey),
+        secretKey: keep(input.secretKey, current.secretKey),
+      },
+    });
+    this.logger.log('steadfast keys saved', { staffId: actor.id });
+    return this.view();
+  }
+
+  async savePathao(input: PathaoSettingsInput, actor: AdminUser): Promise<CourierSettingsView> {
+    await this.reload();
+    const current = this.saved.pathao;
+    if (input.storeId.trim() && !/^\d+$/.test(input.storeId.trim())) {
+      throw new UnprocessableEntityException(['The Pathao store ID is a number.']);
+    }
+    await this.settings.set<StoredCouriers>('couriers', {
+      ...this.saved,
+      pathao: {
+        clientId: input.clientId.trim() || null,
+        username: input.username.trim() || null,
+        storeId: input.storeId.trim() || null,
+        sandbox: input.sandbox,
+        clientSecret: keep(input.clientSecret, current.clientSecret),
+        password: keep(input.password, current.password),
+      },
+    });
+    this.logger.log('pathao keys saved', { staffId: actor.id, sandbox: input.sandbox });
+    return this.view();
+  }
+
+  /** Removes what this page saved for a courier (environment keys, if any, still apply). */
+  async removeKeys(courier: CourierName, actor: AdminUser): Promise<CourierSettingsView> {
+    await this.reload();
+    await this.settings.set<StoredCouriers>('couriers', {
+      ...this.saved,
+      [courier]: EMPTY[courier],
+    });
+    this.logger.log('courier keys removed', { staffId: actor.id, courier });
+    return this.view();
+  }
+
+  /** Signs in with the keys in use (Steadfast: balance; Pathao: token). No parcel is booked. */
+  async test(courier: CourierName): Promise<string> {
+    await this.reload();
+    if (courier === 'steadfast') {
+      const json = await this.steadfast('GET', '/get_balance');
+      const balance = Number(json.current_balance);
+      return Number.isFinite(balance)
+        ? `Connected to Steadfast. Balance ৳${Math.round(balance).toLocaleString('en-US')}.`
+        : 'Connected to Steadfast.';
+    }
+    if (!this.pathaoReady()) {
+      throw new UnprocessableEntityException(['Save every Pathao field first.']);
+    }
+    this.pathaoToken = null;
+    await this.pathaoAccessToken();
+    return `Connected to Pathao (${this.pathaoSandbox() ? 'sandbox' : 'live'}).`;
+  }
 
   available(): CourierOption[] {
     return [
@@ -145,7 +365,7 @@ export class CourierService {
   // ---------------------------------------------------------------- Steadfast
 
   private steadfastReady(): boolean {
-    return Boolean(this.env('STEADFAST_API_KEY') && this.env('STEADFAST_SECRET_KEY'));
+    return Boolean(this.key('STEADFAST_API_KEY') && this.key('STEADFAST_SECRET_KEY'));
   }
 
   private async steadfastBook(p: ParcelRequest): Promise<ParcelBooking> {
@@ -181,14 +401,14 @@ export class CourierService {
   ): Promise<Record<string, unknown>> {
     if (!this.steadfastReady()) {
       throw new UnprocessableEntityException([
-        'Steadfast is not set up (add STEADFAST_API_KEY and STEADFAST_SECRET_KEY).',
+        'Steadfast is not set up (add its keys in Settings → Couriers).',
       ]);
     }
     const res = await this.http('Steadfast', STEADFAST + path, {
       method,
       headers: {
-        'Api-Key': this.env('STEADFAST_API_KEY')!,
-        'Secret-Key': this.env('STEADFAST_SECRET_KEY')!,
+        'Api-Key': this.key('STEADFAST_API_KEY')!,
+        'Secret-Key': this.key('STEADFAST_SECRET_KEY')!,
       },
       body,
     });
@@ -208,18 +428,23 @@ export class CourierService {
       'PATHAO_USERNAME',
       'PATHAO_PASSWORD',
       'PATHAO_STORE_ID',
-    ].every((k) => Boolean(this.env(k as keyof Env)));
+    ].every((k) => Boolean(this.key(k as KeyName)));
+  }
+
+  private pathaoSandbox(): boolean {
+    const saved = this.saved.pathao.sandbox;
+    return saved ?? Boolean(this.config.get('PATHAO_SANDBOX', { infer: true }));
   }
 
   private pathaoBase(): string {
-    return this.config.get('PATHAO_SANDBOX', { infer: true }) ? PATHAO_SANDBOX : PATHAO_LIVE;
+    return this.pathaoSandbox() ? PATHAO_SANDBOX : PATHAO_LIVE;
   }
 
   private async pathaoBook(p: ParcelRequest): Promise<ParcelBooking> {
     if (!p.pathao) throw new UnprocessableEntityException(['Choose the Pathao city and zone.']);
     const data = this.data(
       await this.pathao('POST', '/aladdin/api/v1/orders', {
-        store_id: Number(this.env('PATHAO_STORE_ID')),
+        store_id: Number(this.key('PATHAO_STORE_ID')),
         merchant_order_id: p.invoice,
         recipient_name: p.name.slice(0, 97),
         recipient_phone: p.phone,
@@ -251,10 +476,10 @@ export class CourierService {
     const res = await this.http('Pathao', `${this.pathaoBase()}/aladdin/api/v1/issue-token`, {
       method: 'POST',
       body: {
-        client_id: this.env('PATHAO_CLIENT_ID'),
-        client_secret: this.env('PATHAO_CLIENT_SECRET'),
-        username: this.env('PATHAO_USERNAME'),
-        password: this.env('PATHAO_PASSWORD'),
+        client_id: this.key('PATHAO_CLIENT_ID'),
+        client_secret: this.key('PATHAO_CLIENT_SECRET'),
+        username: this.key('PATHAO_USERNAME'),
+        password: this.key('PATHAO_PASSWORD'),
         grant_type: 'password',
       },
     });
@@ -272,7 +497,9 @@ export class CourierService {
     retried = false,
   ): Promise<Record<string, unknown>> {
     if (!this.pathaoReady()) {
-      throw new UnprocessableEntityException(['Pathao is not set up (add the PATHAO_* keys).']);
+      throw new UnprocessableEntityException([
+        'Pathao is not set up (add its keys in Settings → Couriers).',
+      ]);
     }
     const res = await this.http('Pathao', this.pathaoBase() + path, {
       method,
@@ -356,11 +583,6 @@ export class CourierService {
     const value = await load();
     this.cache.set(key, { value, expiresAt: Date.now() + 24 * 3600_000 });
     return value;
-  }
-
-  private env(key: keyof Env): string | undefined {
-    const v = this.config.get(key, { infer: true }) as unknown;
-    return typeof v === 'string' && v ? v : undefined;
   }
 }
 

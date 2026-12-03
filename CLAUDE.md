@@ -30,6 +30,13 @@ eCommerce **modular monolith** in a pnpm workspace:
   default ৳80 inside Dhaka / ৳130 outside) are computed by the API (`POST /checkout/quote`), never the browser.
   Stock is reserved in the order transaction (`CatalogCheckoutService`). Confirmation: `/orders/<number>?t=<token>`
   (secret link, 30 days).
+  The `/checkout` page (layout the owner chose from a reference site, styles `ck-*` in `ehans-additions.css`): order review
+  with quantities, name / 88-phone / optional email / address / district / optional thana, COD only, coupon, totals,
+  notes, policies checkbox. Typing the address fills district + thana (`guessDistrict()` / `THANAS` in `@ehans/shared`);
+  the thana is appended to the saved address. `orders.email` is filled from the optional email. Optional "Billing address" card (name, phone, address +
+  district, or city for another country, optional email) → `orders.billing_name/phone/email/address` (null = same as
+  delivery); shown on the admin order page and invoice. The page quotes with `stockReport: true` (lines carry `stock`) to
+  warn per product above stock or the 10-per-item limit; ordering still checks stock.
 - **Customer accounts (glowy "customer" guard):** `/account/login`, `/account/register` (mobile + password),
   `/account` (my orders = orders placed while signed in), `/account/orders/<n>`, `/account/profile` (default address,
   password). Customers are `users` with `isAdmin=false`; the API refuses customer tokens on admin routes and vice
@@ -44,7 +51,7 @@ eCommerce **modular monolith** in a pnpm workspace:
   - Slice 2: Orders done (list with status/date/search/channel filters, status popup, bulk status, inline
     notes, order page with fulfilment form, printable invoice at `/admin/invoice/<number>`; cancel/return
     restocks via `CatalogCheckoutService.release`; BD Courier fraud check in `modules/fraud`, results cached
-    per phone in `fraud_checks`, key in `BDCOURIER_API_KEY`) and Customers (grouped by phone from orders,
+    per phone in `fraud_checks`, key in Settings → Fraud checker (`/admin/settings/fraud`, app_settings `bdcourier`) else `BDCOURIER_API_KEY`) and Customers (grouped by phone from orders,
     `/admin/customers`; no storefront accounts yet) and POS (`/admin/pos`: in-store sales = delivered/POS channel,
     phone sales = confirmed/direct; plain prices, no bundles, up to 100 per item). Next: bKash, accounting, etc.
 - **Order panel** (from the user's demo; replaces the glowy orders list and POS): 11 statuses (`ORDER_STATUSES`,
@@ -54,7 +61,8 @@ eCommerce **modular monolith** in a pnpm workspace:
   and slips at `/admin/print`. `/admin/orders/incomplete`: storefront drafts saved once a valid phone is typed
   (`incomplete_checkouts`, marked recovered when that browser orders). `/admin/pos` = Manual orders. Backend:
   `OrderPanelService` (`/admin/order-panel/*`), `IncompleteService`, courier booking through `modules/couriers`
-  (Steadfast + Pathao merchant APIs, keys `STEADFAST_*` / `PATHAO_*`; only real consignments; bulk = Steadfast).
+  (Steadfast + Pathao merchant APIs; keys in Settings → Couriers, app_settings key `couriers`, loaded at start and
+  after each save, falling back to `STEADFAST_*` / `PATHAO_*` env; only real consignments; bulk = Steadfast).
   "Teams" are staff accounts (`orders.assigned_to_id`).
 - **Ops screens** (from the same demo; `OpsService`, `/admin/ops/*`, all on the `orders` section): `/admin/shipments`
   (Courier & COD: parcels per courier, payouts = COD − courier fee − 1%, "Mark received" sets `orders.cod_settled_at`),
@@ -62,6 +70,22 @@ eCommerce **modular monolith** in a pnpm workspace:
   `app_settings` key `security` via `SettingsService`: auto-hold below N% → Follow up, max orders per number per day at
   checkout, duplicate window, auto-check on/off; admin sign-ins in `admin_login_events`), `/admin/team` (from
   `order_events` + notes, last 30 days).
+  More `/admin/security` rules (client's final demo pageSecurity):
+  - **Advance from risky customers** (`advanceRisky`, `advanceAmount` 0 = delivery charge): `CheckoutService.riskAdvance`
+    = numbers whose saved BD Courier success is below the hold %; quote returns `advanceRequired` (once a district is
+    chosen), checkout/Buy now hide COD and pay just that online (`advanceOnly`), `place` refuses COD. Off when no online
+    gateway is on or the check can't be made (never blocks an order it can't serve).
+  - **OTP check on checkout** (`otp`): `CheckoutOtpService` (in memory, hashed codes, 10 min, 5 tries, 60 s resend,
+    4/h per phone, 10/h per network), `POST /checkout/otp`, quote `otpRequired` (only when the SMS gateway is ready),
+    `place` checks `otpCode`; the number stays confirmed 30 min. SMS kind `otp`, logged with the code hidden.
+  - **Bangladesh numbers only**: always on (shown as a fixed switch).
+  - **Two-step login for staff** (`twoFactorStaff`): TOTP (`auth/totp.ts`, RFC 6238, Node crypto only) in
+    `users.totp_secret` / `totp_enabled_at`. Login returns `{ twoFactor, ticket }` → `POST admin/auth/login/two-step`.
+    Setup in My account (`admin/account/two-step/setup|confirm|disable`); owner resets on Staff
+    (`POST admin/staff/:id/two-step-reset`). When required, staff without it get `twoFactorSetupNeeded`: the guard
+    refuses every route but `@TwoStepSetupRoute()` ones and `adminApi()` redirects to `/admin/two-step`. The rule and
+    the store name (authenticator label) are pushed into `AuthService.configureTwoFactor` by `SettingsService`
+    (settings depends on auth, not the reverse).
 - **Content → Messages** (`/admin/messages`, section `content`; `modules/content`, `MessagesService`): the contact page form
   posts to `POST /contact` (5 per 10 min per network) through `lib/contact-actions.ts`; staff mark read/unread, archive,
   delete; unread count = the Content badge. **Content → FAQs** (`/admin/faqs`, `FaqsService`, public `GET /faqs`): questions
@@ -83,12 +107,51 @@ eCommerce **modular monolith** in a pnpm workspace:
   `DEFAULT_HOME_CONTENT` / `DEFAULT_FOOTER`; the storefront reads them through `lib/content.ts` (tags `store-settings`, `home-content`, `footer`). **Never fake a success
   screen** for an action that wasn't performed.
 
-- **Dashboard + Reports** (demo layout; `ReportsService`, `/admin/reports/dashboard` and `/admin/reports?tab&days`,
-  section `analytics`): `/admin` and `/admin/reports` (Daily P&L, Products, Districts, Sources, Couriers, Teams,
-  Status; 7/30/90/365 days; Copy CSV). Realised profit per order is `orderProfit()` (product cost = variant
-  `cost_per_item`, courier = booked fee else delivery fee, 1% COD, returns lose 1.5× the fee). Ads/expenses come
-  from Accounts (dated entries); never fill them with sample numbers. Products missing a cost are
-  counted and flagged on both screens.
+- **Dashboard + Reports** (client's final demo `ehans-mart-panel-final.html`; `ReportsService`, section `analytics`):
+  `/admin?preset&from&to` (`GET /admin/reports/dashboard`, `DASHBOARD_PRESETS`): sales hero + KPIs vs the same-length
+  period before, order flow, daily sales / orders-by-hour line charts (`panel/line-chart.tsx`), low stock, top
+  performer + monthly race (credits = order events via `classifyActivity()`, ranked by orders made Ready), top
+  products, zones, sources. `/admin/reports?preset&from&to` (`GET /admin/reports`, `SalesReport`, `REPORT_PRESETS`):
+  the profit sheet (received → cancelled/fake/not confirmed → confirmed → returned → sold → discount → sales → buying
+  cost → profit; delivery charge collected vs paid to couriers; ads and other costs prefilled from Accounts, editable
+  on screen only → final profit), products, day by day, team. Dhaka days, custom max 366. Realised profit per order is
+  `orderProfit()` (product cost = variant `cost_per_item`, courier = booked fee else delivery fee, 1% COD, returns lose
+  1.5× the fee). Never fill anything with sample numbers. Products missing a cost are counted and flagged.
+- **Rest of the client's final demo** (same file):
+  - **Team activity** (`/admin/team`, `OpsService.teamBoard` / `rankingSheet`, `TEAM_PERIODS` / `RANKING_PERIODS`;
+    credits from `order_events` via `classifyActivity()`); printable ranking + CSV at `/admin/print/ranking`.
+  - **Profit calculator** (`/admin/accounts/calculator`): per-product what-if using the store's delivery charges.
+  - **Delivery offers** (Marketing → Coupons → Delivery tab, `/admin/coupons/delivery`; `modules/coupons`
+    `DeliveryOffersService`, `bestDeliveryOffer()`): free / reduced delivery by product, zone or minimum total, with
+    dates; checkout quote and order pick the best live offer (`totalsFor(..., delivery)`), `orders.delivery_offer_id`
+    records it. POS/manual orders don't apply offers.
+  - **Product extras** (migration `product_extras`): draft/hidden status, low-stock alert level, max per order,
+    pre-order (sells past zero stock; `reserve` may go negative), FAQs (storefront FAQ tab), video link, focus
+    keyword checks, image alt. Products list tabs `PRODUCT_STATUS_FILTERS` (active/draft/hidden/low/out).
+  - **Accounts hub** (`/admin/accounts` = dashboard; tabs Bank & cash `/accounts/bank`, Suppliers, Salary & bills,
+    Transactions, Profit & loss; `FinTabs`): suppliers with purchases (add stock + set cost per item) and payments
+    (dues), employees with salary/advances, monthly bills (`SuppliersService`, `PayrollService`). Each money movement
+    is also an `account_transactions` row; linked entries can't be deleted from Transactions.
+  - **Couriers** (`/admin/shipments`, tabs Setup / Parcels): default courier + auto-send on confirm
+    (`CourierService.savePreferences`, `OrderCourierService.autoSend`). CarryBee has no API: "Coming later".
+  - **Marketing tabs** (demo MK_TABS, `MarketingTabs`): SEO = `/admin/marketing`, Tracking & pixels =
+    `/admin/settings/tracking` (`TrackingScreen`), SMS marketing = `/admin/marketing/sms`, SMS gateway =
+    `/admin/settings/sms` (`SmsGatewayScreen`, section `settings`; other gateways shown "Not available yet"), plus
+    Facebook history = `/admin/marketing/ads` (KPIs + read-only campaigns, kept at the owner's request).
+    **SEO** (`/admin/marketing`; old `/admin/marketing/seo` redirects; app_settings key `seo`, public `GET /store/seo`, tag `seo`): home title /
+    description / keywords (`generateMetadata` in `(store)/layout.tsx` and the home page), Google + Bing verification,
+    share image, Organization / Product / Breadcrumb JSON-LD switches, 301 redirects applied by `src/proxy.ts` (list
+    cached 60 s; files with an extension are skipped in code, not in the matcher). Tracking also takes GTM and
+    Microsoft Clarity IDs. **Meta Conversions API** (app_settings key `meta_capi`, token shown as `••••last4`):
+    `MetaCapiService.purchase()` sends Purchase server-side (COD when placed, online when paid) with event id = order
+    number, matching the pixel. No TikTok Events API; no custom code injection (security).
+  - **Roles & access** (`/admin/staff/roles`, owner only; `staff_roles` table, `users.staff_role_id`,
+    `users.access_paused`; `admin/staff-roles`, `PUT admin/staff/:id/role|access`): roles are named section-permission
+    sets (`DEFAULT_STAFF_ROLES` created on first open); giving a member a role copies its permissions, editing a role
+    updates its members, hand-picked permissions make a member "Custom". Access off = signed out and sign-in refused.
+  - **Fraud checker → Integrations** (`/admin/fraud-checker?tab=sources`): BD Courier is the real source (key card);
+    the demo's courier-login sources have no API and show "Not available yet".
+  - **Invoice note** (Settings → Store settings, `PanelSettings.invoiceNote`): printed at the bottom of invoices.
 - **Coupons** (Marketing → Coupons, section `marketing`; `modules/coupons`, `/admin/coupons`): percent (optional taka
   cap), fixed taka or free delivery; minimum products total, total and per-phone limits, start/end dates (Dhaka time),
   on/off. The shopper types the code in the cart checkout or Buy now popup; `POST /checkout/quote` returns `coupon` /
@@ -114,17 +177,51 @@ eCommerce **modular monolith** in a pnpm workspace:
   is saved, courier booking = shipped), each on/off with editable text (`{name}` `{order}` `{total}` `{courier}` `{tracking}`
   `{store_name}` `{phone}`). Sent in the background (`void sms.orderEvent(...)`), never blocks or fails the order. Manual SMS
   from the order page and the orders list menu (section `orders`). Every attempt is a `sms_messages` row (ok / error).
+- **Settings → Payments** (`/admin/settings/payments`, section `settings`; `modules/payments`: `BkashService` +
+  `bkash-client.ts`, bKash Tokenized Checkout v1.2.0-beta, glowy's `Bkash` port): username/password/app key/secret,
+  sandbox/live, on/off, Test (token grant only). Saved in app_settings key `payments` (secrets never sent back, only
+  `••••last4`, like SMS). Public `GET /store/payments` → checkout and Buy now offer "Pay with bKash" next to COD. The order
+  is created first (`payment_method` bkash, `payment_status` pending, stock reserved, no "placed" SMS yet), the API returns
+  `redirectUrl`; bKash returns to the storefront route `/payments/bkash/callback` (return URL must be that path on a
+  CORS origin, `allowedReturnUrl`), which POSTs `/payments/bkash/callback` (`OrderPaymentsService`, orders module):
+  claim pending→processing, execute (query on failure); paid only when Completed **and** amount = the amount asked
+  (`orders.online_amount`: the checkout's payment plan 50 / 75 / 100 %, `advanceFor()`, Buy now = 100 %) → `advance` = it,
+  the rest is cash on delivery (courier COD = total − advance), refunds return `advance`,
+  TrxID/account saved, placed SMS. Cancelled/failed → `OrderPanelService.cancelUnpaid` (stock + coupon back). A 5-min sweep
+  settles payments unfinished after 30 min.
+  **Nagad + SSLCommerz** (`GatewaysService`, app_settings keys `payments_nagad` / `payments_sslcommerz`, `nagad-client.ts`
+  RSA sign + encrypt v-0.2.0, `sslcommerz-client.ts` v4 + validation API): same order flow and plans; return routes
+  `/payments/nagad/callback` (GET) and `/payments/sslcommerz/callback` (POST form, `?result=`), verified server-to-server;
+  `ONLINE_METHODS` / `ONLINE_METHOD_LABELS`; refunds from the order page are bKash only. Order page "Online payment" box: Check with bKash, full Refund (section `orders`).
 - **Accounts** (`/admin/accounts`, section `accounts`; `modules/accounts`, `AccountsService`): money accounts (cash,
   mobile banking, bank; balance = opening + entries), income / expense / transfer entries on a Dhaka calendar day
   (`occurred_on` DATE), categories in `@ehans/shared` `accounts.types.ts` with a `pl` flag (stock purchases, owner
   withdrawals, COD payouts and investment are not profit). Profit & loss (`ReportsService.profitAndLoss`,
   `/admin/accounts/profit-loss`) = realised order profit − P&L expenses + other income; Reports' Daily P&L and the
   dashboard's ad spend read `AccountsService.dailyMoney`. Accounts with entries can't be deleted, only switched off.
-- **Marketing → Pixels & tracking** (`/admin/marketing/tracking`, section `marketing`; app_settings key `tracking`,
+- **Marketing** (`/admin/marketing`, section `marketing`; `modules/marketing`, demo pageMarketing): KPIs (ads from Accounts, orders
+  from ad sources), a read-only Facebook campaign history from `ad_campaigns` (no adding, editing or pausing in the admin; Meta Ads is not connected; orders counted from the linked landing page) and
+  `sms_campaigns` really sent through BulkSMSBD in the background (one at a time, confirmed count, blocked numbers skipped).
+- **Settings → Pixels & tracking** (`/admin/settings/tracking`, section `marketing`; app_settings key `tracking`,
   public `GET /store/tracking`): Meta Pixel, Google tag (G-/AW-) and TikTok pixel IDs (format-checked again before they
   go into a script). The storefront loads only the configured ones (`components/store/tracking`) and sends events via
   `lib/tracking.ts`: PageView, ViewContent (product page), AddToCart, InitiateCheckout (first quote in checkout / Buy
   now), Purchase (confirmation page, once per order, event id = order number; TikTok `PlaceAnOrder`).
+- **Products & stock** (demo pageProducts): Products list shows buy price (`cost_per_item` of the cheapest variant), margin,
+  sold and stock with −1/+10/+50 (`PATCH /admin/inventory/:kind/:id`, mode `add`/`remove`/`set`; add/remove are atomic
+  in the database and remove never goes below zero). Stock levels, Categories and Reviews use the demo list style.
+- **Notification bell** (admin top bar, `NotificationBell`): `GET /admin/navigation` returns the sidebar counts plus a feed
+  (pending orders, unread contact messages, pending reviews and blog comments, by permission). The shell re-reads it
+  every 15 s through the `pollNavigation()` server action (paused while the tab is hidden) and rebuilds the menu from
+  the live counts; "read up to" is kept per admin in localStorage. New items pop up briefly.
+- **Inbox** (`/admin/inbox`, section `orders`; `modules/inbox`, `InboxService`, `meta-graph.ts`): Messenger, Instagram and
+  WhatsApp in one place. Meta's webhook `GET/POST /webhooks/meta` (verify token; every POST must carry
+  `X-Hub-Signature-256` made with the app secret, checked on the raw body: `rawBody: true` in `main.ts`) fills
+  `inbox_conversations` / `inbox_messages` (deduplicated by the channel's message id; echoes of replies made in Meta's
+  own inbox are saved as "Meta inbox"). Replies go out through the Graph API v21.0 only within 24 h of the customer's
+  last message. Settings → Inbox (section `settings`, app_settings key `inbox`): app secret, Page ID + token,
+  Instagram account ID, WhatsApp phone number ID + token, per-channel on/off; the screen polls every 5 s; unread
+  conversations = the Inbox badge and bell entries.
 - Admin forms submit with `onSubmit={submitKeepingValues(formAction)}` (`lib/admin/submit-keeping-values.ts`): React 19
   otherwise empties the form after the action even when the save failed. `adminApi()` awaits `connection()` itself.
 - Don't run `pnpm build` while `pnpm dev` is running: both write `apps/frontend/.next` and the dev server then

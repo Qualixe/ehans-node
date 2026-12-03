@@ -11,9 +11,11 @@ import { SettingsModule } from '../settings/settings.module.js';
 import { AccountOrdersController } from './account-orders.controller.js';
 import { AccountOrdersService } from './account-orders.service.js';
 import { CheckoutController } from './checkout.controller.js';
+import { CheckoutOtpService } from './checkout-otp.service.js';
 import { CheckoutService } from './checkout.service.js';
 import { CustomersAdminController } from './customers-admin.controller.js';
 import { CustomersAdminService } from './customers-admin.service.js';
+import { OrderAudienceService } from './order-audience.service.js';
 import { OrderStatsService } from './order-stats.service.js';
 import { IncompleteAdminController } from './incomplete-admin.controller.js';
 import { IncompleteService } from './incomplete.service.js';
@@ -27,9 +29,12 @@ import { OrdersAdminService } from './orders-admin.service.js';
 import { PosAdminController } from './pos-admin.controller.js';
 import { PosAdminService } from './pos-admin.service.js';
 import { LandingStatsController } from './landing-stats.controller.js';
-import { ProfitLossController } from './profit-loss.controller.js';
+import { CashFlowController, ProfitLossController } from './profit-loss.controller.js';
 import { ReportsController } from './reports.controller.js';
 import { ReportsService } from './reports.service.js';
+import { PaymentsModule } from '../payments/payments.module.js';
+import { OrderPaymentsController } from './order-payments.controller.js';
+import { OrderPaymentsService } from './order-payments.service.js';
 
 /**
  * Orders (glowy's order model): storefront checkout (buy now + cart, cash on delivery), the admin
@@ -40,6 +45,7 @@ import { ReportsService } from './reports.service.js';
   imports: [
     AuthModule,
     SmsModule,
+    PaymentsModule,
     CatalogModule,
     FraudModule,
     CouriersModule,
@@ -50,6 +56,7 @@ import { ReportsService } from './reports.service.js';
   ],
   controllers: [
     CheckoutController,
+    OrderPaymentsController,
     AccountOrdersController,
     OrdersAdminController,
     OrderPanelController,
@@ -59,11 +66,15 @@ import { ReportsService } from './reports.service.js';
     PosAdminController,
     ReportsController,
     ProfitLossController,
+    CashFlowController,
     LandingStatsController,
   ],
   providers: [
+    OrderAudienceService,
+    OrderPaymentsService,
     OrderStatsService,
     CheckoutService,
+    CheckoutOtpService,
     OrdersAdminService,
     OrderPanelService,
     OrderCourierService,
@@ -74,6 +85,6 @@ import { ReportsService } from './reports.service.js';
     AccountOrdersService,
     ReportsService,
   ],
-  exports: [OrderStatsService],
+  exports: [OrderAudienceService, OrderStatsService],
 })
 export class OrdersModule {}

@@ -1,0 +1,1111 @@
+/*
+ * Small admin rules the Order Panel demo doesn't have (loaded after admin-demo.css).
+ * Keep them minimal and in the demo's style (its variables, sizes and radii).
+ */
+
+/* links in place of the demo's buttons (sidebar, tabs, menus) keep the button look */
+:where(.ehd) .nav a,
+:where(.ehd) .tabs a,
+:where(.ehd) .pop a {
+  color: inherit;
+  text-decoration: none;
+}
+
+:where(.ehd) .nav a {
+  color: var(--side-muted);
+}
+
+:where(.ehd) .nav a:hover,
+:where(.ehd) .nav a.on {
+  color: var(--side-ink);
+}
+
+:where(.ehd) .tabs a {
+  color: var(--muted);
+}
+
+:where(.ehd) .tabs a:hover,
+:where(.ehd) .tabs a.on {
+  color: var(--ink);
+}
+
+/* the demo's account footer is a button: no focus box beyond the global ring */
+:where(.ehd) .side-foot {
+  cursor: pointer;
+  text-align: left;
+}
+
+/* error toast mark */
+:where(.ehd) .toast svg.toast-bad {
+  color: var(--brand);
+}
+
+/* page tabs above Products & stock, Content and Settings */
+:where(.ehd) .content > .tabs {
+  margin-bottom: 16px;
+}
+
+/* printing a screen: content only */
+@media print {
+  :where(.ehd) .side,
+  :where(.ehd) .top {
+    display: none !important;
+  }
+
+  :where(.ehd) .app {
+    display: block;
+  }
+}
+
+/* popups are native <dialog>s (top layer, focus trap, Esc) dressed as the demo's .overlay */
+:where(.ehd) dialog.overlay {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  color: var(--ink);
+}
+
+:where(.ehd) dialog.overlay:not([open]) {
+  display: none;
+}
+
+:where(.ehd) dialog.overlay::backdrop {
+  background: transparent;
+}
+
+:where(.ehd) .modal.sm {
+  width: min(420px, 100%);
+}
+
+/* product photos in the demo's thumbnail boxes */
+:where(.ehd) .thumb img,
+:where(.ehd) .pimg img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+}
+
+/* courier status line under a booked parcel (refreshes from the courier) */
+:where(.ehd) .cour-sync {
+  border: 0;
+  background: none;
+  padding: 0;
+  text-align: left;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--violet);
+}
+
+:where(.ehd) .cour-sync:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* the customer's own checkout note under the team notes */
+:where(.ehd) .cust-note {
+  display: flex;
+  gap: 5px;
+  align-items: flex-start;
+  margin-top: 6px;
+  max-width: 200px;
+  font-size: 11.5px;
+  color: var(--warn);
+}
+
+:where(.ehd) .cust-note svg.i {
+  width: 12px;
+  height: 12px;
+  margin-top: 2px;
+}
+
+/* POS product photos fill the demo's picture box */
+:where(.ehd) .pcard .pimg {
+  overflow: hidden;
+}
+
+:where(.ehd) .pcard[disabled] {
+  cursor: not-allowed;
+}
+
+/* landing page cards and phone preview: the product photo */
+:where(.ehd) .lp-shot .lp-thumb {
+  position: absolute;
+  top: 12px;
+  left: 14px;
+  width: 54px;
+  height: 54px;
+  border-radius: 10px;
+  object-fit: cover;
+  box-shadow: 0 0 0 2px var(--surface);
+}
+
+:where(.ehd) .lp-shot {
+  min-height: 150px;
+}
+
+:where(.ehd) .pf-hero img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+:where(.ehd) .pf-hero {
+  overflow: hidden;
+}
+
+/* sidebar top: the store logo (Settings → Branding) instead of the demo's "E" mark */
+:where(.ehd) a.logo {
+  text-decoration: none;
+  min-height: 74px;
+}
+
+:where(.ehd) .logo .logo-full {
+  display: block;
+  max-width: 170px;
+  max-height: 42px;
+  object-fit: contain;
+  object-position: left center;
+}
+
+:where(.ehd) .logo .logo-icon {
+  display: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  object-fit: contain;
+}
+
+/* collapsed sidebar (rail): just the icon */
+:where(.ehd) .app:is(.rail, :where(html.sidebar-collapsed) *) .logo .logo-full {
+  display: none;
+}
+
+:where(.ehd) .app:is(.rail, :where(html.sidebar-collapsed) *) .logo .logo-icon {
+  display: block;
+}
+
+/* dark theme: a dark logo stays readable on a light tile */
+:where(html.dark) .ehd .logo .logo-full {
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: #fff;
+}
+
+/* top bar notification bell (live: the shell re-checks every 15 s) */
+:where(.ehd) .nb {
+  position: relative;
+}
+
+:where(.ehd) .nb-btn {
+  position: relative;
+}
+
+:where(.ehd) .nb-count {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--brand);
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+  box-shadow: 0 0 0 2px var(--surface);
+}
+
+:where(.ehd) .nb-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 70;
+  width: min(380px, calc(100vw - 24px));
+  border: 1px solid var(--line-2);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+}
+
+:where(.ehd) .nb-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+:where(.ehd) .nb-link {
+  border: 0;
+  background: none;
+  color: var(--brand-deep);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+:where(.ehd) .nb-list {
+  max-height: min(440px, 70vh);
+  overflow-y: auto;
+}
+
+:where(.ehd) .nb-item,
+:where(.ehd) .nb-toast {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 11px 14px;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+:where(.ehd) .nb-item {
+  border-bottom: 1px solid var(--line);
+}
+
+:where(.ehd) .nb-item:last-child {
+  border-bottom: 0;
+}
+
+:where(.ehd) .nb-item:hover {
+  background: var(--surface-2);
+}
+
+:where(.ehd) .nb-item.new {
+  background: color-mix(in srgb, var(--brand) 5%, var(--surface));
+}
+
+:where(.ehd) .nb-ic {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: color-mix(in srgb, currentColor 12%, var(--surface));
+}
+
+:where(.ehd) .nb-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: 13px;
+}
+
+:where(.ehd) .nb-text {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:where(.ehd) .nb-at {
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+:where(.ehd) .nb-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-top: 6px;
+  border-radius: 50%;
+  background: var(--brand);
+}
+
+:where(.ehd) .nb-empty {
+  padding: 30px 16px;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+/* a new order / message arriving while the admin works */
+:where(.ehd) .nb-toast {
+  position: fixed;
+  top: 76px;
+  right: 22px;
+  z-index: 80;
+  width: min(340px, calc(100vw - 24px));
+  border: 1px solid var(--line-2);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+  animation: nb-in 0.25s ease-out;
+}
+
+@keyframes nb-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+
+/* Inbox: a tab per channel; conversations · chat · customer */
+:where(.ehd) .ib2-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+  overflow-x: auto;
+}
+
+:where(.ehd) .ib2-tab {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 14px;
+  border: 1.5px solid var(--line-2);
+  border-radius: 12px;
+  background: var(--surface);
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ink);
+  text-decoration: none;
+  box-shadow: var(--shadow);
+  transition:
+    border-color 0.15s,
+    transform 0.15s;
+}
+
+:where(.ehd) .ib2-tab:hover {
+  transform: translateY(-1px);
+}
+
+:where(.ehd) .ib2-tab.on {
+  background: color-mix(in srgb, currentColor 6%, var(--surface));
+}
+
+:where(.ehd) .ib2-tab-icon {
+  display: grid;
+  place-items: center;
+}
+
+:where(.ehd) .ib2-tab-label {
+  color: var(--ink);
+}
+
+:where(.ehd) .ib2-tab-badge {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 10px;
+  font-size: 11px;
+  line-height: 20px;
+  text-align: center;
+  color: #fff;
+}
+
+:where(.ehd) .ib2-tab-total {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+:where(.ehd) .ib2-tab-off {
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--slate-soft);
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--slate);
+  text-transform: uppercase;
+}
+
+:where(.ehd) .ib2-setup {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding: 12px 16px;
+  border: 1px dashed var(--line-2);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--muted);
+}
+
+:where(.ehd) .ib2-setup b {
+  color: var(--ink);
+}
+
+:where(.ehd) .ib2-setup p {
+  margin: 2px 0 0;
+  font-size: 13px;
+}
+
+:where(.ehd) .ib2-setup a {
+  font-weight: 700;
+  color: var(--brand-deep);
+}
+
+:where(.ehd) .ib2-grid {
+  display: grid;
+  grid-template-columns: 330px minmax(0, 1fr);
+  height: calc(100vh - 190px);
+  min-height: 520px;
+  overflow: hidden;
+}
+
+:where(.ehd) .ib2-grid.has-thread {
+  grid-template-columns: 330px minmax(0, 1fr) 270px;
+}
+
+:where(.ehd) .ib2-side {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-right: 1px solid var(--line);
+}
+
+:where(.ehd) .ib2-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+:where(.ehd) .ib2-tools .search {
+  flex: 1;
+  min-width: 0;
+}
+
+:where(.ehd) .ib2-chip {
+  flex: none;
+  padding: 7px 11px;
+  border: 1px solid var(--line-2);
+  border-radius: 20px;
+  background: var(--surface);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+:where(.ehd) .ib2-chip.on {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+  color: var(--brand-deep);
+}
+
+:where(.ehd) .ib2-list {
+  flex: 1;
+  overflow-y: auto;
+}
+
+:where(.ehd) .ib2-row {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  padding: 11px 14px;
+  border: 0;
+  border-left: 3px solid transparent;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.12s;
+}
+
+:where(.ehd) .ib2-row:hover {
+  background: var(--surface-2);
+}
+
+:where(.ehd) .ib2-row.on {
+  border-left-color: var(--brand);
+  background: var(--brand-soft);
+}
+
+:where(.ehd) .ib2-row-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+:where(.ehd) .ib2-row-top,
+:where(.ehd) .ib2-row-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+:where(.ehd) .ib2-row-top b {
+  overflow: hidden;
+  font-size: 13.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:where(.ehd) .ib2-when {
+  flex: none;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+:where(.ehd) .ib2-row-text {
+  overflow: hidden;
+  font-size: 12.5px;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:where(.ehd) .ib2-row.unread .ib2-row-top b,
+:where(.ehd) .ib2-row.unread .ib2-row-text {
+  font-weight: 800;
+  color: var(--ink);
+}
+
+:where(.ehd) .ib2-unread {
+  flex: none;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  border-radius: 10px;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 19px;
+  text-align: center;
+  color: #fff;
+}
+
+:where(.ehd) .ib2-face {
+  position: relative;
+  flex: none;
+}
+
+:where(.ehd) .ib2-initials {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  font-weight: 800;
+}
+
+:where(.ehd) .ib2-face-badge {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  display: grid;
+  place-items: center;
+  width: 42%;
+  height: 42%;
+  border-radius: 50%;
+  color: #fff;
+  box-shadow: 0 0 0 2px var(--surface);
+}
+
+:where(.ehd) .ib2-empty,
+:where(.ehd) .ib2-pick {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 40px 20px;
+  color: var(--muted);
+  text-align: center;
+}
+
+:where(.ehd) .ib2-empty p,
+:where(.ehd) .ib2-pick p {
+  margin: 0;
+  max-width: 300px;
+  font-size: 13px;
+}
+
+:where(.ehd) .ib2-pick {
+  flex: 1;
+}
+
+:where(.ehd) .ib2-pick b {
+  font-size: 16px;
+  color: var(--ink);
+}
+
+:where(.ehd) .ib2-pick-icon {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: color-mix(in srgb, currentColor 10%, var(--surface));
+}
+
+:where(.ehd) .ib2-chat {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+:where(.ehd) .ib2-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--line);
+}
+
+:where(.ehd) .ib2-back {
+  display: none;
+  font-size: 20px;
+}
+
+:where(.ehd) .ib2-name {
+  font-size: 15px;
+}
+
+:where(.ehd) .ib2-sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+:where(.ehd) .ib2-window {
+  padding: 1px 8px;
+  border-radius: 10px;
+  background: var(--ok-soft);
+  font-weight: 600;
+  color: var(--ok);
+}
+
+:where(.ehd) .ib2-window.soon {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+:where(.ehd) .ib2-window.closed {
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+
+:where(.ehd) .ib2-messages {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  padding: 18px 22px;
+  overflow-y: auto;
+  background:
+    radial-gradient(
+        circle at 1px 1px,
+        color-mix(in srgb, var(--ink) 5%, transparent) 1px,
+        transparent 0
+      )
+      0 0 / 18px 18px,
+    var(--surface-2);
+}
+
+:where(.ehd) .ib2-day {
+  display: flex;
+  justify-content: center;
+  margin: 10px 0 6px;
+}
+
+:where(.ehd) .ib2-day span {
+  padding: 3px 12px;
+  border-radius: 20px;
+  background: var(--surface);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--muted);
+  box-shadow: var(--shadow);
+}
+
+:where(.ehd) .ib2-msg {
+  display: flex;
+  flex-direction: column;
+  max-width: 68%;
+  animation: ib2-in 0.18s ease-out;
+}
+
+@keyframes ib2-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+:where(.ehd) .ib2-msg.in {
+  align-self: flex-start;
+}
+
+:where(.ehd) .ib2-msg.out {
+  align-self: flex-end;
+  align-items: flex-end;
+}
+
+:where(.ehd) .ib2-bubble {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px 13px;
+  border-radius: 18px 18px 18px 6px;
+  background: var(--surface);
+  font-size: 13.5px;
+  line-height: 1.5;
+  box-shadow: 0 1px 2px rgb(16 16 24 / 0.08);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+:where(.ehd) .ib2-msg.out .ib2-bubble {
+  border-radius: 18px 18px 6px 18px;
+  color: #fff;
+}
+
+:where(.ehd) .ib2-msg.out .ib2-bubble a {
+  color: #fff;
+}
+
+:where(.ehd) .ib2-msg.failed .ib2-bubble {
+  border: 1px solid color-mix(in srgb, var(--bad) 40%, transparent);
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+
+:where(.ehd) .ib2-bubble img {
+  max-width: 260px;
+  max-height: 260px;
+  border-radius: 12px;
+}
+
+:where(.ehd) .ib2-att {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: capitalize;
+}
+
+:where(.ehd) .ib2-att a {
+  text-decoration: underline;
+}
+
+:where(.ehd) .ib2-meta {
+  display: flex;
+  gap: 6px;
+  margin-top: 3px;
+  padding: 0 4px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+:where(.ehd) .ib2-tick {
+  color: var(--ok);
+  font-weight: 800;
+}
+
+:where(.ehd) .ib2-bad {
+  color: var(--bad);
+}
+
+:where(.ehd) .ib2-reply {
+  padding: 10px 16px 12px;
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+
+:where(.ehd) .ib2-error,
+:where(.ehd) .ib2-closed {
+  margin: 0 0 8px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: var(--bad-soft);
+  font-size: 12.5px;
+  color: var(--bad);
+}
+
+:where(.ehd) .ib2-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 140px;
+  margin-bottom: 8px;
+  overflow-y: auto;
+}
+
+:where(.ehd) .ib2-quick button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 5px 11px;
+  border: 1px solid var(--line-2);
+  border-radius: 16px;
+  background: var(--surface-2);
+  font-size: 12.5px;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+:where(.ehd) .ib2-quick button:hover {
+  border-color: var(--brand);
+}
+
+:where(.ehd) .ib2-quick-x {
+  font-weight: 800;
+  color: var(--muted);
+}
+
+:where(.ehd) .ib2-quick .ib2-quick-add {
+  border-style: dashed;
+  color: var(--brand-deep);
+}
+
+:where(.ehd) .ib2-compose {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 6px;
+  border: 1.5px solid var(--line-2);
+  border-radius: 22px;
+  background: var(--surface-2);
+}
+
+:where(.ehd) .ib2-compose:focus-within {
+  border-color: var(--brand);
+}
+
+:where(.ehd) .ib2-quick-btn {
+  flex: none;
+  border-radius: 50%;
+}
+
+:where(.ehd) .ib2-quick-btn.on {
+  border-color: var(--brand);
+  color: var(--brand-deep);
+}
+
+:where(.ehd) .ib2-input {
+  flex: 1;
+  min-height: 32px;
+  max-height: 160px;
+  padding: 6px 4px;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink);
+  resize: none;
+  outline: none;
+}
+
+:where(.ehd) .ib2-send {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 0;
+  border-radius: 50%;
+  color: #fff;
+  cursor: pointer;
+  transition:
+    transform 0.12s,
+    opacity 0.12s;
+}
+
+:where(.ehd) .ib2-send:hover:not(:disabled) {
+  transform: scale(1.06);
+}
+
+:where(.ehd) .ib2-send:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+:where(.ehd) .ib2-hint {
+  margin: 5px 0 0 6px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+:where(.ehd) .ib2-info {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 24px 18px;
+  overflow-y: auto;
+  border-left: 1px solid var(--line);
+  text-align: center;
+}
+
+:where(.ehd) .ib2-info-name {
+  font-size: 15px;
+}
+
+:where(.ehd) .ib2-info-chan {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+:where(.ehd) .ib2-info dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 10px;
+  width: 100%;
+  margin: 10px 0 4px;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  font-size: 12.5px;
+  text-align: left;
+}
+
+:where(.ehd) .ib2-info dt {
+  color: var(--muted);
+}
+
+:where(.ehd) .ib2-info dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+}
+
+:where(.ehd) .ib2-info-acts {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+}
+
+:where(.ehd) .ib2-info-acts .btn {
+  justify-content: center;
+}
+
+@media (max-width: 1250px) {
+  :where(.ehd) .ib2-grid.has-thread {
+    grid-template-columns: 300px minmax(0, 1fr);
+  }
+
+  :where(.ehd) .ib2-info {
+    display: none;
+  }
+}
+
+/* phones: the list, or the open chat (with a back arrow) */
+@media (max-width: 900px) {
+  :where(.ehd) .ib2-grid,
+  :where(.ehd) .ib2-grid.has-thread {
+    grid-template-columns: 1fr;
+    height: calc(100vh - 170px);
+  }
+
+  :where(.ehd) .ib2-grid.has-thread .ib2-side,
+  :where(.ehd) .ib2-grid:not(.has-thread) .ib2-chat {
+    display: none;
+  }
+
+  :where(.ehd) .ib2-side {
+    border-right: 0;
+  }
+
+  :where(.ehd) .ib2-back {
+    display: inline-grid;
+  }
+
+  :where(.ehd) .ib2-msg {
+    max-width: 86%;
+  }
+
+  :where(.ehd) .ib2-tab {
+    padding: 8px 11px;
+  }
+}
+
+/* top bar: a short page notice (HeaderNotice) next to the title, full text on hover */
+:where(.ehd) .top-slot {
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+}
+
+:where(.ehd) .top-notice {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 100%;
+  padding: 5px 6px 5px 11px;
+  border: 1px solid color-mix(in srgb, var(--warn) 30%, transparent);
+  border-radius: 20px;
+  background: var(--warn-soft);
+  font-size: 12.5px;
+  color: var(--warn);
+  white-space: nowrap;
+  cursor: help;
+}
+
+:where(.ehd) .top-notice svg.i {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+:where(.ehd) .top-notice-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+:where(.ehd) .top-notice-link {
+  flex: none;
+  padding: 2px 9px;
+  border-radius: 14px;
+  background: var(--surface);
+  font-weight: 700;
+  color: var(--warn);
+  text-decoration: none;
+  box-shadow: var(--shadow);
+}
+
+:where(.ehd) .top-notice-link:hover {
+  color: var(--ink);
+}
+
+/* narrow screens: just the icon and the button */
+@media (max-width: 900px) {
+  :where(.ehd) .top-notice-text {
+    display: none;
+  }
+}
+
+/* section tabs (Settings, Content, Products & stock): the open page clearly marked */
+:where(.ehd) .tabs-wrap :is(a, button).on {
+  background: var(--surface);
+  color: var(--brand-deep);
+  box-shadow:
+    0 1px 3px rgb(16 16 24 / 0.12),
+    inset 0 -2px 0 var(--brand);
+}
+
+/* the demo's empty states center an inline icon above the text; Tailwind's base makes svg a block */
+:where(.ehd) .empty > svg.i {
+  display: inline-block;
+  vertical-align: middle;
+}

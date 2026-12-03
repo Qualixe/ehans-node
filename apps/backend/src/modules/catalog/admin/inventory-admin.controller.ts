@@ -19,7 +19,9 @@ export class InventoryAdminController {
   }
 
   @Patch(':kind/:id')
-  @ApiOperation({ summary: 'Add to or set the stock of a variant or a product without variants' })
+  @ApiOperation({
+    summary: 'Add to, remove from or set the stock of a variant or a product without variants',
+  })
   @ApiOkResponse({ description: '{ name, stock }' })
   adjust(
     @Param() { kind, id }: StockLineParamDto,

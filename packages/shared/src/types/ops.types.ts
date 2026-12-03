@@ -13,6 +13,14 @@ export interface SecuritySettings {
   dupWindowHours: number;
   /** Run the BD Courier check as soon as an order arrives. */
   autoCheck: boolean;
+  /** Numbers below the hold % must pay an advance online before the order is placed. */
+  advanceRisky: boolean;
+  /** That advance in taka (0 = the order's delivery charge). */
+  advanceAmount: number;
+  /** Checkout asks for a code sent by SMS to the phone number. */
+  otp: boolean;
+  /** Staff must use two-step login (authenticator app). */
+  twoFactorStaff: boolean;
 }
 
 export const DEFAULT_SECURITY: SecuritySettings = {
@@ -20,6 +28,10 @@ export const DEFAULT_SECURITY: SecuritySettings = {
   maxPerDay: 0,
   dupWindowHours: 72,
   autoCheck: true,
+  advanceRisky: false,
+  advanceAmount: 0,
+  otp: false,
+  twoFactorStaff: false,
 };
 
 export interface LoginEventDto {
@@ -39,6 +51,8 @@ export interface SecurityOverview {
   riskyOpen: number;
   failedLogins48h: number;
   logins: LoginEventDto[];
+  /** the SMS gateway can send (needed by the OTP rule) */
+  smsReady: boolean;
 }
 
 // ---------------------------------------------------------------- Fraud checker
@@ -72,7 +86,14 @@ export interface ShipmentsPage {
     returned: number;
   }[];
   /** Delivered parcels whose COD the courier hasn't paid us yet */
-  payouts: { courier: string; name: string; parcels: number; cod: number; fees: number; net: number }[];
+  payouts: {
+    courier: string;
+    name: string;
+    parcels: number;
+    cod: number;
+    fees: number;
+    net: number;
+  }[];
   rows: {
     number: string;
     customerName: string;
@@ -95,34 +116,81 @@ export interface ShipmentsPage {
 
 export type ActivityType = 'order' | 'status' | 'courier' | 'note' | 'edit' | 'assign' | 'block';
 
-export interface TeamMember {
+/** Team activity periods (client's final demo TM_P). */
+export const TEAM_PERIODS = ['today', 'yesterday', '7d', 'month', '3m'] as const;
+export type TeamPeriod = (typeof TEAM_PERIODS)[number];
+export const TEAM_PERIOD_LABELS: Record<TeamPeriod, string> = {
+  today: 'Today',
+  yesterday: 'Yesterday',
+  '7d': 'Last 7 days',
+  month: 'This month',
+  '3m': 'Last 3 months',
+};
+
+/** Ranking sheet periods (printable, demo rkPeriodOpts). */
+export const RANKING_PERIODS = [
+  'month',
+  'm1',
+  '3m',
+  '6m',
+  'year',
+  'lastyear',
+  '7d',
+  'today',
+] as const;
+export type RankingPeriod = (typeof RANKING_PERIODS)[number];
+export const RANKING_PERIOD_LABELS: Record<RankingPeriod, string> = {
+  month: 'Running month',
+  m1: 'Last month',
+  '3m': 'Last 3 months',
+  '6m': 'Last 6 months',
+  year: 'This year',
+  lastyear: 'Last year',
+  '7d': 'Last 7 days',
+  today: 'Today',
+};
+
+/** One staff member's credits in a period (from order activity: who did it, on which order). */
+export interface TeamAgent {
   id: string;
   name: string;
-  role: string;
-  /** Acted in the last 15 minutes */
-  online: boolean;
-  lastActive: string | null;
-  confirmed: number;
+  /** orders they moved to Ready for delivery: the ranking */
   ready: number;
+  /** value of those orders */
+  readyValue: number;
+  confirmed: number;
   cancelled: number;
   fake: number;
   blocked: number;
-  /** Orders assigned to them */
-  handled: number;
-  /** Average minutes from order to their confirmation */
-  avgConfirmMinutes: number | null;
+  /** value of the orders they cancelled, marked fake or blocked */
+  cancelledValue: number;
+  /** (cancelled + fake) ÷ (ready + cancelled + fake), whole percent */
+  cancelRate: number;
+  /** everything they did in the period: status changes, notes, edits… */
+  actions: number;
+  /** last thing they did, any time */
+  lastActive: string | null;
+  /** did something in the last 15 minutes */
+  online: boolean;
 }
 
-export interface TeamPage {
-  people: TeamMember[];
-  events: {
-    at: string;
-    who: string;
-    type: ActivityType;
-    text: string;
-    orderNumber: string | null;
-    customerName: string | null;
+export interface TeamBoard {
+  period: TeamPeriod;
+  /** best first: most Ready, then fewer cancels */
+  agents: TeamAgent[];
+  /** the last three calendar months, oldest first: the winner and runner-up by Ready */
+  months: {
+    label: string;
+    winner: { id: string; name: string; ready: number } | null;
+    second: { id: string; name: string; ready: number } | null;
   }[];
-  /** Staff actions per hour today (Dhaka), 24 values */
-  hours: number[];
+  /** since each person's first action */
+  lifetime: (TeamAgent & { since: string | null })[];
+}
+
+export interface RankingSheet {
+  period: RankingPeriod;
+  /** "November 2026", "Last 3 months (Sep – Nov 2026)"… */
+  label: string;
+  agents: TeamAgent[];
 }

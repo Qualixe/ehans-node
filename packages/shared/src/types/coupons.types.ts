@@ -63,3 +63,49 @@ export interface AppliedCoupon {
   /** "10% off", "৳200 off", "Free delivery" */
   label: string;
 }
+
+// ---------------------------------------------------------------- delivery offers
+
+/** What a delivery offer applies to. */
+export const DELIVERY_OFFER_TARGETS = ['products', 'landing', 'all'] as const;
+export type DeliveryOfferTarget = (typeof DELIVERY_OFFER_TARGETS)[number];
+export const DELIVERY_OFFER_ZONES = ['both', 'inside', 'outside'] as const;
+export type DeliveryOfferZone = (typeof DELIVERY_OFFER_ZONES)[number];
+
+/** Marketing → Discounts → Delivery offers (client's final demo pageDelivery). */
+export interface DeliveryOfferInput {
+  name: string;
+  target: DeliveryOfferTarget;
+  /** products total (after bundle discounts) the order needs; 0 = any */
+  minSubtotal: number;
+  productIds: string[];
+  landingPageIds: string[];
+  kind: 'free' | 'custom';
+  /** custom charge per zone (taka) */
+  insideFee: number;
+  outsideFee: number;
+  /** free delivery: everywhere, inside Dhaka only or outside only */
+  zone: DeliveryOfferZone;
+  isActive: boolean;
+  /** last Dhaka day it runs (YYYY-MM-DD), null = keeps running */
+  endsOn: string | null;
+}
+
+export interface DeliveryOfferDto extends DeliveryOfferInput {
+  id: string;
+  used: number;
+  /** on, and not past its end */
+  live: boolean;
+  products: { id: string; name: string; image: string | null }[];
+  landingPages: { id: string; title: string; slug: string }[];
+}
+
+export interface DeliveryOffersPage {
+  offers: DeliveryOfferDto[];
+  /** what can be picked in the editor */
+  products: { id: string; name: string; price: number; image: string | null }[];
+  landingPages: { id: string; title: string; slug: string; status: string }[];
+  /** the normal charges (Store settings) */
+  insideFee: number;
+  outsideFee: number;
+}

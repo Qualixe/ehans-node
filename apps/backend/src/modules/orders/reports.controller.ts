@@ -1,8 +1,8 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
-import type { DashboardOverview, ReportPage } from '@ehans/shared';
+import type { DashboardOverview, SalesReport } from '@ehans/shared';
 import { AdminOnly } from '../auth/admin.guard.js';
-import { ReportQueryDto } from './dto/reports.dto.js';
+import { DashboardQueryDto, ReportQueryDto } from './dto/reports.dto.js';
 import { ReportsService } from './reports.service.js';
 
 @ApiTags('admin: reports')
@@ -13,19 +13,20 @@ export class ReportsController {
 
   @Get('dashboard')
   @ApiOperation({
-    summary: 'Dashboard: KPIs, money, 7-day chart, alerts, status mix, teams, best sellers',
+    summary: 'Dashboard for a date range: KPIs vs the period before, order flow, charts, team race',
   })
   @ApiOkResponse({ description: 'DashboardOverview' })
-  dashboard(): Promise<DashboardOverview> {
-    return this.reports.dashboard();
+  dashboard(@Query() q: DashboardQueryDto): Promise<DashboardOverview> {
+    return this.reports.dashboard(q);
   }
 
   @Get()
   @ApiOperation({
-    summary: 'One report table (daily P&L, products, districts, sources, couriers, teams, status)',
+    summary:
+      'Sales report: orders → sold → profit → delivery balance → final profit, by product and day',
   })
-  @ApiOkResponse({ description: 'ReportPage' })
-  report(@Query() q: ReportQueryDto): Promise<ReportPage> {
-    return this.reports.report(q.tab ?? 'daily', q.days ?? 30);
+  @ApiOkResponse({ description: 'SalesReport' })
+  report(@Query() q: ReportQueryDto): Promise<SalesReport> {
+    return this.reports.salesReport(q);
   }
 }

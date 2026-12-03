@@ -65,6 +65,7 @@ export class IncompleteService {
         variantId: l.variantId,
         name: l.name,
         variantTitle: l.variantTitle,
+        image: l.image,
         quantity: l.quantity,
         unitPrice: l.quantity
           ? Math.round((l.lineSubtotal - l.lineDiscount) / l.quantity)
@@ -140,7 +141,20 @@ export class IncompleteService {
           select: { phone: true, customerName: true },
         })
       : [];
-    const items = all.map((r) => this.toRow(r, past, pastNames));
+    // drafts saved before pictures were kept (or whose picture changed): the product's main image
+    const productIds = all.flatMap((r) =>
+      (Array.isArray(r.items) ? (r.items as unknown as IncompleteItem[]) : [])
+        .filter((i) => !i.image && i.productId)
+        .map((i) => i.productId),
+    );
+    const images = productIds.length ? await this.catalog.mainImages(productIds) : new Map();
+    const items = all.map((r) => {
+      const row = this.toRow(r, past, pastNames);
+      row.items = row.items.map((i) =>
+        i.image || !i.productId ? i : { ...i, image: images.get(i.productId) ?? null },
+      );
+      return row;
+    });
     const counts = { all: items.length, new: 0, called: 0, recovered: 0 };
     for (const r of items) counts[r.state]++;
     const recovered = items.filter((r) => r.state === 'recovered');

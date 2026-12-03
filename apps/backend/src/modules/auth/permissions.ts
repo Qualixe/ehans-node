@@ -14,6 +14,8 @@ export interface UserAccessRow {
   isAdmin: boolean;
   role: 'OWNER' | 'STAFF' | null;
   permissions: unknown;
+  /** set when two-step login is on (null = off or not confirmed yet) */
+  totpEnabledAt?: Date | null;
 }
 
 const isSection = (value: unknown): value is AdminSection =>
@@ -41,12 +43,16 @@ export function effectivePermissions(user: UserAccessRow): AdminPermissions {
   return map;
 }
 
-export function toAdminUser(user: UserAccessRow): AdminUser {
+/** `twoFactorStaff`: Fraud & security requires two-step login for staff. */
+export function toAdminUser(user: UserAccessRow, twoFactorStaff = false): AdminUser {
+  const twoFactorEnabled = !!user.totpEnabledAt;
   return {
     id: user.id,
     name: user.name,
     email: user.email,
     role: user.role === 'OWNER' ? 'owner' : 'staff',
     permissions: effectivePermissions(user),
+    twoFactorEnabled,
+    twoFactorSetupNeeded: twoFactorStaff && user.role === 'STAFF' && !twoFactorEnabled,
   };
 }

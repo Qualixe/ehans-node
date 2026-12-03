@@ -12,6 +12,8 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsBoolean,
+  IsEmail,
   IsIn,
   IsInt,
   IsOptional,
@@ -22,6 +24,7 @@ import {
   MaxLength,
   Min,
   MinLength,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 
@@ -78,6 +81,64 @@ export class CheckoutQuoteDto implements CheckoutQuoteRequest {
   @IsString()
   @MaxLength(20)
   phone?: string | null;
+
+  @ApiPropertyOptional({ description: 'Quoted on this landing page: its offer price applies' })
+  @IsOptional()
+  @IsUUID()
+  landingPageId?: string | null;
+
+  @ApiPropertyOptional({ description: 'Report stock per line instead of refusing the quote' })
+  @IsOptional()
+  @IsBoolean()
+  stockReport?: boolean;
+}
+
+/** Checkout "Billing address" (optional). */
+export class BillingAddressDto {
+  @ApiProperty({ maxLength: 100 })
+  @Transform(trim)
+  @IsString()
+  @MinLength(1, { message: 'Please enter the billing name.' })
+  @MaxLength(100)
+  name: string;
+
+  @ApiProperty({ example: '01712345678', description: 'BD mobile, or +digits outside Bangladesh' })
+  @Transform(phone)
+  @IsString()
+  @ValidateIf((o: BillingAddressDto) => !o.country || o.country === 'Bangladesh')
+  @Matches(BD_MOBILE, { message: 'Please enter a valid billing mobile number (01XXXXXXXXX).' })
+  phone: string;
+
+  @ApiPropertyOptional({ maxLength: 254 })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim().toLowerCase() || null : value,
+  )
+  @ValidateIf((_, v) => v !== null)
+  @IsEmail({}, { message: 'Please enter a valid billing email address.' })
+  @MaxLength(254)
+  email?: string | null;
+
+  @ApiPropertyOptional({ example: 'Bangladesh', maxLength: 60 })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(60)
+  country?: string;
+
+  /** Outside Bangladesh: an international number (checked here, since the rule above is off). */
+  @ValidateIf((o: BillingAddressDto) => Boolean(o.country) && o.country !== 'Bangladesh')
+  @Matches(/^\+?\d{6,19}$/, { message: 'Please enter a valid billing phone number.' })
+  get intlPhone(): string {
+    return this.phone;
+  }
+
+  @ApiProperty({ maxLength: 500 })
+  @Transform(trim)
+  @IsString()
+  @MinLength(1, { message: 'Please enter the billing address.' })
+  @MaxLength(500)
+  address: string;
 }
 
 /** glowy QuickCheckoutRequest / StoreCheckoutRequest (cash on delivery). */
@@ -108,12 +169,28 @@ export class PlaceOrderDto implements PlaceOrderRequest {
   @Matches(BD_MOBILE, { message: 'Please enter a valid Bangladeshi mobile number (01XXXXXXXXX).' })
   phone: string;
 
+  @ApiPropertyOptional({ maxLength: 254 })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim().toLowerCase() || null : value,
+  )
+  @ValidateIf((_, v) => v !== null)
+  @IsEmail({}, { message: 'Please enter a valid email address.' })
+  @MaxLength(254)
+  email?: string | null;
+
   @ApiProperty({ maxLength: 500 })
   @Transform(trim)
   @IsString()
   @MinLength(1, { message: 'Please enter your delivery address.' })
   @MaxLength(500)
   address: string;
+
+  @ApiPropertyOptional({ type: BillingAddressDto })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => BillingAddressDto)
+  billing?: BillingAddressDto | null;
 
   @ApiProperty({ description: 'District key' })
   @IsString()
@@ -144,6 +221,37 @@ export class PlaceOrderDto implements PlaceOrderRequest {
   @IsOptional()
   @Matches(/^[A-Za-z0-9_-]{16,64}$/)
   sessionKey?: string | null;
+
+  @ApiPropertyOptional({ enum: ['cod', 'bkash', 'nagad', 'sslcommerz'], default: 'cod' })
+  @IsOptional()
+  @IsIn(['cod', 'bkash', 'nagad', 'sslcommerz'])
+  paymentMethod?: 'cod' | 'bkash' | 'nagad' | 'sslcommerz';
+
+  @ApiPropertyOptional({
+    enum: [50, 75, 100],
+    default: 100,
+    description: 'bKash: percent paid now',
+  })
+  @IsOptional()
+  @IsIn([50, 75, 100])
+  paymentPlan?: 50 | 75 | 100;
+
+  @ApiPropertyOptional({ description: 'Fraud & security OTP: the code sent by SMS' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(10)
+  otpCode?: string | null;
+
+  @ApiPropertyOptional({ description: 'Pay only the advance asked from a risky number online' })
+  @IsOptional()
+  @IsBoolean()
+  advanceOnly?: boolean;
+
+  @ApiPropertyOptional({ description: 'bKash: the storefront callback page (an allowed origin)' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  paymentReturnUrl?: string | null;
 }
 
 /** Storefront: the shopper's half-filled Buy now / checkout form (order panel "Incomplete orders"). */
@@ -201,4 +309,13 @@ export class OrderTokenQueryDto {
   @IsString()
   @MaxLength(64)
   t: string;
+}
+
+/** POST /checkout/otp: text a 6-digit code to this number. */
+export class CheckoutOtpDto {
+  @ApiProperty({ example: '01712345678' })
+  @Transform(phone)
+  @IsString()
+  @Matches(/^01[3-9]\d{8}$/, { message: 'Enter an 11-digit mobile number starting with 01.' })
+  phone: string;
 }

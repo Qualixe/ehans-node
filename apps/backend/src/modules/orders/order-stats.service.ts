@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import {
-  type AdminNavigation,
+  type AdminNotification,
   type AdminSearchResults,
   type DashboardMetrics,
   type DashboardRange,
@@ -264,14 +264,27 @@ export class OrderStatsService {
     return this.prisma.order.count({ where: { status: OrderStatus.PENDING } });
   }
 
+  /** Inbox: how many orders a customer placed with this number (01XXXXXXXXX). */
+  countByPhone(phone: string): Promise<number> {
+    return this.prisma.order.count({ where: { phone } });
+  }
+
   /** Latest pending orders for the topbar notification feed. */
-  async pendingNotifications(limit = 5): Promise<AdminNavigation['notifications']> {
+  /** Bell feed: the newest orders still waiting to be confirmed. */
+  async pendingNotifications(limit = 10): Promise<AdminNotification[]> {
     const orders = await this.prisma.order.findMany({
       where: { status: OrderStatus.PENDING },
       orderBy: { createdAt: 'desc' },
       take: limit,
       select: { id: true, number: true, customerName: true, total: true, createdAt: true },
     });
-    return orders.map((o) => ({ ...o, createdAt: o.createdAt.toISOString() }));
+    return orders.map((o) => ({
+      id: `order:${o.id}`,
+      kind: 'order',
+      title: `New order #${o.number}`,
+      text: `${o.customerName} · ৳${o.total.toLocaleString('en-US')}`,
+      href: `/admin/orders/${o.number}`,
+      at: o.createdAt.toISOString(),
+    }));
   }
 }

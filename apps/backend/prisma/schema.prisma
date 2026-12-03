@@ -83,23 +83,37 @@ model Product {
   isActive             Boolean  @default(true) @map("is_active")
   metaTitle            String?  @map("meta_title")
   metaDescription      String?  @map("meta_description") @db.VarChar(320)
+  /// inactive + draft = Draft (not finished), inactive + not draft = Hidden
+  isDraft              Boolean  @default(false) @map("is_draft")
+  /// "Low stock" at or below this; null = the shop default
+  lowStockAlert        Int?     @map("low_stock_alert")
+  /// most pieces in one order; null = the shop default
+  maxPerOrder          Int?     @map("max_per_order")
+  /// take orders when out of stock (stock goes below zero)
+  allowPreorder        Boolean  @default(false) @map("allow_preorder")
+  /// [{ question, answer }]
+  faqs                 Json?
+  videoUrl             String?  @map("video_url") @db.VarChar(300)
+  focusKeyword         String?  @map("focus_keyword") @db.VarChar(100)
+  imageAlt             String?  @map("image_alt") @db.VarChar(200)
   createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt            DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  category     Category          @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  images       ProductImage[]
-  options      ProductOption[]
-  variants     ProductVariant[]
-  bundles      ProductBundle[]
-  relations    ProductRelation[] @relation("ProductRelationSource")
-  relatedTo    ProductRelation[] @relation("ProductRelationTarget")
+  category       Category          @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  images         ProductImage[]
+  options        ProductOption[]
+  variants       ProductVariant[]
+  bundles        ProductBundle[]
+  relations      ProductRelation[] @relation("ProductRelationSource")
+  relatedTo      ProductRelation[] @relation("ProductRelationTarget")
   /// Collection memberships (many-to-many, like Shopify collections). `categoryId` is the
   /// primary category (breadcrumbs); listings filter by membership.
-  collections  ProductCategory[]
-  orderItems   OrderItem[]
-  reviews      Review[]
-  landingPages LandingPage[]
-  blogPosts    BlogPost[]
+  collections    ProductCategory[]
+  orderItems     OrderItem[]
+  reviews        Review[]
+  landingPages   LandingPage[]     @relation("LandingProduct")
+  landingUpsells LandingPage[]     @relation("LandingUpsell")
+  blogPosts      BlogPost[]
 
   @@index([isActive, categoryId, price])
   @@index([isActive, isFeatured])
@@ -261,21 +275,29 @@ enum UserRole {
 }
 
 model User {
-  id           String    @id @default(uuid(7)) @db.Uuid
-  name         String
-  email        String?   @unique
-  phone        String?   @unique @db.VarChar(20)
+  id            String     @id @default(uuid(7)) @db.Uuid
+  name          String
+  email         String?    @unique
+  phone         String?    @unique @db.VarChar(20)
   /// Storefront customers: default delivery address + district key (filled into checkout).
-  address      String?   @db.VarChar(500)
-  district     String?   @db.VarChar(40)
-  passwordHash String    @map("password_hash")
-  isAdmin      Boolean   @default(false) @map("is_admin")
-  role         UserRole?
+  address       String?    @db.VarChar(500)
+  district      String?    @db.VarChar(40)
+  passwordHash  String     @map("password_hash")
+  isAdmin       Boolean    @default(false) @map("is_admin")
+  role          UserRole?
   /// { "orders": "manage", "products": "view", ... } — ignored for the owner.
-  permissions  Json?
-  lastLoginAt  DateTime? @map("last_login_at") @db.Timestamptz(3)
-  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  permissions   Json?
+  /// Roles & access: the role whose permissions this staff member follows (null = custom).
+  staffRoleId   String?    @map("staff_role_id") @db.Uuid
+  staffRole     StaffRole? @relation(fields: [staffRoleId], references: [id], onDelete: SetNull)
+  /// Roles & access "Access" switch: a paused staff member can't sign in.
+  accessPaused  Boolean    @default(false) @map("access_paused")
+  /// Two-step login (authenticator app): base32 secret; set up but not confirmed while totpEnabledAt is null.
+  totpSecret    String?    @map("totp_secret") @db.VarChar(64)
+  totpEnabledAt DateTime?  @map("totp_enabled_at") @db.Timestamptz(3)
+  lastLoginAt   DateTime?  @map("last_login_at") @db.Timestamptz(3)
+  createdAt     DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   sessions Session[]
   orders   Order[]
@@ -288,7 +310,23 @@ model User {
   handledCheckouts IncompleteCheckout[]
   accountEntries   AccountTransaction[]
 
+  @@index([staffRoleId])
   @@map("users")
+}
+
+/// Settings → Roles & access: a named set of section permissions given to staff members.
+model StaffRole {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  name        String   @unique @db.VarChar(40)
+  /// { "orders": "manage", "products": "view", ... }
+  permissions Json
+  sortOrder   Int      @default(0) @map("sort_order")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  members User[]
+
+  @@map("staff_roles")
 }
 
 /// Admin sign-in sessions. Only a SHA-256 hash of the session token is stored.
@@ -360,6 +398,11 @@ model Order {
   email            String?
   address          String       @db.VarChar(500)
   city             String
+  /// Checkout "Billing address" when it differs from the delivery address (all null otherwise).
+  billingName      String?      @map("billing_name") @db.VarChar(100)
+  billingPhone     String?      @map("billing_phone") @db.VarChar(20)
+  billingEmail     String?      @map("billing_email") @db.VarChar(254)
+  billingAddress   String?      @map("billing_address") @db.VarChar(500)
   shippingZone     String       @map("shipping_zone")
   note             String?
   adminNote        String?      @map("admin_note")
@@ -393,12 +436,16 @@ model Order {
   /// The courier paid this parcel's COD to us ("Mark received" on Courier & COD).
   codSettledAt     DateTime?    @map("cod_settled_at") @db.Timestamptz(3)
   couponCode       String?      @map("coupon_code")
+  /// the delivery offer that set the delivery charge, if any
+  deliveryOfferId  String?      @map("delivery_offer_id") @db.Uuid
   /// Secret for the customer's confirmation link (/orders/<number>?t=<token>); null for POS/admin orders.
   accessToken      String?      @unique @map("access_token") @db.VarChar(64)
   subtotal         Int
   discount         Int          @default(0)
   /// Paid in advance (bKash/Nagad); cash to collect = total - advance.
   advance          Int          @default(0)
+  /// Taka asked from the online gateway (bKash plan: 50 / 75 / 100 % of the total).
+  onlineAmount     Int?         @map("online_amount")
   shippingFee      Int          @default(0) @map("shipping_fee")
   total            Int
   createdAt        DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
@@ -414,6 +461,7 @@ model Order {
   events        OrderEvent[]
   /// The coupon use this order holds (coupons module).
   redemption    CouponRedemption?
+  deliveryOffer DeliveryOffer?      @relation(fields: [deliveryOfferId], references: [id], onDelete: SetNull)
 
   @@index([phone])
   @@index([ipAddress])
@@ -659,6 +707,7 @@ model MoneyAccount {
 
   transactions AccountTransaction[] @relation("AccountTxFrom")
   transfersIn  AccountTransaction[] @relation("AccountTxTo")
+  employees    Employee[]
 
   @@map("money_accounts")
 }
@@ -693,6 +742,12 @@ model AccountTransaction {
   toAccount MoneyAccount? @relation("AccountTxTo", fields: [toAccountId], references: [id], onDelete: Restrict)
   createdBy User?         @relation(fields: [createdById], references: [id], onDelete: SetNull)
 
+  // set when the entry was made by a supplier purchase / payment, salary or bill
+  supplierPurchase SupplierPurchase?
+  supplierPayment  SupplierPayment?
+  salaryPayment    SalaryPayment?
+  billPayment      BillPayment?
+
   @@index([occurredOn])
   @@index([accountId, occurredOn])
   @@index([toAccountId])
@@ -721,14 +776,35 @@ model LandingPage {
   faqs            Json     @default("[]")
   ctaText         String   @map("cta_text") @db.VarChar(60)
   metaDescription String?  @map("meta_description") @db.VarChar(320)
+  /// Mirrors status == "live" (checkout and the public page read it).
   isActive        Boolean  @default(true) @map("is_active")
+  /// live | draft | paused (only live pages are public and take orders)
+  status          String   @default("live") @db.VarChar(10)
+  /// Price of the page's product on this page (taka); null = the catalog price.
+  offerPrice      Int?     @map("offer_price")
+  /// Struck-through "regular" price shown next to the offer; null = none.
+  regularPrice    Int?     @map("regular_price")
+  /// One-line offer ("Free delivery today only").
+  offerText       String?  @map("offer_text") @db.VarChar(160)
+  /// Product offered as a tick-box add-on in the order form (at its catalog price).
+  upsellProductId String?  @map("upsell_product_id") @db.Uuid
+  /// YouTube or Facebook video link.
+  videoUrl        String?  @map("video_url") @db.VarChar(300)
+  showCountdown   Boolean  @default(false) @map("show_countdown")
+  showReviews     Boolean  @default(true) @map("show_reviews")
+  showWhatsapp    Boolean  @default(true) @map("show_whatsapp")
+  /// Page views (counted once per browser session).
+  visits          Int      @default(0)
   createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  product Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
-  orders  Order[]
+  product   Product?     @relation("LandingProduct", fields: [productId], references: [id], onDelete: SetNull)
+  upsell    Product?     @relation("LandingUpsell", fields: [upsellProductId], references: [id], onDelete: SetNull)
+  orders    Order[]
+  campaigns AdCampaign[]
 
   @@index([productId])
+  @@index([upsellProductId])
   @@map("landing_pages")
 }
 
@@ -861,4 +937,282 @@ model SmsMessage {
   @@index([createdAt])
   @@index([orderNumber])
   @@map("sms_messages")
+}
+
+// =============================================================================
+// Marketing module (apps/backend/src/modules/marketing): ad campaigns the team records by hand
+// and SMS campaigns sent through the SMS module.
+// =============================================================================
+
+model AdCampaign {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  name          String   @db.VarChar(120)
+  /// The landing page the ad leads to: its orders are counted for the campaign.
+  landingPageId String?  @map("landing_page_id") @db.Uuid
+  isActive      Boolean  @default(true) @map("is_active")
+  /// Taka per day.
+  dailyBudget   Int      @default(0) @map("daily_budget")
+  /// Last 7 days, typed from Ads Manager.
+  spend         Int      @default(0)
+  clicks        Int      @default(0)
+  /// Typed; used only when no landing page is linked.
+  orders        Int      @default(0)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  landingPage LandingPage? @relation(fields: [landingPageId], references: [id], onDelete: SetNull)
+
+  @@index([landingPageId])
+  @@map("ad_campaigns")
+}
+
+model SmsCampaign {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  /// all | delivered | incomplete | returning
+  audience      String    @db.VarChar(20)
+  message       String    @db.VarChar(1000)
+  total         Int
+  sent          Int       @default(0)
+  failed        Int       @default(0)
+  /// sending | done | stopped
+  state         String    @default("sending") @db.VarChar(10)
+  /// Why it stopped early.
+  error         String?   @db.VarChar(300)
+  createdByName String?   @map("created_by_name") @db.VarChar(100)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  finishedAt    DateTime? @map("finished_at") @db.Timestamptz(3)
+
+  @@index([createdAt])
+  @@map("sms_campaigns")
+}
+
+/// Inbox: one conversation per customer per channel (Messenger, Instagram, WhatsApp).
+model InboxConversation {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  /// messenger | instagram | whatsapp
+  channel       String    @db.VarChar(20)
+  /// The customer's id on that channel (Page-scoped ID, Instagram-scoped ID, WhatsApp number)
+  externalId    String    @map("external_id") @db.VarChar(80)
+  name          String?   @db.VarChar(120)
+  /// WhatsApp: the customer's number as 01XXXXXXXXX (links to their orders)
+  phone         String?   @db.VarChar(20)
+  lastMessageAt DateTime  @default(now()) @map("last_message_at") @db.Timestamptz(3)
+  lastText      String?   @map("last_text") @db.VarChar(300)
+  /// When the customer last wrote (Meta allows replies for 24 hours after it)
+  lastInboundAt DateTime? @map("last_inbound_at") @db.Timestamptz(3)
+  unread        Int       @default(0)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  messages InboxMessage[]
+
+  @@unique([channel, externalId])
+  @@index([lastMessageAt])
+  @@map("inbox_conversations")
+}
+
+/// Inbox: one message in or out.
+model InboxMessage {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  conversationId String   @map("conversation_id") @db.Uuid
+  /// in = from the customer, out = our reply
+  direction      String   @db.VarChar(3)
+  /// The channel's message id (deduplicates webhook retries)
+  externalId     String?  @unique @map("external_id") @db.VarChar(200)
+  text           String?  @db.VarChar(4000)
+  /// [{ "type": "image", "url": "…" }] for photos, files, voice, stickers
+  attachments    Json?
+  /// sent | failed | received
+  status         String   @default("received") @db.VarChar(12)
+  error          String?  @db.VarChar(300)
+  sentById       String?  @map("sent_by_id") @db.Uuid
+  sentByName     String?  @map("sent_by_name") @db.VarChar(100)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  conversation InboxConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+  @@map("inbox_messages")
+}
+
+/// Marketing → Discounts → Delivery offers: free or custom delivery for chosen products, chosen
+/// landing pages, or every order over an amount. When several fit, the lowest charge wins.
+model DeliveryOffer {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  name           String    @db.VarChar(100)
+  /// "products" | "landing" | "all"
+  target         String    @db.VarChar(20)
+  /// Products total (after bundle discounts) the order needs; 0 = any.
+  minSubtotal    Int       @default(0) @map("min_subtotal")
+  productIds     String[]  @default([]) @map("product_ids") @db.Uuid
+  landingPageIds String[]  @default([]) @map("landing_page_ids") @db.Uuid
+  /// "free" | "custom"
+  kind           String    @db.VarChar(10)
+  /// custom: the charge per zone (taka)
+  insideFee      Int       @default(0) @map("inside_fee")
+  outsideFee     Int       @default(0) @map("outside_fee")
+  /// free: "both" | "inside" | "outside"
+  zone           String    @default("both") @db.VarChar(10)
+  isActive       Boolean   @default(true) @map("is_active")
+  endsAt         DateTime? @map("ends_at") @db.Timestamptz(3)
+  /// orders that got this offer
+  used           Int       @default(0)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  orders Order[]
+
+  @@index([isActive])
+  @@map("delivery_offers")
+}
+
+/// Accounts → Suppliers: who stock is bought from.
+model Supplier {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  name      String   @db.VarChar(100)
+  phone     String?  @db.VarChar(20)
+  address   String?  @db.VarChar(200)
+  /// what they supply, delivery time…
+  note      String?  @db.VarChar(200)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  purchases SupplierPurchase[]
+  payments  SupplierPayment[]
+
+  @@map("suppliers")
+}
+
+/// A stock purchase: what was bought at what cost, how much was paid then (the rest is due).
+model SupplierPurchase {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  supplierId    String   @map("supplier_id") @db.Uuid
+  occurredOn    DateTime @map("occurred_on") @db.Date
+  total         Int
+  /// paid with the purchase (more is paid later as supplier payments)
+  paid          Int      @default(0)
+  /// the Accounts expense for the part paid now
+  transactionId String?  @unique @map("transaction_id") @db.Uuid
+  /// the pieces were added to stock
+  stockAdded    Boolean  @default(true) @map("stock_added")
+  note          String?  @db.VarChar(200)
+  createdByName String?  @map("created_by_name") @db.VarChar(100)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  supplier    Supplier               @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  transaction AccountTransaction?    @relation(fields: [transactionId], references: [id], onDelete: Restrict)
+  items       SupplierPurchaseItem[]
+
+  @@index([supplierId, occurredOn])
+  @@map("supplier_purchases")
+}
+
+model SupplierPurchaseItem {
+  id          String  @id @default(uuid(7)) @db.Uuid
+  purchaseId  String  @map("purchase_id") @db.Uuid
+  productId   String? @map("product_id") @db.Uuid
+  variantId   String? @map("variant_id") @db.Uuid
+  productName String  @map("product_name") @db.VarChar(255)
+  quantity    Int
+  /// cost of one piece (taka)
+  unitCost    Int     @map("unit_cost")
+
+  purchase SupplierPurchase @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+
+  @@index([purchaseId])
+  @@map("supplier_purchase_items")
+}
+
+/// Money paid to a supplier later, against what is due.
+model SupplierPayment {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  supplierId    String   @map("supplier_id") @db.Uuid
+  occurredOn    DateTime @map("occurred_on") @db.Date
+  amount        Int
+  transactionId String   @unique @map("transaction_id") @db.Uuid
+  note          String?  @db.VarChar(200)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  supplier    Supplier           @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  transaction AccountTransaction @relation(fields: [transactionId], references: [id], onDelete: Restrict)
+
+  @@index([supplierId, occurredOn])
+  @@map("supplier_payments")
+}
+
+/// Accounts → Salary & bills: people on the monthly salary sheet.
+model Employee {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  name      String    @db.VarChar(100)
+  role      String?   @db.VarChar(100)
+  phone     String?   @db.VarChar(20)
+  /// monthly salary (taka)
+  salary    Int
+  joinedOn  DateTime? @map("joined_on") @db.Date
+  /// the account they're usually paid from
+  accountId String?   @map("account_id") @db.Uuid
+  isActive  Boolean   @default(true) @map("is_active")
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  account  MoneyAccount?   @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  payments SalaryPayment[]
+
+  @@map("employees")
+}
+
+/// Salary or an advance (cut from the same month's salary).
+model SalaryPayment {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  employeeId    String   @map("employee_id") @db.Uuid
+  /// salary month "2026-11"
+  month         String   @db.VarChar(7)
+  /// "salary" | "advance"
+  kind          String   @db.VarChar(10)
+  amount        Int
+  occurredOn    DateTime @map("occurred_on") @db.Date
+  transactionId String   @unique @map("transaction_id") @db.Uuid
+  note          String?  @db.VarChar(200)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  employee    Employee           @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  transaction AccountTransaction @relation(fields: [transactionId], references: [id], onDelete: Restrict)
+
+  @@index([employeeId, month])
+  @@index([month])
+  @@map("salary_payments")
+}
+
+/// A cost paid every month: office rent, electricity…
+model Bill {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  name      String   @db.VarChar(100)
+  /// "rent" | "utility" | "other"
+  kind      String   @db.VarChar(10)
+  /// the usual monthly amount (taka)
+  amount    Int
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  payments BillPayment[]
+
+  @@map("bills")
+}
+
+model BillPayment {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  billId        String   @map("bill_id") @db.Uuid
+  month         String   @db.VarChar(7)
+  amount        Int
+  occurredOn    DateTime @map("occurred_on") @db.Date
+  transactionId String   @unique @map("transaction_id") @db.Uuid
+  note          String?  @db.VarChar(200)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  bill        Bill               @relation(fields: [billId], references: [id], onDelete: Restrict)
+  transaction AccountTransaction @relation(fields: [transactionId], references: [id], onDelete: Restrict)
+
+  @@index([billId, month])
+  @@index([month])
+  @@map("bill_payments")
 }

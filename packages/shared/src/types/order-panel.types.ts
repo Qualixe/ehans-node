@@ -102,6 +102,8 @@ export interface PanelOrderRow {
   /** Cash to collect = total - advance */
   due: number;
   payment: string;
+  /** online payments (bKash): pending / paid / failed …; null for cash on delivery */
+  paymentStatus: string | null;
   assignedTo: PanelStaff | null;
   /** Who moved it to its current step ("Confirmed by Rakib, 2 h ago"); null = not handled yet. */
   handledBy: { name: string; at: string; text: string } | null;
@@ -185,6 +187,38 @@ export interface PanelOrderDetail extends PanelOrderRow {
   }[];
   /** Same IP used by these customer names (fraud report) */
   ipNames: string[];
+}
+
+/** Most phone numbers / IPs one block-list import may add. */
+export const BLOCK_IMPORT_MAX = 5000;
+
+/**
+ * One typed or imported block-list value → its kind and stored form (phone = 01XXXXXXXXX,
+ * +88 / 88 dropped), or null when it is neither a BD mobile number nor an IP address.
+ */
+export function parseBlockValue(raw: string): { kind: 'phone' | 'ip'; value: string } | null {
+  const v = raw
+    .trim()
+    .replace(/^["']|["']$/g, '')
+    .trim();
+  if (!v) return null;
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(v))
+    return v.split('.').every((n) => Number(n) <= 255) ? { kind: 'ip', value: v } : null;
+  // IPv6: hex groups with at least two colons
+  if (/^[0-9a-f:]{3,45}$/i.test(v) && (v.match(/:/g)?.length ?? 0) >= 2)
+    return { kind: 'ip', value: v.toLowerCase() };
+  const digits = v.replace(/[\s\-()+]/g, '');
+  if (!/^\d+$/.test(digits)) return null;
+  const phone = digits.replace(/^(?:00)?88(?=01)/, '').replace(/^1(?=\d{9}$)/, '01');
+  return /^01[3-9]\d{8}$/.test(phone) ? { kind: 'phone', value: phone } : null;
+}
+
+export interface BlockImportResult {
+  added: number;
+  alreadyBlocked: number;
+  invalid: number;
+  /** the first few values that were neither a number nor an IP */
+  invalidSample: string[];
 }
 
 export interface BlockedContactDto {

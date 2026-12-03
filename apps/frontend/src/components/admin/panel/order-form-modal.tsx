@@ -22,7 +22,7 @@ import {
   savePanelOrder,
 } from '@/app/admin/(panel)/orders/panel-actions';
 import { useStoreSettings } from '@/components/store/providers/store-settings';
-import { AdminIcon } from '../icon';
+import { Icon } from '../demo-icon';
 import { clock, Modal, tk, useToast } from './panel-ui';
 
 export interface FormLine {
@@ -249,11 +249,12 @@ export function OrderFormModal({
     });
   };
 
-  const input = 'admin-input';
-  const lbl = 'flex flex-col gap-1.5 text-xs font-semibold text-slate-400';
-  const panel = 'flex flex-col gap-3 rounded-xl p-4 ring-1 ring-ink-600';
-  const h4 = 'flex items-center gap-2 text-sm font-bold text-fg';
   const num = (v: string) => Math.max(0, Math.floor(Number(v.replace(/\D/g, '')) || 0));
+  const setItem = (k: number, patch: Partial<FormLine>) =>
+    set(
+      'items',
+      f.items.map((x, i) => (i === k ? { ...x, ...patch } : x)),
+    );
 
   return (
     <Modal
@@ -274,67 +275,77 @@ export function OrderFormModal({
       footer={
         <>
           {number ? (
-            <a
-              href={`/admin/invoice/${number}`}
-              target="_blank"
-              rel="noopener"
-              className="admin-btn-secondary"
-            >
-              <AdminIcon name="printer" className="size-4" /> Invoice
-            </a>
+            <>
+              <a
+                href={`/admin/invoice/${number}`}
+                target="_blank"
+                rel="noopener"
+                className="btn ghost"
+              >
+                <Icon name="print" />
+                Invoice
+              </a>
+              <span style={{ flex: 1 }}></span>
+            </>
           ) : null}
-          <span className="flex-1"></span>
-          {error ? <span className="max-w-md text-sm text-rose-500">{error}</span> : null}
-          <button type="button" className="admin-btn-secondary" onClick={onClose}>
+          {error ? (
+            <span className="small" style={{ color: 'var(--bad)', fontWeight: 600, maxWidth: 420 }}>
+              {error}
+            </span>
+          ) : null}
+          <button type="button" className="btn" onClick={onClose}>
             Cancel
           </button>
-          <button type="button" className="admin-btn-primary" disabled={pending} onClick={save}>
-            <AdminIcon name="check" className="size-4" />{' '}
+          <button type="button" className="btn primary" disabled={pending} onClick={save}>
+            <Icon name="check" />
             {pending ? 'Saving…' : number ? 'Save changes' : 'Create order'}
           </button>
         </>
       }
     >
-      <div className="grid gap-4 lg:grid-cols-2">
-        <div className="flex flex-col gap-4">
-          <section className={panel}>
-            <h4 className={h4}>
-              <AdminIcon name="users" className="size-4" /> Customer
+      <div className="edit-grid">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div className="panel">
+            <h4>
+              <Icon name="users" />
+              Customer
             </h4>
-            <div className="grid grid-cols-2 gap-3">
-              <label className={lbl}>
+            <div className="grid2">
+              <label className="fl">
                 Full name
                 <input
-                  className={input}
+                  className="inp"
                   value={f.customerName}
                   maxLength={100}
                   onChange={(e) => set('customerName', e.target.value)}
                 />
               </label>
-              <label className={lbl}>
+              <label className="fl">
                 Mobile number
                 <input
-                  className={input}
+                  className="inp"
                   value={f.phone}
                   inputMode="numeric"
                   maxLength={11}
                   onChange={(e) => set('phone', e.target.value.replace(/\D/g, ''))}
                 />
               </label>
-              <label className={lbl}>
+            </div>
+            <div className="grid2">
+              <label className="fl">
                 Alternative number
                 <input
-                  className={input}
+                  className="inp"
                   value={f.altPhone}
                   inputMode="numeric"
                   maxLength={11}
                   onChange={(e) => set('altPhone', e.target.value.replace(/\D/g, ''))}
                 />
               </label>
-              <label className={lbl}>
+              <label className="fl">
                 District
                 <select
-                  className={input}
+                  className="inp"
                   value={f.district}
                   onChange={(e) =>
                     setF((s) => ({
@@ -352,10 +363,10 @@ export function OrderFormModal({
                 </select>
               </label>
             </div>
-            <label className={lbl}>
+            <label className="fl">
               Full address
               <textarea
-                className={input}
+                className="inp"
                 rows={2}
                 maxLength={500}
                 value={f.address}
@@ -363,17 +374,18 @@ export function OrderFormModal({
               />
             </label>
             <CustomerHintLine phone={f.phone} hint={phoneOk ? hint : null} />
-          </section>
+          </div>
 
-          <section className={panel}>
-            <h4 className={h4}>
-              <AdminIcon name="bag" className="size-4" /> Order details
+          <div className="panel">
+            <h4>
+              <Icon name="bag" />
+              Order details
             </h4>
-            <div className="grid grid-cols-2 gap-3">
-              <label className={lbl}>
+            <div className="grid2">
+              <label className="fl">
                 Status
                 <select
-                  className={input}
+                  className="inp"
                   value={f.status}
                   onChange={(e) => set('status', e.target.value as OrderStatusName)}
                 >
@@ -384,10 +396,10 @@ export function OrderFormModal({
                   ))}
                 </select>
               </label>
-              <label className={lbl}>
+              <label className="fl">
                 Team
                 <select
-                  className={input}
+                  className="inp"
                   value={f.assignedToId}
                   onChange={(e) => set('assignedToId', e.target.value)}
                 >
@@ -399,10 +411,12 @@ export function OrderFormModal({
                   ))}
                 </select>
               </label>
-              <label className={lbl}>
+            </div>
+            <div className="grid2">
+              <label className="fl">
                 Order source
                 <select
-                  className={input}
+                  className="inp"
                   value={f.source}
                   onChange={(e) => set('source', e.target.value)}
                 >
@@ -411,10 +425,10 @@ export function OrderFormModal({
                   ))}
                 </select>
               </label>
-              <label className={lbl}>
+              <label className="fl">
                 Payment
                 <select
-                  className={input}
+                  className="inp"
                   value={f.payment}
                   onChange={(e) => set('payment', e.target.value)}
                 >
@@ -424,10 +438,10 @@ export function OrderFormModal({
                 </select>
               </label>
             </div>
-            <label className={lbl}>
+            <label className="fl">
               Add a note for the team
               <textarea
-                className={input}
+                className="inp"
                 rows={2}
                 maxLength={2000}
                 placeholder="Visible in the Note column"
@@ -435,96 +449,73 @@ export function OrderFormModal({
                 onChange={(e) => setNote(e.target.value)}
               />
             </label>
-          </section>
+          </div>
         </div>
 
-        <div className="flex flex-col gap-4">
-          <section className={panel}>
-            <h4 className={h4}>
-              <AdminIcon name="box" className="size-4" /> Products
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div className="panel">
+            <h4>
+              <Icon name="box" />
+              Products
             </h4>
-            <table className="w-full text-sm">
+            <table className="eitems">
               <tbody>
                 {f.items.length ? (
                   f.items.map((it, k) => (
-                    <tr
-                      key={`${it.productId}:${it.variantId ?? ''}`}
-                      className="border-b border-ink-700 last:border-0"
-                    >
-                      <td className="w-11 py-2">
-                        {it.image ? (
-                          <img src={it.image} alt="" className="size-9 rounded-lg object-cover" />
-                        ) : (
-                          <span className="block size-9 rounded-lg bg-ink-800" />
-                        )}
+                    <tr key={`${it.productId}:${it.variantId ?? ''}`}>
+                      <td style={{ width: 40 }}>
+                        <div className="thumb">
+                          {it.image ? <img src={it.image} alt="" /> : null}
+                        </div>
                       </td>
-                      <td className="py-2 pr-2">
-                        <div className="text-[13px] font-semibold text-fg">
+                      <td>
+                        <div style={{ fontWeight: 600, fontSize: 13 }}>
                           {it.name}
                           {it.variantTitle ? (
-                            <span className="font-normal text-slate-400"> ({it.variantTitle})</span>
+                            <span className="muted"> ({it.variantTitle})</span>
                           ) : null}
                         </div>
-                        <div className="text-xs text-slate-500">Stock {stockOf(it) ?? '…'}</div>
+                        <div className="small muted">Stock {stockOf(it) ?? '…'}</div>
                       </td>
-                      <td className="py-2">
+                      <td>
                         <input
-                          className="admin-input w-20 px-2 py-1 text-right tabular-nums"
+                          className="inp num"
+                          style={{ width: 84, padding: '5px 8px' }}
                           inputMode="numeric"
                           aria-label="Unit price"
                           value={it.unitPrice}
-                          onChange={(e) =>
-                            set(
-                              'items',
-                              f.items.map((x, i) =>
-                                i === k ? { ...x, unitPrice: num(e.target.value) } : x,
-                              ),
-                            )
-                          }
+                          onChange={(e) => setItem(k, { unitPrice: num(e.target.value) })}
                         />
                       </td>
-                      <td className="px-2 py-2">
-                        <div className="inline-flex items-center rounded-lg ring-1 ring-ink-600">
+                      <td>
+                        <div className="qty">
                           <button
                             type="button"
-                            className="px-2 py-1 text-slate-400 hover:text-fg"
                             aria-label="Less"
-                            onClick={() =>
-                              set(
-                                'items',
-                                f.items.map((x, i) =>
-                                  i === k ? { ...x, quantity: Math.max(1, x.quantity - 1) } : x,
-                                ),
-                              )
-                            }
+                            onClick={() => setItem(k, { quantity: Math.max(1, it.quantity - 1) })}
                           >
                             −
                           </button>
-                          <span className="w-7 text-center tabular-nums">{it.quantity}</span>
+                          <span>{it.quantity}</span>
                           <button
                             type="button"
-                            className="px-2 py-1 text-slate-400 hover:text-fg"
                             aria-label="More"
-                            onClick={() =>
-                              set(
-                                'items',
-                                f.items.map((x, i) =>
-                                  i === k ? { ...x, quantity: Math.min(100, x.quantity + 1) } : x,
-                                ),
-                              )
-                            }
+                            onClick={() => setItem(k, { quantity: Math.min(100, it.quantity + 1) })}
                           >
                             +
                           </button>
                         </div>
                       </td>
-                      <td className="py-2 text-right font-bold tabular-nums text-fg">
+                      <td
+                        className="num"
+                        style={{ textAlign: 'right', fontWeight: 700, minWidth: 70 }}
+                      >
                         {tk(it.unitPrice * it.quantity)}
                       </td>
-                      <td className="py-2 pl-2">
+                      <td>
                         <button
                           type="button"
-                          className="grid size-7 place-items-center rounded-lg text-rose-500 ring-1 ring-ink-600 hover:bg-rose-500/10"
+                          className="ibtn sm red"
                           aria-label="Remove"
                           onClick={() =>
                             set(
@@ -533,21 +524,23 @@ export function OrderFormModal({
                             )
                           }
                         >
-                          <AdminIcon name="x" className="size-3.5" />
+                          <Icon name="x" />
                         </button>
                       </td>
                     </tr>
                   ))
                 ) : (
                   <tr>
-                    <td className="py-3 text-sm text-slate-500">No products yet. Add one below.</td>
+                    <td className="muted small" style={{ padding: '14px 4px' }}>
+                      No products yet. Add one below.
+                    </td>
                   </tr>
                 )}
               </tbody>
             </table>
-            <div className="flex gap-2">
+            <div className="row">
               <select
-                className="admin-input"
+                className="inp"
                 aria-label="Add a product"
                 value={adding}
                 onChange={(e) => setAdding(e.target.value)}
@@ -559,102 +552,97 @@ export function OrderFormModal({
                   </option>
                 ))}
               </select>
-              <button
-                type="button"
-                className="admin-btn-secondary"
-                disabled={!adding}
-                onClick={addLine}
-              >
-                <AdminIcon name="plus" className="size-4" /> Add
+              <button type="button" className="btn" disabled={!adding} onClick={addLine}>
+                <Icon name="plus" />
+                Add
               </button>
             </div>
-          </section>
+          </div>
 
-          <section className={panel}>
-            <h4 className={h4}>
-              <AdminIcon name="cash" className="size-4" /> Payment summary
+          <div className="panel">
+            <h4>
+              <Icon name="cash" />
+              Payment summary
             </h4>
-            <dl className="space-y-2 text-sm">
-              <div className="flex items-center justify-between">
-                <dt className="text-slate-400">Subtotal ({qty} items)</dt>
-                <dd className="font-semibold tabular-nums text-fg">{tk(sub)}</dd>
+            <div className="sum">
+              <div>
+                <span>Subtotal ({qty} items)</span>
+                <b className="num">{tk(sub)}</b>
               </div>
-              <div className="flex items-center justify-between gap-2">
-                <dt className="flex items-center gap-2 text-slate-400">
-                  Delivery
-                  <span className="inline-flex rounded-lg bg-ink-800 p-0.5 text-xs">
+              <div>
+                <span>
+                  Delivery{' '}
+                  <span className="seg" style={{ marginLeft: 6 }}>
                     {(['inside', 'outside'] as const).map((z) => (
                       <button
                         key={z}
                         type="button"
-                        className={`rounded-md px-2 py-0.5 font-semibold ${f.delivery === fee[z] ? 'bg-white text-fg shadow dark:bg-ink-600' : 'text-slate-400'}`}
+                        className={f.delivery === fee[z] ? 'on' : ''}
                         onClick={() => set('delivery', fee[z])}
                       >
                         {z === 'inside' ? 'Inside Dhaka' : 'Outside'}
                       </button>
                     ))}
                   </span>
-                </dt>
-                <dd>
-                  <input
-                    className="admin-input w-24 py-1 text-right tabular-nums"
-                    inputMode="numeric"
-                    aria-label="Delivery charge"
-                    value={f.delivery}
-                    onChange={(e) => set('delivery', num(e.target.value))}
-                  />
-                </dd>
+                </span>
+                <input
+                  className="inp num"
+                  inputMode="numeric"
+                  aria-label="Delivery charge"
+                  value={f.delivery}
+                  onChange={(e) => set('delivery', num(e.target.value))}
+                />
               </div>
-              <div className="flex items-center justify-between">
-                <dt className="text-slate-400">Discount</dt>
-                <dd>
-                  <input
-                    className="admin-input w-24 py-1 text-right tabular-nums"
-                    inputMode="numeric"
-                    aria-label="Discount"
-                    value={f.discount}
-                    onChange={(e) => set('discount', num(e.target.value))}
-                  />
-                </dd>
+              <div>
+                <span>Discount</span>
+                <input
+                  className="inp num"
+                  inputMode="numeric"
+                  aria-label="Discount"
+                  value={f.discount}
+                  onChange={(e) => set('discount', num(e.target.value))}
+                />
               </div>
-              <div className="flex items-center justify-between">
-                <dt className="text-slate-400">Advance paid</dt>
-                <dd>
-                  <input
-                    className="admin-input w-24 py-1 text-right tabular-nums"
-                    inputMode="numeric"
-                    aria-label="Advance"
-                    value={f.advance}
-                    onChange={(e) => set('advance', num(e.target.value))}
-                  />
-                </dd>
+              <div>
+                <span>Advance paid</span>
+                <input
+                  className="inp num"
+                  inputMode="numeric"
+                  aria-label="Advance"
+                  value={f.advance}
+                  onChange={(e) => set('advance', num(e.target.value))}
+                />
               </div>
-              <div className="flex items-center justify-between border-t border-ink-600 pt-2 text-base font-extrabold text-fg">
-                <dt>Total</dt>
-                <dd className="tabular-nums">{tk(total)}</dd>
+              <div className="tot">
+                <span>Total</span>
+                <span className="num">{tk(total)}</span>
               </div>
-              <div className="flex items-center justify-between font-bold text-blue-600">
-                <dt>Cash to collect (COD)</dt>
-                <dd className="tabular-nums">{tk(due)}</dd>
+              <div style={{ color: 'var(--brand-deep)', fontWeight: 700 }}>
+                <span>Cash to collect (COD)</span>
+                <span className="num">{tk(due)}</span>
               </div>
-            </dl>
-          </section>
+            </div>
+          </div>
 
           {detail?.events.length ? (
-            <section className={panel}>
-              <h4 className={h4}>
-                <AdminIcon name="clock" className="size-4" /> Activity
+            <div className="panel">
+              <h4>
+                <Icon name="hist" />
+                Activity
               </h4>
-              <ol className="space-y-2.5 border-l border-ink-600 pl-4 text-sm">
+              <div className="timeline">
                 {detail.events.map((e, i) => (
-                  <li key={i} className="relative">
-                    <span className="absolute top-1.5 -left-[21px] size-2 rounded-full bg-blue-600" />
-                    <span className="text-slate-200">{e.text}</span>
-                    <span className="block text-xs text-slate-500">{clock(e.at)}</span>
-                  </li>
+                  <div key={i}>
+                    <i></i>
+                    <span>
+                      {e.text}
+                      <br />
+                      <span className="muted small">{clock(e.at)}</span>
+                    </span>
+                  </div>
                 ))}
-              </ol>
-            </section>
+              </div>
+            </div>
           ) : null}
         </div>
       </div>
@@ -664,46 +652,48 @@ export function OrderFormModal({
 
 /** Demo custHint: blocked / returning customer (open orders) / new customer. */
 export function CustomerHintLine({ phone, hint }: { phone: string; hint: CustomerHint | null }) {
-  const box = 'flex items-start gap-2 rounded-lg px-3 py-2 text-xs';
   if (phone && !/^01\d{9}$/.test(phone)) {
     return (
-      <p className={`${box} bg-amber-500/10 text-amber-700 dark:text-amber-400`}>
-        <AdminIcon name="alert" className="size-4 shrink-0" /> Mobile number should be 11 digits and
-        start with 01.
-      </p>
+      <div className="cust-hint" style={{ background: 'var(--warn-soft)', color: 'var(--warn)' }}>
+        <Icon name="alert" />
+        Mobile number should be 11 digits and start with 01.
+      </div>
     );
   }
   if (!hint) return null;
   if (hint.blocked) {
     return (
-      <p className={`${box} bg-rose-500/10 text-rose-600 dark:text-rose-400`}>
-        <AdminIcon name="ban" className="size-4 shrink-0" />
+      <div className="cust-hint" style={{ background: 'var(--bad-soft)', color: 'var(--bad)' }}>
+        <Icon name="ban" />
         <span>
           <b>This number is blocked.</b> {hint.blocked.reason}
         </span>
-      </p>
+      </div>
     );
   }
   if (hint.previous) {
     return (
-      <p className={`${box} bg-emerald-500/10 text-emerald-700 dark:text-emerald-400`}>
-        <AdminIcon name="clock" className="size-4 shrink-0" />
+      <div className="cust-hint" style={{ background: 'var(--ok-soft)', color: 'var(--ok)' }}>
+        <Icon name="hist" />
         <span>
           <b>Returning customer · {hint.previous} previous orders.</b>
           {hint.openOrders.length ? (
-            <span className="block text-amber-600">
-              {hint.openOrders.length} still open: {hint.openOrders.map((n) => `#${n}`).join(', ')}.
-              Check for duplicate.
-            </span>
+            <>
+              <br />
+              <span style={{ color: 'var(--warn)' }}>
+                {hint.openOrders.length} still open:{' '}
+                {hint.openOrders.map((n) => `#${n}`).join(', ')}. Check for duplicate.
+              </span>
+            </>
           ) : null}
         </span>
-      </p>
+      </div>
     );
   }
   return (
-    <p className={`${box} bg-sky-500/10 text-sky-700 dark:text-sky-400`}>
-      <AdminIcon name="users" className="size-4 shrink-0" /> New customer. No earlier orders with
-      this number.
-    </p>
+    <div className="cust-hint" style={{ background: 'var(--info-soft)', color: 'var(--info)' }}>
+      <Icon name="users" />
+      New customer. No earlier orders with this number.
+    </div>
   );
 }

@@ -6,7 +6,7 @@ import { AdminIcon } from '@/components/admin/icon';
 import { PageHeader } from '@/components/admin/ui';
 import { timeAgo } from '@/lib/admin/format';
 import { adminApi, getCurrentAdmin } from '@/lib/admin/session';
-import { removeStaff, signOutStaff } from './actions';
+import { removeStaff, resetTwoStep, signOutStaff } from './actions';
 import { OwnerOnly } from './owner-only';
 
 export const metadata: Metadata = { title: 'Staff & permissions' };
@@ -43,6 +43,9 @@ export default async function StaffPage() {
         title="Staff & permissions"
         description="Who can sign in to the admin, and which sections each person can see or change."
       >
+        <Link href="/admin/staff/roles" className="admin-btn-secondary">
+          Roles &amp; access
+        </Link>
         <Link href="/admin/staff/create" className="admin-btn-primary">
           <AdminIcon name="plus" className="size-4" /> Add staff member
         </Link>
@@ -99,6 +102,17 @@ export default async function StaffPage() {
                       </div>
                     ) : (
                       <div className="flex items-center justify-end gap-1">
+                        {m.twoFactorEnabled ? (
+                          <form action={resetTwoStep.bind(null, m.id)}>
+                            <button
+                              type="submit"
+                              className="rounded-lg px-2.5 py-1 text-xs font-medium text-slate-300 ring-1 ring-ink-600 hover:bg-ink-700"
+                              title="Lost phone: turn their two-step login off"
+                            >
+                              Reset two-step
+                            </button>
+                          </form>
+                        ) : null}
                         {m.activeSessions ? (
                           <form action={signOutStaff.bind(null, m.id)}>
                             <button

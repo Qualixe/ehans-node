@@ -1,6 +1,6 @@
 'use server';
 
-import type { StoreSettings, StoreStatus } from '@ehans/shared';
+import type { PanelSettings, StoreSettings, StoreStatus } from '@ehans/shared';
 import { updateTag } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { flash } from '@/lib/admin/flash';
@@ -66,4 +66,16 @@ export async function saveBranding(
   updateTag('store-settings');
   await flash('Branding saved. Browsers may keep showing the old tab icon for a few minutes.');
   redirect('/admin/settings/branding');
+}
+
+/** Settings → Payments & quick notes (order panel): advance number, WhatsApp message, notes. */
+export async function savePanelSettings(
+  body: PanelSettings,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    await adminApi<PanelSettings>('/settings/panel', { method: 'PUT', body: JSON.stringify(body) });
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, error: errorMessages(error).join(' ') };
+  }
 }

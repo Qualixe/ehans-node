@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
-import type { AdminProductDetail, AdminProductSuggestions } from '@ehans/shared';
+import type { AdminProductDetail, AdminProductSuggestions, ProductFaq } from '@ehans/shared';
 import { plainToInstance } from 'class-transformer';
 import { validate, type ValidationError } from 'class-validator';
 import type { Prisma } from '../../../generated/prisma/client.js';
@@ -117,6 +117,14 @@ export class ProductFormService {
       upsells: crossSells('UPSELL'),
       buyWithTitle: p.buyWithTitle,
       upsellTitle: p.upsellTitle,
+      isDraft: p.isDraft,
+      lowStockAlert: p.lowStockAlert,
+      maxPerOrder: p.maxPerOrder,
+      allowPreorder: p.allowPreorder,
+      faqs: Array.isArray(p.faqs) ? (p.faqs as unknown as ProductFaq[]) : [],
+      videoUrl: p.videoUrl,
+      focusKeyword: p.focusKeyword,
+      imageAlt: p.imageAlt,
       soldCount: p.soldCount,
       stock: p.stock,
       images: p.images,
@@ -246,6 +254,17 @@ export class ProductFormService {
       metaDescription: blankToNull(input.metaDescription),
       buyWithTitle: blankToNull(input.buyWithTitle),
       upsellTitle: blankToNull(input.upsellTitle),
+      // a draft is never live
+      isDraft: !input.isActive && input.isDraft,
+      lowStockAlert: input.lowStockAlert,
+      maxPerOrder: input.maxPerOrder,
+      allowPreorder: input.allowPreorder,
+      faqs: input.faqs
+        .map((f) => ({ question: f.question.trim(), answer: f.answer.trim() }))
+        .filter((f) => f.question && f.answer),
+      videoUrl: blankToNull(input.videoUrl),
+      focusKeyword: blankToNull(input.focusKeyword),
+      imageAlt: blankToNull(input.imageAlt),
       price: cheapest.price,
       compareAtPrice:
         cheapest.compareAtPrice && cheapest.compareAtPrice > cheapest.price

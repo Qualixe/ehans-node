@@ -41,6 +41,48 @@ export function LoginForm({ notice }: { notice?: string }) {
   });
   const [show, setShow] = useState(false);
 
+  if (state.ticket) {
+    return (
+      <form action={action} noValidate>
+        <input type="hidden" name="ticket" value={state.ticket} />
+        <p className="auth-subtitle" style={{ marginTop: 0 }}>
+          Two-step login is on. Open your authenticator app and type the 6-digit code for this
+          store.
+        </p>
+        <div className="auth-field">
+          <label htmlFor="code">Code from the app</label>
+          <div className="auth-input">
+            {LOCK}
+            <input
+              id="code"
+              name="code"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              pattern="[0-9 ]*"
+              maxLength={7}
+              placeholder="123 456"
+              required
+              autoFocus
+              aria-invalid={state.errors.code ? 'true' : undefined}
+              aria-describedby={state.errors.code ? 'code-error' : undefined}
+            />
+          </div>
+          {state.errors.code ? (
+            <p className="auth-error" id="code-error" role="alert">
+              {state.errors.code}
+            </p>
+          ) : null}
+        </div>
+        <button type="submit" className="auth-submit" disabled={pending} aria-busy={pending}>
+          {pending ? 'Checking…' : 'Sign in'}
+        </button>
+        <p className="auth-subtitle" style={{ margin: '14px 0 0', textAlign: 'center' }}>
+          Lost your phone? Ask the store owner to reset your two-step login.
+        </p>
+      </form>
+    );
+  }
+
   return (
     <form action={action} noValidate>
       {notice ? (

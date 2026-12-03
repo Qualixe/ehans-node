@@ -13,9 +13,13 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState, useTransition } from 'react';
 import { customerHint, savePanelOrder } from '@/app/admin/(panel)/orders/panel-actions';
 import { useStoreSettings } from '@/components/store/providers/store-settings';
-import { AdminIcon } from '../icon';
+import { Icon } from '../demo-icon';
 import { CustomerHintLine, feeFor } from './order-form-modal';
-import { tk, ToastProvider, useToast } from './panel-ui';
+import { SRC } from './orders-panel';
+import { Avatar, tk, ToastProvider, useToast } from './panel-ui';
+
+/** Where a manual order can come from (the storefront ones are set by the site itself). */
+const MANUAL_SOURCES = ORDER_SOURCES.filter((s) => s !== 'Website' && s !== 'Landing page');
 
 interface Line {
   productId: string;
@@ -171,81 +175,73 @@ function Screen({
     });
   };
 
-  const lbl = 'flex flex-col gap-1.5 text-xs font-semibold text-slate-400';
-  const chip = (on: boolean) =>
-    `h-8 shrink-0 rounded-full px-3.5 text-sm font-medium whitespace-nowrap ring-1 transition ${on ? 'bg-blue-600 text-white ring-blue-600' : 'text-slate-300 ring-ink-600 hover:text-fg'}`;
-
   return (
     <>
-      <div className="mb-2 flex flex-wrap items-end justify-between gap-2">
-        <h1 className="text-2xl font-extrabold tracking-tight text-fg sm:text-[28px]">
-          Manual orders
-        </h1>
-        <span className="text-sm text-slate-400">
+      <div className="row" style={{ justifyContent: 'space-between', marginBottom: 8 }}>
+        <h2 className="section-title">Manual orders</h2>
+        <span className="small muted">
           Orders added by the team from calls, Facebook, WhatsApp and POS
         </span>
       </div>
-      <div className="mb-5 grid gap-3 sm:grid-cols-3 xl:grid-cols-5">
+      <div className="msum">
         {summary.map((s) => (
           <Link
             key={s.range}
             href={`/admin/orders?source=manual&date=${s.range}`}
-            className="admin-card flex flex-col gap-0.5 p-4 transition hover:ring-blue-500/50"
+            className="card msum-t"
+            style={{ color: 'inherit', textDecoration: 'none' }}
             title="See these manual orders"
           >
-            <span className="text-xs text-slate-500">{RANGES[s.range]}</span>
-            <b className="text-xl text-fg tabular-nums">
-              {s.orders}{' '}
-              <span className="text-sm font-medium text-slate-400">
-                {s.orders === 1 ? 'order' : 'orders'}
-              </span>
+            <span className="small muted">{RANGES[s.range]}</span>
+            <b className="num">
+              {s.orders} <span>{s.orders === 1 ? 'order' : 'orders'}</span>
             </b>
-            <span className="text-sm text-slate-400 tabular-nums">{tk(s.value)}</span>
+            <span className="num">{tk(s.value)}</span>
           </Link>
         ))}
       </div>
 
-      <div className="grid items-start gap-6 xl:grid-cols-12">
-        <section className="xl:col-span-7 2xl:col-span-8">
-          <div className="relative mb-3">
-            <AdminIcon
-              name="search"
-              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-500"
-            />
-            <input
-              className="admin-input pr-8 pl-9"
-              placeholder="Search products"
-              aria-label="Search products"
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-            />
-            {q ? (
+      <div className="pos">
+        <div>
+          <div className="toolbar">
+            <div className="search has-x">
+              <Icon name="search" />
+              <input
+                className="inp"
+                placeholder="Search products"
+                aria-label="Search products"
+                autoComplete="off"
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+              />
               <button
                 type="button"
-                className="absolute top-1/2 right-2 -translate-y-1/2 text-slate-500 hover:text-fg"
+                className="search-x"
                 aria-label="Clear search"
+                title="Clear search"
+                hidden={!q}
                 onClick={() => setQ('')}
               >
-                <AdminIcon name="x" className="size-4" />
+                <Icon name="x" />
               </button>
-            ) : null}
+            </div>
           </div>
-          <div className="-mx-1 mb-3 flex gap-2 overflow-x-auto px-1 py-1">
-            <button type="button" className={chip(!dept)} onClick={() => setDept('')}>
+          <div className="chips">
+            <button type="button" className={dept ? 'chip' : 'chip on'} onClick={() => setDept('')}>
               All
             </button>
             {catalog.departments.map((d) => (
               <button
                 key={d.id}
                 type="button"
-                className={chip(dept === d.id)}
+                className={dept === d.id ? 'chip on' : 'chip'}
                 onClick={() => setDept(d.id)}
               >
                 {d.name}
               </button>
             ))}
           </div>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
+          <div className="pgrid">
             {visible.length ? (
               visible.map((p) => {
                 const stock = p.variants.length
@@ -257,107 +253,76 @@ function Screen({
                 const off = p.compareAtPrice
                   ? Math.round((1 - p.price / p.compareAtPrice) * 100)
                   : 0;
+                const out = stock <= 0;
                 return (
                   <button
                     key={p.id}
                     type="button"
-                    disabled={stock <= 0 || !manage}
+                    className="pcard"
+                    disabled={out || !manage}
+                    style={out ? { opacity: 0.55, cursor: 'not-allowed' } : undefined}
                     onClick={() => add(p)}
-                    className="admin-card relative flex flex-col overflow-hidden text-left transition hover:ring-blue-500/60 disabled:cursor-not-allowed disabled:opacity-55"
                   >
-                    {off ? (
-                      <span className="absolute top-2 left-2 z-10 rounded-md bg-rose-600 px-1.5 py-0.5 text-[11px] font-bold text-white">
-                        −{off}%
-                      </span>
-                    ) : null}
-                    {inCart ? (
-                      <span className="absolute top-2 right-2 z-10 rounded-md bg-blue-600 px-1.5 py-0.5 text-[11px] font-bold text-white">
-                        {inCart} in cart
-                      </span>
-                    ) : null}
-                    {p.image ? (
-                      <img
-                        src={p.image}
-                        alt=""
-                        loading="lazy"
-                        className="aspect-square w-full object-cover"
-                      />
-                    ) : (
-                      <span className="grid aspect-square w-full place-items-center bg-ink-800 text-slate-500">
-                        <AdminIcon name="image" />
-                      </span>
-                    )}
-                    <span className="flex flex-1 flex-col gap-1 p-2.5">
-                      <span className="line-clamp-2 text-xs font-medium text-slate-200">
-                        {p.name}
-                      </span>
-                      <span className="flex items-baseline gap-1.5">
-                        <b className="text-sm text-fg tabular-nums">{tk(p.price)}</b>
-                        {p.compareAtPrice ? (
-                          <s className="text-xs text-slate-500 tabular-nums">
-                            {tk(p.compareAtPrice)}
-                          </s>
-                        ) : null}
-                      </span>
-                      <span
-                        className={`text-xs ${stock <= 5 ? 'font-semibold text-rose-500' : 'text-slate-500'}`}
-                      >
-                        {stock <= 0 ? 'Out of stock' : `${stock} in stock`}
-                      </span>
-                    </span>
+                    {off ? <span className="off">−{off}%</span> : null}
+                    {inCart ? <span className="incart">{inCart} in cart</span> : null}
+                    <div className="pimg">
+                      {p.image ? (
+                        <img src={p.image} alt="" loading="lazy" />
+                      ) : (
+                        <Icon name="image" />
+                      )}
+                    </div>
+                    <div className="nm">{p.name}</div>
+                    <div className="pr">
+                      <b className="num">{tk(p.price)}</b>
+                      {p.compareAtPrice ? <s className="num">{tk(p.compareAtPrice)}</s> : null}
+                    </div>
+                    <div
+                      className="stock"
+                      style={stock <= 5 ? { color: 'var(--bad)', fontWeight: 600 } : undefined}
+                    >
+                      {out ? 'Out of stock' : `${stock} in stock`}
+                    </div>
                   </button>
                 );
               })
             ) : (
-              <p className="col-span-full py-10 text-center text-sm text-slate-500">
-                No product found.
-              </p>
+              <div className="empty">No product found.</div>
             )}
           </div>
-        </section>
+        </div>
 
-        <aside className="admin-card flex flex-col overflow-hidden xl:sticky xl:top-[88px] xl:col-span-5 xl:max-h-[calc(100dvh-112px)] 2xl:col-span-4">
-          <div className="flex items-center justify-between border-b border-ink-600 px-5 py-4">
-            <div>
-              <h2 className="font-bold text-fg">New manual order</h2>
-              <p className="text-xs text-slate-500">{count} items</p>
+        <div className="card cart">
+          <div className="m-head">
+            <div className="grow">
+              <h3>New manual order</h3>
+              <div className="small muted">{count} items</div>
             </div>
             {cart.length ? (
-              <button
-                type="button"
-                className="text-sm text-slate-400 hover:text-rose-500"
-                onClick={() => setCart([])}
-              >
+              <button type="button" className="btn sm ghost" onClick={() => setCart([])}>
                 Clear
               </button>
             ) : null}
           </div>
-          <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 py-4">
-            {cart.length ? (
-              <ul className="divide-y divide-ink-700">
-                {cart.map((l, k) => {
+          <div className="m-body">
+            <div>
+              {cart.length ? (
+                cart.map((l, k) => {
                   const p = byId.get(l.productId);
                   if (!p) return null;
                   const u = unitOf(p, l.variantId);
                   return (
-                    <li key={`${l.productId}:${l.variantId ?? ''}`} className="flex gap-3 py-2.5">
-                      {p.image ? (
-                        <img
-                          src={p.image}
-                          alt=""
-                          className="size-11 shrink-0 rounded-lg object-cover"
-                        />
-                      ) : (
-                        <span className="size-11 shrink-0 rounded-lg bg-ink-800" />
-                      )}
-                      <div className="min-w-0 flex-1">
-                        <p className="text-[13px] leading-tight font-semibold text-slate-200">
+                    <div key={`${l.productId}:${l.variantId ?? ''}`} className="cline">
+                      <div className="thumb">{p.image ? <img src={p.image} alt="" /> : null}</div>
+                      <div>
+                        <div style={{ fontWeight: 600, fontSize: 13, lineHeight: 1.25 }}>
                           {p.name}
-                        </p>
-                        <p className="text-xs text-slate-500 tabular-nums">{tk(u.price)} each</p>
+                        </div>
+                        <div className="small muted num">{tk(u.price)} each</div>
                         {p.variants.length ? (
                           <select
-                            className="admin-input mt-1 py-1 text-xs"
+                            className="inp"
+                            style={{ marginTop: 4, padding: '4px 8px', fontSize: 12 }}
                             aria-label={`Variant of ${p.name}`}
                             value={l.variantId ?? ''}
                             onChange={(e) => update(k, { variantId: e.target.value })}
@@ -370,44 +335,60 @@ function Screen({
                           </select>
                         ) : null}
                       </div>
-                      <div className="flex flex-col items-end gap-1">
-                        <div className="inline-flex items-center rounded-lg ring-1 ring-ink-600">
+                      <div
+                        style={{
+                          display: 'flex',
+                          flexDirection: 'column',
+                          alignItems: 'flex-end',
+                          gap: 4,
+                        }}
+                      >
+                        <div className="qty">
                           <button
                             type="button"
-                            className="px-2 py-0.5 text-slate-400 hover:text-fg"
                             aria-label="Less"
                             onClick={() => update(k, { quantity: l.quantity - 1 })}
                           >
                             −
                           </button>
-                          <span className="w-7 text-center text-sm tabular-nums">{l.quantity}</span>
+                          <span>{l.quantity}</span>
                           <button
                             type="button"
-                            className="px-2 py-0.5 text-slate-400 hover:text-fg"
                             aria-label="More"
                             onClick={() => update(k, { quantity: l.quantity + 1 })}
                           >
                             +
                           </button>
                         </div>
-                        <b className="text-xs tabular-nums">{tk(u.price * l.quantity)}</b>
+                        <b className="num small">{tk(u.price * l.quantity)}</b>
                       </div>
-                    </li>
+                    </div>
                   );
-                })}
-              </ul>
-            ) : (
-              <div className="py-6 text-center text-sm text-slate-500">
-                <AdminIcon name="bag" className="mx-auto mb-1 size-6" />
-                Tap a product to add it
-              </div>
-            )}
-            <fieldset disabled={!manage} className="space-y-3">
-              <div className="grid grid-cols-2 gap-3">
-                <label className={lbl}>
+                })
+              ) : (
+                <div className="empty" style={{ padding: '24px 10px' }}>
+                  <Icon name="bag" />
+                  <br />
+                  Tap a product to add it
+                </div>
+              )}
+            </div>
+            <fieldset
+              disabled={!manage}
+              style={{
+                border: 0,
+                padding: 0,
+                margin: 0,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 12,
+              }}
+            >
+              <div className="grid2">
+                <label className="fl">
                   Mobile number
                   <input
-                    className="admin-input"
+                    className="inp"
                     inputMode="numeric"
                     maxLength={11}
                     placeholder="01XXXXXXXXX"
@@ -415,10 +396,10 @@ function Screen({
                     onChange={(e) => set('phone', e.target.value.replace(/\D/g, ''))}
                   />
                 </label>
-                <label className={lbl}>
+                <label className="fl">
                   Customer name
                   <input
-                    className="admin-input"
+                    className="inp"
                     maxLength={100}
                     value={f.name}
                     onChange={(e) => set('name', e.target.value)}
@@ -426,136 +407,166 @@ function Screen({
                 </label>
               </div>
               <CustomerHintLine phone={f.phone} hint={phoneOk ? hint : null} />
-              <label className={lbl}>
+              <label className="fl">
                 Address
                 <input
-                  className="admin-input"
+                  className="inp"
                   maxLength={500}
                   placeholder="House, road, area"
                   value={f.address}
                   onChange={(e) => set('address', e.target.value)}
                 />
               </label>
-              <div className="grid grid-cols-2 gap-3">
-                <label className={lbl}>
-                  District
-                  <select
-                    className="admin-input"
-                    value={f.district}
-                    onChange={(e) => set('district', e.target.value)}
-                  >
-                    {SORTED.map((d) => (
-                      <option key={d.key} value={d.key}>
-                        {d.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className={lbl}>
-                  Order came from
-                  <select
-                    className="admin-input"
-                    value={f.source}
-                    onChange={(e) => set('source', e.target.value)}
-                  >
-                    {ORDER_SOURCES.map((s) => (
-                      <option key={s}>{s}</option>
-                    ))}
-                  </select>
-                </label>
-                <label className={lbl}>
+              <label className="fl">
+                District
+                <select
+                  className="inp"
+                  value={f.district}
+                  onChange={(e) => set('district', e.target.value)}
+                >
+                  {SORTED.map((d) => (
+                    <option key={d.key} value={d.key}>
+                      {d.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <div className="grid2">
+                <label className="fl">
                   Discount
                   <input
-                    className="admin-input tabular-nums"
+                    className="inp num"
                     inputMode="numeric"
                     value={f.discount}
                     onChange={(e) => set('discount', num(e.target.value))}
                   />
                 </label>
-                <label className={lbl}>
+                <label className="fl">
                   Advance paid
                   <input
-                    className="admin-input tabular-nums"
+                    className="inp num"
                     inputMode="numeric"
                     value={f.advance}
                     onChange={(e) => set('advance', num(e.target.value))}
                   />
                 </label>
               </div>
-              <label className={lbl}>
-                Team
-                <select
-                  className="admin-input"
-                  value={f.team}
-                  onChange={(e) => set('team', e.target.value)}
-                >
-                  <option value="">Unassigned</option>
-                  {staff.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className={lbl}>
+              <label className="fl">
                 Note
                 <input
-                  className="admin-input"
+                  className="inp"
                   maxLength={2000}
                   placeholder="Optional"
                   value={f.note}
                   onChange={(e) => set('note', e.target.value)}
                 />
               </label>
-            </fieldset>
-            <dl className="space-y-1.5 rounded-xl bg-ink-800/60 p-3 text-sm">
-              <div className="flex justify-between text-slate-400">
-                <dt>Subtotal</dt>
-                <dd className="tabular-nums">{tk(sub)}</dd>
+              {/* demo pagePOS "Confirm before placing": where the order came from and who took it */}
+              <div className="pos-who">
+                <div className="pw-h">
+                  <Icon name="check" />
+                  Confirm before placing
+                </div>
+                <div className="pw-l">Order from</div>
+                <div className="src-tiles">
+                  {MANUAL_SOURCES.map((x) => {
+                    const c = SRC[x] ?? { c: '#5E6470', i: 'globe' as const };
+                    return (
+                      <button
+                        key={x}
+                        type="button"
+                        className={`st-t ${f.source === x ? 'on' : ''}`}
+                        style={{ '--sc': c.c } as React.CSSProperties}
+                        aria-pressed={f.source === x}
+                        onClick={() => set('source', x)}
+                      >
+                        <span className="st-i">
+                          <Icon name={c.i} />
+                        </span>
+                        {x}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="pw-l">Team member</div>
+                {staff.length ? (
+                  <div className="tm-pick">
+                    {staff.map((s) => (
+                      <button
+                        key={s.id}
+                        type="button"
+                        className={`tp ${f.team === s.id ? 'on' : ''}`}
+                        title={f.team === s.id ? `${s.name} · tap again for nobody` : s.name}
+                        aria-pressed={f.team === s.id}
+                        onClick={() => set('team', f.team === s.id ? '' : s.id)}
+                      >
+                        <Avatar name={s.name} size={40} />
+                        <span>{s.name.split(' ')[0]}</span>
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <span className="small muted">No team members yet</span>
+                )}
               </div>
-              <div className="flex justify-between text-slate-400">
-                <dt>Delivery ({delivery === 80 ? 'inside Dhaka' : 'outside Dhaka'})</dt>
-                <dd className="tabular-nums">{tk(delivery)}</dd>
+            </fieldset>
+            <div className="sum">
+              <div>
+                <span>Subtotal</span>
+                <span className="num">{tk(sub)}</span>
+              </div>
+              <div>
+                <span>
+                  Delivery (
+                  {delivery === store.deliveryInsideDhaka ? 'inside Dhaka' : 'outside Dhaka'})
+                </span>
+                <span className="num">{tk(delivery)}</span>
               </div>
               {f.discount ? (
-                <div className="flex justify-between text-slate-400">
-                  <dt>Discount</dt>
-                  <dd className="tabular-nums">−{tk(f.discount)}</dd>
+                <div>
+                  <span>Discount</span>
+                  <span className="num">−{tk(f.discount)}</span>
                 </div>
               ) : null}
-              <div className="flex justify-between border-t border-ink-600 pt-1.5 text-base font-extrabold text-fg">
-                <dt>Total</dt>
-                <dd className="tabular-nums">{tk(total)}</dd>
+              <div className="tot">
+                <span>Total</span>
+                <span className="num">{tk(total)}</span>
               </div>
-              <div className="flex justify-between font-bold text-blue-600">
-                <dt>Cash to collect</dt>
-                <dd className="tabular-nums">{tk(due)}</dd>
+              <div style={{ color: 'var(--brand-deep)', fontWeight: 700 }}>
+                <span>Cash to collect</span>
+                <span className="num">{tk(due)}</span>
               </div>
-            </dl>
+            </div>
             {error ? (
-              <p className="rounded-lg bg-rose-500/10 px-3 py-2 text-sm text-rose-500" role="alert">
-                {error}
-              </p>
+              <div
+                className="cust-hint"
+                style={{ background: 'var(--bad-soft)', color: 'var(--bad)' }}
+                role="alert"
+              >
+                <Icon name="alert" />
+                <span>{error}</span>
+              </div>
             ) : null}
           </div>
-          <div className="border-t border-ink-600 p-4">
+          <div className="m-foot" style={{ borderRadius: '0 0 var(--r) var(--r)' }}>
             {manage ? (
               <button
                 type="button"
-                className="admin-btn-primary w-full justify-center py-3 text-base"
+                className="btn primary"
+                style={{ width: '100%', justifyContent: 'center', padding: 11 }}
                 disabled={!cart.length || pending}
                 onClick={place}
               >
-                <AdminIcon name="check" className="size-4" />{' '}
+                <Icon name="check" />
                 {pending ? 'Placing…' : `Place order · ${tk(total)}`}
               </button>
             ) : (
-              <p className="text-center text-xs text-slate-500">
+              <span className="small muted" style={{ margin: '0 auto' }}>
                 You can view manual orders but not place them.
-              </p>
+              </span>
             )}
           </div>
-        </aside>
+        </div>
       </div>
     </>
   );

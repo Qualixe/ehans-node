@@ -6,6 +6,7 @@ import type {
   ProductCard,
   ProductDetail,
   ProductListResponse,
+  LandingProductChoice,
 } from '@ehans/shared';
 import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
@@ -215,9 +216,21 @@ export class CatalogService {
   }
 
   /** Every product for the admin's "which product" pickers (active first, then by name). */
-  async productChoices(): Promise<
-    { id: string; name: string; slug: string; image: string | null; isActive: boolean }[]
-  > {
+  /** The newest approved reviews of a product (landing pages show real ones only). */
+  async approvedReviews(
+    productId: string,
+    take = 6,
+  ): Promise<{ name: string; rating: number; body: string; createdAt: string }[]> {
+    const rows = await this.prisma.review.findMany({
+      where: { productId, isApproved: true },
+      orderBy: { createdAt: 'desc' },
+      take,
+      select: { name: true, rating: true, body: true, createdAt: true },
+    });
+    return rows.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() }));
+  }
+
+  async productChoices(): Promise<LandingProductChoice[]> {
     const rows = await this.prisma.product.findMany({
       orderBy: [{ isActive: 'desc' }, { name: 'asc' }],
       select: {
@@ -225,6 +238,8 @@ export class CatalogService {
         name: true,
         slug: true,
         isActive: true,
+        price: true,
+        compareAtPrice: true,
         images: { orderBy: { position: 'asc' }, take: 1, select: { path: true } },
       },
     });
@@ -234,6 +249,8 @@ export class CatalogService {
       slug: p.slug,
       image: p.images[0]?.path ?? null,
       isActive: p.isActive,
+      price: p.price,
+      compareAtPrice: p.compareAtPrice && p.compareAtPrice > p.price ? p.compareAtPrice : null,
     }));
   }
 

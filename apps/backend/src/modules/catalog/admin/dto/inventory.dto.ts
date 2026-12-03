@@ -34,11 +34,11 @@ export class StockLineParamDto {
   id: string;
 }
 
-/** glowy: mode in:set,add; quantity integer 0..1,000,000. */
+/** glowy: mode in:set,add (plus remove for the quick buttons); quantity integer 0..1,000,000. */
 export class StockAdjustmentDto {
-  @ApiProperty({ enum: ['set', 'add'] })
-  @IsIn(['set', 'add'])
-  mode: 'set' | 'add';
+  @ApiProperty({ enum: ['set', 'add', 'remove'] })
+  @IsIn(['set', 'add', 'remove'])
+  mode: 'set' | 'add' | 'remove';
 
   @ApiProperty({ minimum: 0, maximum: 1_000_000 })
   @IsInt()

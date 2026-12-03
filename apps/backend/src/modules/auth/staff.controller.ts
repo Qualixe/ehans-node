@@ -11,13 +11,24 @@ import {
   Req,
 } from '@nestjs/common';
 import { ApiNoContentResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
-import type { AdminUser, StaffMember } from '@ehans/shared';
-import { type AdminRequest, AdminOnly, CurrentAdmin, OwnerOnly } from './admin.guard.js';
+import type { AdminUser, StaffMember, StaffRole, TwoFactorSetup } from '@ehans/shared';
+import {
+  type AdminRequest,
+  AdminOnly,
+  CurrentAdmin,
+  OwnerOnly,
+  TwoStepSetupRoute,
+} from './admin.guard.js';
+import { AuthService } from './auth.service.js';
+import { TwoFactorCodeDto } from './dto/login.dto.js';
 import {
   AdminPasswordDto,
   AdminProfileDto,
+  MemberAccessDto,
+  MemberRoleDto,
   StaffIdParamDto,
   StaffInputDto,
+  StaffRoleDto,
 } from './dto/staff.dto.js';
 import { StaffService } from './staff.service.js';
 
@@ -25,7 +36,10 @@ import { StaffService } from './staff.service.js';
 @Controller('admin/staff')
 @OwnerOnly()
 export class StaffController {
-  constructor(private readonly staff: StaffService) {}
+  constructor(
+    private readonly staff: StaffService,
+    private readonly auth: AuthService,
+  ) {}
 
   @Get()
   @ApiOperation({ summary: 'The owner and every staff member with their permissions' })
@@ -58,6 +72,41 @@ export class StaffController {
     return this.staff.update(id, body, owner);
   }
 
+  @Put(':id/role')
+  @ApiOperation({ summary: 'Roles & access: give a member a role (its permissions) or none' })
+  @ApiOkResponse({ description: 'StaffMember' })
+  setRole(
+    @Param() { id }: StaffIdParamDto,
+    @Body() body: MemberRoleDto,
+    @CurrentAdmin() owner: AdminUser,
+  ): Promise<StaffMember> {
+    return this.staff.setMemberRole(id, body.roleId ?? null, owner);
+  }
+
+  @Put(':id/access')
+  @ApiOperation({ summary: "Roles & access: switch a member's access off (signed out) or on" })
+  @ApiOkResponse({ description: 'StaffMember' })
+  setAccess(
+    @Param() { id }: StaffIdParamDto,
+    @Body() body: MemberAccessDto,
+    @CurrentAdmin() owner: AdminUser,
+  ): Promise<StaffMember> {
+    return this.staff.setAccess(id, body.paused, owner);
+  }
+
+  @Post(':id/two-step-reset')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiNoContentResponse()
+  @ApiOperation({ summary: "Turn off a member's two-step login (lost phone); signs them out" })
+  async resetTwoStep(
+    @Param() { id }: StaffIdParamDto,
+    @CurrentAdmin() owner: AdminUser,
+  ): Promise<void> {
+    await this.staff.get(id);
+    await this.auth.twoFactorReset(id);
+    await this.staff.signOut(id, owner);
+  }
+
   @Post(':id/sign-out')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Sign a staff member out of every device' })
@@ -77,12 +126,86 @@ export class StaffController {
   }
 }
 
+/** Settings → Roles & access: named permission sets for staff (owner only). */
+@ApiTags('admin: staff')
+@Controller('admin/staff-roles')
+@OwnerOnly()
+export class StaffRolesController {
+  constructor(private readonly staff: StaffService) {}
+
+  @Get()
+  @ApiOkResponse({ description: 'StaffRole[]' })
+  list(): Promise<StaffRole[]> {
+    return this.staff.roles();
+  }
+
+  @Post()
+  @ApiOperation({ summary: 'Add a role' })
+  @ApiOkResponse({ description: 'StaffRole[]' })
+  create(@Body() body: StaffRoleDto, @CurrentAdmin() owner: AdminUser): Promise<StaffRole[]> {
+    return this.staff.createRole(body, owner);
+  }
+
+  @Put(':id')
+  @ApiOperation({ summary: 'Rename a role or change its permissions (applied to its members)' })
+  @ApiOkResponse({ description: 'StaffRole[]' })
+  update(
+    @Param() { id }: StaffIdParamDto,
+    @Body() body: StaffRoleDto,
+    @CurrentAdmin() owner: AdminUser,
+  ): Promise<StaffRole[]> {
+    return this.staff.updateRole(id, body, owner);
+  }
+
+  @Delete(':id')
+  @ApiOperation({ summary: 'Remove a role (members keep their permissions)' })
+  @ApiOkResponse({ description: 'StaffRole[]' })
+  remove(@Param() { id }: StaffIdParamDto, @CurrentAdmin() owner: AdminUser): Promise<StaffRole[]> {
+    return this.staff.removeRole(id, owner);
+  }
+}
+
 /** My account: any signed-in admin changes their own name, email and password. */
 @ApiTags('admin: staff')
 @Controller('admin/account')
 @AdminOnly()
 export class AdminAccountController {
-  constructor(private readonly staff: StaffService) {}
+  constructor(
+    private readonly staff: StaffService,
+    private readonly auth: AuthService,
+  ) {}
+
+  @Post('two-step/setup')
+  @TwoStepSetupRoute()
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Two-step login: a new key for the authenticator app' })
+  @ApiOkResponse({ description: 'TwoFactorSetup' })
+  twoStepSetup(@CurrentAdmin() admin: AdminUser): Promise<TwoFactorSetup> {
+    return this.auth.twoFactorSetup(admin);
+  }
+
+  @Post('two-step/confirm')
+  @TwoStepSetupRoute()
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiNoContentResponse()
+  @ApiOperation({ summary: 'Two-step login: turn it on with a code from the app' })
+  async twoStepConfirm(
+    @Body() body: TwoFactorCodeDto,
+    @CurrentAdmin() admin: AdminUser,
+  ): Promise<void> {
+    await this.auth.twoFactorConfirm(admin, body.code);
+  }
+
+  @Post('two-step/disable')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiNoContentResponse()
+  @ApiOperation({ summary: 'Two-step login: turn it off with a code from the app' })
+  async twoStepDisable(
+    @Body() body: TwoFactorCodeDto,
+    @CurrentAdmin() admin: AdminUser,
+  ): Promise<void> {
+    await this.auth.twoFactorDisable(admin, body.code);
+  }
 
   @Put('profile')
   @HttpCode(HttpStatus.NO_CONTENT)

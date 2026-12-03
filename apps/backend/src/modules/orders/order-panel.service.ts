@@ -8,6 +8,7 @@ import {
 import {
   type AdminUser,
   type BlockedContactDto,
+  type BlockImportResult,
   type CustomerHint,
   districtByKey,
   DISTRICTS,
@@ -24,6 +25,7 @@ import {
   type PanelOrderRow,
   type PanelOrdersPage,
   type PanelTab,
+  parseBlockValue,
   type SmsEvent,
   POS_MAX_QUANTITY,
   TO_CONFIRM_STATUSES,
@@ -404,6 +406,7 @@ export class OrderPanelService {
       total: o.total,
       due: Math.max(0, o.total - o.advance),
       payment: o.paymentMethod,
+      paymentStatus: o.paymentStatus,
       assignedTo: o.assignedTo,
       handledBy: handler
         ? {
@@ -836,6 +839,30 @@ export class OrderPanelService {
     return true;
   }
 
+  /**
+   * An online payment failed or was abandoned: the order is cancelled by the system, its stock
+   * and coupon use go back. Does nothing to an order that already releases its stock.
+   */
+  async cancelUnpaid(number: string, reason: string): Promise<boolean> {
+    return this.prisma.$transaction(async (tx) => {
+      const order = await tx.order.findUnique({ where: { number }, include: { items: true } });
+      if (!order || releases(fromDb(order.status))) return false;
+      await this.catalog.release(tx, this.stockLines(order.items));
+      await this.coupons.setReleased(tx, order.id, true);
+      await tx.order.update({ where: { id: order.id }, data: { status: OrderStatus.CANCELLED } });
+      await tx.orderEvent.create({
+        data: {
+          orderId: order.id,
+          kind: 'status',
+          actorName: 'System',
+          text: `Cancelled: ${reason}`,
+        },
+      });
+      this.logger.log('unpaid order cancelled', { orderId: order.id });
+      return true;
+    });
+  }
+
   // ---------------------------------------------------------------- block list
 
   async block(
@@ -902,6 +929,38 @@ export class OrderPanelService {
       data: [{ kind, value, reason, createdById: actor.id }],
       skipDuplicates: true,
     });
+  }
+
+  /** Comma list / CSV import: normalises each value, skips invalid ones and ones already blocked. */
+  async addBlocks(
+    entries: { value: string; reason?: string | null }[],
+    actor: AdminUser,
+  ): Promise<BlockImportResult> {
+    const invalid: string[] = [];
+    const seen = new Map<string, { kind: 'phone' | 'ip'; value: string; reason: string | null }>();
+    for (const e of entries) {
+      const parsed = parseBlockValue(e.value);
+      if (!parsed) {
+        if (e.value.trim()) invalid.push(e.value.trim());
+        continue;
+      }
+      const key = `${parsed.kind}:${parsed.value}`;
+      if (!seen.has(key)) seen.set(key, { ...parsed, reason: e.reason?.trim() || null });
+    }
+    const rows = [...seen.values()];
+    const { count } = rows.length
+      ? await this.prisma.blockedContact.createMany({
+          data: rows.map((r) => ({ ...r, createdById: actor.id })),
+          skipDuplicates: true,
+        })
+      : { count: 0 };
+    if (count) this.logger.log('block list import', { added: count, by: actor.id });
+    return {
+      added: count,
+      alreadyBlocked: rows.length - count,
+      invalid: invalid.length,
+      invalidSample: invalid.slice(0, 5),
+    };
   }
 
   async unblock(id: string): Promise<void> {

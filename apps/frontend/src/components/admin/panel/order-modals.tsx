@@ -1,12 +1,16 @@
 'use client';
 
+import Link from 'next/link';
 import {
+  advanceMessage,
   type FraudCheckDto,
   fraudRisk,
+  ORDER_STATUS_LABELS,
   type PanelOrderDetail,
   type PanelOrderRow,
+  type PanelSettings,
 } from '@ehans/shared';
-import { useEffect, useState, useTransition } from 'react';
+import { type ReactNode, useEffect, useState, useTransition } from 'react';
 import {
   addPanelNote,
   blockFromOrder,
@@ -18,10 +22,25 @@ import {
   pathaoOptions,
 } from '@/app/admin/(panel)/orders/panel-actions';
 import { runFraudCheck } from '@/app/admin/(panel)/orders/actions';
-import { AdminIcon } from '../icon';
-import { clock, fmtPhone, Modal, StatusPill, tk, useToast } from './panel-ui';
+import { Icon } from '../demo-icon';
+import { clock, fmtPhone, Modal, STATUS_PILL, tk, useCopy, useToast } from './panel-ui';
 
 type Done = () => void;
+
+const OPEN = ['pending', 'confirmed', 'no_answer', 'follow_up', 'ready'];
+
+/** Courier brand colours (demo COURIERS), by id or display name. */
+export const COURIER_COLOR: Record<string, string> = {
+  steadfast: '#0E9F6E',
+  pathao: '#E5322D',
+  redx: '#C8102E',
+  paperfly: '#1C6FD1',
+};
+const courierColor = (name: string) => COURIER_COLOR[name.toLowerCase()] ?? '#5E6470';
+
+function Pill({ status }: { status: PanelOrderRow['status'] }) {
+  return <span className={STATUS_PILL[status]}>{ORDER_STATUS_LABELS[status]}</span>;
+}
 
 // ---------------------------------------------------------------- notes
 
@@ -50,10 +69,12 @@ const NOTE_PRESETS: [string, string[]][] = [
 
 export function NotesModal({
   order,
+  panel,
   onClose,
   onSaved,
 }: {
   order: PanelOrderRow;
+  panel: PanelSettings;
   onClose: Done;
   onSaved: Done;
 }) {
@@ -64,6 +85,9 @@ export function NotesModal({
   useEffect(() => {
     void getPanelOrder(order.number).then((r) => r.ok && setDetail(r.data));
   }, [order.number]);
+  const groups: [string, string[]][] = panel.quickNotes.length
+    ? [['Saved', panel.quickNotes], ...NOTE_PRESETS]
+    : NOTE_PRESETS;
   const add = (v: string) =>
     setText((t) => (t.includes(v) ? t : t.trim() ? `${t.trim()} · ${v}` : v));
   const save = () => {
@@ -82,56 +106,63 @@ export function NotesModal({
       onClose={onClose}
       footer={
         <>
-          <span className="flex-1" />
-          <button type="button" className="admin-btn-secondary" onClick={onClose}>
+          <button type="button" className="btn" onClick={onClose}>
             Close
           </button>
-          <button type="button" className="admin-btn-primary" disabled={pending} onClick={save}>
-            <AdminIcon name="check" className="size-4" /> Save note
+          <button type="button" className="btn primary" disabled={pending} onClick={save}>
+            <Icon name="check" />
+            Save note
           </button>
         </>
       }
     >
-      <div className="flex flex-col gap-4">
-        <ol className="space-y-2.5 border-l border-ink-600 pl-4 text-sm">
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div className="timeline">
           {detail === null ? (
-            <li className="text-slate-500">Loading…</li>
+            <span className="muted small">Loading…</span>
           ) : detail.noteList.length ? (
             [...detail.noteList].reverse().map((n, i) => (
-              <li key={i} className="relative">
-                <span className="absolute top-1.5 -left-[21px] size-2 rounded-full bg-blue-600" />
-                <span className="text-slate-200">{n.body}</span>
-                <span className="block text-xs text-slate-500">
-                  {n.author} · {clock(n.at)}
+              <div key={i}>
+                <i></i>
+                <span>
+                  {n.body}
+                  <br />
+                  <span className="muted small">
+                    {n.author} · {clock(n.at)}
+                  </span>
                 </span>
-              </li>
+              </div>
             ))
           ) : (
-            <li className="text-slate-500">No notes yet.</li>
+            <span className="muted small">No notes yet.</span>
           )}
-        </ol>
-        <div className="space-y-2">
-          {NOTE_PRESETS.map(([group, list]) => (
-            <div key={group} className="flex flex-wrap items-center gap-1.5">
-              <span className="w-16 text-xs font-semibold text-slate-500">{group}</span>
-              {list.map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  className={`rounded-full px-2.5 py-1 text-xs ring-1 ${text.includes(t) ? 'bg-blue-600 text-white ring-blue-600' : 'text-slate-300 ring-ink-600 hover:bg-ink-800'}`}
-                  onClick={() => add(t)}
-                >
-                  {t}
-                </button>
-              ))}
+        </div>
+        <div className="presets">
+          {groups.map(([group, list]) => (
+            <div key={group} className="pre-g">
+              <span className="pre-l">{group}</span>
+              <div className="chips" style={{ margin: 0 }}>
+                {list.map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    className={text.includes(t) ? 'chip on' : 'chip'}
+                    onClick={() => add(t)}
+                  >
+                    {t}
+                  </button>
+                ))}
+              </div>
             </div>
           ))}
-          <p className="text-xs text-slate-500">Tap one or more to add them.</p>
+          <p className="small muted" style={{ margin: 0 }}>
+            Tap one or more to add them. Edit your own quick notes in Settings.
+          </p>
         </div>
-        <label className="flex flex-col gap-1.5 text-xs font-semibold text-slate-400">
+        <label className="fl">
           New note
           <textarea
-            className="admin-input"
+            className="inp"
             rows={3}
             maxLength={2000}
             placeholder="Write what the team should know"
@@ -171,13 +202,11 @@ export function DuplicatesModal({
   );
   const missing = order.duplicates.filter((n) => !group.some((g) => g.number === n));
   const why = (x: PanelOrderRow) =>
-    x.number === order.number
-      ? ''
-      : x.phone === order.phone && x.ipAddress && x.ipAddress === order.ipAddress
-        ? 'Same phone + IP'
-        : x.phone === order.phone
-          ? 'Same phone'
-          : 'Same IP';
+    x.phone === order.phone && x.ipAddress && x.ipAddress === order.ipAddress
+      ? 'Same phone + IP'
+      : x.phone === order.phone
+        ? 'Same phone'
+        : 'Same IP';
   const act = (fn: () => Promise<{ ok: boolean; error?: string }>, msg: string) =>
     start(async () => {
       const r = await fn();
@@ -188,6 +217,10 @@ export function DuplicatesModal({
   const previous = (detail?.previousOrders ?? []).filter(
     (p) => !group.some((g) => g.number === p.number),
   );
+  const delivered = previous.filter(
+    (p) => p.status === 'delivered' || p.status === 'partial',
+  ).length;
+  const returned = previous.filter((p) => p.status === 'returned').length;
 
   return (
     <Modal
@@ -197,77 +230,95 @@ export function DuplicatesModal({
       onClose={onClose}
       footer={
         <>
-          <button
-            type="button"
-            className="admin-btn-secondary"
-            onClick={() => onShowAll(order.phone)}
-          >
-            <AdminIcon name="search" className="size-4" /> Show in order list
+          <button type="button" className="btn ghost" onClick={() => onShowAll(order.phone)}>
+            <Icon name="search" />
+            Show in order list
           </button>
-          <span className="flex-1" />
-          <button type="button" className="admin-btn-secondary" onClick={onClose}>
+          <span style={{ flex: 1 }}></span>
+          <button type="button" className="btn" onClick={onClose}>
             Close
           </button>
         </>
       }
     >
-      <div className="flex flex-col gap-3">
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         {group.map((x, i) => (
-          <div
-            key={x.number}
-            className={`rounded-xl p-3 ring-1 ${x.number === order.number ? 'ring-blue-500/60' : 'ring-ink-600'}`}
-          >
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-mono font-bold text-fg">#{x.number}</span>
+          <div key={x.number} className={x.number === order.number ? 'dup-card cur' : 'dup-card'}>
+            <div className="dup-h">
+              <span className="oid">#{x.number}</span>
               {i === 0 ? (
-                <span className="rounded-md bg-emerald-500/10 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-600">
+                <span className="tag" style={{ background: 'var(--ok-soft)', color: 'var(--ok)' }}>
                   First
                 </span>
               ) : null}
               {x.number === order.number ? (
-                <span className="rounded-md bg-sky-500/10 px-1.5 py-0.5 text-[11px] font-semibold text-sky-600">
-                  This order
-                </span>
+                <span className="tag src">This order</span>
               ) : (
-                <span className="rounded-md bg-amber-500/10 px-1.5 py-0.5 text-[11px] font-semibold text-amber-600">
+                <span className="tag dup" style={{ cursor: 'default' }}>
                   {why(x)}
                 </span>
               )}
-              <span className="ml-auto text-xs text-slate-500">{clock(x.createdAt)}</span>
-              <StatusPill status={x.status} />
+              <span
+                className="small muted"
+                style={{ marginLeft: 'auto' }}
+                title={clock(x.createdAt)}
+              >
+                {clock(x.createdAt)}
+              </span>
+              <Pill status={x.status} />
             </div>
-            <div className="mt-2 flex flex-wrap items-start gap-4 text-sm">
-              <div className="min-w-48">
-                <b className="text-fg">{x.customerName}</b>
-                <div className="text-xs text-slate-500">
+            <div className="dup-b">
+              <div>
+                <b>{x.customerName}</b>
+                <div className="small muted">
                   {fmtPhone(x.phone)} · {x.address}, {x.district}
                 </div>
-                <div className="text-xs text-slate-500">
+                <div className="small muted">
                   {x.source} · IP {x.ipAddress ?? '—'}
                 </div>
+                {x.courier ? (
+                  <div className="small" style={{ marginTop: 3 }}>
+                    <span className="clogo">
+                      <i style={{ background: courierColor(x.courier.service) }}></i>
+                      {x.courier.name}
+                    </span>{' '}
+                    <span className="muted num">CN {x.courier.consignmentId}</span>
+                  </div>
+                ) : null}
               </div>
-              <div className="flex-1 text-xs text-slate-300">
+              <div className="items" style={{ flex: 1 }}>
                 {x.items.map((it, k) => (
-                  <div key={k}>
-                    {it.name} · {it.quantity} × {tk(it.unitPrice)}
+                  <div key={k} className="it">
+                    <div className="thumb" style={{ width: 28, height: 28 }}>
+                      {it.image ? <img src={it.image} alt="" /> : null}
+                    </div>
+                    <div className="nm">
+                      {it.name}
+                      <div className="small muted">
+                        {it.quantity} × {tk(it.unitPrice)}
+                      </div>
+                    </div>
                   </div>
                 ))}
               </div>
-              <b className="tabular-nums text-fg">{tk(x.total)}</b>
+              <div style={{ textAlign: 'right', minWidth: 90 }}>
+                <b className="amt num">{tk(x.total)}</b>
+              </div>
             </div>
-            <div className="mt-3 flex flex-wrap gap-2">
+            <div className="dup-a">
               <button
                 type="button"
-                className="admin-btn-secondary h-8 px-3 text-xs"
+                className="btn sm"
                 disabled={pending}
                 onClick={() => act(() => keepDuplicate(x.number), `Kept #${x.number}`)}
               >
-                <AdminIcon name="check" className="size-3.5" /> Keep this, cancel others
+                <Icon name="check" />
+                Keep this, cancel others
               </button>
-              {['pending', 'confirmed', 'no_answer', 'follow_up', 'ready'].includes(x.status) ? (
+              {OPEN.includes(x.status) ? (
                 <button
                   type="button"
-                  className="admin-btn-secondary h-8 px-3 text-xs text-rose-500"
+                  className="btn sm danger"
                   disabled={pending}
                   onClick={() => {
                     const kept = group.find((g) => g.number !== x.number)?.number ?? order.number;
@@ -277,44 +328,67 @@ export function DuplicatesModal({
                     );
                   }}
                 >
-                  <AdminIcon name="x" className="size-3.5" /> Cancel as duplicate
+                  <Icon name="x" />
+                  Cancel as duplicate
                 </button>
               ) : null}
             </div>
           </div>
         ))}
         {missing.length ? (
-          <p className="text-xs text-slate-500">
+          <p className="small muted" style={{ margin: 0 }}>
             Also: {missing.map((n) => `#${n}`).join(', ')} (not on this page).
           </p>
         ) : null}
-        <div className="mt-1">
-          <h4 className="mb-2 text-sm font-bold text-fg">Previous orders · {previous.length}</h4>
-          {previous.length ? (
-            <div className="divide-y divide-ink-700 text-xs">
-              {previous.map((p) => (
-                <div
-                  key={p.number}
-                  className="grid grid-cols-[90px_70px_1fr_80px_80px_auto] items-center gap-2 py-2"
-                >
-                  <span className="font-mono text-slate-400">#{p.number}</span>
-                  <span className="text-slate-500">
-                    {new Date(p.createdAt).toLocaleDateString('en-GB', {
-                      day: 'numeric',
-                      month: 'short',
-                    })}
-                  </span>
-                  <span className="truncate text-slate-300">{p.items}</span>
-                  <span className="text-slate-500">{p.courier ?? 'No courier'}</span>
-                  <b className="text-right tabular-nums">{tk(p.total)}</b>
-                  <StatusPill status={p.status} />
-                </div>
-              ))}
+        {detail === null ? null : previous.length ? (
+          <div className="prev-sec">
+            <div
+              className="row"
+              style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}
+            >
+              <h4 className="fr-h" style={{ margin: 0 }}>
+                Previous orders · {previous.length}
+              </h4>
+              <span className="small muted">
+                {delivered} delivered · {returned} returned
+              </span>
             </div>
-          ) : (
-            <p className="text-xs text-slate-500">No earlier orders from this number.</p>
-          )}
-        </div>
+            {previous.map((p) => (
+              <div key={p.number} className="prev-row">
+                <span className="oid" style={{ fontSize: 13 }}>
+                  #{p.number}
+                </span>
+                <span className="small muted">
+                  {new Date(p.createdAt).toLocaleDateString('en-GB', {
+                    day: 'numeric',
+                    month: 'short',
+                  })}
+                </span>
+                <span className="small prev-items">{p.items}</span>
+                <span className="small">
+                  {p.courier ? (
+                    <span className="clogo">
+                      <i style={{ background: courierColor(p.courier) }}></i>
+                      {p.courier}
+                    </span>
+                  ) : (
+                    <span className="muted">No courier</span>
+                  )}
+                </span>
+                <b className="num small" style={{ textAlign: 'right' }}>
+                  {tk(p.total)}
+                </b>
+                <span style={{ justifySelf: 'end' }}>
+                  <Pill status={p.status} />
+                </span>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="small muted" style={{ padding: '4px 2px' }}>
+            No earlier orders from this number.
+          </div>
+        )}
       </div>
     </Modal>
   );
@@ -322,38 +396,156 @@ export function DuplicatesModal({
 
 // ---------------------------------------------------------------- fraud report
 
-const LEVEL = {
-  safe: { t: 'Safe customer', c: 'text-emerald-600', bg: 'bg-emerald-500/10', ring: '#22865A' },
-  watch: {
-    t: 'Check before shipping',
-    c: 'text-amber-600',
-    bg: 'bg-amber-500/10',
-    ring: '#A8690F',
-  },
-  risky: { t: 'High return risk', c: 'text-rose-600', bg: 'bg-rose-500/10', ring: '#C2414B' },
-  new: { t: 'No courier history', c: 'text-sky-600', bg: 'bg-sky-500/10', ring: '#2F6DB0' },
+/** Fraud verdicts (demo LEVEL). */
+export const FRAUD_LEVEL = {
+  safe: { t: 'Safe customer', c: 'var(--ok)', bg: 'var(--ok-soft)' },
+  watch: { t: 'Check before shipping', c: 'var(--warn)', bg: 'var(--warn-soft)' },
+  risky: { t: 'High return risk', c: 'var(--bad)', bg: 'var(--bad-soft)' },
+  new: { t: 'No courier history', c: 'var(--info)', bg: 'var(--info-soft)' },
 } as const;
+
+/** The courier history table (demo .ctable), shared with the Fraud checker page. */
+export function CourierHistory({ check }: { check: FraudCheckDto }) {
+  return (
+    <table className="ctable">
+      <thead>
+        <tr>
+          <th>Courier</th>
+          <th>Total</th>
+          <th>Delivered</th>
+          <th>Returned</th>
+          <th style={{ width: '34%' }}>Success rate</th>
+        </tr>
+      </thead>
+      <tbody>
+        {check.couriers.map((c) => {
+          const p = c.total ? Math.round((c.success / c.total) * 100) : null;
+          const col =
+            p === null
+              ? 'var(--line-2)'
+              : p >= 80
+                ? 'var(--ok)'
+                : p >= 55
+                  ? 'var(--warn)'
+                  : 'var(--bad)';
+          return (
+            <tr key={c.name}>
+              <td>
+                <span className="clogo">
+                  <i style={{ background: courierColor(c.name) }}></i>
+                  {c.name}
+                </span>
+              </td>
+              <td className="num">{c.total}</td>
+              <td className="num">{c.success}</td>
+              <td className="num">{c.cancelled}</td>
+              <td>
+                <div className="row">
+                  <div className="bar" style={{ flex: 1 }}>
+                    <i style={{ width: `${p ?? 0}%`, background: col }}></i>
+                  </div>
+                  <span className="num small" style={{ width: 34, textAlign: 'right' }}>
+                    {p === null ? '—' : `${p}%`}
+                  </span>
+                </div>
+              </td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
+}
+
+/** The success ring + totals + verdict (demo openFraud / fraudPanel header). */
+export function FraudSummary({ check, head }: { check: FraudCheckDto; head?: ReactNode }) {
+  const level = fraudRisk(check);
+  const L = FRAUD_LEVEL[level];
+  const ratio = check.successRatio;
+  return (
+    <>
+      <div
+        className="ring"
+        style={{ background: `conic-gradient(${L.c} ${(ratio ?? 100) * 3.6}deg, var(--line) 0)` }}
+      >
+        <div>
+          <b className="num" style={{ color: L.c }}>
+            {ratio === null ? '—' : `${ratio}%`}
+          </b>
+          <span className="small muted">success</span>
+        </div>
+      </div>
+      <div
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          gap: head ? 8 : 6,
+          flex: 1,
+          minWidth: 240,
+        }}
+      >
+        {head}
+        <div className="grid3">
+          <div>
+            <div className="small muted">Total parcels</div>
+            <div className="amt num">{check.totalParcels}</div>
+          </div>
+          <div>
+            <div className="small muted">Delivered</div>
+            <div className="amt num" style={{ color: 'var(--ok)' }}>
+              {check.successParcels}
+            </div>
+          </div>
+          <div>
+            <div className="small muted">Returned</div>
+            <div className="amt num" style={{ color: 'var(--bad)' }}>
+              {check.cancelledParcels}
+            </div>
+          </div>
+        </div>
+        <div className="risk-box" style={{ background: L.bg, color: L.c }}>
+          <Icon name={level === 'risky' ? 'alert' : 'shield'} />
+          <span>
+            {L.t}
+            {level === 'risky'
+              ? '. Ask for advance delivery charge before shipping.'
+              : level === 'watch'
+                ? '. Call and confirm before sending.'
+                : level === 'new'
+                  ? '. First time with couriers, confirm by phone.'
+                  : '. Safe to ship.'}
+          </span>
+        </div>
+      </div>
+    </>
+  );
+}
 
 export function FraudModal({
   order,
   check: initial,
   enabled,
+  panel,
+  manage,
   onClose,
   onChecked,
+  onBlock,
+  onCourier,
 }: {
   order: PanelOrderRow;
   check: FraudCheckDto | null;
   enabled: boolean;
+  panel: PanelSettings;
+  manage: boolean;
   onClose: Done;
   onChecked: (c: FraudCheckDto) => void;
+  onBlock: Done;
+  onCourier: Done;
 }) {
   const toast = useToast();
+  const copy = useCopy();
   const [check, setCheck] = useState(initial);
-  const [detail, setDetail] = useState<PanelOrderDetail | null>(null);
   const [pending, start] = useTransition();
-  useEffect(() => {
-    void getPanelOrder(order.number).then((r) => r.ok && setDetail(r.data));
-  }, [order.number]);
   const run = (fresh: boolean) =>
     start(async () => {
       const r = await runFraudCheck(order.number, fresh);
@@ -365,62 +557,7 @@ export function FraudModal({
     if (!initial && enabled) run(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once
   }, []);
-
-  const level = check ? fraudRisk(check) : 'new';
-  const L = LEVEL[level];
-  const ratio = check?.successRatio ?? null;
-  const prev = detail?.previousOrders ?? [];
-  const ourReturns = prev.filter((p) => p.status === 'returned').length;
-  const ourFake = prev.filter((p) => p.status === 'fake' || p.status === 'cancelled').length;
-  const signals: { bad: boolean; text: string }[] = [
-    {
-      bad: ratio !== null && ratio < 80,
-      text:
-        ratio === null
-          ? 'No courier history yet'
-          : ratio < 80
-            ? `Courier success only ${ratio}%`
-            : `Courier success ${ratio}%`,
-    },
-    {
-      bad: ourReturns > 0,
-      text: ourReturns
-        ? `${ourReturns} parcel${ourReturns > 1 ? 's' : ''} returned with us`
-        : 'No returns with Ehans Mart',
-    },
-    {
-      bad: ourFake > 0,
-      text: ourFake
-        ? `${ourFake} fake/cancelled order${ourFake > 1 ? 's' : ''} with us`
-        : 'No fake or cancelled orders with us',
-    },
-    {
-      bad: order.duplicates.length > 0,
-      text: order.duplicates.length
-        ? `${order.duplicates.length + 1} orders in 72 h (duplicate)`
-        : 'No duplicate order',
-    },
-    {
-      bad: order.blocked,
-      text: order.blocked ? 'Number or IP is on the block list' : 'Number and IP are not blocked',
-    },
-    {
-      bad: (detail?.ipNames.length ?? 0) > 1,
-      text:
-        (detail?.ipNames.length ?? 0) > 1
-          ? `Same IP used by ${detail!.ipNames.length} different names`
-          : 'IP used by this customer only',
-    },
-    {
-      bad: order.total >= 2000 && !prev.length,
-      text:
-        order.total >= 2000 && !prev.length
-          ? `High value (${tk(order.total)}) from a first-time buyer`
-          : prev.length
-            ? `Returning customer (${prev.length} orders)`
-            : 'Order value is normal',
-    },
-  ];
+  const msg = advanceMessage(panel, order);
 
   return (
     <Modal
@@ -430,137 +567,99 @@ export function FraudModal({
       onClose={onClose}
       footer={
         <>
-          {check ? (
-            <span className="text-xs text-slate-500">Checked {clock(check.checkedAt)}</span>
+          {manage ? (
+            <button type="button" className="btn danger" onClick={onBlock}>
+              <Icon name="ban" />
+              Block customer
+            </button>
           ) : null}
-          <span className="flex-1" />
           {enabled ? (
             <button
               type="button"
-              className="admin-btn-secondary"
+              className="btn ghost"
               disabled={pending}
               onClick={() => run(true)}
             >
-              <AdminIcon name="refresh" className="size-4" /> {pending ? 'Checking…' : 'Re-check'}
+              <Icon name="refresh" />
+              {pending ? 'Checking…' : 'Check again'}
             </button>
           ) : null}
-          <button type="button" className="admin-btn-secondary" onClick={onClose}>
+          <span style={{ flex: 1 }}></span>
+          <button type="button" className="btn" onClick={onClose}>
             Close
           </button>
+          {manage && !order.courier && OPEN.includes(order.status) && !order.blocked ? (
+            <button type="button" className="btn primary" onClick={onCourier}>
+              <Icon name="truck" />
+              Assign courier
+            </button>
+          ) : null}
         </>
       }
     >
-      {!check && !enabled ? (
-        <p className="text-sm text-slate-400">The fraud check is not set up (BDCOURIER_API_KEY).</p>
-      ) : !check ? (
-        <p className="text-sm text-slate-400">Checking 4 couriers…</p>
-      ) : (
-        <div className="flex flex-col gap-4">
-          <div className="flex flex-wrap items-center gap-5">
-            <div
-              className="grid size-24 place-items-center rounded-full"
-              style={{
-                background: `conic-gradient(${L.ring} ${(ratio ?? 100) * 3.6}deg, color-mix(in srgb, currentColor 12%, transparent) 0)`,
-              }}
-            >
-              <div className="grid size-[78px] place-items-center rounded-full bg-white text-center dark:bg-ink-900">
-                <div>
-                  <b className={`block text-xl ${L.c}`}>{ratio === null ? '—' : `${ratio}%`}</b>
-                  <span className="text-[11px] text-slate-500">success</span>
-                </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        {!check ? (
+          <div className="fc fc-loading">
+            {enabled ? (
+              <>
+                <span className="spin"></span>
+                <span className="small muted">Checking 4 couriers…</span>
+              </>
+            ) : (
+              <span className="small muted">
+                The fraud check is not set up: add the BD Courier key in{' '}
+                <Link href="/admin/settings/fraud">Settings → Fraud checker</Link>.
+              </span>
+            )}
+          </div>
+        ) : (
+          <>
+            <div className="row" style={{ gap: 18, alignItems: 'center' }}>
+              <FraudSummary check={check} />
+            </div>
+            {check.couriers.length ? <CourierHistory check={check} /> : null}
+          </>
+        )}
+        <div className="adv-box">
+          <div
+            className="row"
+            style={{ justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}
+          >
+            <div>
+              <b>Ask for delivery charge in advance</b>
+              <div className="small muted">
+                {tk(order.delivery)} by bKash or Nagad Send Money to{' '}
+                {panel.payNumber || 'your number (set it in Settings)'}
               </div>
             </div>
-            <div className="flex flex-1 flex-col gap-2">
-              <div className="grid grid-cols-3 gap-2">
-                <div>
-                  <div className="text-xs text-slate-500">Total parcels</div>
-                  <div className="text-xl font-extrabold text-fg">{check.totalParcels}</div>
-                </div>
-                <div>
-                  <div className="text-xs text-slate-500">Delivered</div>
-                  <div className="text-xl font-extrabold text-emerald-600">
-                    {check.successParcels}
-                  </div>
-                </div>
-                <div>
-                  <div className="text-xs text-slate-500">Returned</div>
-                  <div className="text-xl font-extrabold text-rose-600">
-                    {check.cancelledParcels}
-                  </div>
-                </div>
-              </div>
-              <div
-                className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold ${L.bg} ${L.c}`}
+            <div className="row">
+              <button
+                type="button"
+                className="btn sm"
+                onClick={() => copy(msg, 'Advance message copied')}
               >
-                <AdminIcon name={level === 'risky' ? 'alert' : 'shield'} className="size-4" />
-                {L.t}
-                {level === 'risky'
-                  ? '. Ask for advance delivery charge before shipping.'
-                  : level === 'watch'
-                    ? '. Call and confirm before sending.'
-                    : level === 'new'
-                      ? '. First time with couriers, confirm by phone.'
-                      : '. Safe to ship.'}
-              </div>
+                <Icon name="copy" />
+                Copy
+              </button>
+              <a
+                className="btn sm ok"
+                href={`https://wa.me/88${order.phone}?text=${encodeURIComponent(msg)}`}
+                target="_blank"
+                rel="noopener"
+              >
+                <Icon name="wa" />
+                Send on WhatsApp
+              </a>
             </div>
           </div>
-          {check.couriers.length ? (
-            <table className="admin-table text-sm">
-              <thead>
-                <tr>
-                  <th>Courier</th>
-                  <th>Total</th>
-                  <th>Delivered</th>
-                  <th>Returned</th>
-                  <th className="w-1/3">Success rate</th>
-                </tr>
-              </thead>
-              <tbody>
-                {check.couriers.map((c) => {
-                  const p = c.total ? Math.round((c.success / c.total) * 100) : null;
-                  const col =
-                    p === null ? '#ccc' : p >= 80 ? '#22865A' : p >= 55 ? '#A8690F' : '#C2414B';
-                  return (
-                    <tr key={c.name}>
-                      <td>{c.name}</td>
-                      <td className="tabular-nums">{c.total}</td>
-                      <td className="tabular-nums">{c.success}</td>
-                      <td className="tabular-nums">{c.cancelled}</td>
-                      <td>
-                        <div className="flex items-center gap-2">
-                          <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-ink-700">
-                            <i
-                              className="block h-full"
-                              style={{ width: `${p ?? 0}%`, background: col }}
-                            />
-                          </span>
-                          <span className="w-9 text-right text-xs tabular-nums">
-                            {p === null ? '—' : `${p}%`}
-                          </span>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          ) : null}
-          <div>
-            <h4 className="mb-2 text-sm font-bold text-fg">Risk signals</h4>
-            <ul className="grid gap-1.5 text-sm sm:grid-cols-2">
-              {signals.map((s, i) => (
-                <li
-                  key={i}
-                  className={`flex items-center gap-2 ${s.bad ? 'text-rose-600' : 'text-emerald-700 dark:text-emerald-400'}`}
-                >
-                  <AdminIcon name={s.bad ? 'alert' : 'check'} className="size-4 shrink-0" />
-                  {s.text}
-                </li>
-              ))}
-            </ul>
-          </div>
+          <pre className="adv-msg">{msg}</pre>
         </div>
-      )}
+        {check ? (
+          <p className="small muted" style={{ margin: 0 }}>
+            Checked {clock(check.checkedAt)} · courier history from BD Courier by phone number.
+          </p>
+        ) : null}
+      </div>
     </Modal>
   );
 }
@@ -580,11 +679,9 @@ export function BlockModal({
   const [phone, setPhone] = useState(true);
   const [ip, setIp] = useState(false);
   const [reason, setReason] = useState('');
-  const [cancel, setCancel] = useState(
-    ['pending', 'confirmed', 'no_answer', 'follow_up', 'ready'].includes(order.status),
-  );
+  const [cancel, setCancel] = useState(OPEN.includes(order.status));
   const [pending, start] = useTransition();
-  const row = 'flex items-start gap-3 rounded-xl px-3 py-2.5 text-sm ring-1 ring-ink-600';
+  const box = { padding: '10px 12px', border: '1px solid var(--line)', borderRadius: 10 };
   return (
     <Modal
       title="Block customer"
@@ -592,13 +689,12 @@ export function BlockModal({
       onClose={onClose}
       footer={
         <>
-          <span className="flex-1" />
-          <button type="button" className="admin-btn-secondary" onClick={onClose}>
+          <button type="button" className="btn" onClick={onClose}>
             Cancel
           </button>
           <button
             type="button"
-            className="admin-btn-primary"
+            className="btn primary"
             disabled={pending || (!phone && !ip)}
             onClick={() =>
               start(async () => {
@@ -609,44 +705,36 @@ export function BlockModal({
               })
             }
           >
-            <AdminIcon name="ban" className="size-4" /> Block
+            <Icon name="ban" />
+            Block
           </button>
         </>
       }
     >
-      <div className="flex flex-col gap-3">
-        <label className={row}>
-          <input
-            type="checkbox"
-            className="mt-0.5 size-4 accent-blue-600"
-            checked={phone}
-            onChange={(e) => setPhone(e.target.checked)}
-          />
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <label className="row" style={box}>
+          <input type="checkbox" checked={phone} onChange={(e) => setPhone(e.target.checked)} />
           <span>
-            <b className="text-fg">Phone number</b>{' '}
-            <span className="tabular-nums">{fmtPhone(order.phone)}</span>
+            <b>Phone number</b> <span className="num">{fmtPhone(order.phone)}</span>
           </span>
         </label>
-        <label className={row}>
+        <label className="row" style={box}>
           <input
             type="checkbox"
-            className="mt-0.5 size-4 accent-blue-600"
             checked={ip}
             disabled={!order.ipAddress}
             onChange={(e) => setIp(e.target.checked)}
           />
           <span>
-            <b className="text-fg">IP address</b>{' '}
-            <span className="tabular-nums">{order.ipAddress ?? 'not known'}</span>
-            <span className="block text-xs text-slate-500">
-              Stops new orders from this device or network
-            </span>
+            <b>IP address</b> <span className="num">{order.ipAddress ?? 'not known'}</span>
+            <br />
+            <span className="small muted">Stops new orders from this device or network</span>
           </span>
         </label>
-        <label className="flex flex-col gap-1.5 text-xs font-semibold text-slate-400">
+        <label className="fl">
           Reason
           <textarea
-            className="admin-input"
+            className="inp"
             rows={2}
             maxLength={300}
             placeholder="e.g. Refused parcels twice"
@@ -654,13 +742,8 @@ export function BlockModal({
             onChange={(e) => setReason(e.target.value)}
           />
         </label>
-        <label className="flex items-center gap-2 text-sm text-slate-300">
-          <input
-            type="checkbox"
-            className="size-4 accent-blue-600"
-            checked={cancel}
-            onChange={(e) => setCancel(e.target.checked)}
-          />
+        <label className="row small">
+          <input type="checkbox" checked={cancel} onChange={(e) => setCancel(e.target.checked)} />
           Also cancel this order
         </label>
       </div>
@@ -670,9 +753,11 @@ export function BlockModal({
 
 // ---------------------------------------------------------------- courier
 
-const COURIER_INFO: Record<string, { color: string; eta: string }> = {
-  steadfast: { color: '#0E9F6E', eta: 'Inside Dhaka 24h · Outside 48–72h' },
-  pathao: { color: '#E5322D', eta: 'Inside Dhaka 24h · Outside 48h' },
+const COURIER_ETA: Record<string, string> = {
+  steadfast: 'Inside Dhaka 24h · Outside 48–72h',
+  pathao: 'Inside Dhaka 24h · Outside 48h',
+  redx: 'Inside Dhaka 24h · Outside 72h',
+  paperfly: 'Inside Dhaka 48h · Outside 72h',
 };
 
 export function CourierModal({
@@ -687,12 +772,7 @@ export function CourierModal({
   onDone: Done;
 }) {
   const toast = useToast();
-  const list = orders.filter(
-    (o) =>
-      !o.courier &&
-      !o.blocked &&
-      ['pending', 'confirmed', 'no_answer', 'follow_up', 'ready'].includes(o.status),
-  );
+  const list = orders.filter((o) => !o.courier && !o.blocked && OPEN.includes(o.status));
   const one = list.length === 1 ? list[0]! : null;
   const [pick, setPick] = useState(couriers.find((c) => c.ready)?.id ?? 'steadfast');
   const [cod, setCod] = useState(one ? String(one.due) : '');
@@ -770,14 +850,12 @@ export function CourierModal({
         title="Send to courier"
         onClose={onClose}
         footer={
-          <button type="button" className="admin-btn-secondary ml-auto" onClick={onClose}>
+          <button type="button" className="btn" onClick={onClose}>
             Close
           </button>
         }
       >
-        <p className="text-sm text-slate-400">
-          None of the selected orders can be sent to a courier (already sent, blocked, or closed).
-        </p>
+        None of the selected orders can be sent to a courier (already sent, blocked, or closed).
       </Modal>
     );
   }
@@ -794,42 +872,42 @@ export function CourierModal({
       onClose={onClose}
       footer={
         <>
-          {error ? <span className="max-w-lg text-sm text-rose-500">{error}</span> : null}
-          <span className="flex-1" />
-          <button type="button" className="admin-btn-secondary" onClick={onClose}>
+          <button type="button" className="btn" onClick={onClose}>
             Cancel
           </button>
           <button
             type="button"
-            className="admin-btn-primary"
-            disabled={pending || !ready || pathaoBulk || (pick === 'pathao' && (!city || !zone))}
+            className="btn primary"
+            disabled={
+              pending ||
+              !ready ||
+              pathaoBulk ||
+              (pick === 'pathao' && one !== null && (!city || !zone))
+            }
             onClick={book}
           >
-            <AdminIcon name="truck" className="size-4" />{' '}
+            <Icon name="truck" />
             {pending ? 'Booking…' : `Create consignment${list.length > 1 ? 's' : ''}`}
           </button>
         </>
       }
     >
-      <div className="flex flex-col gap-4">
-        <div className="grid gap-2 sm:grid-cols-2">
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div className="choices">
           {couriers.map((c) => (
             <button
               key={c.id}
               type="button"
+              className={pick === c.id ? 'choice on' : 'choice'}
               onClick={() => setPick(c.id)}
-              className={`flex items-center gap-3 rounded-xl p-3 text-left ring-1 ${pick === c.id ? 'bg-blue-500/5 ring-blue-500' : 'ring-ink-600 hover:bg-ink-800'}`}
             >
-              <span
-                className="grid size-9 place-items-center rounded-lg text-sm font-bold text-white"
-                style={{ background: COURIER_INFO[c.id]?.color ?? '#555' }}
-              >
+              <span className="cl" style={{ background: COURIER_COLOR[c.id] ?? '#5E6470' }}>
                 {c.name[0]}
               </span>
               <span>
-                <b className="block text-fg">{c.name}</b>
-                <small className="text-xs text-slate-500">
-                  {c.ready ? COURIER_INFO[c.id]?.eta : 'Not set up: add its API keys to the server'}
+                <b>{c.name}</b>
+                <small>
+                  {c.ready ? (COURIER_ETA[c.id] ?? '') : 'Not set up: add its API keys'}
                 </small>
               </span>
             </button>
@@ -837,31 +915,31 @@ export function CourierModal({
         </div>
         {one ? (
           <>
-            <div className="grid grid-cols-2 gap-3">
-              <label className="flex flex-col gap-1.5 text-xs font-semibold text-slate-400">
+            <div className="grid2">
+              <label className="fl">
                 COD amount
                 <input
-                  className="admin-input tabular-nums"
+                  className="inp num"
                   inputMode="numeric"
                   value={cod}
                   onChange={(e) => setCod(e.target.value.replace(/\D/g, ''))}
                 />
               </label>
-              <label className="flex flex-col gap-1.5 text-xs font-semibold text-slate-400">
+              <label className="fl">
                 Items
                 <input
-                  className="admin-input"
+                  className="inp num"
                   disabled
                   value={one.items.reduce((n, i) => n + i.quantity, 0)}
                 />
               </label>
             </div>
             {pick === 'pathao' && ready ? (
-              <div className="grid grid-cols-3 gap-3">
-                <label className="flex flex-col gap-1.5 text-xs font-semibold text-slate-400">
+              <div className="grid3">
+                <label className="fl">
                   City
                   <select
-                    className="admin-input"
+                    className="inp"
                     value={city}
                     onChange={(e) => {
                       // a new city clears the zone and area chosen for the old one
@@ -880,17 +958,17 @@ export function CourierModal({
                     ))}
                   </select>
                 </label>
-                <label className="flex flex-col gap-1.5 text-xs font-semibold text-slate-400">
+                <label className="fl">
                   Zone
                   <select
-                    className="admin-input"
+                    className="inp"
                     value={zone}
+                    disabled={!zones.length}
                     onChange={(e) => {
                       setZone(e.target.value);
                       setAreas([]);
                       setArea('');
                     }}
-                    disabled={!zones.length}
                   >
                     <option value="">Choose…</option>
                     {zones.map((c) => (
@@ -900,13 +978,13 @@ export function CourierModal({
                     ))}
                   </select>
                 </label>
-                <label className="flex flex-col gap-1.5 text-xs font-semibold text-slate-400">
+                <label className="fl">
                   Area (optional)
                   <select
-                    className="admin-input"
+                    className="inp"
                     value={area}
-                    onChange={(e) => setArea(e.target.value)}
                     disabled={!areas.length}
+                    onChange={(e) => setArea(e.target.value)}
                   >
                     <option value="">—</option>
                     {areas.map((c) => (
@@ -918,10 +996,10 @@ export function CourierModal({
                 </label>
               </div>
             ) : null}
-            <label className="flex flex-col gap-1.5 text-xs font-semibold text-slate-400">
+            <label className="fl">
               Note for rider
               <input
-                className="admin-input"
+                className="inp"
                 maxLength={250}
                 placeholder="e.g. Call before delivery"
                 value={note}
@@ -930,18 +1008,32 @@ export function CourierModal({
             </label>
           </>
         ) : (
-          <p className="text-xs text-slate-500">{list.map((o) => `#${o.number}`).join(', ')}</p>
+          <div className="small muted">{list.map((o) => `#${o.number}`).join(', ')}</div>
         )}
         {pathaoBulk ? (
-          <p className="rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-amber-700">
-            Pathao needs a city and zone for each parcel: send Pathao orders one at a time.
-          </p>
+          <div
+            className="cust-hint"
+            style={{ background: 'var(--warn-soft)', color: 'var(--warn)' }}
+          >
+            <Icon name="alert" />
+            <span>
+              Pathao needs a city and zone for each parcel: send Pathao orders one at a time.
+            </span>
+          </div>
         ) : null}
-        <p className="flex items-start gap-2 rounded-lg bg-sky-500/10 px-3 py-2 text-xs text-sky-700 dark:text-sky-400">
-          <AdminIcon name="truck" className="size-4 shrink-0" />
-          The courier creates a real consignment (CN) and tracking code; they are saved on the order
-          and its status moves to Shipped.
-        </p>
+        {error ? (
+          <div className="cust-hint" style={{ background: 'var(--bad-soft)', color: 'var(--bad)' }}>
+            <Icon name="alert" />
+            <span>{error}</span>
+          </div>
+        ) : null}
+        <div className="cust-hint" style={{ background: 'var(--info-soft)', color: 'var(--info)' }}>
+          <Icon name="truck" />
+          <span>
+            A consignment (CN) number and tracking code are created and shown on the order. Status
+            moves to <b>Shipped</b>.
+          </span>
+        </div>
       </div>
     </Modal>
   );
@@ -967,27 +1059,26 @@ export function ConfirmModal({
   const [pending, start] = useTransition();
   return (
     <Modal
-      size="sm"
       title={title}
       onClose={onClose}
       footer={
         <>
-          <span className="flex-1" />
-          <button type="button" className="admin-btn-secondary" onClick={onClose}>
+          <button type="button" className="btn" onClick={onClose}>
             Keep it
           </button>
           <button
             type="button"
-            className={danger ? 'admin-btn-danger' : 'admin-btn-primary'}
+            className="btn primary"
             disabled={pending}
             onClick={() => start(async () => onConfirm())}
           >
+            {danger ? <Icon name="trash" /> : null}
             {confirm}
           </button>
         </>
       }
     >
-      <p className="text-sm text-slate-300">{text}</p>
+      {text}
     </Modal>
   );
 }

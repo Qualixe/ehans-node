@@ -19,6 +19,12 @@ export interface StaffMember {
   /** Signed-in devices right now. */
   activeSessions: number;
   createdAt: string;
+  /** Roles & access: the role this member follows (null = custom permissions). */
+  staffRole: { id: string; name: string } | null;
+  /** Roles & access "Access" switch off: can't sign in. */
+  accessPaused: boolean;
+  /** two-step login (authenticator app) is on */
+  twoFactorEnabled: boolean;
 }
 
 /** Create (password required) or edit (password empty = keep) a staff member. */
@@ -38,3 +44,53 @@ export interface AdminPasswordInput {
   currentPassword: string;
   newPassword: string;
 }
+
+// ---------------------------------------------------------------- roles & access
+
+/** Settings → Roles & access: a named set of section permissions (client's final demo pageAccess). */
+export interface StaffRole {
+  id: string;
+  name: string;
+  permissions: AdminPermissions;
+  /** staff members following this role */
+  members: number;
+}
+
+export interface StaffRoleInput {
+  name: string;
+  permissions: AdminPermissions;
+}
+
+/** The roles created the first time Roles & access is opened (the owner can change them all). */
+export const DEFAULT_STAFF_ROLES: StaffRoleInput[] = [
+  {
+    name: 'Manager',
+    permissions: {
+      analytics: 'manage',
+      orders: 'manage',
+      pos: 'manage',
+      products: 'manage',
+      inventory: 'manage',
+      customers: 'manage',
+      content: 'manage',
+      marketing: 'manage',
+      shipping: 'manage',
+      accounts: 'manage',
+    },
+  },
+  {
+    name: 'Order agent',
+    permissions: {
+      orders: 'manage',
+      pos: 'manage',
+      customers: 'view',
+      products: 'view',
+      inventory: 'view',
+    },
+  },
+  { name: 'Night agent', permissions: { orders: 'manage', pos: 'manage' } },
+  {
+    name: 'Accountant',
+    permissions: { accounts: 'manage', analytics: 'view', orders: 'view' },
+  },
+];

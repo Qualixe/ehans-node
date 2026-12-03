@@ -12,7 +12,7 @@ import type { BlogFormState } from '@/app/admin/(panel)/blog/actions';
 import { submitKeepingValues } from '@/lib/admin/submit-keeping-values';
 import { FormErrors } from './feedback';
 import { AdminIcon } from './icon';
-import type { ProductChoice } from './landing-form';
+import type { LandingProductChoice as ProductChoice } from '@ehans/shared';
 import { RichTextEditor } from './rich-text-editor';
 
 const slugify = (value: string) =>

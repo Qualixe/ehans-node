@@ -160,3 +160,183 @@ export interface ProfitAndLoss {
   /** sold lines without a "cost per item": counted at ৳0 product cost */
   missingCost: number;
 }
+
+/** One line of an account statement: the entry, what it did to this account, the balance after. */
+export interface StatementRow extends AccountTransaction {
+  /** + money in, − money out (for this account) */
+  change: number;
+  balance: number;
+}
+
+export interface AccountStatement {
+  account: MoneyAccount;
+  /** newest first (at most 100) */
+  rows: StatementRow[];
+}
+
+export interface CategoryAmount {
+  label: string;
+  amount: number;
+}
+
+// ---------------------------------------------------------------- suppliers
+
+export interface SupplierInput {
+  name: string;
+  phone: string | null;
+  address: string | null;
+  note: string | null;
+}
+
+export interface SupplierRow extends SupplierInput {
+  id: string;
+  bought: number;
+  paid: number;
+  /** bought − paid (never below zero) */
+  due: number;
+  /** Dhaka day of the last purchase */
+  lastPurchase: string | null;
+  /** products bought from them (up to 6) */
+  products: { id: string; name: string; image: string | null }[];
+}
+
+export interface SupplierPurchaseRow {
+  id: string;
+  supplier: { id: string; name: string };
+  date: string;
+  items: { productId: string | null; name: string; quantity: number; unitCost: number }[];
+  total: number;
+  paid: number;
+  note: string | null;
+  stockAdded: boolean;
+}
+
+export interface SupplierPaymentRow {
+  id: string;
+  date: string;
+  amount: number;
+  account: string;
+  note: string | null;
+}
+
+export interface SuppliersPage {
+  suppliers: SupplierRow[];
+  /** newest first, up to 30 */
+  purchases: SupplierPurchaseRow[];
+  month: { bought: number; purchases: number; paid: number };
+}
+
+export interface SupplierDetail extends SupplierRow {
+  purchases: SupplierPurchaseRow[];
+  payments: SupplierPaymentRow[];
+}
+
+/** What can be bought in: products with their variants and current cost. */
+export interface StockChoice {
+  productId: string;
+  variantId: string | null;
+  name: string;
+  image: string | null;
+  costPerItem: number | null;
+  stock: number;
+}
+
+export interface SupplierPurchaseInput {
+  supplierId: string;
+  /** Dhaka day */
+  date: string;
+  items: { productId: string; variantId: string | null; quantity: number; unitCost: number }[];
+  /** paid now (the rest is due) */
+  paid: number;
+  /** the account it's paid from (needed when paid > 0) */
+  accountId: string | null;
+  note: string | null;
+  /** add the pieces to stock */
+  addStock: boolean;
+  /** set each product's cost per item to this price */
+  updateCost: boolean;
+}
+
+export interface SupplierPaymentInput {
+  date: string;
+  amount: number;
+  accountId: string;
+  note: string | null;
+}
+
+// ---------------------------------------------------------------- salary & bills
+
+export interface EmployeeInput {
+  name: string;
+  role: string | null;
+  phone: string | null;
+  salary: number;
+  /** Dhaka day */
+  joinedOn: string | null;
+  accountId: string | null;
+  isActive: boolean;
+}
+
+export interface PayrollPayment {
+  id: string;
+  kind: 'salary' | 'advance';
+  date: string;
+  amount: number;
+  account: string;
+  note: string | null;
+}
+
+export interface PayrollEmployee extends EmployeeInput {
+  id: string;
+  advances: number;
+  paid: number;
+  /** salary − advances − paid (never below zero) */
+  left: number;
+  /** paid more than the salary */
+  over: number;
+  payments: PayrollPayment[];
+}
+
+export const BILL_KINDS = { rent: 'Rent', utility: 'Utility bill', other: 'Other' } as const;
+export type BillKind = keyof typeof BILL_KINDS;
+
+export interface BillInput {
+  name: string;
+  kind: BillKind;
+  /** usual monthly amount */
+  amount: number;
+  isActive: boolean;
+}
+
+export interface PayrollBill extends BillInput {
+  id: string;
+  paid: number;
+  payments: { id: string; date: string; amount: number; account: string; note: string | null }[];
+}
+
+export interface PayrollMonth {
+  /** "2026-11" */
+  month: string;
+  /** this month on the shop's clock */
+  current: string;
+  employees: PayrollEmployee[];
+  bills: PayrollBill[];
+  /** employees with no pay this month and switched off are left out */
+}
+
+export interface PayrollPaymentInput {
+  month: string;
+  kind: 'salary' | 'advance';
+  amount: number;
+  date: string;
+  accountId: string;
+  note: string | null;
+}
+
+export interface BillPaymentInput {
+  month: string;
+  amount: number;
+  date: string;
+  accountId: string;
+  note: string | null;
+}

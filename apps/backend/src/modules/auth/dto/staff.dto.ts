@@ -6,9 +6,11 @@ import {
   type AdminPermissions,
   type AdminProfileInput,
   type StaffInput,
+  type StaffRoleInput,
 } from '@ehans/shared';
 import { Transform } from 'class-transformer';
 import {
+  IsBoolean,
   IsEmail,
   IsObject,
   IsOptional,
@@ -113,4 +115,32 @@ export class StaffIdParamDto {
   @ApiProperty()
   @IsUUID()
   id: string;
+}
+
+/** Settings → Roles & access: a role (name + section permissions). */
+export class StaffRoleDto implements StaffRoleInput {
+  @ApiProperty({ maxLength: 40 })
+  @Transform(trim)
+  @IsString()
+  @MinLength(1, { message: 'Enter a role name.' })
+  @MaxLength(40)
+  name: string;
+
+  @ApiProperty({ example: { orders: 'manage', products: 'view' } })
+  @IsObject()
+  @IsPermissionMap()
+  permissions: AdminPermissions;
+}
+
+export class MemberRoleDto {
+  @ApiPropertyOptional({ nullable: true, description: 'null = keep the permissions, no role' })
+  @IsOptional()
+  @IsUUID()
+  roleId: string | null;
+}
+
+export class MemberAccessDto {
+  @ApiProperty({ description: "true = can't sign in (signed out everywhere)" })
+  @IsBoolean()
+  paused: boolean;
 }

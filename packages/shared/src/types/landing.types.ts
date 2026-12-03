@@ -19,6 +19,10 @@ export const LANDING_LIMITS = {
   answer: 1000,
 } as const;
 
+/** Live = public and taking orders; draft = not published yet; paused = taken down. */
+export const LANDING_STATUSES = ['live', 'draft', 'paused'] as const;
+export type LandingStatus = (typeof LANDING_STATUSES)[number];
+
 /** What the admin saves (the hero image is uploaded alongside). */
 export interface LandingPageInput {
   title: string;
@@ -35,12 +39,29 @@ export interface LandingPageInput {
   /** The order button's label ("এখনই অর্ডার করুন"). */
   ctaText: string;
   metaDescription: string | null;
-  isActive: boolean;
+  status: LandingStatus;
+  /** The product's price on this page (taka); null = its catalog price. */
+  offerPrice: number | null;
+  /** Struck-through regular price; null = none. */
+  regularPrice: number | null;
+  /** One-line offer ("Free delivery today only"). */
+  offerText: string | null;
+  /** Tick-box add-on in the order form, at its catalog price. */
+  upsellProductId: string | null;
+  /** YouTube or Facebook video link. */
+  videoUrl: string | null;
+  showCountdown: boolean;
+  showReviews: boolean;
+  showWhatsapp: boolean;
 }
 
 export interface AdminLandingPage extends LandingPageInput {
   id: string;
+  /** status === 'live' */
+  isActive: boolean;
   heroImage: string | null;
+  /** page views, once per browser session */
+  visits: number;
   product: {
     id: string;
     name: string;
@@ -62,6 +83,16 @@ export interface LandingStats {
 }
 
 /** The public page: content plus the product exactly as the product page gets it. */
+/** The add-on offered in the landing page's order form. */
+export interface LandingUpsell {
+  productId: string;
+  /** set when the product has options (its first in-stock variant) */
+  variantId: string | null;
+  name: string;
+  price: number;
+  image: string | null;
+}
+
 export interface PublicLandingPage {
   id: string;
   slug: string;
@@ -74,7 +105,27 @@ export interface PublicLandingPage {
   ctaText: string;
   heroImage: string | null;
   metaDescription: string | null;
+  offerText: string | null;
+  videoUrl: string | null;
+  showCountdown: boolean;
+  showReviews: boolean;
+  showWhatsapp: boolean;
+  upsell: LandingUpsell | null;
+  /** approved reviews of the product, newest first (empty when the section is off) */
+  reviews: { name: string; rating: number; body: string; createdAt: string }[];
+  /** with the offer price applied (price, variants; Bundle & Save off) */
   product: ProductDetail;
+}
+
+/** Admin product choices for the landing editor. */
+export interface LandingProductChoice {
+  id: string;
+  name: string;
+  slug: string;
+  image: string | null;
+  isActive: boolean;
+  price: number;
+  compareAtPrice: number | null;
 }
 
 export const LANDING_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;

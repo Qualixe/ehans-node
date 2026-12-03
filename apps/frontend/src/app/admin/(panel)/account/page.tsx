@@ -1,6 +1,7 @@
 import { ADMIN_SECTION_INFO, ADMIN_SECTIONS } from '@ehans/shared';
 import type { Metadata } from 'next';
 import { PasswordForm, ProfileForm } from '@/components/admin/account-forms';
+import { TwoStepCard } from '@/components/admin/two-step-card';
 import { PageHeader } from '@/components/admin/ui';
 import { getCurrentAdmin } from '@/lib/admin/session';
 import { changePassword, saveProfile } from './actions';
@@ -18,6 +19,8 @@ export default async function MyAccountPage() {
         <div className="space-y-6 xl:col-span-7">
           <ProfileForm user={user} action={saveProfile} />
           <PasswordForm action={changePassword} />
+          {/* turning it off while the store requires it is refused by the API with a message */}
+          <TwoStepCard enabled={!!user.twoFactorEnabled} required={false} />
         </div>
         <section className="admin-card space-y-3 p-6 xl:col-span-5 xl:self-start">
           <h2 className="font-bold text-fg">Your access</h2>
