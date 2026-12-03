@@ -234,7 +234,15 @@ export const CATEGORY_GROUPS: CategoryGroup[] = [
   },
 ];
 
-/** Desktop nav row after "All Categories". */
+/** Header nav row after "All Categories" (the client's demo header: plain links). */
+export const HEADER_NAV_LINKS: NavLink[] = [
+  { label: 'Baby Care', href: '/collections/baby-care' },
+  { label: 'Women’s Essentials', href: '/collections/women-s-essentials' },
+  { label: 'Home & Kitchen', href: '/collections/home-kitchen' },
+  { label: 'Garden & Outdoor', href: '/collections/garden-outdoor' },
+];
+
+/** Live theme's desktop nav row with megamenus (no longer in the header). */
 export const HEADER_LINKS: HeaderNavLink[] = [
   {
     label: 'Baby care',

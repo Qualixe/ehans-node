@@ -739,3 +739,94 @@ html.quick-checkout-open { overflow: hidden; }
 /* "Add to cart" floating bubble (components/store/fly-to-cart.ts) */
 .ehans-cart-bubble { position: fixed; z-index: 2147483000; pointer-events: none; }
 .ehans-cart-bubble > img, .ehans-cart-bubble > span { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 14px; background: var(--brand-color); box-shadow: 0 10px 25px rgba(0, 0, 0, .25); }
+
+/* Store header = the client's demo header (components/store/layout/header.tsx), fixed at the top.
+   Own `dh-` classes so the theme's header CSS doesn't apply; theme globals (img 100%, inputs) reset here. */
+.dh { --dh-fg: #211913; --dh-muted: #21191399; --dh-brand: #ff5554; --dh-green: #0a8f2e; --dh-line: rgb(33 25 19 / .1); --dh-soft: #f3ece9;
+  position: fixed; top: 0; left: 0; right: 0; z-index: 9990; background: #fff; border-bottom: 1px solid var(--dh-line);
+  color: var(--dh-fg); font-family: "DM Sans", sans-serif; font-size: 15px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+.dh a { color: inherit; text-decoration: none; }
+.dh button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; }
+.dh svg { display: block; width: 100%; height: 100%; }
+.dh img { display: block; max-width: 100%; }
+.dh ul { list-style: none; margin: 0; padding: 0; }
+.dh :focus-visible { outline: 2px solid var(--dh-brand); outline-offset: 2px; }
+.dh-container { max-width: 1360px; margin: 0 auto; padding: 0 20px; }
+.dh-top { display: flex; align-items: center; gap: 24px; height: 64px; }
+.dh-logo { flex: none; }
+.dh-logo img { height: 34px; width: auto; object-fit: contain; }
+.dh-search { flex: 1; max-width: 410px; margin: 0 auto; position: relative; }
+.dh-search input { width: 100%; height: 40px; border: 1px solid rgb(33 25 19 / .3); border-radius: 8px; padding: 0 14px 0 40px; font: inherit; font-size: 14px; line-height: normal; color: var(--dh-fg); background: #fff; outline: none; cursor: text; -webkit-appearance: none; appearance: none; transition: border-color .2s; }
+.dh-search input::placeholder { color: rgb(33 25 19 / .5); }
+.dh-search input::-webkit-search-cancel-button { -webkit-appearance: none; }
+.dh-search input:focus { border-color: var(--dh-brand); }
+.dh-search-ic { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); width: 17px; height: 17px; display: inline-flex; pointer-events: none; }
+.dh-suggest { position: absolute; top: calc(100% + 6px); left: 0; right: 0; background: #fff; border: 1px solid var(--dh-line); border-radius: 10px; box-shadow: 0 14px 30px rgb(33 25 19 / .12); display: none; max-height: 420px; overflow: auto; z-index: 60; }
+.dh-suggest.show { display: block; }
+.dh-suggest a { display: grid; grid-template-columns: 44px 1fr auto; gap: 10px; align-items: center; padding: 8px 12px; font-size: 13px; }
+.dh-suggest a:hover, .dh-suggest a.hl { background: #fff6f5; }
+.dh-suggest img, .dh-suggest a > span:first-child { width: 44px; height: 44px; border-radius: 6px; object-fit: cover; background: var(--dh-soft); }
+.dh-suggest .t { font-family: "HindSiliguri", "DM Sans", sans-serif; line-height: 1.3; }
+.dh-suggest .pr { font-weight: 600; white-space: nowrap; }
+.dh-suggest a.all { display: block; text-align: center; color: var(--dh-brand); font-weight: 600; border-top: 1px solid var(--dh-line); padding: 10px; }
+.dh-suggest .none { padding: 16px; color: var(--dh-muted); font-size: 13px; text-align: center; }
+.dh-icons { display: flex; align-items: center; gap: 18px; }
+.dh-icon { position: relative; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; flex: none; }
+.dh-icon:hover { background: rgb(33 25 19 / .05); }
+.dh-icon > svg { width: 19px; height: 19px; }
+.dh-cart-count { position: absolute; top: -2px; right: -4px; background: var(--dh-brand); color: #fff; font-size: 10px; font-weight: 700; min-width: 16px; height: 16px; border-radius: 8px; display: grid; place-items: center; padding: 0 4px; line-height: 1; }
+.dh-menu-toggle, .dh-search-toggle, .dh-hotline-m { display: none; }
+.dh-hotline-m { color: var(--dh-brand); }
+.dh-mobile-search { display: none; }
+.dh-nav { display: flex; align-items: center; gap: 20px; height: 48px; border-top: 1px solid var(--dh-line); }
+.dh-cat-wrap { position: relative; }
+.dh-cat-btn { display: flex; align-items: center; gap: 10px; background: var(--dh-fg) !important; color: #fff !important; height: 34px; padding: 0 16px; border-radius: 6px; font-weight: 600 !important; font-size: 14px !important; white-space: nowrap; }
+.dh-cat-btn .dh-ic { width: 16px; height: 16px; display: inline-flex; }
+.dh-cat-btn .dh-chev { width: 12px; height: 12px; display: inline-flex; transition: transform .2s; }
+.dh-cat-wrap.open .dh-chev { transform: rotate(180deg); }
+.dh-nav-links { display: flex; gap: 26px; font-size: 14px; font-weight: 500; }
+.dh-nav-links a { white-space: nowrap; transition: color .2s; }
+.dh-nav-links a:hover, .dh-nav-links a.active { color: var(--dh-brand); }
+.dh-mega { position: absolute; top: calc(100% + 7px); left: 0; width: min(940px, calc(100vw - 40px)); background: #fff; border: 1px solid var(--dh-line); border-radius: 12px; box-shadow: 0 18px 40px rgb(33 25 19 / .12); display: none; grid-template-columns: 250px 1fr 220px; overflow: hidden; }
+.dh-cat-wrap.open .dh-mega { display: grid; }
+.dh-mega-list { border-right: 1px solid var(--dh-line); padding: 8px; }
+.dh-mega-list a { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border-radius: 8px; font-size: 14px; font-weight: 500; }
+.dh-mega-list a img, .dh-mega-list a .ph { width: 34px; height: 34px; flex: none; border-radius: 6px; object-fit: cover; background: var(--dh-soft); }
+.dh-mega-list a.active { background: #fff1f0; color: var(--dh-brand); }
+.dh-mega-subs { padding: 20px 24px; }
+.dh-mega-subs h4 { font-family: "Figtree", sans-serif; font-size: 17px; font-weight: 700; margin: 0 0 4px; color: var(--dh-fg); line-height: 1.2; }
+.dh-mega-subs .view-all { font-size: 13px; color: var(--dh-brand); font-weight: 600; }
+.dh-mega-subs ul { margin-top: 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px 20px; }
+.dh-mega-subs li a { font-size: 14px; color: var(--dh-muted); }
+.dh-mega-subs li a:hover { color: var(--dh-brand); }
+.dh-mega-subs .empty { margin-top: 16px; font-size: 14px; color: var(--dh-muted); line-height: 1.5; }
+.dh-mega-promo { margin: 12px; border-radius: 10px; position: relative; overflow: hidden; display: flex; align-items: flex-end; padding: 12px; min-height: 260px; background: var(--dh-soft); }
+.dh-mega-promo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.dh-mega-promo .inner { position: relative; background: rgb(255 255 255 / .94); border-radius: 8px; padding: 12px; width: 100%; }
+.dh-mega-promo small { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--dh-muted); }
+.dh-mega-promo strong { display: block; font-family: "Figtree", sans-serif; font-size: 15px; }
+.dh-mega-promo .go { font-size: 12px; color: var(--dh-brand); font-weight: 600; }
+.dh-mega-promo ul { margin-top: 6px; font-size: 12px; }
+.dh-mega-promo .tick li::before { content: "✓ "; color: var(--dh-green); font-weight: 700; }
+.dh-hotline { margin-left: auto; display: flex; align-items: center; gap: 10px; padding: 4px; border-radius: 8px; }
+.dh-hl-ic { width: 34px; height: 34px; border-radius: 50%; background: #fff1f0; color: var(--dh-brand); display: grid; place-items: center; flex: none; transition: background .2s, color .2s; }
+.dh-hl-ic > svg { width: 16px; height: 16px; }
+.dh-hotline:hover .dh-hl-ic { background: var(--dh-brand); color: #fff; }
+.dh-hl-tx { display: flex; flex-direction: column; line-height: 1.15; }
+.dh-hl-tx small { font-size: 11px; color: var(--dh-muted); letter-spacing: .02em; }
+.dh-hl-tx b { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 900px) {
+  .dh-nav-links { gap: 16px; font-size: 13px; }
+  .dh-mega { grid-template-columns: 220px 1fr; }
+  .dh-mega-promo { display: none; }
+}
+@media (max-width: 640px) {
+  .dh-top { gap: 10px; height: 58px; }
+  .dh-logo img { height: 28px; }
+  .dh-top .dh-search, .dh-nav, .dh-icons .dh-account { display: none; }
+  .dh-menu-toggle, .dh-search-toggle, .dh-hotline-m { display: grid; }
+  .dh-icons { gap: 6px; margin-left: auto; }
+  .dh-mobile-search { display: block; padding: 0 0 10px; }
+  .dh-mobile-search .dh-search { max-width: none; }
+}
+@media (max-width: 575px) { .dh-container { padding: 0 20px; } }

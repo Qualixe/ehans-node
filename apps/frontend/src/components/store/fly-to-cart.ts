@@ -20,7 +20,7 @@ export function flyToCart(
 ): void {
   if (typeof window === 'undefined') return;
   const cartIcon = [
-    ...document.querySelectorAll<HTMLElement>('.navbar-icon.cart-drawer-open'),
+    ...document.querySelectorAll<HTMLElement>('.dh-cart, .navbar-icon.cart-drawer-open'),
   ].find((icon) => icon.getClientRects().length > 0);
   if (!source || !cartIcon || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     return;

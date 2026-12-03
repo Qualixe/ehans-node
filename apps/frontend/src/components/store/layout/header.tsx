@@ -1,215 +1,148 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
-import { type ReactNode, useEffect, useRef } from 'react';
+import { usePathname } from 'next/navigation';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { CATEGORY_GROUPS, HEADER_NAV_LINKS } from '@/lib/store-nav';
 import { useCart } from '../providers/cart-store';
+import { useStoreSettings } from '../providers/store-settings';
 import { useStoreUi } from '../providers/store-ui';
-import { BackArrowIcon, HeaderCartIcon } from '../icons';
-import { SearchRoller } from './search-roller';
+import { HeaderCategories } from './header-categories';
+import {
+  DhCartIcon,
+  DhMenuIcon,
+  DhPhoneIcon,
+  DhSearchIcon,
+  DhUserIcon,
+  hotlineText,
+} from './header-icons';
+import { HeaderSearch } from './header-search';
 
-const SHOW_AFTER_UP = 10; // px of upward scroll before the header shows again
-const TOP_ZONE = 5; // px from the top that counts as "at top"
+/** Marks the current collection's nav link (must render inside <Suspense>). */
+export function HeaderForRoute(props: { popups: ReactNode; logo: string }) {
+  return <Header {...props} pathname={usePathname()} />;
+}
 
 /**
- * Template header: smart sticky behaviour (hide on scroll down, show on scroll up),
- * per-page variants, and the search / menu / cart triggers.
- * Category menus, search popup and mobile menu are passed in as server-rendered slots.
+ * The client's demo header, fixed at the top on every page: logo, search with suggestions,
+ * hotline / account / cart; then All Categories, the nav links and "Hotline · 24/7".
+ * Phones: menu, logo, call, search (opens a search row) and cart. Styles: `.dh` in
+ * styles/store/ehans-additions.css. The mobile menu and search popup come in as `popups`.
  */
-export type HeaderVariant = 'home' | 'product' | 'default';
-
-export function headerVariant(pathname: string): HeaderVariant {
-  if (pathname === '/') return 'home';
-  return pathname.startsWith('/products/') ? 'product' : 'default';
-}
-
-/** Picks the template header variant from the URL (must render inside <Suspense>). */
-export function HeaderForRoute(props: { menus: ReactNode; popups: ReactNode; logo: string }) {
-  return <Header {...props} variant={headerVariant(usePathname())} />;
-}
-
 export function Header({
-  menus,
   popups,
   logo,
-  variant: kind,
+  pathname = null,
 }: {
-  menus: ReactNode;
   popups: ReactNode;
   /** Settings → Branding */
   logo: string;
-  variant: HeaderVariant;
+  pathname?: string | null;
 }) {
-  const router = useRouter();
-  const { panel, openSearch, openMobileMenu, openCart } = useStoreUi();
+  const store = useStoreSettings();
+  const { openMobileMenu, openCart } = useStoreUi();
   const { count } = useCart();
   const headerRef = useRef<HTMLElement>(null);
-  const isProduct = kind === 'product';
-  const variant = kind === 'home' ? ' home-header' : isProduct ? ' product-page-header' : '';
+  const [mobileSearch, setMobileSearch] = useState(false);
+  const tel = `tel:${store.phone.replace(/[\s-]/g, '')}`;
+  const hotline = hotlineText(store.phone);
 
+  // fixed header: reserve its height above the page (also set before paint by StoreChrome)
   useEffect(() => {
     const header = headerRef.current;
     if (!header) return;
-    const root = document.documentElement;
-    const announce = document.querySelector<HTMLElement>('.announcebar-section');
-    // body has `transition: all 2s` in main.css; padding must apply instantly
+    // body has `transition: all 2s` in main.css; the padding must apply at once
     document.body.style.transition = 'all ease 2s, padding-top 0s';
-
-    const setSizes = () => {
-      const announceH = announce?.offsetHeight ?? 0;
-      root.style.setProperty('--announce-h', `${announceH}px`);
-      root.style.setProperty('--header-h', `${header.offsetHeight}px`);
-      document.body.style.paddingTop = `${announceH + header.offsetHeight}px`;
+    const setSize = () => {
+      document.documentElement.style.setProperty('--header-h', `${header.offsetHeight}px`);
+      document.body.style.paddingTop = `${header.offsetHeight}px`;
     };
-    setSizes();
-    const resizeObserver = new ResizeObserver(setSizes);
-    resizeObserver.observe(header);
-    window.addEventListener('resize', setSizes, { passive: true });
-
-    let lastY = window.scrollY;
-    let upDistance = 0;
-    const onScroll = () => {
-      const y = window.scrollY;
-      const diff = y - lastY;
-      lastY = y;
-      if (document.body.classList.contains('active')) return; // popup open: keep bars as they are
-      if (y <= TOP_ZONE) {
-        root.classList.remove('page-scroll-down', 'page-scroll-up');
-        upDistance = 0;
-      } else if (diff > 0) {
-        root.classList.add('page-scroll-down');
-        root.classList.remove('page-scroll-up');
-        upDistance = 0;
-      } else if (diff < 0) {
-        upDistance -= diff;
-        if (upDistance >= SHOW_AFTER_UP) {
-          root.classList.add('page-scroll-up');
-          root.classList.remove('page-scroll-down');
-        }
-      }
-    };
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => {
-      resizeObserver.disconnect();
-      window.removeEventListener('resize', setSizes);
-      window.removeEventListener('scroll', onScroll);
-    };
+    setSize();
+    const observer = new ResizeObserver(setSize);
+    observer.observe(header);
+    return () => observer.disconnect();
   }, []);
 
-  const hamburgerClass = `hamburger app-menu-open${panel === 'mobile-menu' ? ' active' : ''}`;
-  const stop = (fn: () => void) => (e: React.MouseEvent) => {
-    e.stopPropagation();
-    fn();
-  };
-
   return (
-    <header ref={headerRef} className={`header home-nav-active${variant}`}>
-      <div className="container">
-        <nav className="navbar">
-          <div className="navbar-left">
+    <header ref={headerRef} className="dh">
+      <div className="dh-container">
+        <div className="dh-top">
+          <button
+            type="button"
+            className="dh-icon dh-menu-toggle"
+            aria-label="Open menu"
+            onClick={(e) => {
+              e.stopPropagation();
+              openMobileMenu();
+            }}
+          >
+            <DhMenuIcon />
+          </button>
+          <Link href="/" className="dh-logo">
+            <img src={logo} alt={store.name} />
+          </Link>
+          <HeaderSearch placeholder="Search For Kitchen Tools" rotate />
+          <div className="dh-icons">
+            <a className="dh-icon dh-hotline-m" href={tel} aria-label={`Call hotline ${hotline}`}>
+              <DhPhoneIcon />
+            </a>
             <button
-              className={hamburgerClass}
               type="button"
-              aria-label="open menu"
-              onClick={stop(openMobileMenu)}
+              className="dh-icon dh-search-toggle"
+              aria-label="Search"
+              aria-expanded={mobileSearch}
+              onClick={() => setMobileSearch((s) => !s)}
             >
-              <span className="hamburger-line"></span> <span className="hamburger-line"></span>{' '}
-              <span className="hamburger-line"></span>
+              <DhSearchIcon />
             </button>
-            <div className="navbar-logo">
-              <Link href="/">
-                <img src={logo} alt="ehans-mart-logo" />
+            <Link href="/account" className="dh-icon dh-account" aria-label="Account">
+              <DhUserIcon />
+            </Link>
+            <button
+              type="button"
+              className="dh-icon dh-cart cart-drawer-open"
+              aria-label="Cart"
+              onClick={(e) => {
+                e.stopPropagation();
+                openCart();
+              }}
+            >
+              <DhCartIcon />
+              <span className="dh-cart-count">{count}</span>
+            </button>
+          </div>
+        </div>
+        {mobileSearch ? (
+          <div className="dh-mobile-search">
+            <HeaderSearch
+              placeholder="Search products"
+              autoFocus
+              onDone={() => setMobileSearch(false)}
+            />
+          </div>
+        ) : null}
+        <nav className="dh-nav" aria-label="Main">
+          <HeaderCategories groups={CATEGORY_GROUPS} />
+          <div className="dh-nav-links">
+            {HEADER_NAV_LINKS.map((link) => (
+              <Link
+                key={link.href}
+                href={link.href}
+                className={pathname === link.href ? 'active' : undefined}
+              >
+                {link.label}
               </Link>
-            </div>
+            ))}
           </div>
-          <div className="navbar-search">
-            {isProduct ? (
-              <>
-                <button
-                  className="navbar-icon"
-                  onClick={() => (window.history.length > 1 ? router.back() : router.push('/'))}
-                  aria-label="go back"
-                >
-                  <BackArrowIcon />
-                </button>{' '}
-              </>
-            ) : null}
-            <button className="search-open navbar-search-open-btn" onClick={() => openSearch()}>
-              <span className="icon">
-                <svg viewBox="0 0 20 20" fill="none">
-                  <circle cx="9" cy="9" r="5.5" stroke="currentColor" strokeWidth="1.6"></circle>
-                  <path
-                    d="M13.5 13.5L17 17"
-                    stroke="currentColor"
-                    strokeWidth="1.6"
-                    strokeLinecap="round"
-                  ></path>
-                </svg>
-              </span>{' '}
-              <span className="text p">
-                search for <SearchRoller />
-              </span>
-            </button>
-            {isProduct ? (
-              <>
-                {' '}
-                <button
-                  className="navbar-icon cart-drawer-open"
-                  onClick={stop(openCart)}
-                  aria-label="open cart"
-                >
-                  <span className="cart-count">{count}</span> <HeaderCartIcon />
-                </button>
-              </>
-            ) : null}
-          </div>
-          <div className="navbar-icons">
-            <button
-              className="navbar-icon navbar-search-open-btn"
-              onClick={() => openSearch()}
-              aria-label="search"
-            >
-              <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                <path
-                  d="M9.16667 15.8333C12.8486 15.8333 15.8333 12.8486 15.8333 9.16667C15.8333 5.48477 12.8486 2.5 9.16667 2.5C5.48477 2.5 2.5 5.48477 2.5 9.16667C2.5 12.8486 5.48477 15.8333 9.16667 15.8333Z"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                ></path>
-                <path
-                  d="M17.5 17.5L13.875 13.875"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                ></path>
-              </svg>
-            </button>{' '}
-            <Link href="/account" className="navbar-icon" aria-label="account">
-              <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                <path
-                  d="M10 10.1A2.85 2.85 0 1 0 10 4.4a2.85 2.85 0 0 0 0 5.7Z"
-                  stroke="currentColor"
-                  strokeWidth="1.4"
-                ></path>
-                <path
-                  d="M4.6 16c.45-2.25 2.48-3.7 5.4-3.7 2.92 0 4.95 1.45 5.4 3.7"
-                  stroke="currentColor"
-                  strokeWidth="1.4"
-                  strokeLinecap="round"
-                ></path>
-              </svg>
-            </Link>{' '}
-            <button
-              className="navbar-icon cart-drawer-open"
-              onClick={stop(openCart)}
-              aria-label="open cart"
-            >
-              <span className="cart-count">{count}</span> <HeaderCartIcon />
-            </button>
-          </div>
-          <div className="navbar-link-area">{menus}</div>
+          <a className="dh-hotline" href={tel} aria-label={`Call our hotline ${hotline}`}>
+            <span className="dh-hl-ic">
+              <DhPhoneIcon />
+            </span>
+            <span className="dh-hl-tx">
+              <small>Hotline · 24/7</small>
+              <b>{hotline}</b>
+            </span>
+          </a>
         </nav>
       </div>
       {popups}
