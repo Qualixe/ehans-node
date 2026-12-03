@@ -7,6 +7,7 @@ import { StoreSettingsSync } from '../providers/store-settings';
 import { CartDrawer } from './cart-drawer';
 import { Footer } from './footer';
 import { Header, HeaderForRoute } from './header';
+import { SideCart } from './side-cart';
 import { MobileMenu } from './mobile-menu';
 import { SearchBar } from './search-bar';
 import { QuickView } from '../quick-view';
@@ -52,6 +53,10 @@ export function StoreChrome({ children }: { children: React.ReactNode }) {
         {children}
         <QuickView />
         <CartDrawer />
+        {/* demo floating cart tab (right edge); reads the URL */}
+        <Suspense fallback={null}>
+          <SideCart />
+        </Suspense>
       </main>
       {/* the static shell shows the launch footer while the saved one loads */}
       <Suspense

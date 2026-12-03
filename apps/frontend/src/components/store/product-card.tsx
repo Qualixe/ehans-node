@@ -7,6 +7,7 @@ import { addButtonProps, useAddToCart } from './providers/use-add-to-cart';
 import { useStoreUi } from './providers/store-ui';
 import { useCart } from './providers/cart-store';
 import { RevealMedia } from './reveal-media';
+import { BagIcon } from './layout/side-cart';
 
 export function toCartItem(p: ProductCardData) {
   return {
@@ -27,8 +28,8 @@ export function ProductCard({ product }: { product: ProductCardData }) {
   const href = productUrl(product.slug);
   const btn = addButtonProps(state, product.inStock ? 'Add to cart' : 'Sold out', 'btn');
   // once the product is in the cart the card offers "View cart" (after the "Added ✓" flash)
-  const inCart = items.some((i) => i.productId === product.id);
-  const showViewCart = inCart && state !== 'added';
+  const pieces = items.reduce((n, i) => (i.productId === product.id ? n + i.qty : n), 0);
+  const showViewCart = pieces > 0 && state !== 'added';
 
   return (
     <div className="product-card">
@@ -116,6 +117,7 @@ export function ProductCard({ product }: { product: ProductCardData }) {
           <a
             href="/cart"
             className="btn card-btn-view"
+            aria-label={`View cart, ${pieces} in the cart`}
             hidden={!showViewCart}
             onClick={(e) => {
               e.preventDefault();
@@ -123,7 +125,12 @@ export function ProductCard({ product }: { product: ProductCardData }) {
               openCart();
             }}
           >
+            <BagIcon />
             View cart
+            {/* keyed by the count so the number bumps when it changes */}
+            <span key={pieces} className="n">
+              {pieces}
+            </span>
           </a>
         </div>
       </div>

@@ -332,6 +332,8 @@ Run the full verification line before saying a change is done.
   Menus, search words and category groups: `src/lib/store-nav.ts` (moves to admin later).
 - The store header is the client's demo header (`layout/header.tsx` + `header-search` / `header-categories`, `dh-`
   classes in `ehans-additions.css`, fixed at the top), not the live theme's; nav links `HEADER_NAV_LINKS`.
+  Also from that demo: the floating cart tab (`layout/side-cart.tsx`, `.ehans-side-cart`; the add-to-cart bubble lands
+  on it) and the cards' "View cart" button with the pieces of that product in the cart.
 - Listings filter by collection **membership** (`product_categories`); `sort=manual` = the collection's own order.
 - `<img>` is used on purpose in store components (template markup); the lint rule is disabled there.
 

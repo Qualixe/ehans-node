@@ -2,7 +2,9 @@
 
 /**
  * "Add to cart" floating bubble: a rounded copy of the product photo floats from where the
- * shopper tapped into the header cart icon, which then pops.
+ * shopper tapped into the floating cart tab (layout/side-cart.tsx; it slides in, then gets a
+ * `got` wiggle and a ring), or into the header cart icon, which then pops, when the tab
+ * isn't shown (cart / checkout pages, drawer open).
  *
  * The float comes from moving the two axes separately: the outer box slides across with an
  * ease-in-out, while the photo inside first lifts a little (an easing that dips below zero)
@@ -19,17 +21,22 @@ export function flyToCart(
   { fromImage = false } = {},
 ): void {
   if (typeof window === 'undefined') return;
-  const cartIcon = [
-    ...document.querySelectorAll<HTMLElement>('.dh-cart, .navbar-icon.cart-drawer-open'),
-  ].find((icon) => icon.getClientRects().length > 0);
-  if (!source || !cartIcon || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    return;
-  }
+  if (!source || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const side = sideCartTarget();
+  const cartIcon =
+    side?.icon ??
+    [...document.querySelectorAll<HTMLElement>('.dh-cart, .navbar-icon.cart-drawer-open')].find(
+      (icon) => icon.getClientRects().length > 0,
+    );
+  if (!cartIcon) return;
 
   const from = source.getBoundingClientRect();
-  const to = cartIcon.getBoundingClientRect();
+  const to = side?.rect ?? cartIcon.getBoundingClientRect();
   const base = fromImage ? Math.min(from.width, from.height) : from.width;
-  if (!base) return;
+  if (!base) {
+    if (side) delete side.tab.dataset.flying;
+    return;
+  }
   const size = Math.min(MAX_SIZE, Math.max(MIN_SIZE, base));
   const left = from.left + from.width / 2 - size / 2;
   const top = from.top + from.height / 2 - size / 2;
@@ -71,6 +78,22 @@ export function flyToCart(
     )
     .finished.then(() => {
       box.remove();
+      if (side) {
+        // the floating cart wiggles and a ring spreads from its bag
+        const tab = side.tab;
+        delete tab.dataset.flying;
+        tab.classList.remove('bump', 'got');
+        void tab.offsetWidth;
+        tab.classList.add('got');
+        const ring = document.createElement('span');
+        ring.className = 'sc-ring';
+        tab.querySelector('.sc-top')?.appendChild(ring);
+        window.setTimeout(() => {
+          tab.classList.remove('got');
+          ring.remove();
+        }, 700);
+        return;
+      }
       // the cart icon pops when the bubble lands
       cartIcon.animate(
         [
@@ -82,7 +105,10 @@ export function flyToCart(
         { duration: 450, easing: 'ease-out' },
       );
     })
-    .catch(() => box.remove());
+    .catch(() => {
+      box.remove();
+      if (side) delete side.tab.dataset.flying;
+    });
 }
 
 /** The product page's current gallery photo while it is on screen (the bubble starts there). */
@@ -93,4 +119,21 @@ export function productPhotoOnScreen(): Element | null {
   if (!img) return null;
   const r = img.getBoundingClientRect();
   return r.width > 0 && r.bottom > 0 && r.top < window.innerHeight ? img : null;
+}
+
+/**
+ * The floating cart tab's bag icon, where it WILL be once the tab has slid in (it may still be
+ * off-screen when the first product is added). null when the tab isn't used on this screen.
+ */
+function sideCartTarget(): { tab: HTMLElement; icon: HTMLElement; rect: DOMRect } | null {
+  const tab = document.querySelector<HTMLElement>('.ehans-side-cart');
+  // blocked = hidden on this page (cart, checkout) or while the cart drawer is open
+  if (!tab || tab.dataset.blocked === '1' || getComputedStyle(tab).display === 'none') return null;
+  const icon = tab.querySelector<HTMLElement>('.sc-ic');
+  if (!icon) return null;
+  const r = icon.getBoundingClientRect();
+  // the tab may still be off-screen (empty cart): aim where it lands once slid in
+  const shift = tab.getBoundingClientRect().left - (window.innerWidth - tab.offsetWidth);
+  tab.dataset.flying = '1';
+  return { tab, icon, rect: new DOMRect(r.left - shift, r.top, r.width, r.height) };
 }
