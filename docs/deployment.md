@@ -203,6 +203,35 @@ rolled back automatically. Write backward-compatible migrations (expand/contract
 [database-design.md](database-design.md)) so the previous code still works against the newer schema.
 If a migration must be undone, restore the pre-deploy backup.
 
+### Automatic deploys (GitHub Actions)
+
+`.github/workflows/deploy.yml` runs on every push to `main` (and from the Actions tab, "Run
+workflow"): lint, typecheck, unit and e2e tests, then, only if they pass, it connects to the VPS
+and runs the deploy there. Pushing to `main` therefore **deploys to production**.
+
+One-time setup on the VPS (as root):
+
+```bash
+# the wrapper: fast-forward /opt/ehans to origin/main, stamp APP_VERSION, run deploy.sh
+install -m 755 -o root -g root infrastructure/scripts/ci-deploy.sh /usr/local/bin/ehans-deploy
+# a key used only by GitHub Actions, allowed to run nothing but that wrapper
+ssh-keygen -t ed25519 -N "" -C github-actions-deploy -f gh_deploy      # on your computer
+echo 'restrict,command="/usr/local/bin/ehans-deploy" <contents of gh_deploy.pub>' \
+  >> /home/deploy/.ssh/authorized_keys
+```
+
+GitHub → repository Settings → Secrets and variables → Actions → New repository secret:
+
+| Secret            | Value                                                                       |
+| ----------------- | --------------------------------------------------------------------------- |
+| `VPS_HOST`        | the server's IP or host name                                                |
+| `VPS_SSH_KEY`     | the whole private key file `gh_deploy` (then delete it from your computer)  |
+| `VPS_KNOWN_HOSTS` | output of `ssh-keyscan -t ed25519 <server>` (pins the server's fingerprint) |
+
+If `ci-deploy.sh` changes, install it again with the `install` line above (the server runs the
+root-owned copy, not the one in the checkout). Deploys run one at a time; a failed build or health
+check leaves the running version in place, and the job shows the deploy log.
+
 ## 6. Backups and restore
 
 ```bash

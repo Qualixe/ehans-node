@@ -1,0 +1,56 @@
+# Every push to main: lint, typecheck, unit + e2e tests; if they all pass, deploy to the VPS.
+# The VPS builds the images itself (infrastructure/scripts/deploy.sh: backup -> build ->
+# migrate -> restart -> health check); a failed build or health check leaves the running
+# version in place. Setup and secrets: docs/deployment.md "Automatic deploys".
+name: CI and deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Lint, typecheck and tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4 # version from package.json "packageManager"
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm test:e2e
+
+  deploy:
+    name: Deploy to the VPS
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    environment: production
+    # one deploy at a time; a newer push waits instead of cancelling a deploy halfway
+    concurrency:
+      group: production-deploy
+      cancel-in-progress: false
+    steps:
+      - name: Deploy
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          # the key may only run /usr/local/bin/ehans-deploy (forced command on the server)
+          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+            -o ServerAliveInterval=30 "deploy@${VPS_HOST}" deploy

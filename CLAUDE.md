@@ -364,6 +364,10 @@ integer money, explicit relations and indexes, expand → migrate → contract f
 ## Infrastructure
 
 - `docker-compose.yml` is **production**. `docker-compose.dev.yml` is local Postgres only.
+- **Pushing to `main` deploys to production**: `.github/workflows/deploy.yml` runs lint, typecheck and tests, then
+  SSHes to the VPS (`deploy` user, key limited to `/usr/local/bin/ehans-deploy` = `infrastructure/scripts/ci-deploy.sh`)
+  which fast-forwards `/opt/ehans` and runs `deploy.sh` (builds on the VPS). Run the full verification before pushing.
+  Until the real domain is bought the site runs at `https://200-97-176-45.sslip.io` (API `api.` prefix).
 - App ports bind to `127.0.0.1`. PostgreSQL publishes no port and sits on an `internal` network. Keep it that way.
 - Containers run as non-root with `no-new-privileges` and `cap_drop: ALL`. The backend has a read-only root FS.
 - Shell scripts use `set -Eeuo pipefail`, never `source .env`, and must pass shellcheck.
