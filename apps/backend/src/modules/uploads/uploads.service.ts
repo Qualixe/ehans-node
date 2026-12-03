@@ -5,6 +5,7 @@ import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Env } from '../../config/env.schema.js';
 import { detectImage } from './image-file.js';
+import { checkSvg } from './svg-file.js';
 
 /** Upload limit per image (glowy: max:2048 KB; product images allow 4096 KB). */
 export const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
@@ -41,15 +42,27 @@ export class UploadsService {
     file: UploadedImage,
     folder: 'categories' | 'products' | 'branding' | 'landing' | 'blog' | 'home',
     maxBytes = MAX_IMAGE_BYTES,
+    /** Also accept a safe SVG (checkSvg); only for artwork shown through <img>, like the logo. */
+    options: { svg?: boolean } = {},
   ): Promise<StoredImage> {
     if (file.size > maxBytes) {
       throw new BadRequestException(
         `The image may not be greater than ${Math.round(maxBytes / 1024)} kilobytes.`,
       );
     }
-    const image = detectImage(file.buffer);
-    if (!image)
-      throw new BadRequestException('The image must be a file of type: jpg, jpeg, png, webp.');
+    let image: { ext: string; width: number | null; height: number | null } | null = detectImage(
+      file.buffer,
+    );
+    if (!image && options.svg) {
+      const svg = checkSvg(file.buffer);
+      if (svg && !svg.ok) throw new BadRequestException(svg.reason);
+      image = svg?.image ?? null;
+    }
+    if (!image) {
+      throw new BadRequestException(
+        `The image must be a file of type: jpg, jpeg, png, webp${options.svg ? ', svg' : ''}.`,
+      );
+    }
 
     const name = `${randomUUID()}.${image.ext}`;
     const dir = path.join(this.root, folder);

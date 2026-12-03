@@ -166,7 +166,8 @@ eCommerce **modular monolith** in a pnpm workspace:
   password + per-section view/manage), edit, reset password (signs them out), sign out everywhere, remove. **My account**
   (`/admin/account`, any admin): own name/email, password change (needs the current one; other devices signed out).
   Admin passwords: `ADMIN_PASSWORD_MIN` (10).
-- **Settings → Branding** (`/admin/settings/branding`, `BrandingService`): logo (header, footer, admin sign-in) and
+- **Settings → Branding** (`/admin/settings/branding`, `BrandingService`): logo (header, footer, admin sign-in; SVG allowed:
+  `checkSvg()` in `uploads/svg-file.ts` refuses scripts/handlers/external refs, `.svg` served with a sandbox CSP) and
   browser-tab icon (square, ≤ 512 KB), saved as `logo`/`favicon` in the store settings, files in `uploads/branding`.
   Pages link the icon as `/brand/icon`, which redirects to the current file (no favicon in `app/`). Colours stay the
   theme's.

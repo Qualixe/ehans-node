@@ -4,6 +4,7 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { API_PREFIX, REQUEST_ID_HEADER } from '@ehans/shared';
 import helmet from 'helmet';
 import type { Env } from '../config/env.schema.js';
+import { SVG_RESPONSE_HEADERS } from '../modules/uploads/svg-file.js';
 
 export const SWAGGER_PATH = 'api/docs';
 
@@ -57,6 +58,13 @@ export function configureApp(app: NestExpressApplication, env: Env): void {
     immutable: true,
     maxAge: '365d',
     fallthrough: true,
+    // SVG logos: no script may run even when the file is opened directly
+    setHeaders: (res, file) => {
+      if (file.toLowerCase().endsWith('.svg')) {
+        for (const [name, value] of Object.entries(SVG_RESPONSE_HEADERS))
+          res.setHeader(name, value);
+      }
+    },
   });
 
   if (env.SWAGGER_ENABLED) {

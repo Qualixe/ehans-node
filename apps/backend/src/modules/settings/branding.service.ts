@@ -47,7 +47,8 @@ export class BrandingService {
     const stale: string[] = [];
 
     if (change.logo) {
-      logo = (await this.uploads.storeImage(change.logo, 'branding')).path;
+      logo = (await this.uploads.storeImage(change.logo, 'branding', undefined, { svg: true }))
+        .path;
       stale.push(current.logo);
     } else if (change.resetLogo) {
       logo = DEFAULT_LOGO;

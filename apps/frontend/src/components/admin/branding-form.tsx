@@ -17,6 +17,7 @@ function ImageField({
   current,
   fallback,
   previewClass,
+  accept,
 }: {
   name: 'logo' | 'favicon';
   resetName: 'resetLogo' | 'resetFavicon';
@@ -25,6 +26,7 @@ function ImageField({
   current: string;
   fallback: string;
   previewClass: string;
+  accept: string;
 }) {
   const [preview, setPreview] = useState<string | null>(null);
   const [reset, setReset] = useState(false);
@@ -43,7 +45,7 @@ function ImageField({
       <input
         type="file"
         name={name}
-        accept="image/png,image/webp,image/jpeg"
+        accept={accept}
         className={FILE_INPUT}
         onChange={(e) => {
           const file = e.target.files?.[0];
@@ -91,7 +93,8 @@ export function BrandingForm({
             name="logo"
             resetName="resetLogo"
             title="Logo"
-            hint="Header, footer and the admin sign-in page. A wide PNG or WebP with a transparent background works best (about 300 × 70). Up to 2 MB."
+            hint="Header, footer and the admin sign-in page. An SVG, or a wide PNG or WebP with a transparent background (about 300 × 70). Up to 2 MB."
+            accept="image/svg+xml,.svg,image/png,image/webp,image/jpeg"
             current={logo}
             fallback={DEFAULT_LOGO}
             previewClass="max-h-20 w-auto max-w-full object-contain"
@@ -101,6 +104,7 @@ export function BrandingForm({
             resetName="resetFavicon"
             title="Browser tab icon"
             hint="The small square icon in the browser tab and bookmarks. Square PNG, 512 × 512 is ideal. Up to 512 KB."
+            accept="image/png,image/webp,image/jpeg"
             current={favicon}
             fallback={DEFAULT_FAVICON}
             previewClass="size-16 object-contain"

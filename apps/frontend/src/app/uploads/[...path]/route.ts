@@ -14,11 +14,16 @@ export async function GET(_request: Request, ctx: RouteContext<'/uploads/[...pat
     cache: 'no-store',
   });
   if (!upstream.ok || !upstream.body) return new Response('Not found', { status: 404 });
-  return new Response(upstream.body, {
-    headers: {
-      'Content-Type': upstream.headers.get('content-type') ?? 'application/octet-stream',
-      'Cache-Control': 'public, max-age=31536000, immutable',
-      'X-Content-Type-Options': 'nosniff',
-    },
-  });
+  const type = upstream.headers.get('content-type') ?? 'application/octet-stream';
+  const headers: Record<string, string> = {
+    'Content-Type': type,
+    'Cache-Control': 'public, max-age=31536000, immutable',
+    'X-Content-Type-Options': 'nosniff',
+  };
+  // SVG logos (checked for scripts on upload): sandboxed so nothing can run if opened directly
+  if (type.startsWith('image/svg') || path.at(-1)!.toLowerCase().endsWith('.svg')) {
+    headers['Content-Security-Policy'] =
+      "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox";
+  }
+  return new Response(upstream.body, { headers });
 }
