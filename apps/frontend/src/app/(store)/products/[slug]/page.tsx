@@ -17,6 +17,7 @@ import { getSeoSettings } from '@/lib/content';
 import { getPublicEnv } from '@/lib/env';
 import { collectionUrl } from '@/lib/format';
 import type { ProductDetail } from '@ehans/shared';
+import { getFaqs } from '@/lib/content';
 
 export async function generateMetadata({
   params,
@@ -108,9 +109,10 @@ async function ProductContent({ params }: { params: PageProps<'/products/[slug]'
   const product = await getProduct(slug);
   if (!product) notFound();
 
-  const [home, categories] = await Promise.all([
+  const [home, categories, storeFaqs] = await Promise.all([
     getHomeCatalog().catch(() => null),
     getCategories().catch(() => []),
+    getFaqs().catch(() => []),
   ]);
   const popular = (home?.popular ?? []).filter((p) => p.id !== product.id);
   const topCategory = categories.find((c) => c.id === product.breadcrumbs[0]?.id);
@@ -126,7 +128,7 @@ async function ProductContent({ params }: { params: PageProps<'/products/[slug]'
         <div className="container">
           <div className="product-page-content-wrap">
             <ProductGallery />
-            <ProductInfo />
+            <ProductInfo storeFaqs={storeFaqs} />
           </div>
         </div>
       </section>

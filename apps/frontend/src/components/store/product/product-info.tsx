@@ -1,6 +1,12 @@
 'use client';
 
-import { bundleDisplay } from '@ehans/shared';
+import {
+  bundleDisplay,
+  FAQ_CATEGORY_KEYS,
+  fillStorePlaceholders,
+  type PublicFaq,
+} from '@ehans/shared';
+import Link from 'next/link';
 import { useRef, useState } from 'react';
 import { formatPrice } from '@/lib/format';
 import { whatsappUrl } from '@/lib/whatsapp';
@@ -112,12 +118,23 @@ function Accordion({
 
 const MARQUEE = Array.from({ length: 6 });
 
-export function ProductInfo() {
+/**
+ * `storeFaqs`: Content → FAQs, shown in the FAQ tab (one per topic) when the product has no
+ * questions of its own.
+ */
+export function ProductInfo({ storeFaqs = [] }: { storeFaqs?: PublicFaq[] }) {
   const { product, variant, setVariantId, unit, bundleQty, setBundleQty, cartLine, setBuyNowOpen } =
     useProduct();
   const { state, add } = useAddToCart();
   const store = useStoreSettings();
-  const [tab, setTab] = useState<'description' | 'specification' | 'faq'>('description');
+  const [tab, setTab] = useState<'description' | 'faq'>('description');
+  // the product's own questions, else the first store question of each topic (demo PDP_FAQ)
+  const faqs = product.faqs.length
+    ? product.faqs
+    : FAQ_CATEGORY_KEYS.flatMap((c) => storeFaqs.find((f) => f.category === c) ?? []).map((f) => ({
+        question: f.question,
+        answer: fillStorePlaceholders(f.answer, store),
+      }));
   const btn = addButtonProps(
     state,
     unit.inStock ? 'add to cart' : 'sold out',
@@ -376,6 +393,7 @@ export function ProductInfo() {
       </div>
 
       <div className="product-tab">
+        {/* client demo: Description | FAQ (no Specification tab) */}
         <div className="product-tab-nav">
           <button
             className={`product-tab-nav-item${tab === 'description' ? ' active' : ''}`}
@@ -383,15 +401,8 @@ export function ProductInfo() {
             onClick={() => setTab('description')}
           >
             Description
-          </button>{' '}
-          <button
-            className={`product-tab-nav-item${tab === 'specification' ? ' active' : ''}`}
-            type="button"
-            onClick={() => setTab('specification')}
-          >
-            Specification
           </button>
-          {product.faqs.length ? (
+          {faqs.length ? (
             <>
               {' '}
               <button
@@ -414,30 +425,20 @@ export function ProductInfo() {
               `<p>${escapeHtml(product.shortDescription ?? product.name)}</p>`,
           }}
         />
-        <div
-          className={`product-tab-panel${tab === 'specification' ? ' active' : ''}`}
-          id="product-tab-specification"
-        >
-          <table className="product-spec-table">
-            <tbody>
-              {product.specifications.map((s) => (
-                <tr key={s.label}>
-                  <th>{s.label}</th>
-                  <td>{s.value}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        {product.faqs.length ? (
+        {faqs.length ? (
           <div
             className={`product-tab-panel${tab === 'faq' ? ' active' : ''}`}
             id="product-tab-faq"
           >
             <Accordion
-              items={product.faqs.map((f) => ({ title: f.question, items: [f.answer] }))}
-              startOpen={-1}
+              items={faqs.map((f) => ({ title: f.question, items: [f.answer] }))}
+              startOpen={0}
             />
+            {product.faqs.length ? null : (
+              <p>
+                <Link href="/faq">More questions →</Link>
+              </p>
+            )}
           </div>
         ) : null}
         {product.videos.length ? <ProductVideoCards /> : null}

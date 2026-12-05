@@ -233,7 +233,8 @@ eCommerce **modular monolith** in a pnpm workspace:
   Instagram account ID, WhatsApp phone number ID + token, per-channel on/off; the screen polls every 5 s; unread
   conversations = the Inbox badge and bell entries.
 - **Product page = client storefront demo**: Bundle & Save shows the panel demo's bundle cards (`.ehans-bundles`);
-  options are buttons (`.ehans-pdp-opts`), no dropdown; "Buy it with" / upsell lists are not shown (the admin picks still
+  tabs are Description + FAQ (no Specification; FAQ = the product's own questions, else the first Content → FAQs
+  question of each topic + "More questions"); options are buttons (`.ehans-pdp-opts`), no dropdown; "Buy it with" / upsell lists are not shown (the admin picks still
   feed the checkout order bump); uploaded videos (`products.videos`, max 2, MP4/WebM ≤ 40 MB via
   `POST admin/products/videos`, files in `uploads/product-videos`) show as "ভিডিওতে দেখুন" cards under the tabs.
   **Bundles** are fixed-price (`product_bundles.price` / `compare_at_price` / `cost` / `per_piece_text`, product form
