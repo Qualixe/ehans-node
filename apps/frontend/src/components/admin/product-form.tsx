@@ -19,6 +19,12 @@ import { type MediaState, MediaGrid } from './media-grid';
 import { RichTextEditor } from './rich-text-editor';
 import { VariantsEditor } from './variants-editor';
 import { CrossSellPicker } from './cross-sell-picker';
+import {
+  BundleOffersEditor,
+  type BundleRow,
+  fromBundleRows,
+  toBundleRow,
+} from './bundle-offers-editor';
 
 const slugify = (value: string) =>
   value
@@ -88,7 +94,8 @@ export function ProductForm({
           : 'hidden'
       : 'active',
     isFeatured: product?.isFeatured ?? false,
-    bundlesEnabled: product?.bundlesEnabled ?? true,
+    // demo "Sell as bundles": on only when the product has bundles to show
+    bundlesEnabled: Boolean(product?.bundlesEnabled && product.bundles.length),
     variantPickerEnabled: product?.variantPickerEnabled ?? true,
     metaTitle: product?.metaTitle ?? '',
     metaDescription: product?.metaDescription ?? '',
@@ -109,6 +116,9 @@ export function ProductForm({
   const [options, setOptions] = useState<AdminProductOption[]>(product?.options ?? []);
   const [variants, setVariants] = useState<AdminVariantInput[]>(
     product?.variants.map((v) => ({ ...v, id: v.id || null })) ?? [EMPTY_VARIANT],
+  );
+  const [bundleRows, setBundleRows] = useState<BundleRow[]>(
+    () => product?.bundles.map(toBundleRow) ?? [],
   );
   const [buyWith, setBuyWith] = useState<AdminCrossSellItem[]>(product?.buyWith ?? []);
   const [upsells, setUpsells] = useState<AdminCrossSellItem[]>(product?.upsells ?? []);
@@ -173,6 +183,7 @@ export function ProductForm({
       videoUrl: f.videoUrl.trim() || null,
       focusKeyword: f.focusKeyword.trim() || null,
       imageAlt: f.imageAlt.trim() || null,
+      bundles: fromBundleRows(bundleRows),
     };
     const fd = new FormData();
     fd.set('data', JSON.stringify(input));
@@ -282,84 +293,88 @@ export function ProductForm({
 
             {options.length ? null : (
               <div className="space-y-5">
-                <section className="admin-card p-5">
-                  <h2 className="mb-3 text-sm font-semibold text-fg">Pricing</h2>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <div>
-                      <label className={label} htmlFor="dv-price">
-                        Price
-                      </label>
-                      <div className="relative">
-                        <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-sm text-slate-500">
-                          ৳
-                        </span>
-                        <input
-                          id="dv-price"
-                          type="number"
-                          min={0}
-                          className="admin-input pl-7"
-                          value={single.price}
-                          onChange={(e) => setSingle({ price: intOrNull(e.target.value) ?? 0 })}
-                        />
+                {f.bundlesEnabled ? null : (
+                  <section className="admin-card p-5">
+                    <h2 className="mb-3 text-sm font-semibold text-fg">Pricing</h2>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div>
+                        <label className={label} htmlFor="dv-price">
+                          Price
+                        </label>
+                        <div className="relative">
+                          <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-sm text-slate-500">
+                            ৳
+                          </span>
+                          <input
+                            id="dv-price"
+                            type="number"
+                            min={0}
+                            className="admin-input pl-7"
+                            value={single.price}
+                            onChange={(e) => setSingle({ price: intOrNull(e.target.value) ?? 0 })}
+                          />
+                        </div>
+                      </div>
+                      <div>
+                        <label className={label} htmlFor="dv-compare">
+                          Compare-at price
+                        </label>
+                        <div className="relative">
+                          <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-sm text-slate-500">
+                            ৳
+                          </span>
+                          <input
+                            id="dv-compare"
+                            type="number"
+                            min={0}
+                            className="admin-input pl-7"
+                            value={single.compareAtPrice ?? ''}
+                            onChange={(e) =>
+                              setSingle({ compareAtPrice: intOrNull(e.target.value) })
+                            }
+                          />
+                        </div>
                       </div>
                     </div>
-                    <div>
-                      <label className={label} htmlFor="dv-compare">
-                        Compare-at price
-                      </label>
-                      <div className="relative">
-                        <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-sm text-slate-500">
-                          ৳
-                        </span>
-                        <input
-                          id="dv-compare"
-                          type="number"
-                          min={0}
-                          className="admin-input pl-7"
-                          value={single.compareAtPrice ?? ''}
-                          onChange={(e) => setSingle({ compareAtPrice: intOrNull(e.target.value) })}
-                        />
+                    <div className="mt-4 grid gap-3 border-t border-ink-600 pt-4 sm:grid-cols-3">
+                      <div>
+                        <label className={label} htmlFor="dv-cost">
+                          Cost per item
+                        </label>
+                        <div className="relative">
+                          <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-sm text-slate-500">
+                            ৳
+                          </span>
+                          <input
+                            id="dv-cost"
+                            type="number"
+                            min={0}
+                            className="admin-input pl-7"
+                            value={single.costPerItem ?? ''}
+                            onChange={(e) => setSingle({ costPerItem: intOrNull(e.target.value) })}
+                          />
+                        </div>
+                      </div>
+                      <div>
+                        <p className="mb-1.5 text-sm text-slate-300">Profit</p>
+                        <p className="py-2 text-sm text-slate-400">
+                          {profit === null ? '—' : money(profit)}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="mb-1.5 text-sm text-slate-300">Margin</p>
+                        <p className="py-2 text-sm text-slate-400">
+                          {profit === null || single.price <= 0
+                            ? '—'
+                            : `${((profit / single.price) * 100).toFixed(1)}%`}
+                        </p>
                       </div>
                     </div>
-                  </div>
-                  <div className="mt-4 grid gap-3 border-t border-ink-600 pt-4 sm:grid-cols-3">
-                    <div>
-                      <label className={label} htmlFor="dv-cost">
-                        Cost per item
-                      </label>
-                      <div className="relative">
-                        <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-sm text-slate-500">
-                          ৳
-                        </span>
-                        <input
-                          id="dv-cost"
-                          type="number"
-                          min={0}
-                          className="admin-input pl-7"
-                          value={single.costPerItem ?? ''}
-                          onChange={(e) => setSingle({ costPerItem: intOrNull(e.target.value) })}
-                        />
-                      </div>
-                    </div>
-                    <div>
-                      <p className="mb-1.5 text-sm text-slate-300">Profit</p>
-                      <p className="py-2 text-sm text-slate-400">
-                        {profit === null ? '—' : money(profit)}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="mb-1.5 text-sm text-slate-300">Margin</p>
-                      <p className="py-2 text-sm text-slate-400">
-                        {profit === null || single.price <= 0
-                          ? '—'
-                          : `${((profit / single.price) * 100).toFixed(1)}%`}
-                      </p>
-                    </div>
-                  </div>
-                  <p className="mt-2 text-xs text-slate-500">
-                    Customers won&apos;t see the cost per item.
-                  </p>
-                </section>
+                    <p className="mt-2 text-xs text-slate-500">
+                      Customers won&apos;t see the cost per item.
+                    </p>
+                  </section>
+                )}
                 <section className="admin-card p-5">
                   <h2 className="mb-3 text-sm font-semibold text-fg">Inventory</h2>
                   <div className="grid gap-3 sm:grid-cols-3">
@@ -444,6 +459,22 @@ export function ProductForm({
                 }}
               />
             </section>
+
+            <BundleOffersEditor
+              enabled={f.bundlesEnabled}
+              rows={bundleRows}
+              unit={{
+                price: (variants[0] ?? single).price,
+                compareAtPrice: (variants[0] ?? single).compareAtPrice,
+                cost: (variants[0] ?? single).costPerItem,
+              }}
+              disabled={disabled}
+              onToggle={(on) => set('bundlesEnabled', on)}
+              onChange={(rows) => {
+                setDirty(true);
+                setBundleRows(rows);
+              }}
+            />
 
             <section className="admin-card space-y-5 p-5">
               <div>
@@ -794,36 +825,6 @@ export function ProductForm({
                   ? 'Shoppers choose a variant (e.g. Quantity: 1 Pcs / 2 Pcs).'
                   : 'Hidden: shoppers get the first in-stock variant, with no choice.'}
               </p>
-            </section>
-            <section className="admin-card p-5">
-              <h2 className="mb-3 text-sm font-semibold text-fg">Bundle &amp; Save</h2>
-              <label className="flex items-center gap-3 text-sm text-slate-200">
-                <input
-                  type="checkbox"
-                  className="size-4 accent-blue-600"
-                  checked={f.bundlesEnabled}
-                  onChange={(e) => set('bundlesEnabled', e.target.checked)}
-                />
-                Show Bundle &amp; Save on the product page
-              </label>
-              <p className="mt-2 text-xs text-slate-500">
-                {f.bundlesEnabled
-                  ? 'Shoppers pick a bundle and get its discount at checkout.'
-                  : 'Hidden: the product sells at its normal price, one at a time.'}
-              </p>
-              {product?.bundleTiers.length ? (
-                <ul className="mt-3 space-y-1 text-xs text-slate-400">
-                  {product.bundleTiers.map((t) => (
-                    <li key={t.quantity}>
-                      Buy {t.quantity}
-                      {t.discountPercent ? ` · save ${t.discountPercent}%` : ''}
-                      {t.freeDelivery ? ' · free delivery' : ''}
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="mt-3 text-xs text-slate-400">This product has no bundle tiers yet.</p>
-              )}
             </section>
             <section className="admin-card space-y-4 p-5">
               <h2 className="text-sm font-semibold text-fg">Product organization</h2>

@@ -11,7 +11,7 @@ import {
   UploadsService,
 } from '../../uploads/uploads.service.js';
 import { slugify } from './categories-admin.service.js';
-import { ProductInputDto } from './dto/product-input.dto.js';
+import { type ProductBundleInputDto, ProductInputDto } from './dto/product-input.dto.js';
 import { sanitizeHtml } from '../../../common/html-sanitizer.js';
 
 const DEFAULT_TITLE = 'Default Title';
@@ -21,6 +21,30 @@ const blankToNull = (value: string | null | undefined) => {
   const v = value?.trim();
   return v ? v : null;
 };
+
+/**
+ * Demo "Bundle offers" save rules: at least one bundle, sorted by pieces, one bundle per number
+ * of pieces, a buying cost below the sale price, one pre-selected (the first unless chosen).
+ */
+export function validatedBundles(input: Pick<ProductInputDto, 'bundles'>): ProductBundleInputDto[] {
+  const bundles = [...input.bundles].sort((a, b) => a.quantity - b.quantity);
+  const errors: string[] = [];
+  if (!bundles.length) errors.push('Add at least one bundle with pieces and sale price.');
+  bundles.forEach((b, i) => {
+    if (i && bundles[i - 1]!.quantity === b.quantity) {
+      errors.push(`Two bundles have ${b.quantity} pieces: keep one.`);
+    }
+  });
+  if (bundles.some((b) => b.cost >= b.price)) {
+    errors.push('A bundle’s buying cost is higher than its sale price, check the numbers.');
+  }
+  if (errors.length) throw new BadRequestException([...new Set(errors)]);
+  const chosen = Math.max(
+    0,
+    bundles.findIndex((b) => b.isDefault),
+  );
+  return bundles.map((b, i) => Object.assign(b, { isDefault: i === chosen }));
+}
 
 function flatten(errors: ValidationError[]): string[] {
   return errors.flatMap((e) => [
@@ -106,11 +130,31 @@ export class ProductFormService {
       isFeatured: p.isFeatured,
       bundlesEnabled: p.bundlesEnabled,
       variantPickerEnabled: p.variantPickerEnabled,
-      bundleTiers: p.bundles.map((b) => ({
-        quantity: b.quantity,
-        discountPercent: b.discountPercent,
-        freeDelivery: b.freeDelivery,
-      })),
+      bundles: p.bundles.map((b) => {
+        // older bundles were "N% off": shown as the prices they gave the first variant
+        const first = p.variants[0];
+        const unit = first?.price ?? p.price;
+        const full = unit * b.quantity;
+        const was = first?.compareAtPrice ?? p.compareAtPrice;
+        return {
+          title: b.title,
+          quantity: b.quantity,
+          price: b.price ?? full - Math.round((full * b.discountPercent) / 100),
+          compareAtPrice:
+            b.price !== null
+              ? b.compareAtPrice
+              : was
+                ? was * b.quantity
+                : b.discountPercent
+                  ? full
+                  : null,
+          cost: b.cost ?? (first?.costPerItem ?? 0) * b.quantity,
+          badge: b.badge,
+          perPieceText: b.perPieceText,
+          freeDelivery: b.freeDelivery,
+          isDefault: b.isDefault,
+        };
+      }),
       metaTitle: p.metaTitle,
       metaDescription: p.metaDescription,
       buyWith: crossSells('BUY_WITH'),
@@ -211,6 +255,17 @@ export class ProductFormService {
     if (id && !current) throw new NotFoundException('Product not found');
 
     const { options, variants } = this.validatedVariants(input);
+    const bundles = input.bundlesEnabled ? validatedBundles(input) : null;
+    // demo "Sell as bundles": a product without options takes its price from the first bundle
+    const firstBundle = bundles?.[0];
+    if (firstBundle && !options.length && variants[0]) {
+      const per = (n: number) => Math.round(n / firstBundle.quantity);
+      variants[0].price = per(firstBundle.price);
+      variants[0].compareAtPrice = firstBundle.compareAtPrice
+        ? per(firstBundle.compareAtPrice)
+        : null;
+      variants[0].costPerItem = per(firstBundle.cost);
+    }
     const slug = slugify(input.slug || input.name);
     if (!slug) throw new BadRequestException(['The URL handle is required.']);
     const sku = blankToNull(input.sku) ?? current?.sku ?? (await this.suggestions()).nextSku;
@@ -283,6 +338,8 @@ export class ProductFormService {
         await this.syncVariants(tx, product.id, options, variants);
         await this.syncCollections(tx, product.id, input.categoryId, input.collectionIds);
         await this.syncCrossSells(tx, product.id, input.buyWithIds, input.upsellIds);
+        // switched off: the bundles are kept (hidden) for when they are switched on again
+        if (bundles) await this.syncBundles(tx, product.id, bundles);
         return product.id;
       });
     } catch (error) {
@@ -504,6 +561,29 @@ export class ProductFormService {
       })),
     ];
     if (rows.length) await tx.productRelation.createMany({ data: rows });
+  }
+
+  private async syncBundles(
+    tx: Prisma.TransactionClient,
+    productId: string,
+    bundles: ProductBundleInputDto[],
+  ): Promise<void> {
+    await tx.productBundle.deleteMany({ where: { productId } });
+    await tx.productBundle.createMany({
+      data: bundles.map((b) => ({
+        productId,
+        quantity: b.quantity,
+        title: b.title.trim() || (b.quantity > 1 ? `${b.quantity} pieces` : 'Single piece'),
+        discountPercent: 0,
+        price: b.price,
+        compareAtPrice: b.compareAtPrice && b.compareAtPrice > b.price ? b.compareAtPrice : null,
+        cost: b.cost,
+        perPieceText: blankToNull(b.perPieceText),
+        badge: blankToNull(b.badge),
+        freeDelivery: b.freeDelivery,
+        isDefault: b.isDefault,
+      })),
+    });
   }
 
   /** Category + extra collections; existing memberships keep their collection position. */

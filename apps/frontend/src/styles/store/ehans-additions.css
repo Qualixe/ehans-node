@@ -1091,3 +1091,24 @@ html.quick-checkout-open { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .dco .bump-ants rect, .dco .bump-img img, .dco .field.auto select { animation: none; }
 }
+
+/* Product page Bundle & Save = the admin demo's "Customer sees" bundle cards (.bp) */
+.ehans-bundles { display: flex; flex-direction: column; gap: 10px; margin: 22px 0; }
+.ehans-bundles .bh { display: flex; align-items: center; gap: 8px; font-family: var(--paragraph-font); font-size: 15px; font-weight: 600; color: var(--muted); }
+.ehans-bundles .bh::before, .ehans-bundles .bh::after { content: ""; flex: 1; height: 1px; background: #ececef; }
+.ehans-bundles .bp-list { display: flex; flex-direction: column; gap: 12px; }
+.ehans-bundles .bp { position: relative; display: flex; align-items: center; gap: 10px; border: 1px solid #ececef; border-radius: 10px; padding: 11px 12px; background: #fafafb; cursor: pointer; transition: border-color .15s, background .15s; }
+.ehans-bundles .bp:hover { border-color: color-mix(in srgb, var(--brand-color) 50%, #ececef); }
+.ehans-bundles .bp:focus-visible { outline: 2px solid var(--brand-color); outline-offset: 2px; }
+.ehans-bundles .bp.on { border-color: var(--brand-color); background: color-mix(in srgb, var(--brand-color) 4%, #fff); cursor: default; }
+.ehans-bundles .bp-r { width: 16px; height: 16px; border-radius: 50%; border: 2px solid #6e6e78; flex: none; }
+.ehans-bundles .bp.on .bp-r { border-color: var(--brand-color); box-shadow: inset 0 0 0 3px #fff; background: var(--brand-color); }
+.ehans-bundles .bp-l { flex: 1; min-width: 0; }
+.ehans-bundles .bp-l b { font-family: var(--heading-font); font-size: 15px; font-weight: 600; color: #1b1b1f; }
+.ehans-bundles .bp-l small { display: block; margin-top: 2px; font-size: 12.5px; color: #6e6e78; }
+.ehans-bundles .bp-l .free { color: var(--product-green); font-weight: 600; }
+.ehans-bundles .bp-save { display: inline-block; background: var(--brand-color); color: #fff; font-size: 11px; font-weight: 700; line-height: 1.5; border-radius: 4px; padding: 1px 6px; margin-left: 6px; vertical-align: 1px; }
+.ehans-bundles .bp-p { display: flex; flex-direction: column; align-items: flex-end; white-space: nowrap; }
+.ehans-bundles .bp-p s { font-size: 12.5px; color: var(--brand-color); }
+.ehans-bundles .bp-p b { font-size: 16px; color: #1b1b1f; }
+.ehans-bundles .bp-badge { position: absolute; top: -9px; right: 10px; background: #1f2329; color: #fff; font-size: 11px; font-weight: 700; line-height: 1.4; border-radius: 5px; padding: 2px 7px; pointer-events: none; }

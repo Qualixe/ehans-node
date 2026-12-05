@@ -199,13 +199,22 @@ model ProductCategory {
   @@map("product_categories")
 }
 
-/// "Bundle & Save" tiers on the product page (buy N, save X%).
+/// "Bundle & Save" offers on the product page. Admin-made bundles have a fixed `price` for all
+/// `quantity` pieces (demo "Bundle offers"); older ones without a price take `discountPercent` off.
 model ProductBundle {
   id              String   @id @default(uuid(7)) @db.Uuid
   productId       String   @map("product_id") @db.Uuid
   quantity        Int      @db.SmallInt
   title           String   @db.VarChar(80)
   discountPercent Int      @default(0) @map("discount_percent") @db.SmallInt
+  /// sale price for all the pieces (taka)
+  price           Int?
+  /// regular price for all the pieces, shown crossed out
+  compareAtPrice  Int?     @map("compare_at_price")
+  /// buying cost for all the pieces (admin only: profit preview)
+  cost            Int?
+  /// optional line under the title, e.g. "৳175/Pcs"
+  perPieceText    String?  @map("per_piece_text") @db.VarChar(40)
   badge           String?  @db.VarChar(60)
   freeDelivery    Boolean  @default(false) @map("free_delivery")
   isDefault       Boolean  @default(false) @map("is_default")

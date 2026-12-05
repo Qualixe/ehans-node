@@ -1,6 +1,6 @@
 'use client';
 
-import type { ProductBundleDto, ProductDetail } from '@ehans/shared';
+import { bundleDiscount, bundleDisplay, type ProductDetail } from '@ehans/shared';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getPublicEnv } from '@/lib/env';
@@ -10,12 +10,6 @@ import { cartActions } from './providers/cart-store';
 import { useStoreUi } from './providers/store-ui';
 
 const MAX_QTY = 99;
-
-/** Same rule as the product page and checkout: the discount is rounded to whole taka. */
-function bundleTotal(unitPrice: number, b: Pick<ProductBundleDto, 'quantity' | 'discountPercent'>) {
-  const full = unitPrice * b.quantity;
-  return full - Math.round((full * b.discountPercent) / 100);
-}
 
 /**
  * Quick add popup of the client's demo ("Choose your pack" / "Choose options"): product row
@@ -95,13 +89,13 @@ export function QuickView() {
   const usesBundles = bundles.length > 0;
   const bundle = bundles.find((b) => b.quantity === bundleQty);
   const pieces = usesBundles ? bundleQty : quantity;
-  const discount = usesBundles ? (bundle?.discountPercent ?? 0) : 0;
-  const total = bundleTotal(price, { quantity: pieces, discountPercent: discount });
+  // same rule as the product page and checkout (whole taka)
+  const total = price * pieces - (bundle ? bundleDiscount(price, pieces, bundle) : 0);
   const ready = Boolean(product && detail && (!hasOptions || selected));
 
   const addToCart = () => {
     if (!product || !detail || !ready || !available) return;
-    const unitPrice = Math.round(price * (1 - discount / 100));
+    const unitPrice = Math.round(total / pieces);
     const card = quickViewTrigger?.closest('.product-card');
     const cardImage = card?.querySelector('.card-img');
     const flySource = cardImage ?? quickViewTrigger;
@@ -221,8 +215,10 @@ export function QuickView() {
               <div role="radiogroup" aria-label="Bundle & Save">
                 {bundles.map((b) => {
                   const on = b.quantity === bundleQty;
-                  const full = price * b.quantity;
-                  const tot = bundleTotal(price, b);
+                  const { total: tot, compareAt, savePercent } = bundleDisplay(price, b);
+                  const perPiece =
+                    b.perPieceText ??
+                    (b.quantity > 1 ? `${formatPrice(Math.round(tot / b.quantity))}/Pcs` : null);
                   return (
                     <div
                       key={b.quantity}
@@ -241,24 +237,18 @@ export function QuickView() {
                       {b.badge ? <span className="badge">{b.badge}</span> : null}
                       <span className="radio" />
                       <span className="bt">
-                        <b>{b.title}</b>
-                        {b.discountPercent ? (
-                          <span className="sv">Save {b.discountPercent}%</span>
-                        ) : null}
-                        {b.quantity > 1 ? (
+                        <b>{b.title || `${b.quantity} ${b.quantity > 1 ? 'pcs' : 'pc'}`}</b>
+                        {savePercent ? <span className="sv">Save {savePercent}%</span> : null}
+                        {perPiece || b.freeDelivery ? (
                           <small>
-                            {formatPrice(Math.round(tot / b.quantity))}/Pcs
-                            {b.freeDelivery ? (
-                              <>
-                                {' · '}
-                                <span className="free">Free delivery</span>
-                              </>
-                            ) : null}
+                            {perPiece}
+                            {perPiece && b.freeDelivery ? ' · ' : null}
+                            {b.freeDelivery ? <span className="free">Free delivery</span> : null}
                           </small>
                         ) : null}
                       </span>
                       <span className="bp">
-                        {b.quantity > 1 && b.discountPercent ? <s>{formatPrice(full)}</s> : null}
+                        {compareAt ? <s>{formatPrice(compareAt)}</s> : null}
                         {formatPrice(tot)}
                       </span>
                     </div>

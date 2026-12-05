@@ -1,5 +1,6 @@
 'use client';
 
+import { bundleDisplay } from '@ehans/shared';
 import { useEffect, useRef, useState } from 'react';
 import { formatPrice } from '@/lib/format';
 import { addButtonProps, useAddToCart } from '../providers/use-add-to-cart';
@@ -11,7 +12,7 @@ import { productPhotoOnScreen } from '../fly-to-cart';
  * (template sticky-add-to-cart). Adds selected bundle × sticky quantity.
  */
 export function StickyAddToCart() {
-  const { product, variant, unit, bundleQty, offerFor, cartLine, extraItems, clearBuyWith } =
+  const { product, variant, unit, bundleQty, totalFor, cartLine, extraItems, clearBuyWith } =
     useProduct();
   const { state, add } = useAddToCart();
   const [visible, setVisible] = useState(false);
@@ -56,10 +57,14 @@ export function StickyAddToCart() {
   }, []);
 
   const quantity = () => Math.min(99, Math.max(1, parseInt(qty, 10) || 1));
-  const offer = offerFor(bundleQty);
-  const full = unit.price * bundleQty;
-  const compare = (unit.compareAtPrice ?? 0) * bundleQty;
+  const total = totalFor(bundleQty);
   const bundle = product.bundles.find((b) => b.quantity === bundleQty);
+  // crossed out: the bundle's regular price, else the variant's
+  const was = bundle
+    ? bundleDisplay(unit.price, bundle).compareAt
+    : unit.compareAtPrice
+      ? unit.compareAtPrice * bundleQty
+      : null;
   const btn = addButtonProps(state, 'add to cart', 'btn sticky-add-to-cart-btn');
 
   return (
@@ -79,12 +84,8 @@ export function StickyAddToCart() {
         </div>
         <div className="sticky-add-to-cart-purchase">
           <div className="sticky-prduct-price">
-            <p className="latest-price">
-              {formatPrice(full - Math.round((full * offer.discount) / 100))}
-            </p>
-            {offer.discount || compare ? (
-              <p className="previous-price">{formatPrice(offer.discount ? full : compare)}</p>
-            ) : null}
+            <p className="latest-price">{formatPrice(total)}</p>
+            {was && was > total ? <p className="previous-price">{formatPrice(was)}</p> : null}
           </div>
           <div className="sticky-quantity">
             <button

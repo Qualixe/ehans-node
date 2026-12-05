@@ -419,6 +419,25 @@ export interface AdminProductInput {
   focusKeyword: string | null;
   /** alt text of the main photo */
   imageAlt: string | null;
+  /** Bundle offers ("Sell as bundles"), by pieces; shown while bundlesEnabled is on. */
+  bundles: AdminBundleInput[];
+}
+
+/** One bundle offer in the product form: prices are for all `quantity` pieces (taka). */
+export interface AdminBundleInput {
+  title: string;
+  quantity: number;
+  /** regular price, shown crossed out */
+  compareAtPrice: number | null;
+  /** sale price */
+  price: number;
+  /** buying cost */
+  cost: number;
+  badge: string | null;
+  perPieceText: string | null;
+  freeDelivery: boolean;
+  /** selected when the product page opens */
+  isDefault: boolean;
 }
 
 export interface ProductFaq {
@@ -448,8 +467,6 @@ export interface AdminProductDetail extends Omit<
   stock: number;
   images: { id: string; path: string }[];
   variants: (AdminVariantInput & { id: string })[];
-  /** The product's Bundle & Save tiers (shown in the admin; edited later). */
-  bundleTiers: { quantity: number; discountPercent: number; freeDelivery: boolean }[];
 }
 
 export interface AdminProductSuggestions {

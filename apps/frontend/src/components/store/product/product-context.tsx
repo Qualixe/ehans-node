@@ -1,22 +1,17 @@
 'use client';
 
-import type {
-  CrossSellCard,
-  CrossSellVariant,
-  ProductBundleDto,
-  ProductDetail,
-  ProductVariantDto,
+import {
+  bundleDiscount,
+  type CrossSellCard,
+  type CrossSellVariant,
+  type ProductBundleDto,
+  type ProductDetail,
+  type ProductVariantDto,
 } from '@ehans/shared';
 import { createContext, type ReactNode, useContext, useEffect, useMemo, useState } from 'react';
 import { productUrl } from '@/lib/format';
 import { trackEvent } from '@/lib/tracking';
 import type { CartItem } from '../providers/cart-store';
-
-export interface BundleOffer {
-  quantity: number;
-  discount: number;
-  freeDelivery: boolean;
-}
 
 /** What is being sold: the chosen variant, or the product itself when it has no options. */
 export interface SellingUnit {
@@ -35,8 +30,10 @@ interface ProductState {
   unit: SellingUnit;
   bundleQty: number;
   setBundleQty: (q: number) => void;
-  /** Biggest bundle not above `quantity` (template getBundleOffer). */
-  offerFor: (quantity: number) => BundleOffer;
+  /** Biggest bundle not above `quantity` (template getBundleOffer), null when none. */
+  offerFor: (quantity: number) => ProductBundleDto | null;
+  /** Price of `quantity` units of the chosen variant after the bundle discount. */
+  totalFor: (quantity: number) => number;
   /** Cart line for `quantity` units with the matching bundle discount applied. */
   cartLine: (quantity: number) => Omit<CartItem, 'qty'>;
   /** Products marked to go into the cart with this one ("Buy it with" ticks + "Complete your …" ADDED). */
@@ -56,13 +53,10 @@ interface ProductState {
 
 const ProductContext = createContext<ProductState | null>(null);
 
-export function offerFrom(bundles: ProductBundleDto[], quantity: number): BundleOffer {
-  const best = bundles
-    .filter((b) => b.quantity <= quantity)
-    .sort((a, b) => b.quantity - a.quantity)[0];
-  return best
-    ? { quantity: best.quantity, discount: best.discountPercent, freeDelivery: best.freeDelivery }
-    : { quantity: 1, discount: 0, freeDelivery: false };
+export function offerFrom(bundles: ProductBundleDto[], quantity: number): ProductBundleDto | null {
+  return (
+    bundles.filter((b) => b.quantity <= quantity).sort((a, b) => b.quantity - a.quantity)[0] ?? null
+  );
 }
 
 /** Chosen variant, else the first in stock, else the first. */
@@ -137,6 +131,10 @@ export function ProductProvider({
           inStock: product.inStock,
           image: product.images[0]?.url ?? null,
         };
+    const totalFor = (quantity: number) => {
+      const offer = offerFor(quantity);
+      return unit.price * quantity - (offer ? bundleDiscount(unit.price, quantity, offer) : 0);
+    };
     return {
       product,
       variant,
@@ -145,9 +143,10 @@ export function ProductProvider({
       bundleQty,
       setBundleQty,
       offerFor,
+      totalFor,
       cartLine: (quantity) => {
         // whole taka per unit, like every price in the shop (the checkout recomputes totals)
-        const price = Math.round(unit.price * (1 - offerFor(quantity).discount / 100));
+        const price = Math.round(totalFor(quantity) / quantity);
         return {
           id: `${product.id}:${variant?.id ?? ''}:${price}`,
           productId: product.id,

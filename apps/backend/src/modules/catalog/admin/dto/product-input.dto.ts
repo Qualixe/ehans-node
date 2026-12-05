@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import {
+  type AdminBundleInput,
   type AdminProductInput,
   type AdminProductOption,
   type AdminVariantInput,
@@ -105,6 +106,52 @@ export class ProductVariantDto implements AdminVariantInput {
   @IsOptional()
   @IsUUID()
   imageId: string | null;
+}
+
+/** One "Bundle offers" card: prices for all the pieces, in taka. */
+export class ProductBundleInputDto implements AdminBundleInput {
+  @IsString()
+  @MaxLength(80)
+  title: string;
+
+  @IsInt({ message: 'Every bundle needs a number of pieces.' })
+  @Min(1, { message: 'A bundle needs at least 1 piece.' })
+  @Max(MAX_QUANTITY_PER_ITEM, {
+    message: `A bundle can have at most ${MAX_QUANTITY_PER_ITEM} pieces.`,
+  })
+  quantity: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(MONEY_MAX)
+  compareAtPrice: number | null;
+
+  @IsInt({ message: 'Every bundle needs a sale price.' })
+  @Min(1, { message: 'Every bundle needs a sale price.' })
+  @Max(MONEY_MAX)
+  price: number;
+
+  @IsInt({ message: 'Add the buying cost for every bundle.' })
+  @Min(1, { message: 'Add the buying cost for every bundle.' })
+  @Max(MONEY_MAX)
+  cost: number;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  badge: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  perPieceText: string | null;
+
+  @IsBoolean()
+  freeDelivery: boolean;
+
+  @IsBoolean()
+  isDefault: boolean;
 }
 
 /** glowy ProductRequest (beauty-shop fields left out). */
@@ -266,6 +313,12 @@ export class ProductInputDto implements AdminProductInput {
   @IsString()
   @MaxLength(200)
   imageAlt: string | null;
+
+  @IsArray()
+  @ArrayMaxSize(MAX_QUANTITY_PER_ITEM, { message: 'Add at most 10 bundles.' })
+  @ValidateNested({ each: true })
+  @Type(() => ProductBundleInputDto)
+  bundles: ProductBundleInputDto[];
 }
 
 /** Multipart body: the form as JSON in `data`, plus up to 20 `images` files. */

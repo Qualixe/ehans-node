@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import {
   bumpPrice,
+  bundleDiscount,
   type CheckoutItemInput,
   type OrderBumpOffer,
   type CheckoutLine,
@@ -84,7 +85,9 @@ export class CatalogCheckoutService {
             image: { select: { path: true } },
           },
         },
-        bundles: { select: { quantity: true, discountPercent: true, freeDelivery: true } },
+        bundles: {
+          select: { quantity: true, discountPercent: true, price: true, freeDelivery: true },
+        },
       },
     });
 
@@ -134,12 +137,14 @@ export class CatalogCheckoutService {
       }
 
       const unitPrice = variant?.price ?? product.price;
-      // Bundle & Save: the biggest tier not above the quantity ("Buy 3, save 15%")
+      // Bundle & Save: the biggest bundle not above the quantity ("3 pieces for ৳999")
       const tier = (bundles && product.bundlesEnabled ? product.bundles : [])
         .filter((b) => b.quantity <= item.quantity)
         .sort((a, b) => b.quantity - a.quantity)[0];
       const lineSubtotal = unitPrice * item.quantity;
-      const discountPercent = tier?.discountPercent ?? 0;
+      // whole taka, like every money value in the shop
+      const lineDiscount = tier ? bundleDiscount(unitPrice, item.quantity, tier) : 0;
+      const discountPercent = lineSubtotal ? Math.round((lineDiscount / lineSubtotal) * 100) : 0;
       return {
         productId: product.id,
         variantId: variant?.id ?? null,
@@ -150,8 +155,7 @@ export class CatalogCheckoutService {
         quantity: item.quantity,
         discountPercent,
         lineSubtotal,
-        // whole taka, like every money value in the shop
-        lineDiscount: Math.round((lineSubtotal * discountPercent) / 100),
+        lineDiscount,
         stock: available,
         freeDelivery: tier?.freeDelivery ?? false,
         preorder: product.allowPreorder,

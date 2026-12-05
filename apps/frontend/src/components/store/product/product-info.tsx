@@ -1,11 +1,11 @@
 'use client';
 
+import { bundleDisplay, type CrossSellCard } from '@ehans/shared';
 import { useRef, useState } from 'react';
 import { formatPrice } from '@/lib/format';
 import { whatsappUrl } from '@/lib/whatsapp';
 import { useStoreSettings } from '../providers/store-settings';
 import { addButtonProps, useAddToCart } from '../providers/use-add-to-cart';
-import type { CrossSellCard } from '@ehans/shared';
 import { LiveViewers } from './live-viewers';
 import { useProduct } from './product-context';
 import { productPhotoOnScreen } from '../fly-to-cart';
@@ -246,71 +246,78 @@ export function ProductInfo() {
       ) : null}
 
       {product.bundles.length ? (
-        <div className="bundle-wrapper">
-          <h2 className="bundle-wrapper-title">Bundle & Save</h2>
-          {product.bundles.map((b) => {
-            const full = unit.price * b.quantity;
-            // same rule as checkout: the discount is rounded to whole taka, then taken off
-            const total = full - Math.round((full * b.discountPercent) / 100);
-            const id = `${b.quantity}_bundle`;
-            return (
-              // the whole option is clickable: the theme pads the top of options with a badge
-              // (10px above the card), and clicks there would otherwise select nothing
-              <div
-                key={b.quantity}
-                className="bundle-item"
-                onClick={() => setBundleQty(b.quantity)}
-              >
-                {b.badge ? (
-                  <>
-                    <span className="bundle-badge">{b.badge}</span>{' '}
-                  </>
-                ) : null}
-                <input
-                  type="radio"
-                  name="bundle"
-                  value={b.quantity}
-                  id={id}
-                  data-discount={b.discountPercent}
-                  {...(b.freeDelivery ? { 'data-free-delivery': '' } : {})}
-                  checked={bundleQty === b.quantity}
-                  onChange={() => setBundleQty(b.quantity)}
-                />{' '}
-                <label className="bundle-label" htmlFor={id}>
-                  <span className="bundle-radio"></span>{' '}
-                  <span className="bundle-content">
-                    <span className="bundle-title">
-                      {b.title}
-                      {b.discountPercent ? (
-                        <>
-                          {' '}
-                          <span className="bundle-savings">Save {b.discountPercent}%</span>
-                        </>
-                      ) : null}
-                    </span>
-                    {b.quantity > 1 ? (
-                      <>
-                        {' '}
-                        <span className="bundle-single-price">
-                          {formatPrice(Math.round(total / b.quantity))}/Pcs
-                        </span>
-                      </>
+        // the admin demo's "Customer sees" bundle cards (.ehans-bundles in ehans-additions.css)
+        <div className="ehans-bundles">
+          <div className="bh">
+            <span>Bundle &amp; Save</span>
+          </div>
+          <div className="bp-list" role="radiogroup" aria-label="Bundle & Save">
+            {product.bundles.map((b) => {
+              const on = bundleQty === b.quantity;
+              const { total, compareAt, savePercent } = bundleDisplay(unit.price, b);
+              // older bundles had no per-piece text: show the price of one piece
+              const perPiece =
+                b.perPieceText ??
+                (b.price === null && b.quantity > 1
+                  ? `${formatPrice(Math.round(total / b.quantity))}/Pcs`
+                  : null);
+              return (
+                <div
+                  key={b.quantity}
+                  className={`bp${on ? ' on' : ''}`}
+                  role="radio"
+                  aria-checked={on}
+                  tabIndex={on ? 0 : -1}
+                  data-quantity={b.quantity}
+                  onClick={() => setBundleQty(b.quantity)}
+                  onKeyDown={(e) => {
+                    const i = product.bundles.indexOf(b);
+                    const step =
+                      e.key === 'ArrowDown' || e.key === 'ArrowRight'
+                        ? 1
+                        : e.key === 'ArrowUp' || e.key === 'ArrowLeft'
+                          ? -1
+                          : 0;
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setBundleQty(b.quantity);
+                    } else if (step) {
+                      e.preventDefault();
+                      const next =
+                        product.bundles[
+                          (i + step + product.bundles.length) % product.bundles.length
+                        ]!;
+                      setBundleQty(next.quantity);
+                      const list = e.currentTarget.parentElement;
+                      list
+                        ?.querySelector<HTMLElement>(`[data-quantity="${next.quantity}"]`)
+                        ?.focus();
+                    }
+                  }}
+                >
+                  {b.badge ? <span className="bp-badge">{b.badge}</span> : null}
+                  <span className="bp-r" />
+                  <div className="bp-l">
+                    <div>
+                      <b>{b.title || `${b.quantity} ${b.quantity > 1 ? 'pcs' : 'pc'}`}</b>
+                      {savePercent ? <span className="bp-save">Save {savePercent}%</span> : null}
+                    </div>
+                    {perPiece || b.freeDelivery ? (
+                      <small>
+                        {perPiece}
+                        {perPiece && b.freeDelivery ? ' · ' : null}
+                        {b.freeDelivery ? <span className="free">Free delivery</span> : null}
+                      </small>
                     ) : null}
-                  </span>{' '}
-                  <span className="bundle-price">
-                    {b.quantity > 1 ? (
-                      <>
-                        <span className="bundle-previous-price">
-                          {b.discountPercent ? formatPrice(full) : ''}
-                        </span>{' '}
-                      </>
-                    ) : null}
-                    <span className="bundle-total-price">{formatPrice(total)}</span>
-                  </span>
-                </label>
-              </div>
-            );
-          })}
+                  </div>
+                  <div className="bp-p">
+                    {compareAt ? <s>{formatPrice(compareAt)}</s> : null}
+                    <b>{formatPrice(total)}</b>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </div>
       ) : null}
 

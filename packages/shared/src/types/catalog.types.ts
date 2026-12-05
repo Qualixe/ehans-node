@@ -74,10 +74,49 @@ export interface ProductVariantDto {
 export interface ProductBundleDto {
   quantity: number;
   title: string;
+  /** Older bundles: percent off the unit price (used only when `price` is null). */
   discountPercent: number;
+  /** Sale price for all `quantity` pieces (taka); null = `discountPercent` off. */
+  price: number | null;
+  /** Regular price for all the pieces, shown crossed out. */
+  compareAtPrice: number | null;
+  /** Optional line under the title, e.g. "৳175/Pcs". */
+  perPieceText: string | null;
   badge: string | null;
   freeDelivery: boolean;
   isDefault: boolean;
+}
+
+type BundlePricing = Pick<ProductBundleDto, 'quantity' | 'discountPercent' | 'price'>;
+
+/**
+ * Taka taken off `quantity` pieces at `unitPrice` by a bundle (whole taka, never below zero).
+ * A fixed-price bundle takes off the difference to its price per bundle, spread over the
+ * pieces (3 for ৳999 at ৳400 each = ৳201 off 3 pieces); an older one takes its percent off.
+ * Same rule on the product page, in the cart and at checkout (the API prices the order).
+ */
+export function bundleDiscount(unitPrice: number, quantity: number, bundle: BundlePricing): number {
+  const full = unitPrice * quantity;
+  if (bundle.price === null) return Math.round((full * bundle.discountPercent) / 100);
+  const offPerBundle = Math.max(0, unitPrice * bundle.quantity - bundle.price);
+  return Math.min(full, Math.round((offPerBundle * quantity) / bundle.quantity));
+}
+
+/** What a bundle card shows: the total for its pieces, the crossed-out price and "Save N%". */
+export function bundleDisplay(
+  unitPrice: number,
+  bundle: BundlePricing & Pick<ProductBundleDto, 'compareAtPrice'>,
+): { total: number; compareAt: number | null; savePercent: number } {
+  const full = unitPrice * bundle.quantity;
+  const total = full - bundleDiscount(unitPrice, bundle.quantity, bundle);
+  const was =
+    bundle.price === null ? (bundle.discountPercent ? full : null) : bundle.compareAtPrice;
+  const compareAt = was !== null && was > total ? was : null;
+  return {
+    total,
+    compareAt,
+    savePercent: compareAt ? Math.round((1 - total / compareAt) * 100) : 0,
+  };
 }
 
 export interface ProductSpecification {
