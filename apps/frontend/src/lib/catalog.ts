@@ -29,22 +29,26 @@ import localProductLists from '@/data/product-lists.json';
 
 export async function getCategories(): Promise<CategoryNode[]> {
   'use cache';
-  cacheLife('minutes');
   cacheTag('catalog', 'categories');
   try {
-    return await apiFetch<CategoryNode[]>('/catalog/categories');
+    const live = await apiFetch<CategoryNode[]>('/catalog/categories');
+    cacheLife('minutes');
+    return live;
   } catch {
+    fallbackLife();
     return localCategories as unknown as CategoryNode[];
   }
 }
 
 export async function getHomeCatalog(): Promise<HomeCatalog> {
   'use cache';
-  cacheLife('minutes');
   cacheTag('catalog', 'home');
   try {
-    return await apiFetch<HomeCatalog>('/catalog/home');
+    const live = await apiFetch<HomeCatalog>('/catalog/home');
+    cacheLife('minutes');
+    return live;
   } catch {
+    fallbackLife();
     return localHome as unknown as HomeCatalog;
   }
 }
@@ -59,15 +63,17 @@ export interface ProductListParams {
 
 export async function getProducts(params: ProductListParams): Promise<ProductListResponse> {
   'use cache';
-  cacheLife('minutes');
   cacheTag('catalog', 'products');
   const search = new URLSearchParams();
   for (const [key, value] of Object.entries(params)) {
     if (value !== undefined && value !== '') search.set(key, String(value));
   }
   try {
-    return await apiFetch<ProductListResponse>(`/catalog/products?${search.toString()}`);
+    const live = await apiFetch<ProductListResponse>(`/catalog/products?${search.toString()}`);
+    cacheLife('minutes');
+    return live;
   } catch {
+    fallbackLife();
     return getLocalProducts(params);
   }
 }
@@ -75,19 +81,30 @@ export async function getProducts(params: ProductListParams): Promise<ProductLis
 /** Returns null when the product does not exist (caller renders notFound()). */
 export async function getProduct(slug: string): Promise<ProductDetail | null> {
   'use cache';
-  cacheLife('minutes');
   cacheTag('catalog', `product:${slug}`);
   try {
-    return withDefaults(
-      await apiFetch<ProductDetail>(`/catalog/products/${encodeURIComponent(slug)}`),
-    );
+    const live = await apiFetch<ProductDetail>(`/catalog/products/${encodeURIComponent(slug)}`);
+    cacheLife('minutes');
+    return withDefaults(live);
   } catch (error) {
-    if (error instanceof ApiError && error.status === 404) return null;
+    if (error instanceof ApiError && error.status === 404) {
+      cacheLife('minutes');
+      return null;
+    }
+    fallbackLife();
     // Backend unreachable — fall back to demo data
     const details = localProducts as unknown as Record<string, ProductDetail>;
     const local = details[slug];
     return local ? withDefaults(local) : null;
   }
+}
+
+/**
+ * The demo data's ids are not database ids (a cart line made from them can't be ordered), so a
+ * fallback answer is kept only briefly: the live catalog replaces it as soon as the API is back.
+ */
+function fallbackLife() {
+  cacheLife({ stale: 0, revalidate: 5, expire: 30 });
 }
 
 /**

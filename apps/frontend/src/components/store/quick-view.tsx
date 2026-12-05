@@ -100,7 +100,7 @@ export function QuickView() {
   const ready = Boolean(product && detail && (!hasOptions || selected));
 
   const addToCart = () => {
-    if (!product || !ready || !available) return;
+    if (!product || !detail || !ready || !available) return;
     const unitPrice = Math.round(price * (1 - discount / 100));
     const card = quickViewTrigger?.closest('.product-card');
     const cardImage = card?.querySelector('.card-img');
@@ -113,8 +113,9 @@ export function QuickView() {
     // same line as the product page: one line per variant and unit price
     cartActions.add(
       {
-        id: `${product.id}:${selected?.id ?? ''}:${unitPrice}`,
-        productId: product.id,
+        // the card may come from a cached page: the ids are taken from the product just fetched
+        id: `${detail.id}:${selected?.id ?? ''}:${unitPrice}`,
+        productId: detail.id,
         variantId: selected?.id,
         title: hasOptions && selected ? `${product.name} (${selected.title})` : product.name,
         img: image,

@@ -13,6 +13,7 @@ import {
   type ManualMethod,
   MAX_QUANTITY_PER_ITEM,
   ONLINE_METHOD_LABELS,
+  type ProductDetail,
   TRX_ID_PATTERN,
 } from '@ehans/shared';
 import Link from 'next/link';
@@ -30,6 +31,7 @@ import { myCheckoutDetails } from '@/lib/account/actions';
 import { placeOrder } from '@/lib/checkout-actions';
 import { quoteCheckout } from '@/lib/checkout-quote';
 import { trackEvent } from '@/lib/tracking';
+import { getPublicEnv } from '@/lib/env';
 import { useIsClient } from '../hooks';
 import { useCart } from '../providers/cart-store';
 import { useStoreSettings } from '../providers/store-settings';
@@ -162,7 +164,7 @@ function CopyButton({ text }: { text: string }) {
  * Styles: `.dco` in styles/store/ehans-additions.css.
  */
 export function CheckoutView() {
-  const { items, clear, remove } = useCart();
+  const { items, clear, remove, repair } = useCart();
   const store = useStoreSettings();
   const ready = useIsClient();
   const router = useRouter();
@@ -216,6 +218,34 @@ export function CheckoutView() {
     .filter(usable)
     .map((i) => ({ productId: i.productId!, variantId: i.variantId ?? null, quantity: i.qty }));
   const itemsKey = JSON.stringify(orderItems);
+
+  // a line made from a cached page may carry demo ids: look its product up by the line's link
+  // and put the database ids on it (same variant, else the variant named in the title)
+  const staleKey = stale.map((i) => i.id).join('|');
+  useEffect(() => {
+    if (!staleKey) return;
+    const controller = new AbortController();
+    const base = getPublicEnv().NEXT_PUBLIC_API_URL.replace(/\/$/, '');
+    for (const line of stale) {
+      const slug = /^\/products\/([^/?#]+)/.exec(line.url)?.[1];
+      if (!slug) continue;
+      fetch(`${base}/catalog/products/${slug}`, { signal: controller.signal })
+        .then((r) => (r.ok ? (r.json() as Promise<ProductDetail>) : null))
+        .then((p) => {
+          if (!p) return;
+          const variant =
+            p.variants.find((v) => v.id === line.variantId) ??
+            p.variants.find((v) => line.title === `${p.name} (${v.title})`) ??
+            (p.variants.length === 1 ? p.variants[0] : undefined);
+          if (variant || (!line.variantId && !p.variants.length)) {
+            repair(line.id, { productId: p.id, variantId: variant?.id });
+          }
+        })
+        .catch(() => undefined);
+    }
+    return () => controller.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once per set of stale lines
+  }, [staleKey]);
 
   // 1) the last order on this browser, else the signed-in profile
   useEffect(() => {

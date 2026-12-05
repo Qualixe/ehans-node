@@ -91,6 +91,21 @@ export const cartActions = {
       ),
     );
   },
+  /** Puts the database ids on an old line (kept in place; merged into a matching line). */
+  repair(id: string, ids: { productId: string; variantId?: string }): void {
+    const items = read().map((i) => ({ ...i }));
+    const line = items.find((i) => i.id === id);
+    if (!line) return;
+    const newId = `${ids.productId}:${ids.variantId ?? ''}:${line.price}`;
+    const twin = items.find((i) => i.id === newId && i !== line);
+    if (twin) {
+      twin.qty = Math.min(MAX_QTY, twin.qty + line.qty);
+      write(items.filter((i) => i !== line));
+      return;
+    }
+    Object.assign(line, { id: newId, productId: ids.productId, variantId: ids.variantId });
+    write(items);
+  },
   remove(id: string): void {
     write(read().filter((i) => i.id !== id));
   },
