@@ -294,6 +294,8 @@ model User {
   address       String?    @db.VarChar(500)
   district      String?    @db.VarChar(40)
   passwordHash  String     @map("password_hash")
+  /// Admin "My account" profile photo (/uploads/avatars/…); null = the demo's cartoon face
+  avatar        String?    @db.VarChar(200)
   isAdmin       Boolean    @default(false) @map("is_admin")
   role          UserRole?
   /// { "orders": "manage", "products": "view", ... } — ignored for the owner.

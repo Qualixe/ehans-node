@@ -54,7 +54,7 @@ export class UploadsService {
 
   async storeImage(
     file: UploadedImage,
-    folder: 'categories' | 'products' | 'branding' | 'landing' | 'blog' | 'home',
+    folder: 'categories' | 'products' | 'branding' | 'landing' | 'blog' | 'home' | 'avatars',
     maxBytes = MAX_IMAGE_BYTES,
     /** Also accept a safe SVG (checkSvg); only for artwork shown through <img>, like the logo. */
     options: { svg?: boolean } = {},

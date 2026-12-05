@@ -11,6 +11,7 @@ import type { FlashMessage } from '@/lib/admin/flash';
 import { Flash } from './feedback';
 import { Icon } from './demo-icon';
 import { NotificationBell } from './notification-bell';
+import { FaceAvatar } from './cartoon-face';
 
 const LOGO = '/assets/live/brand/ehans-mart-logo.webp';
 
@@ -24,26 +25,17 @@ function setRootClass(name: string, on: boolean, storageKey: string, value: stri
   }
 }
 
-/** The demo's avatar: initials on a soft tint of the person's colour. */
-const AVATAR_COLOURS = ['#2F6DB0', '#22865A', '#6A55B5', '#D9822B', '#C23B6B', '#13A39A'];
-export function ShellAvatar({ name, size = 32 }: { name: string; size?: number }) {
-  const colour =
-    AVATAR_COLOURS[[...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % 6]!;
-  return (
-    <span
-      className="avatar"
-      style={{
-        width: size,
-        height: size,
-        background: `color-mix(in srgb,${colour} 14%,var(--surface))`,
-        color: colour,
-        fontSize: Math.round(size * 0.38),
-      }}
-      aria-hidden="true"
-    >
-      {name.slice(0, 2).toUpperCase()}
-    </span>
-  );
+/** The signed-in admin's avatar: their photo (My account), else the demo's cartoon face. */
+export function ShellAvatar({
+  name,
+  src,
+  size = 32,
+}: {
+  name: string;
+  src?: string | null;
+  size?: number;
+}) {
+  return <FaceAvatar name={name} src={src} size={size} />;
 }
 
 /** Sidebar top: the store logo (Settings → Branding); its icon when the sidebar is a rail. */
@@ -90,7 +82,7 @@ function AccountMenu({ user }: { user: AdminUser }) {
           setOpen((o) => !o);
         }}
       >
-        <ShellAvatar name={user.name} />
+        <ShellAvatar name={user.name} src={user.avatar} />
         <div style={{ textAlign: 'left' }}>
           <b>{user.name}</b>
           <br />

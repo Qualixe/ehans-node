@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -9,8 +10,23 @@ import {
   Post,
   Put,
   Req,
+  UploadedFile,
+  UseInterceptors,
 } from '@nestjs/common';
-import { ApiNoContentResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  ApiConsumes,
+  ApiNoContentResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { MAX_IMAGE_BYTES, type UploadedImage } from '../uploads/uploads.service.js';
+
+// a little over the limit so the uploader answers with its own message
+const avatarUpload = FileInterceptor('image', {
+  limits: { fileSize: MAX_IMAGE_BYTES + 1, files: 1 },
+});
 import type { AdminUser, StaffMember, StaffRole, TwoFactorSetup } from '@ehans/shared';
 import {
   type AdminRequest,
@@ -212,6 +228,27 @@ export class AdminAccountController {
   @ApiNoContentResponse()
   async profile(@Body() body: AdminProfileDto, @CurrentAdmin() admin: AdminUser): Promise<void> {
     await this.staff.updateProfile(admin, body);
+  }
+
+  @Post('avatar')
+  @HttpCode(HttpStatus.OK)
+  @UseInterceptors(avatarUpload)
+  @ApiConsumes('multipart/form-data')
+  @ApiOperation({ summary: 'Upload your profile photo (jpg, png or webp, 2 MB)' })
+  @ApiOkResponse({ description: '{ avatar }' })
+  async avatar(
+    @UploadedFile() image: UploadedImage | undefined,
+    @CurrentAdmin() admin: AdminUser,
+  ): Promise<{ avatar: string | null }> {
+    if (!image) throw new BadRequestException(['Choose a photo.']);
+    return this.staff.setAvatar(admin, image);
+  }
+
+  @Delete('avatar')
+  @ApiOperation({ summary: 'Remove your profile photo (the cartoon face shows again)' })
+  @ApiOkResponse({ description: '{ avatar: null }' })
+  removeAvatar(@CurrentAdmin() admin: AdminUser): Promise<{ avatar: string | null }> {
+    return this.staff.setAvatar(admin, null);
   }
 
   @Put('password')

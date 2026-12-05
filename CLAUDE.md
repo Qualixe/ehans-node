@@ -174,6 +174,8 @@ eCommerce **modular monolith** in a pnpm workspace:
 - **Settings → Staff & permissions** (`/admin/staff`, owner only: `@OwnerOnly()`, `StaffService`): add staff (email +
   password + per-section view/manage), edit, reset password (signs them out), sign out everywhere, remove. **My account**
   (`/admin/account`, any admin): own name/email, password change (needs the current one; other devices signed out).
+  Profile photo (`POST/DELETE admin/account/avatar`, `users.avatar`, files in `uploads/avatars`, 2 MB); without one every
+  admin avatar is the demo cartoon face drawn from the name (`components/admin/cartoon-face.tsx`, no beard/hijab guessed).
   Admin passwords: `ADMIN_PASSWORD_MIN` (10).
 - **Settings → Branding** (`/admin/settings/branding`, `BrandingService`): logo (header, footer, admin sign-in; SVG allowed:
   `checkSvg()` in `uploads/svg-file.ts` refuses scripts/handlers/external refs, `.svg` served with a sandbox CSP) and

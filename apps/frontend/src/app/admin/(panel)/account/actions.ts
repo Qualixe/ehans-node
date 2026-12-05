@@ -1,6 +1,7 @@
 'use server';
 
 import type { AdminPasswordInput, AdminProfileInput } from '@ehans/shared';
+import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { flash } from '@/lib/admin/flash';
 import { errorMessages } from '@/lib/admin/form-errors';
@@ -47,4 +48,35 @@ export async function changePassword(
   }
   await flash('Password changed. Your other devices were signed out.');
   redirect('/admin/account');
+}
+
+export type AvatarResult = { ok: true; avatar: string | null } | { ok: false; errors: string[] };
+
+/** My account: upload a profile photo (replaces the cartoon face everywhere in the panel). */
+export async function uploadAvatar(form: FormData): Promise<AvatarResult> {
+  const file = form.get('image');
+  if (!(file instanceof File) || file.size === 0) return { ok: false, errors: ['Choose a photo.'] };
+  const body = new FormData();
+  body.set('image', file, file.name);
+  try {
+    const res = await adminApi<{ avatar: string | null }>('/account/avatar', {
+      method: 'POST',
+      body,
+    });
+    revalidatePath('/admin', 'layout');
+    return { ok: true, avatar: res.avatar };
+  } catch (error) {
+    return { ok: false, errors: errorMessages(error) };
+  }
+}
+
+/** My account: remove the photo (back to the cartoon face). */
+export async function removeAvatar(): Promise<AvatarResult> {
+  try {
+    await adminApi('/account/avatar', { method: 'DELETE' });
+    revalidatePath('/admin', 'layout');
+    return { ok: true, avatar: null };
+  } catch (error) {
+    return { ok: false, errors: errorMessages(error) };
+  }
 }

@@ -65,6 +65,8 @@ export interface AdminUser {
   role: AdminRole;
   /** Effective permissions (every section is "manage" for the owner). */
   permissions: AdminPermissions;
+  /** Profile photo (My account); null/absent = a cartoon face drawn from the name. */
+  avatar?: string | null;
   /** Two-step login (authenticator app) is on for this account. */
   twoFactorEnabled?: boolean;
   /** Fraud & security requires two-step login and this staff member hasn't set it up yet. */

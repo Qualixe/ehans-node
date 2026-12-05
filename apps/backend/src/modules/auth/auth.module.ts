@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { UploadsModule } from '../uploads/uploads.module.js';
 import { AccountController } from './account.controller.js';
 import { AdminGuard } from './admin.guard.js';
 import { AuthController } from './auth.controller.js';
@@ -17,6 +18,7 @@ import { StaffService } from './staff.service.js';
  * (/account, CustomerGuard). Other modules use the exported services and guards.
  */
 @Module({
+  imports: [UploadsModule],
   controllers: [
     AuthController,
     AccountController,

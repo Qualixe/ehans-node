@@ -22,6 +22,7 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import { hashToken } from './auth.service.js';
 import { hashPassword, verifyPassword } from './password.js';
 import { effectivePermissions } from './permissions.js';
+import { MAX_IMAGE_BYTES, type UploadedImage, UploadsService } from '../uploads/uploads.service.js';
 
 /** Keeps only granted sections, so the stored map stays small and clean. */
 const cleanPermissions = (map: AdminPermissions): AdminPermissions =>
@@ -43,7 +44,10 @@ const samePermissions = (a: AdminPermissions, b: AdminPermissions): boolean =>
 export class StaffService {
   private readonly logger = new Logger(StaffService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly uploads: UploadsService,
+  ) {}
 
   async list(): Promise<StaffMember[]> {
     const rows = await this.prisma.user.findMany({
@@ -268,6 +272,30 @@ export class StaffService {
       data: { name: input.name, email: input.email },
     });
     this.logger.log('admin profile updated', { userId: admin.id });
+  }
+
+  /** My account photo: stores the new image, then deletes the old file. */
+  async setAvatar(
+    admin: AdminUser,
+    file: UploadedImage | null,
+  ): Promise<{ avatar: string | null }> {
+    const stored = file ? await this.uploads.storeImage(file, 'avatars', MAX_IMAGE_BYTES) : null;
+    const before = await this.prisma.user.findUnique({
+      where: { id: admin.id },
+      select: { avatar: true },
+    });
+    try {
+      await this.prisma.user.update({
+        where: { id: admin.id },
+        data: { avatar: stored?.path ?? null },
+      });
+    } catch (error) {
+      await this.uploads.delete(stored?.path);
+      throw error;
+    }
+    await this.uploads.delete(before?.avatar);
+    this.logger.log(stored ? 'admin photo changed' : 'admin photo removed', { userId: admin.id });
+    return { avatar: stored?.path ?? null };
   }
 
   /** Needs the current password; signs out every other device (this one stays signed in). */

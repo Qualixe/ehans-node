@@ -32,6 +32,7 @@ const userAccessSelect = {
   role: true,
   permissions: true,
   totpEnabledAt: true,
+  avatar: true,
 } as const;
 
 /** Two-step login: the code must follow the password within this time, in this many tries. */

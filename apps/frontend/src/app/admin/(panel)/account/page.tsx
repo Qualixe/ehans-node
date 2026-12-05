@@ -1,10 +1,11 @@
 import { ADMIN_SECTION_INFO, ADMIN_SECTIONS } from '@ehans/shared';
 import type { Metadata } from 'next';
 import { PasswordForm, ProfileForm } from '@/components/admin/account-forms';
+import { ProfilePhotoCard } from '@/components/admin/profile-photo-card';
 import { TwoStepCard } from '@/components/admin/two-step-card';
 import { PageHeader } from '@/components/admin/ui';
 import { getCurrentAdmin } from '@/lib/admin/session';
-import { changePassword, saveProfile } from './actions';
+import { changePassword, removeAvatar, saveProfile, uploadAvatar } from './actions';
 
 export const metadata: Metadata = { title: 'My account' };
 
@@ -17,6 +18,12 @@ export default async function MyAccountPage() {
       <PageHeader title="My account" description="Your sign-in details and what you can access." />
       <div className="grid gap-6 xl:grid-cols-12">
         <div className="space-y-6 xl:col-span-7">
+          <ProfilePhotoCard
+            name={user.name}
+            avatar={user.avatar ?? null}
+            upload={uploadAvatar}
+            remove={removeAvatar}
+          />
           <ProfileForm user={user} action={saveProfile} />
           <PasswordForm action={changePassword} />
           {/* turning it off while the store requires it is refused by the API with a message */}

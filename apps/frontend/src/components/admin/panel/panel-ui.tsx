@@ -12,6 +12,7 @@ import {
 } from 'react';
 import { hasDemoIcon, Icon, type DemoIconName } from '../demo-icon';
 import { AdminIcon } from '../icon';
+import { FaceAvatar } from '../cartoon-face';
 
 /** The order panel's status colours: the demo's .pill .t-* classes. */
 export const STATUS_PILL: Record<OrderStatusName, string> = {
@@ -84,9 +85,6 @@ export function PIcon({ name, className }: { name: string; className?: string })
   );
 }
 
-const AV = ['#2F6DB0', '#22865A', '#6A55B5', '#D9822B', '#C23B6B', '#13A39A', '#B45309', '#4F46E5'];
-const hash = (s: string) =>
-  [...s].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619), 2166136261) >>> 0;
 export const initials = (name: string) =>
   name
     .trim()
@@ -96,25 +94,17 @@ export const initials = (name: string) =>
     .join('')
     .toUpperCase();
 
-/** The demo's avatar: initials on a soft tint of the person's colour. */
-export function Avatar({ name, size = 22 }: { name: string; size?: number }) {
-  const c = AV[hash(name) % AV.length];
-  return (
-    <span
-      className="avatar"
-      style={{
-        width: size,
-        height: size,
-        background: `color-mix(in srgb,${c} 14%,var(--surface))`,
-        color: c,
-        fontSize: Math.round(size * 0.38),
-      }}
-      title={name}
-      aria-hidden="true"
-    >
-      {initials(name)}
-    </span>
-  );
+/** The demo's avatar: the person's cartoon face (or their photo when known). */
+export function Avatar({
+  name,
+  size = 22,
+  src,
+}: {
+  name: string;
+  size?: number;
+  src?: string | null;
+}) {
+  return <FaceAvatar name={name} src={src} size={size} title={name} />;
 }
 
 // ---------------------------------------------------------------- formatting

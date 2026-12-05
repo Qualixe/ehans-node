@@ -14,6 +14,8 @@ export interface UserAccessRow {
   isAdmin: boolean;
   role: 'OWNER' | 'STAFF' | null;
   permissions: unknown;
+  /** profile photo path (My account) */
+  avatar?: string | null;
   /** set when two-step login is on (null = off or not confirmed yet) */
   totpEnabledAt?: Date | null;
 }
@@ -50,6 +52,7 @@ export function toAdminUser(user: UserAccessRow, twoFactorStaff = false): AdminU
     id: user.id,
     name: user.name,
     email: user.email,
+    avatar: user.avatar ?? null,
     role: user.role === 'OWNER' ? 'owner' : 'staff',
     permissions: effectivePermissions(user),
     twoFactorEnabled,
