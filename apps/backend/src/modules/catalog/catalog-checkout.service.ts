@@ -1,6 +1,8 @@
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import {
+  bumpPrice,
   type CheckoutItemInput,
+  type OrderBumpOffer,
   type CheckoutLine,
   MAX_QUANTITY_PER_ITEM,
   type PosCatalog,
@@ -155,6 +157,95 @@ export class CatalogCheckoutService {
         preorder: product.allowPreorder,
       };
     });
+  }
+
+  /**
+   * Checkout order bump: the first cross-sell of the cart's products ("Buy it with" first, then
+   * upsells, in the admin's order) that is on sale, not in the cart and in stock (pre-orders
+   * aren't offered), at bumpPrice(). Products with options offer their first variant in stock.
+   * null when none fits.
+   */
+  async bumpOffer(productIds: string[]): Promise<OrderBumpOffer | null> {
+    const ids = [...new Set(productIds)];
+    if (!ids.length) return null;
+    const relations = await this.prisma.productRelation.findMany({
+      where: {
+        productId: { in: ids },
+        relatedProductId: { notIn: ids },
+        relatedProduct: { isActive: true },
+      },
+      orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
+      select: {
+        productId: true,
+        type: true,
+        relatedProduct: {
+          select: {
+            id: true,
+            name: true,
+            price: true,
+            stock: true,
+            images: { orderBy: { position: 'asc' }, take: 1, select: { path: true } },
+            options: { select: { id: true }, take: 1 },
+            variants: {
+              orderBy: { position: 'asc' },
+              select: {
+                id: true,
+                title: true,
+                price: true,
+                stock: true,
+                image: { select: { path: true } },
+              },
+            },
+          },
+        },
+      },
+    });
+    // cart order first, then "Buy it with" before upsells
+    const rank = (r: (typeof relations)[number]) =>
+      ids.indexOf(r.productId) * 2 + (r.type === 'BUY_WITH' ? 0 : 1);
+    for (const r of [...relations].sort((a, b) => rank(a) - rank(b))) {
+      const p = r.relatedProduct;
+      const hasOptions = p.options.length > 0;
+      const variant = hasOptions
+        ? p.variants.find((v) => v.stock > 0)
+        : p.variants.length === 1
+          ? p.variants[0]
+          : undefined;
+      if (hasOptions && !variant) continue;
+      const stock = variant ? variant.stock : p.stock;
+      // only what is on the shelf now: the bump ships in the same parcel
+      if (stock <= 0) continue;
+      const compareAt = variant?.price ?? p.price;
+      const price = bumpPrice(compareAt);
+      if (price >= compareAt) continue;
+      return {
+        productId: p.id,
+        variantId: variant?.id ?? null,
+        name: p.name,
+        variantTitle: hasOptions && variant ? variant.title : null,
+        image: variant?.image?.path ?? p.images[0]?.path ?? null,
+        compareAt,
+        price,
+      };
+    }
+    return null;
+  }
+
+  /** The order bump as an order line: one piece at the bump price, no bundle discount. */
+  bumpLine(offer: OrderBumpOffer): ResolvedLine {
+    return {
+      productId: offer.productId,
+      variantId: offer.variantId,
+      name: offer.name,
+      variantTitle: offer.variantTitle,
+      image: offer.image,
+      unitPrice: offer.price,
+      quantity: 1,
+      discountPercent: 0,
+      lineSubtotal: offer.price,
+      lineDiscount: 0,
+      freeDelivery: false,
+    };
   }
 
   /**

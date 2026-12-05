@@ -13,13 +13,19 @@ import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type {
   AdminUser,
   BkashSettingsView,
+  ManualPaymentSettings,
   NagadSettingsView,
   PublicPaymentOptions,
   SslcommerzSettingsView,
 } from '@ehans/shared';
 import { AdminOnly, CurrentAdmin } from '../auth/admin.guard.js';
 import { BkashService } from './bkash.service.js';
-import { BkashSettingsDto, NagadSettingsDto, SslcommerzSettingsDto } from './dto/payments.dto.js';
+import {
+  BkashSettingsDto,
+  ManualPaymentSettingsDto,
+  NagadSettingsDto,
+  SslcommerzSettingsDto,
+} from './dto/payments.dto.js';
 import { GatewaysService } from './gateways.service.js';
 
 /** Settings → Payments (section `settings`) and what checkout may offer (public). */
@@ -36,12 +42,20 @@ export class PaymentsController {
   @ApiOperation({ summary: 'Online payments the checkout may offer' })
   @ApiOkResponse({ description: 'PublicPaymentOptions' })
   async options(): Promise<PublicPaymentOptions> {
-    const [bkash, nagad, sslcommerz] = await Promise.all([
+    const [bkash, nagad, sslcommerz, manual] = await Promise.all([
       this.bkash.enabled(),
       this.gateways.nagadEnabled(),
       this.gateways.sslEnabled(),
+      this.gateways.manual(),
     ]);
-    return { bkash, nagad, sslcommerz };
+    const wallet = (w: ManualPaymentSettings['bkash']) =>
+      w.enabled && w.number ? { number: w.number, kind: w.kind } : null;
+    return {
+      bkash,
+      nagad,
+      sslcommerz,
+      manual: { bkash: wallet(manual.bkash), nagad: wallet(manual.nagad) },
+    };
   }
 
   @Get('admin/payments/bkash')
@@ -75,6 +89,18 @@ export class PaymentsController {
   @ApiOperation({ summary: 'Sign in to bKash with the saved credentials (no payment is made)' })
   async test(): Promise<{ message: string }> {
     return { message: await this.bkash.test() };
+  }
+
+  // ---------------------------------------------------------------- Send Money
+
+  @Put('admin/payments/manual')
+  @AdminOnly('settings')
+  @ApiOperation({ summary: 'Save the Send Money bKash / Nagad numbers and switch them on or off' })
+  saveManual(
+    @Body() body: ManualPaymentSettingsDto,
+    @CurrentAdmin() admin: AdminUser,
+  ): Promise<ManualPaymentSettings> {
+    return this.gateways.saveManual(body, admin);
   }
 
   // ---------------------------------------------------------------- Nagad

@@ -1,6 +1,28 @@
 import type { ShippingZone } from '../delivery.js';
 import type { OrderStatusName } from './admin.types.js';
 import type { AppliedCoupon } from './coupons.types.js';
+import type { CheckoutPaymentMethod } from './payments.types.js';
+
+/** Checkout order bump: a related product added to the same parcel at this much off. */
+export const BUMP_DISCOUNT_PERCENT = 20;
+/** The bump price: the discount, rounded to the nearest 10 taka (never free, never above). */
+export const bumpPrice = (price: number): number => {
+  const p = Math.round((price * (1 - BUMP_DISCOUNT_PERCENT / 100)) / 10) * 10;
+  return p > 0 && p < price ? p : price;
+};
+
+/** The checkout's order bump offer (picked and priced by the API from the cart's cross-sells). */
+export interface OrderBumpOffer {
+  productId: string;
+  variantId: string | null;
+  name: string;
+  variantTitle: string | null;
+  image: string | null;
+  /** catalog price */
+  compareAt: number;
+  /** price when added from the checkout */
+  price: number;
+}
 
 /**
  * Storefront checkout contracts (glowy QuickCheckout + Checkout).
@@ -58,6 +80,8 @@ export interface CheckoutQuote {
   otpRequired: boolean;
   /** Fraud & security: this number must pay this much online first (cash on delivery refused). */
   advanceRequired: number | null;
+  /** Checkout order bump (cart checkout only; null when nothing fits) */
+  bump: OrderBumpOffer | null;
 }
 
 export interface CheckoutQuoteRequest {
@@ -73,6 +97,9 @@ export interface CheckoutQuoteRequest {
    * refusing the quote, so the page can point at the product. Ordering still checks stock.
    */
   stockReport?: boolean;
+  /** Cart checkout: offer an order bump (`bump`); with `addBump` its line is in the totals */
+  withBump?: boolean;
+  addBump?: boolean;
 }
 
 /** Checkout "Billing address", when it differs from the delivery address. */
@@ -102,7 +129,11 @@ export interface PlaceOrderRequest {
   /** Placed from a landing page (/lp/<slug>): source "Landing page" + the page's id. */
   landingPageId?: string | null;
   /** 'bkash' = pay online now (Settings → Payments), else cash on delivery */
-  paymentMethod?: 'cod' | 'bkash' | 'nagad' | 'sslcommerz';
+  paymentMethod?: CheckoutPaymentMethod;
+  /** Send Money (bkash_manual / nagad_manual): the transaction ID from the shopper's app */
+  trxId?: string | null;
+  /** Cart checkout: the order bump was added (priced again by the API) */
+  addBump?: boolean;
   /** bKash: percent paid now (50 / 75 / 100, default 100); the rest is paid on delivery */
   paymentPlan?: 50 | 75 | 100;
   /** bKash only: the storefront's callback page (its origin must be an allowed origin) */

@@ -125,3 +125,38 @@ describe('OrderPaymentsService.callback', () => {
     expect(t.api.executePayment).not.toHaveBeenCalled();
   });
 });
+
+describe('OrderPaymentsService.confirmManual (Send Money)', () => {
+  const staff = { id: 'a1', name: 'Mina' } as Parameters<OrderPaymentsService['confirmManual']>[2];
+  const manualOrder = (t: ReturnType<typeof setup>) =>
+    Object.assign(t.order, {
+      paymentMethod: 'bkash_manual',
+      paymentStatus: 'unverified',
+      paymentReference: '9BX7K2M4QA',
+      onlineAmount: 1080,
+      advance: 0,
+    });
+
+  it('marks the TrxID received: paid, and the amount becomes the advance', async () => {
+    const t = setup({});
+    manualOrder(t);
+    const r = await t.service.confirmManual('EH261201ABCDE', true, staff);
+    expect(t.updates.at(-1)).toEqual({ paymentStatus: 'paid', advance: 1080 });
+    expect(r.message).toContain('৳1080');
+    expect(r.info.canConfirm).toBe(true);
+  });
+
+  it('marks it not received: failed, nothing paid in advance', async () => {
+    const t = setup({});
+    Object.assign(manualOrder(t), { advance: 1080 });
+    await t.service.confirmManual('EH261201ABCDE', false, staff);
+    expect(t.updates.at(-1)).toEqual({ paymentStatus: 'failed', advance: 0 });
+  });
+
+  it('refuses orders that were not paid by Send Money', async () => {
+    const t = setup({});
+    Object.assign(t.order, { paymentMethod: 'bkash' });
+    await expect(t.service.confirmManual('EH261201ABCDE', true, staff)).rejects.toThrow();
+    expect(t.updates).toHaveLength(0);
+  });
+});

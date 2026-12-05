@@ -21,6 +21,9 @@ import {
   districtByKey,
   ONLINE_METHOD_LABELS,
   type OnlineMethod,
+  isManualMethod,
+  MANUAL_METHODS,
+  MANUAL_WALLETS,
 } from '@ehans/shared';
 import { OrderChannel } from '../../generated/prisma/client.js';
 import { ConfigService } from '@nestjs/config';
@@ -165,7 +168,8 @@ export class CheckoutService {
     const online =
       (await this.bkash.enabled()) ||
       (await this.gateways.nagadEnabled()) ||
-      (await this.gateways.sslEnabled());
+      (await this.gateways.sslEnabled()) ||
+      (await this.gateways.manualEnabled());
     if (!online) return null;
     let ratio: number | null;
     try {
@@ -181,11 +185,17 @@ export class CheckoutService {
 
   async quote(input: CheckoutQuoteRequest): Promise<CheckoutQuote> {
     const landingOffer = await this.landing.offer(input.landingPageId);
-    const lines = applyOffer(
+    const resolved = applyOffer(
       // stockReport: lines above the stock are priced too (each carries `stock`); ordering checks
       await this.catalog.resolve(input.items, { checkStock: !input.stockReport }),
       landingOffer,
     );
+    // cart checkout order bump (never on a landing page's own offer)
+    const bump =
+      input.withBump && !landingOffer
+        ? await this.catalog.bumpOffer(resolved.map((l) => l.productId))
+        : null;
+    const lines = input.addBump && bump ? [...resolved, this.catalog.bumpLine(bump)] : resolved;
     let coupon: AppliedCoupon | null = null;
     let couponError: string | null = null;
     if (input.couponCode?.trim()) {
@@ -216,6 +226,7 @@ export class CheckoutService {
       advanceRequired: totals.zone
         ? await this.riskAdvance(input.phone, totals.shipping, totals.total)
         : null,
+      bump,
     };
   }
 
@@ -263,7 +274,26 @@ export class CheckoutService {
     if (await this.otp.required()) this.otp.assertVerified(input.phone, input.otpCode);
     // Settings → Payments: pay online (bKash, Nagad, SSLCommerz), else cash on delivery
     const method = input.paymentMethod ?? 'cod';
-    const paysOnline = method !== 'cod';
+    // Send Money: the shopper already sent the total from their app and typed the TrxID
+    const manual = isManualMethod(method);
+    const trxId = manual ? (input.trxId ?? '').trim().toUpperCase() : null;
+    const paysOnline = method !== 'cod' && !manual;
+    if (manual) {
+      const wallet = MANUAL_WALLETS[method].label;
+      if (!(await this.gateways.manualWallet(method))) {
+        throw new BadRequestException([
+          `${wallet} Send Money is unavailable right now. Please choose cash on delivery.`,
+        ]);
+      }
+      const used = await this.prisma.order.count({
+        where: { paymentReference: trxId, paymentMethod: { in: [...MANUAL_METHODS] } },
+      });
+      if (used) {
+        throw new BadRequestException([
+          'This transaction ID (TrxID) was already used for another order. Please check it.',
+        ]);
+      }
+    }
     if (paysOnline) {
       const label = ONLINE_METHOD_LABELS[method];
       const on =
@@ -293,7 +323,18 @@ export class CheckoutService {
     // only a live landing page tags the order (a stale or made-up id makes it a plain web order)
     const offer = await this.landing.offer(input.landingPageId);
     const landingPageId = offer?.id ?? null;
-    const lines = applyOffer(await this.catalog.resolve(input.items), offer);
+    const base = applyOffer(await this.catalog.resolve(input.items), offer);
+    // cart checkout order bump: priced again here, never taken from the browser
+    let lines = base;
+    if (input.addBump && !offer) {
+      const bump = await this.catalog.bumpOffer(base.map((l) => l.productId));
+      if (!bump) {
+        throw new BadRequestException([
+          'The special offer is no longer available. Please check your order and try again.',
+        ]);
+      }
+      lines = [...base, this.catalog.bumpLine(bump)];
+    }
     const couponCode = input.couponCode?.trim() || null;
     const token = randomBytes(24).toString('base64url');
     const deliveryOffers = await this.deliveryOffers.live();
@@ -303,7 +344,7 @@ export class CheckoutService {
       landingPageId,
     });
     const advance = await this.riskAdvance(input.phone, preview.shipping, preview.total);
-    if (advance && !paysOnline) {
+    if (advance && !paysOnline && !manual) {
       throw new BadRequestException([
         `Please pay ৳${advance} in advance online to place this order. The rest is cash on delivery.`,
       ]);
@@ -346,9 +387,11 @@ export class CheckoutService {
           shippingZone: district.zone,
           note: input.note?.trim() || null,
           paymentMethod: method,
-          paymentStatus: paysOnline ? 'pending' : null,
-          // the part paid on bKash now (the rest is cash on delivery)
-          onlineAmount: onlineFor(totals.total),
+          // Send Money waits for staff to find the TrxID in the app (order page → Mark received)
+          paymentStatus: paysOnline ? 'pending' : manual ? 'unverified' : null,
+          paymentReference: trxId,
+          // the part paid on bKash now (the rest is cash on delivery); Send Money = all of it
+          onlineAmount: manual ? totals.total : onlineFor(totals.total),
           channel: OrderChannel.DIRECT,
           source: landingPageId ? 'Landing page' : 'Website',
           landingPageId,

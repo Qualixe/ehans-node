@@ -7,6 +7,9 @@ import {
 import type {
   AdminUser,
   BkashMode,
+  ManualMethod,
+  ManualPaymentSettings,
+  ManualWallet,
   NagadSettingsInput,
   NagadSettingsView,
   SslcommerzSettingsInput,
@@ -49,6 +52,11 @@ const SSL_DEFAULTS: StoredSsl = {
   mode: 'sandbox',
   storeId: '',
   storePassword: null,
+};
+
+const MANUAL_DEFAULTS: ManualPaymentSettings = {
+  bkash: { enabled: false, number: '', kind: 'personal' },
+  nagad: { enabled: false, number: '', kind: 'personal' },
 };
 
 const nagadComplete = (n: StoredNagad) =>
@@ -158,6 +166,47 @@ export class GatewaysService {
       privateKey: n.privateKey!,
       publicKey: n.publicKey!,
     });
+  }
+
+  // ---------------------------------------------------------------- Send Money
+
+  /** Send Money wallets (app_settings `payments_manual`; nothing secret in it). */
+  async manual(): Promise<ManualPaymentSettings> {
+    const saved = await this.settings.get<Partial<ManualPaymentSettings>>(
+      'payments_manual',
+      MANUAL_DEFAULTS,
+    );
+    return {
+      bkash: { ...MANUAL_DEFAULTS.bkash, ...saved.bkash },
+      nagad: { ...MANUAL_DEFAULTS.nagad, ...saved.nagad },
+    };
+  }
+
+  async saveManual(input: ManualPaymentSettings, actor: AdminUser): Promise<ManualPaymentSettings> {
+    const clean = (w: ManualWallet): ManualWallet => ({
+      enabled: w.enabled && Boolean(w.number),
+      number: w.number,
+      kind: w.kind,
+    });
+    const next = { bkash: clean(input.bkash), nagad: clean(input.nagad) };
+    await this.settings.set('payments_manual', next);
+    this.logger.log('send money settings saved', {
+      staffId: actor.id,
+      bkash: next.bkash.enabled,
+      nagad: next.nagad.enabled,
+    });
+    return next;
+  }
+
+  /** The wallet a Send Money order goes to, or null when it is switched off. */
+  async manualWallet(method: ManualMethod): Promise<ManualWallet | null> {
+    const w = (await this.manual())[method === 'nagad_manual' ? 'nagad' : 'bkash'];
+    return w.enabled && w.number ? w : null;
+  }
+
+  async manualEnabled(): Promise<boolean> {
+    const m = await this.manual();
+    return (m.bkash.enabled && !!m.bkash.number) || (m.nagad.enabled && !!m.nagad.number);
   }
 
   // ---------------------------------------------------------------- SSLCommerz

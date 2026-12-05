@@ -2,6 +2,7 @@ import { canManage, type PaymentSettingsView } from '@ehans/shared';
 import type { Metadata } from 'next';
 import { ReadOnlyNotice } from '@/components/admin/feedback';
 import { NagadSettingsForm, SslSettingsForm } from '@/components/admin/gateway-settings-forms';
+import { ManualPaymentsForm } from '@/components/admin/manual-payments-form';
 import { PaymentSettingsForm } from '@/components/admin/payment-settings-form';
 import { PageHeader, StatCard } from '@/components/admin/ui';
 import { adminApi, getCurrentAdmin } from '@/lib/admin/session';
@@ -23,7 +24,7 @@ export default async function PaymentSettingsPage() {
       {readOnly ? <ReadOnlyNotice /> : null}
       <PageHeader
         title="Payments"
-        description="Let customers pay online with bKash, Nagad or cards (SSLCommerz) at checkout. Cash on delivery is always offered."
+        description="Let customers pay by bKash / Nagad Send Money on the checkout page, or online with bKash, Nagad or cards (SSLCommerz) in Buy now and on landing pages. Cash on delivery is always offered."
       />
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
         <StatCard
@@ -48,6 +49,7 @@ export default async function PaymentSettingsPage() {
         />
       </div>
       <div className="space-y-6">
+        <ManualPaymentsForm initial={data.manual} readOnly={readOnly} />
         <PaymentSettingsForm initial={bkash} readOnly={readOnly} />
         <NagadSettingsForm initial={data.nagad} readOnly={readOnly} />
         <SslSettingsForm initial={data.sslcommerz} readOnly={readOnly} />

@@ -4,13 +4,26 @@ import {
   type BkashCallbackRequest,
   type BkashMode,
   type BkashSettingsInput,
+  MANUAL_ACCOUNT_KINDS,
+  type ManualAccountKind,
+  type ManualPaymentSettings,
+  type ManualWallet,
   type NagadCallbackRequest,
   type NagadSettingsInput,
   type SslcommerzCallbackRequest,
   type SslcommerzSettingsInput,
 } from '@ehans/shared';
-import { Transform } from 'class-transformer';
-import { IsBoolean, IsIn, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+import {
+  IsBoolean,
+  IsIn,
+  IsOptional,
+  IsString,
+  Matches,
+  MaxLength,
+  ValidateIf,
+  ValidateNested,
+} from 'class-validator';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 
@@ -145,4 +158,37 @@ export class SslcommerzCallbackDto implements SslcommerzCallbackRequest {
   @IsString()
   @MaxLength(20)
   status: string;
+}
+
+/** One Send Money wallet (bKash or Nagad): on/off, the number shoppers send to, its kind. */
+export class ManualWalletDto implements ManualWallet {
+  @ApiProperty()
+  @IsBoolean()
+  enabled: boolean;
+
+  @ApiProperty({ example: '01XXXXXXXXX', description: 'Required when switched on' })
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.replace(/[\s-]/g, '').replace(/^\+?88/, '') : value,
+  )
+  @IsString()
+  @ValidateIf((o: ManualWalletDto) => o.enabled || o.number !== '')
+  @Matches(/^01[3-9]\d{8}$/, { message: 'Enter the wallet number as 01XXXXXXXXX.' })
+  number: string;
+
+  @ApiProperty({ enum: Object.keys(MANUAL_ACCOUNT_KINDS) })
+  @IsIn(Object.keys(MANUAL_ACCOUNT_KINDS))
+  kind: ManualAccountKind;
+}
+
+/** Settings → Payments → Send Money. */
+export class ManualPaymentSettingsDto implements ManualPaymentSettings {
+  @ApiProperty({ type: ManualWalletDto })
+  @ValidateNested()
+  @Type(() => ManualWalletDto)
+  bkash: ManualWalletDto;
+
+  @ApiProperty({ type: ManualWalletDto })
+  @ValidateNested()
+  @Type(() => ManualWalletDto)
+  nagad: ManualWalletDto;
 }

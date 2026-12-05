@@ -1,4 +1,4 @@
-import { type PanelOrderDetail, POS_PAYMENT_METHODS } from '@ehans/shared';
+import { type PanelOrderDetail, PAYMENT_METHOD_LABELS } from '@ehans/shared';
 import { connection } from 'next/server';
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
@@ -10,7 +10,7 @@ import { getStoreSettings } from '@/lib/store-settings';
 export const metadata: Metadata = { title: 'Print', robots: { index: false } };
 
 const tk = (n: number) => `৳${Math.round(n).toLocaleString('en-US')}`;
-const PAYMENT: Record<string, string> = POS_PAYMENT_METHODS;
+const PAYMENT: Record<string, string> = PAYMENT_METHOD_LABELS;
 const SIZES = {
   '4x3': '4 × 3 in sticker',
   '4x6': '4 × 6 in sticker',

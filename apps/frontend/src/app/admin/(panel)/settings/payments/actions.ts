@@ -3,6 +3,7 @@
 import type {
   BkashSettingsInput,
   BkashSettingsView,
+  ManualPaymentSettings,
   NagadSettingsInput,
   NagadSettingsView,
   OrderPaymentInfo,
@@ -44,6 +45,26 @@ export async function checkOrderPayment(number: string) {
       `/order-payments/${encodeURIComponent(number)}/check`,
       { method: 'POST' },
     ),
+  );
+}
+
+/** Send Money: staff found (or didn't find) the TrxID in the bKash / Nagad app. */
+export async function confirmManualPayment(number: string, received: boolean) {
+  return run(() =>
+    adminApi<{ message: string; info: OrderPaymentInfo }>(
+      `/order-payments/${encodeURIComponent(number)}/manual`,
+      { method: 'POST', body: JSON.stringify({ received }) },
+    ),
+  );
+}
+
+/** Settings → Payments → Send Money: the bKash / Nagad numbers shown at checkout. */
+export async function saveManualPayments(input: ManualPaymentSettings) {
+  return run(() =>
+    adminApi<ManualPaymentSettings>('/payments/manual', {
+      method: 'PUT',
+      body: JSON.stringify(input),
+    }),
   );
 }
 

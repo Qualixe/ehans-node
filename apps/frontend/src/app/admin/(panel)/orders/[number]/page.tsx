@@ -8,7 +8,9 @@ import {
   ORDER_STATUSES,
   SHIPPING_ZONES,
   type ShippingZone,
-  POS_PAYMENT_METHODS,
+  isManualMethod,
+  ONLINE_METHODS,
+  PAYMENT_METHOD_LABELS,
 } from '@ehans/shared';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -30,7 +32,7 @@ export async function generateMetadata({
   return { title: `Order ${(await params).number}` };
 }
 
-const PAYMENT: Record<string, string> = POS_PAYMENT_METHODS;
+const PAYMENT: Record<string, string> = PAYMENT_METHOD_LABELS;
 const label = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 /** "November 23, 2026 at 6:42 pm" in Dhaka (glowy 'F j, Y \a\t g:i a') */
 const placed = (iso: string) =>
@@ -64,9 +66,10 @@ export default async function OrderPage({
     throw error;
   }
   const manage = canManage(user, 'orders');
-  // Settings → Payments: an order paid (or being paid) online with bKash
+  // Settings → Payments: paid (or being paid) online, or by Send Money with a TrxID to check
+  const manualPay = isManualMethod(order.paymentMethod);
   const payment =
-    order.paymentMethod === 'bkash'
+    manualPay || (ONLINE_METHODS as readonly string[]).includes(order.paymentMethod)
       ? await adminApi<OrderPaymentInfo>(`/order-payments/${number}`).catch(() => null)
       : null;
   const phone = order.phone.replace(/\D/g, '').replace(/^88(?=01)/, '');
@@ -271,7 +274,9 @@ export default async function OrderPage({
 
           {payment ? (
             <section className="admin-card p-6">
-              <h2 className="mb-3 font-bold text-fg">Online payment</h2>
+              <h2 className="mb-3 font-bold text-fg">
+                {manualPay ? 'Send Money payment' : 'Online payment'}
+              </h2>
               <PaymentBox number={order.number} initial={payment} manage={manage} />
             </section>
           ) : null}

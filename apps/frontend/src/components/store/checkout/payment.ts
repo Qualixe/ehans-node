@@ -6,7 +6,12 @@ import { paymentOptions } from '@/lib/checkout-quote';
 import { cartActions } from '../providers/cart-store';
 
 let cached: Promise<PublicPaymentOptions> | null = null;
-const NONE: PublicPaymentOptions = { bkash: false, nagad: false, sslcommerz: false };
+const NONE: PublicPaymentOptions = {
+  bkash: false,
+  nagad: false,
+  sslcommerz: false,
+  manual: { bkash: null, nagad: null },
+};
 
 /** Which online payments checkout may offer (Settings → Payments); read once per page. */
 export function usePaymentOptions(): PublicPaymentOptions {

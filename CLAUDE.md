@@ -30,13 +30,22 @@ eCommerce **modular monolith** in a pnpm workspace:
   default ৳80 inside Dhaka / ৳130 outside) are computed by the API (`POST /checkout/quote`), never the browser.
   Stock is reserved in the order transaction (`CatalogCheckoutService`). Confirmation: `/orders/<number>?t=<token>`
   (secret link, 30 days).
-  The `/checkout` page (layout the owner chose from a reference site, styles `ck-*` in `ehans-additions.css`): order review
-  with quantities, name / 88-phone / optional email / address / district / optional thana, COD only, coupon, totals,
-  notes, policies checkbox. Typing the address fills district + thana (`guessDistrict()` / `THANAS` in `@ehans/shared`);
-  the thana is appended to the saved address. `orders.email` is filled from the optional email. Optional "Billing address" card (name, phone, address +
-  district, or city for another country, optional email) → `orders.billing_name/phone/email/address` (null = same as
-  delivery); shown on the admin order page and invoice. The page quotes with `stockReport: true` (lines carry `stock`) to
+  The `/checkout` page is the client's demo checkout (`checkout-view.tsx`, styles `.dco` in `ehans-additions.css`):
+  "Delivery information" (name, mobile, address, district filled from the address by `guessDistrict()`, note behind
+  "+ Add a note"; the last order's details are refilled from localStorage `ehans-mart-customer`, else the signed-in
+  profile, with "মুছে দিন"), "Payment method" (cash on delivery, or bKash / Nagad **Send Money**), "Your order" (lines
+  with ×, totals, order bump, "অর্ডার কনফার্ম করুন · ৳total"). No email, thana, coupon, billing address or terms box
+  there (Buy now still has the coupon; the API still accepts billing). The page quotes with `stockReport: true` to
   warn per product above stock or the 10-per-item limit; ordering still checks stock.
+  **Send Money** (`MANUAL_METHODS` `bkash_manual` / `nagad_manual`; numbers + account kind in Settings → Payments,
+  app_settings `payments_manual`, `GatewaysService.manual()`; public in `GET /store/payments` `manual`): the shopper
+  sends the total and types the TrxID (`TRX_ID_PATTERN`, a TrxID can't be reused); the order is saved with
+  `payment_status` `unverified`, `payment_reference` = TrxID, `online_amount` = total. Staff press "Money received"
+  (paid, `advance` = amount) or "Not received" (failed, advance 0) on the order page
+  (`POST admin/order-payments/:number/manual`). Counts as paying the risky-number advance.
+  **Order bump** (cart checkout only): `CatalogCheckoutService.bumpOffer()` = the first in-stock cross-sell of the
+  cart ("Buy it with", then upsells) not in the cart, at `bumpPrice()` (`BUMP_DISCOUNT_PERCENT` 20 %, rounded to
+  10 taka); quote `withBump` returns `bump`, `addBump` adds the line; `place` with `addBump` prices it again.
 - **Customer accounts (glowy "customer" guard):** `/account/login`, `/account/register` (mobile + password),
   `/account` (my orders = orders placed while signed in), `/account/orders/<n>`, `/account/profile` (default address,
   password). Customers are `users` with `isAdmin=false`; the API refuses customer tokens on admin routes and vice

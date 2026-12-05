@@ -69,10 +69,58 @@ export interface SslcommerzSettingsInput {
   storePassword?: string | null;
 }
 
+/**
+ * "Send Money" payments (no gateway): the checkout shows the store's bKash / Nagad number, the
+ * shopper sends the order total from their own app and types the TrxID; staff check it in the
+ * app and mark the order paid (or not) on the order page. Stored in orders.payment_method.
+ */
+export const MANUAL_METHODS = ['bkash_manual', 'nagad_manual'] as const;
+export type ManualMethod = (typeof MANUAL_METHODS)[number];
+export const MANUAL_WALLETS: Record<
+  ManualMethod,
+  { key: 'bkash' | 'nagad'; label: string; bn: string }
+> = {
+  bkash_manual: { key: 'bkash', label: 'bKash', bn: 'বিকাশ' },
+  nagad_manual: { key: 'nagad', label: 'Nagad', bn: 'নগদ' },
+};
+export const isManualMethod = (m: string | null | undefined): m is ManualMethod =>
+  (MANUAL_METHODS as readonly string[]).includes(m ?? '');
+
+/** Kind of the store's wallet: decides "Send Money" (personal) or "Cash Out" / "Payment". */
+export const MANUAL_ACCOUNT_KINDS = {
+  personal: { label: 'Personal', bn: 'পার্সোনাল', action: 'Send Money' },
+  agent: { label: 'Agent', bn: 'এজেন্ট', action: 'Cash Out' },
+  merchant: { label: 'Merchant', bn: 'মার্চেন্ট', action: 'Payment' },
+} as const;
+export type ManualAccountKind = keyof typeof MANUAL_ACCOUNT_KINDS;
+
+export interface ManualWallet {
+  enabled: boolean;
+  /** 01XXXXXXXXX */
+  number: string;
+  kind: ManualAccountKind;
+}
+
+/** Settings → Payments → Send Money (app_settings key `payments_manual`). */
+export interface ManualPaymentSettings {
+  bkash: ManualWallet;
+  nagad: ManualWallet;
+}
+
+/** A bKash / Nagad transaction ID as the apps show it: 8–12 letters and digits. */
+export const TRX_ID_PATTERN = /^[A-Z0-9]{8,12}$/;
+/** Upper case, letters and digits only (what the TrxID box keeps while typing). */
+export const cleanTrxId = (v: string) =>
+  v
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '')
+    .slice(0, 12);
+
 export interface PaymentSettingsView {
   bkash: BkashSettingsView;
   nagad: NagadSettingsView;
   sslcommerz: SslcommerzSettingsView;
+  manual: ManualPaymentSettings;
   /** last 30 days of online-paid orders (all gateways) */
   stats: { paid: number; paidAmount: number; pending: number; failed: number; refunded: number };
 }
@@ -82,6 +130,8 @@ export interface PublicPaymentOptions {
   bkash: boolean;
   nagad: boolean;
   sslcommerz: boolean;
+  /** Send Money wallets switched on (null = off) */
+  manual: Record<'bkash' | 'nagad', { number: string; kind: ManualAccountKind } | null>;
 }
 
 /** Online gateways, as stored in orders.payment_method. */
@@ -101,10 +151,24 @@ export const PAYMENT_STATUSES = {
   failed: 'Payment failed',
   cancelled: 'Payment cancelled',
   refunded: 'Refunded',
+  /** Send Money: the shopper typed a TrxID; staff haven't checked it yet */
+  unverified: 'TrxID to check',
 } as const;
 export type PaymentStatus = keyof typeof PAYMENT_STATUSES;
 
-export type CheckoutPaymentMethod = 'cod' | OnlineMethod;
+export type CheckoutPaymentMethod = 'cod' | OnlineMethod | ManualMethod;
+
+/** Every orders.payment_method, as shown to staff and customers. */
+export const PAYMENT_METHOD_LABELS: Record<string, string> = {
+  cod: 'Cash on delivery',
+  cash: 'Cash',
+  card: 'Card',
+  bkash: 'bKash',
+  nagad: 'Nagad',
+  sslcommerz: 'Card / mobile banking',
+  bkash_manual: 'bKash (Send Money)',
+  nagad_manual: 'Nagad (Send Money)',
+};
 
 /** The storefront callback route posts what bKash put on the return URL. */
 export interface BkashCallbackRequest {
@@ -145,6 +209,10 @@ export interface OrderPaymentInfo {
   account: string | null;
   canCheck: boolean;
   canRefund: boolean;
+  /** Send Money: staff can mark the money received / not received */
+  canConfirm: boolean;
+  /** taka the shopper was asked to send (Send Money) */
+  amount: number | null;
 }
 
 /** bKash at checkout: how much is paid now (percent of the total); the rest is cash on delivery. */

@@ -27,11 +27,21 @@ export async function quoteCheckout(
   phone: string | null = null,
   landingPageId: string | null = null,
   stockReport = false,
+  /** cart checkout: ask for the order bump offer, and whether it is added */
+  bump: { addBump: boolean } | null = null,
 ): Promise<QuoteResult> {
   try {
     const quote = await apiFetch<CheckoutQuote>('/checkout/quote', {
       method: 'POST',
-      body: JSON.stringify({ items, district, couponCode, phone, landingPageId, stockReport }),
+      body: JSON.stringify({
+        items,
+        district,
+        couponCode,
+        phone,
+        landingPageId,
+        stockReport,
+        ...(bump ? { withBump: true, addBump: bump.addBump } : {}),
+      }),
       cache: 'no-store',
     });
     return { quote };
@@ -45,6 +55,6 @@ export async function paymentOptions(): Promise<PublicPaymentOptions> {
   try {
     return await apiFetch<PublicPaymentOptions>('/store/payments', { cache: 'no-store' });
   } catch {
-    return { bkash: false, nagad: false, sslcommerz: false };
+    return { bkash: false, nagad: false, sslcommerz: false, manual: { bkash: null, nagad: null } };
   }
 }

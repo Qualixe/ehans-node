@@ -7,7 +7,7 @@ import {
   type PaymentSettingsView,
 } from '@ehans/shared';
 import { Transform } from 'class-transformer';
-import { IsString, Matches, MaxLength } from 'class-validator';
+import { IsBoolean, IsString, Matches, MaxLength } from 'class-validator';
 import { AdminOnly, CurrentAdmin } from '../auth/admin.guard.js';
 import { BkashService } from '../payments/bkash.service.js';
 import {
@@ -31,6 +31,12 @@ export class RefundDto {
   @IsString()
   @MaxLength(200)
   reason: string;
+}
+
+export class ManualConfirmDto {
+  @ApiProperty({ description: 'true = the money arrived, false = it did not' })
+  @IsBoolean()
+  received: boolean;
 }
 
 @ApiTags('payments')
@@ -76,12 +82,13 @@ export class OrderPaymentsController {
     summary: 'Settings → Payments: bKash settings (secrets hidden) and 30-day numbers',
   })
   async overview(): Promise<PaymentSettingsView> {
-    const [bkash, nagad, sslcommerz] = await Promise.all([
+    const [bkash, nagad, sslcommerz, manual] = await Promise.all([
       this.bkash.view(),
       this.gateways.nagadView(),
       this.gateways.sslView(),
+      this.gateways.manual(),
     ]);
-    return this.payments.stats({ bkash, nagad, sslcommerz });
+    return this.payments.stats({ bkash, nagad, sslcommerz, manual });
   }
 
   @Get('admin/order-payments/:number')
@@ -97,6 +104,18 @@ export class OrderPaymentsController {
   @ApiOperation({ summary: 'Ask bKash for the payment status and fix our record' })
   check(@Param() { number }: PaymentOrderParamDto, @CurrentAdmin() admin: AdminUser) {
     return this.payments.check(number, admin);
+  }
+
+  @Post('admin/order-payments/:number/manual')
+  @AdminOnly('orders')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Send Money: mark the TrxID as received or not received' })
+  confirmManual(
+    @Param() { number }: PaymentOrderParamDto,
+    @Body() body: ManualConfirmDto,
+    @CurrentAdmin() admin: AdminUser,
+  ) {
+    return this.payments.confirmManual(number, body.received, admin);
   }
 
   @Post('admin/order-payments/:number/refund')

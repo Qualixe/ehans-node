@@ -2,7 +2,7 @@
 
 import {
   advanceFor,
-  type CheckoutPaymentMethod,
+  type OnlineMethod,
   type CheckoutQuote,
   MAX_QUANTITY_PER_ITEM,
   ONLINE_METHOD_LABELS,
@@ -77,7 +77,7 @@ export function BuyNowPopup() {
   const [placing, startPlacing] = useTransition();
   // Settings → Payments: bKash next to cash on delivery when it is switched on
   const payments = usePaymentOptions();
-  const [pay, setPay] = useState<CheckoutPaymentMethod>('cod');
+  const [pay, setPay] = useState<'cod' | OnlineMethod>('cod');
   const gateways = availableGateways(payments);
   // Fraud & security: a risky number pays this much online first (no cash on delivery)
   const adv = quote?.advanceRequired ?? null;

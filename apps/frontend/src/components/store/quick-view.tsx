@@ -146,14 +146,25 @@ export function QuickView() {
             aria-label="Close"
             onClick={close}
           >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              aria-hidden="true"
+            >
               <path d="M18 6 6 18M6 6l12 12" />
             </svg>
           </button>
         </div>
         <div className="qa-body">
           <div className="qa-prod">
-            {image ? <img key={image} className="swap" src={image} alt={product?.name ?? ''} /> : <span className="qa-img-ph" />}
+            {image ? (
+              <img key={image} className="swap" src={image} alt={product?.name ?? ''} />
+            ) : (
+              <span className="qa-img-ph" />
+            )}
             <div>
               <p className="qa-name">{product?.name}</p>
               <p className="qa-price">
@@ -230,7 +241,9 @@ export function QuickView() {
                       <span className="radio" />
                       <span className="bt">
                         <b>{b.title}</b>
-                        {b.discountPercent ? <span className="sv">Save {b.discountPercent}%</span> : null}
+                        {b.discountPercent ? (
+                          <span className="sv">Save {b.discountPercent}%</span>
+                        ) : null}
                         {b.quantity > 1 ? (
                           <small>
                             {formatPrice(Math.round(tot / b.quantity))}/Pcs
@@ -282,7 +295,11 @@ export function QuickView() {
               aria-busy={!detail && Boolean(product)}
               onClick={addToCart}
             >
-              {!detail ? 'Loading…' : available ? `Add to cart · ${formatPrice(total)}` : 'Sold out'}
+              {!detail
+                ? 'Loading…'
+                : available
+                  ? `Add to cart · ${formatPrice(total)}`
+                  : 'Sold out'}
             </button>
           </div>
           <small>Cash on delivery · Pay when you receive it</small>

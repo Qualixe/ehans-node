@@ -7,7 +7,13 @@ import {
   type OnModuleInit,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { ONLINE_METHOD_LABELS, ONLINE_METHODS, type OnlineMethod } from '@ehans/shared';
+import {
+  isManualMethod,
+  MANUAL_WALLETS,
+  ONLINE_METHOD_LABELS,
+  ONLINE_METHODS,
+  type OnlineMethod,
+} from '@ehans/shared';
 import type {
   AdminUser,
   BkashCallbackResult,
@@ -496,9 +502,12 @@ export class OrderPaymentsService implements OnModuleInit, OnModuleDestroy {
         paymentId: true,
         paymentReference: true,
         paymentAccount: true,
+        onlineAmount: true,
+        total: true,
       },
     });
     if (!o) throw new NotFoundException('Order not found');
+    const manual = isManualMethod(o.paymentMethod);
     const online =
       (ONLINE_METHODS as readonly string[]).includes(o.paymentMethod) && Boolean(o.paymentId);
     return {
@@ -514,6 +523,64 @@ export class OrderPaymentsService implements OnModuleInit, OnModuleDestroy {
         o.paymentMethod === 'bkash' &&
         o.paymentStatus === 'paid' &&
         Boolean(o.paymentReference),
+      canConfirm: manual,
+      amount: manual ? (o.onlineAmount ?? o.total) : null,
+    };
+  }
+
+  /**
+   * Send Money: staff checked the TrxID in the bKash / Nagad app. Received = paid (the amount
+   * becomes the advance, so the courier collects nothing more for it); not received = failed
+   * (advance back to 0, the order stays for staff to call the customer).
+   */
+  async confirmManual(
+    number: string,
+    received: boolean,
+    actor: AdminUser,
+  ): Promise<{ message: string; info: OrderPaymentInfo }> {
+    const o = await this.prisma.order.findUnique({
+      where: { number },
+      select: {
+        id: true,
+        total: true,
+        onlineAmount: true,
+        paymentMethod: true,
+        paymentStatus: true,
+        paymentReference: true,
+      },
+    });
+    if (!o) throw new NotFoundException('Order not found');
+    if (!isManualMethod(o.paymentMethod)) {
+      throw new BadRequestException(['This order was not paid by Send Money.']);
+    }
+    const wallet = MANUAL_WALLETS[o.paymentMethod].label;
+    const amount = Math.min(o.onlineAmount ?? o.total, o.total);
+    const status = received ? 'paid' : 'failed';
+    if (o.paymentStatus !== status) {
+      await this.prisma.$transaction([
+        this.prisma.order.update({
+          where: { id: o.id },
+          data: { paymentStatus: status, advance: received ? amount : 0 },
+        }),
+        this.prisma.orderEvent.create({
+          data: {
+            orderId: o.id,
+            kind: 'payment',
+            actorId: actor.id,
+            actorName: actor.name,
+            text: received
+              ? `${wallet} Send Money received: ৳${amount} (TrxID ${o.paymentReference ?? '—'})`
+              : `${wallet} Send Money not found (TrxID ${o.paymentReference ?? '—'})`,
+          },
+        }),
+      ]);
+      this.logger.log('send money checked', { orderId: o.id, received, staffId: actor.id });
+    }
+    return {
+      message: received
+        ? `Marked paid: ৳${amount} by ${wallet}.`
+        : `Marked not received. Call the customer before sending the parcel.`,
+      info: await this.info(number),
     };
   }
 
@@ -610,7 +677,7 @@ export class OrderPaymentsService implements OnModuleInit, OnModuleDestroy {
 
   /** Settings → Payments: the last 30 days of bKash orders. */
   async stats(
-    views: Pick<PaymentSettingsView, 'bkash' | 'nagad' | 'sslcommerz'>,
+    views: Pick<PaymentSettingsView, 'bkash' | 'nagad' | 'sslcommerz' | 'manual'>,
   ): Promise<PaymentSettingsView> {
     const since = new Date(Date.now() - 30 * 24 * 3600_000);
     const rows = await this.prisma.order.groupBy({

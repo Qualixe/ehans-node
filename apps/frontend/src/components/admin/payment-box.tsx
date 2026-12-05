@@ -1,15 +1,11 @@
 'use client';
 
-import {
-  ONLINE_METHOD_LABELS,
-  type OnlineMethod,
-  type OrderPaymentInfo,
-  PAYMENT_STATUSES,
-} from '@ehans/shared';
+import { type OrderPaymentInfo, PAYMENT_METHOD_LABELS, PAYMENT_STATUSES } from '@ehans/shared';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import {
   checkOrderPayment,
+  confirmManualPayment,
   refundOrderPayment,
 } from '@/app/admin/(panel)/settings/payments/actions';
 
@@ -18,9 +14,13 @@ const TONE: Record<string, string> = {
   refunded: 'bg-slate-500/10 text-slate-400 ring-slate-500/30',
   pending: 'bg-amber-500/10 text-amber-300 ring-amber-500/30',
   processing: 'bg-amber-500/10 text-amber-300 ring-amber-500/30',
+  unverified: 'bg-amber-500/10 text-amber-300 ring-amber-500/30',
 };
 
-/** Order page: the online payment as recorded, "Check with …" and (bKash) a refund. */
+/**
+ * Order page: the online payment as recorded, "Check with …" and (bKash) a refund; for Send
+ * Money, the TrxID the shopper typed and "Money received" / "Not received".
+ */
 export function PaymentBox({
   number,
   initial,
@@ -37,7 +37,7 @@ export function PaymentBox({
   const [reason, setReason] = useState('');
   const [pending, start] = useTransition();
   const status = info.status;
-  const gateway = ONLINE_METHOD_LABELS[info.method as OnlineMethod] ?? info.method;
+  const gateway = PAYMENT_METHOD_LABELS[info.method] ?? info.method;
 
   const run = (fn: () => ReturnType<typeof checkOrderPayment>) =>
     start(async () => {
@@ -64,13 +64,49 @@ export function PaymentBox({
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
         <dt className="text-slate-500">TrxID</dt>
         <dd className="font-mono text-slate-200">{info.trxId ?? '—'}</dd>
-        <dt className="text-slate-500">Paid from</dt>
-        <dd className="font-mono text-slate-200">{info.account ?? '—'}</dd>
-        <dt className="text-slate-500">Payment ID</dt>
-        <dd className="font-mono break-all text-slate-400">{info.paymentId ?? '—'}</dd>
+        {info.canConfirm ? (
+          <>
+            <dt className="text-slate-500">Amount</dt>
+            <dd className="font-mono text-slate-200">
+              {info.amount !== null ? `৳${info.amount.toLocaleString('en-US')}` : '—'}
+            </dd>
+          </>
+        ) : (
+          <>
+            <dt className="text-slate-500">Paid from</dt>
+            <dd className="font-mono text-slate-200">{info.account ?? '—'}</dd>
+            <dt className="text-slate-500">Payment ID</dt>
+            <dd className="font-mono break-all text-slate-400">{info.paymentId ?? '—'}</dd>
+          </>
+        )}
       </dl>
+      {info.canConfirm && status === 'unverified' ? (
+        <p className="text-xs text-slate-400">
+          Find this TrxID in the {gateway.replace(/ \(.*\)$/, '')} app before confirming the order.
+        </p>
+      ) : null}
       {manage ? (
         <div className="flex flex-wrap gap-2">
+          {info.canConfirm && status !== 'paid' ? (
+            <button
+              type="button"
+              className="admin-btn-primary h-8 px-3 text-xs"
+              disabled={pending}
+              onClick={() => run(() => confirmManualPayment(number, true))}
+            >
+              Money received
+            </button>
+          ) : null}
+          {info.canConfirm && status !== 'failed' ? (
+            <button
+              type="button"
+              className="admin-btn-secondary h-8 px-3 text-xs text-red-400"
+              disabled={pending}
+              onClick={() => run(() => confirmManualPayment(number, false))}
+            >
+              Not received
+            </button>
+          ) : null}
           {info.canCheck ? (
             <button
               type="button"

@@ -1,10 +1,10 @@
-import { type OrderConfirmation, POS_PAYMENT_METHODS } from '@ehans/shared';
+import { type OrderConfirmation, PAYMENT_METHOD_LABELS } from '@ehans/shared';
 import { connection } from 'next/server';
 import Link from 'next/link';
 import { formatPrice } from '@/lib/format';
 import { getStoreSettings } from '@/lib/store-settings';
 
-const PAYMENT: Record<string, string> = POS_PAYMENT_METHODS;
+const PAYMENT: Record<string, string> = PAYMENT_METHOD_LABELS;
 
 /** Delivery details + items and totals: the order confirmation and "My orders" order pages. */
 export async function OrderSummary({ order }: { order: OrderConfirmation }) {
