@@ -1,6 +1,6 @@
 'use client';
 
-import type { ProductDetail } from '@ehans/shared';
+import type { ProductBundleDto, ProductDetail } from '@ehans/shared';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getPublicEnv } from '@/lib/env';
@@ -11,27 +11,34 @@ import { useStoreUi } from './providers/store-ui';
 
 const MAX_QTY = 99;
 
+/** Same rule as the product page and checkout: the discount is rounded to whole taka. */
+function bundleTotal(unitPrice: number, b: Pick<ProductBundleDto, 'quantity' | 'discountPercent'>) {
+  const full = unitPrice * b.quantity;
+  return full - Math.round((full * b.discountPercent) / 100);
+}
+
 /**
- * Quick view as on the live ehansmart.com theme: media, title, price + stock,
- * option groups (with per-option prices), "How many?", add to cart → the card
- * switches to "View cart" and the image flies into the header cart.
+ * Quick add popup of the client's demo ("Choose your pack" / "Choose options"): product row
+ * (photo, name, price, "See full details"), option chips, the product's "Bundle & Save" offers,
+ * then "Add to cart · Tk total". Products without bundles get a quantity stepper instead.
+ * Cart lines match the product page's (unit price after the bundle discount). Styles: `.ehans-qa`
+ * in styles/store/ehans-additions.css.
  */
 export function QuickView() {
   const { quickView: product, quickViewTrigger, closeQuickView } = useStoreUi();
   const [detail, setDetail] = useState<ProductDetail | null>(null);
   const [chosen, setChosen] = useState<string[]>([]);
+  const [bundleQty, setBundleQty] = useState(1);
   const [quantity, setQuantity] = useState(1);
-  const [arrows, setArrows] = useState({ prev: true, next: false });
   const [lastId, setLastId] = useState<string | null>(null);
-  const imagesRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
-  const drag = useRef({ active: false, startX: 0, startScroll: 0 });
 
-  // a different product was opened: reset selection
+  // a different product was opened: reset the choices
   const openId = product?.id ?? null;
   if (openId !== lastId) {
     setLastId(openId);
     setQuantity(1);
+    setBundleQty(1);
     setChosen([]);
     if (detail?.id !== openId) setDetail(null);
   }
@@ -47,9 +54,9 @@ export function QuickView() {
       .then((d) => {
         if (!d) return;
         setDetail(d);
-        // first available variant is preselected (live theme behaviour)
         const first = d.variants.find((v) => v.stock > 0) ?? d.variants[0];
         if (first) setChosen(first.options);
+        setBundleQty(d.bundles.find((b) => b.isDefault)?.quantity ?? 1);
       })
       .catch(() => undefined);
     return () => controller.abort();
@@ -69,48 +76,10 @@ export function QuickView() {
     return () => document.removeEventListener('keydown', onKey);
   }, [product, close]);
 
-  const updateArrows = useCallback(() => {
-    const el = imagesRef.current;
-    if (!el) return;
-    const max = el.scrollWidth - el.clientWidth - 2;
-    setArrows({ prev: el.scrollLeft <= 2, next: el.scrollLeft >= max });
-  }, []);
-
-  // image strip: wheel → horizontal scroll, mouse drag
-  useEffect(() => {
-    const el = imagesRef.current;
-    if (!el) return;
-    el.scrollLeft = 0;
-    const raf = requestAnimationFrame(updateArrows);
-    const onWheel = (e: WheelEvent) => {
-      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
-      e.preventDefault();
-      el.scrollLeft += e.deltaY;
-    };
-    const onMove = (e: MouseEvent) => {
-      if (drag.current.active)
-        el.scrollLeft = drag.current.startScroll - (e.pageX - drag.current.startX);
-    };
-    const onUp = () => {
-      if (!drag.current.active) return;
-      drag.current.active = false;
-      el.classList.remove('dragging');
-    };
-    el.addEventListener('wheel', onWheel, { passive: false });
-    window.addEventListener('mousemove', onMove);
-    window.addEventListener('mouseup', onUp);
-    return () => {
-      cancelAnimationFrame(raf);
-      el.removeEventListener('wheel', onWheel);
-      window.removeEventListener('mousemove', onMove);
-      window.removeEventListener('mouseup', onUp);
-    };
-  }, [detail, product, updateArrows]);
-
   const variants = detail?.variants ?? [];
   const options = detail?.options ?? [];
   const hasOptions = options.length > 0 && variants.length > 1;
-  // the admin can hide the dropdown: the preselected (first in-stock) variant is then sold
+  // the admin can hide the picker: the preselected (first in-stock) variant is then sold
   const showPicker = hasOptions && detail?.variantPickerEnabled !== false;
   const findVariant = (values: string[]) =>
     variants.find((v) => v.options.every((value, i) => value === values[i]));
@@ -120,238 +89,203 @@ export function QuickView() {
   const available = selected
     ? selected.stock > 0 || Boolean(detail?.preorder)
     : Boolean(product?.inStock);
-  const images = detail?.images ?? (product?.image ? [product.image] : []);
-  const priceOf = (value: string) =>
-    options.length === 1 ? variants.find((v) => v.options[0] === value)?.price : undefined;
+  const image = selected?.imageUrl ?? detail?.images[0]?.url ?? product?.image?.url ?? '';
 
-  const slide = (dir: number) => {
-    const el = imagesRef.current;
-    const img = el?.querySelector('img');
-    el?.scrollBy({
-      left: dir * (img ? img.getBoundingClientRect().width + 5 : el.clientWidth),
-      behavior: 'smooth',
-    });
-  };
+  const bundles = detail?.bundles ?? [];
+  const usesBundles = bundles.length > 0;
+  const bundle = bundles.find((b) => b.quantity === bundleQty);
+  const pieces = usesBundles ? bundleQty : quantity;
+  const discount = usesBundles ? (bundle?.discountPercent ?? 0) : 0;
+  const total = bundleTotal(price, { quantity: pieces, discountPercent: discount });
+  const ready = Boolean(product && detail && (!hasOptions || selected));
 
   const addToCart = () => {
-    if (!product || !available || (hasOptions && !selected)) return;
-    const image = selected?.imageUrl ?? images[0]?.url ?? '';
+    if (!product || !ready || !available) return;
+    const unitPrice = Math.round(price * (1 - discount / 100));
     const card = quickViewTrigger?.closest('.product-card');
     const cardImage = card?.querySelector('.card-img');
     const flySource = cardImage ?? quickViewTrigger;
     close();
-    // fly after the quick view has closed (two frames), like the live theme
+    // fly after the popup has closed (two frames)
     requestAnimationFrame(() =>
       requestAnimationFrame(() => flyToCart(flySource, image, { fromImage: Boolean(cardImage) })),
     );
+    // same line as the product page: one line per variant and unit price
     cartActions.add(
       {
-        id: selected ? `${product.id}:${selected.id}` : product.id,
+        id: `${product.id}:${selected?.id ?? ''}:${unitPrice}`,
         productId: product.id,
         variantId: selected?.id,
         title: hasOptions && selected ? `${product.name} (${selected.title})` : product.name,
         img: image,
-        price,
+        price: unitPrice,
         url: productUrl(product.slug),
       },
-      quantity,
+      pieces,
     );
   };
 
   return (
     <div
-      className={`quick-view${product ? ' active' : ''}`}
+      className={`ehans-qa${product ? ' show' : ''}${usesBundles ? '' : ' no-bundle'}`}
       role="dialog"
       aria-modal="true"
-      aria-labelledby="EhansQuickViewTitle"
+      aria-labelledby="EhansQaTitle"
+      aria-hidden={!product}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) close();
+      }}
     >
-      <span className="quick-view-close-window-btn" onClick={close}></span>
-      <div className="quick-view-inner">
-        <button
-          ref={closeRef}
-          className="quick-view-close-btn"
-          type="button"
-          aria-label="Close"
-          onClick={close}
-        >
-          <svg width="14" height="14" viewBox="0 0 18 18" fill="none" aria-hidden="true">
-            <path
-              d="M3 15L15 3M15 15L3 3"
-              stroke="currentColor"
-              strokeWidth="1.6"
-              strokeLinecap="round"
-            ></path>
-          </svg>
-        </button>
-        <div className="quick-view-media">
-          <div className="quick-view-images-wrap">
-            <div
-              className="quick-view-images"
-              ref={imagesRef}
-              onScroll={updateArrows}
-              onMouseDown={(e) => {
-                drag.current = {
-                  active: true,
-                  startX: e.pageX,
-                  startScroll: e.currentTarget.scrollLeft,
-                };
-                e.currentTarget.classList.add('dragging');
-              }}
-            >
-              {images.map((img, i) => (
-                <img
-                  key={img.url + i}
-                  src={img.url}
-                  alt={product?.name ?? ''}
-                  draggable={false}
-                  loading="lazy"
-                />
+      <div className="qa-box">
+        <div className="qa-head">
+          <h3 id="EhansQaTitle">{usesBundles ? 'Choose your pack' : 'Choose options'}</h3>
+          <button
+            ref={closeRef}
+            type="button"
+            className="qa-close"
+            aria-label="Close"
+            onClick={close}
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+              <path d="M18 6 6 18M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+        <div className="qa-body">
+          <div className="qa-prod">
+            {image ? <img key={image} className="swap" src={image} alt={product?.name ?? ''} /> : <span className="qa-img-ph" />}
+            <div>
+              <p className="qa-name">{product?.name}</p>
+              <p className="qa-price">
+                {compare && compare > price ? <s>{formatPrice(compare)}</s> : null}
+                <b>{formatPrice(price)}</b>
+                {available ? null : <span className="qa-soldout">Sold out</span>}
+              </p>
+              <Link
+                className="qa-link"
+                href={product ? productUrl(product.slug) : '/collections'}
+                onClick={() => closeQuickView()}
+              >
+                See full details →
+              </Link>
+            </div>
+          </div>
+
+          {showPicker ? (
+            <div className="qa-opts">
+              {options.map((option, i) => (
+                <div key={option.name} className="opt-line">
+                  <span className="opt-name">{option.name}:</span>
+                  <div className="chips" role="radiogroup" aria-label={option.name}>
+                    {option.values.map((value) => {
+                      const values = [...chosen];
+                      values[i] = value;
+                      const on = chosen[i] === value;
+                      const inStock =
+                        (findVariant(values)?.stock ?? 0) > 0 || Boolean(detail?.preorder);
+                      return (
+                        <button
+                          key={value}
+                          type="button"
+                          role="radio"
+                          aria-checked={on}
+                          className={`chip-opt${on ? ' on' : ''}${inStock ? '' : ' out'}`}
+                          title={inStock ? undefined : 'Sold out'}
+                          onClick={() => setChosen(values)}
+                        >
+                          {value}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               ))}
             </div>
-            <button
-              className="quick-view-images-btn prev"
-              type="button"
-              aria-label="Previous image"
-              disabled={arrows.prev}
-              onClick={() => slide(-1)}
-            >
-              <svg width="14" height="14" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                <path
-                  d="M12.5 15.5 7 10l5.5-5.5"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                ></path>
-              </svg>
-            </button>
-            <button
-              className="quick-view-images-btn next"
-              type="button"
-              aria-label="Next image"
-              disabled={arrows.next}
-              onClick={() => slide(1)}
-            >
-              <svg width="14" height="14" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                <path
-                  d="M7.5 4.5 13 10l-5.5 5.5"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                ></path>
-              </svg>
-            </button>
-          </div>
-        </div>
-        <div className="quick-view-content">
-          <h2 className="quick-view-title" id="EhansQuickViewTitle">
-            {product?.name}
-          </h2>
-          <p className="quick-view-subtitle" hidden={!detail?.shortDescription}>
-            {detail?.shortDescription}
-          </p>
-          <div className="quick-view-price">
-            <p className="latest-price">{formatPrice(price)}</p>
-            <p className="previous-price">
-              {compare && compare > price ? formatPrice(compare) : ''}
-            </p>
-            <p className={`quick-view-stock${available ? '' : ' is-sold-out'}`} aria-live="polite">
-              {available ? 'In stock' : 'Sold out'}
-            </p>
-          </div>
-          <div className="quick-view-variant" hidden={!showPicker}>
-            <p className="quick-view-variant-label" hidden>
-              <span className="name"></span>
-              <span className="value" hidden>
-                {selected?.title}
-              </span>
-            </p>
-            <div className="quick-view-variant-options">
-              {hasOptions
-                ? options.map((option, i) => (
-                    <div key={option.name} className="quick-view-option-group">
-                      <p className="quick-view-variant-label">{option.name}</p>
-                      <div className="quick-view-option-values">
-                        {option.values.map((value) => {
-                          const isChosen = chosen[i] === value;
-                          const values = [...chosen];
-                          values[i] = value;
-                          const optionAvailable = (findVariant(values)?.stock ?? 0) > 0;
-                          const optionPrice = priceOf(value);
-                          return (
-                            <button
-                              key={value}
-                              className={`quick-view-variant-btn${isChosen ? ' active' : ''}${optionAvailable ? '' : ' is-unavailable'}`}
-                              type="button"
-                              aria-pressed={isChosen}
-                              onClick={() => setChosen(values)}
-                            >
-                              <span className="quick-view-variant-name">{value}</span>
-                              {optionPrice !== undefined ? (
-                                <span className="quick-view-variant-price">
-                                  {formatPrice(optionPrice)}
-                                </span>
-                              ) : null}
-                            </button>
-                          );
-                        })}
-                      </div>
+          ) : null}
+
+          {usesBundles ? (
+            <>
+              <div className="qa-bundle-title">Bundle &amp; Save</div>
+              <div role="radiogroup" aria-label="Bundle & Save">
+                {bundles.map((b) => {
+                  const on = b.quantity === bundleQty;
+                  const full = price * b.quantity;
+                  const tot = bundleTotal(price, b);
+                  return (
+                    <div
+                      key={b.quantity}
+                      className={`qa-bundle${on ? ' on' : ''}`}
+                      role="radio"
+                      aria-checked={on}
+                      tabIndex={0}
+                      onClick={() => setBundleQty(b.quantity)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setBundleQty(b.quantity);
+                        }
+                      }}
+                    >
+                      {b.badge ? <span className="badge">{b.badge}</span> : null}
+                      <span className="radio" />
+                      <span className="bt">
+                        <b>{b.title}</b>
+                        {b.discountPercent ? <span className="sv">Save {b.discountPercent}%</span> : null}
+                        {b.quantity > 1 ? (
+                          <small>
+                            {formatPrice(Math.round(tot / b.quantity))}/Pcs
+                            {b.freeDelivery ? (
+                              <>
+                                {' · '}
+                                <span className="free">Free delivery</span>
+                              </>
+                            ) : null}
+                          </small>
+                        ) : null}
+                      </span>
+                      <span className="bp">
+                        {b.quantity > 1 && b.discountPercent ? <s>{formatPrice(full)}</s> : null}
+                        {formatPrice(tot)}
+                      </span>
                     </div>
-                  ))
-                : null}
-            </div>
+                  );
+                })}
+              </div>
+            </>
+          ) : null}
+        </div>
+        <div className="qa-foot">
+          <div className="buy-row">
+            {usesBundles ? null : (
+              <div className="qty-step">
+                <button
+                  type="button"
+                  aria-label="Decrease quantity"
+                  onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                >
+                  −
+                </button>
+                <span aria-live="polite">{quantity}</span>
+                <button
+                  type="button"
+                  aria-label="Increase quantity"
+                  onClick={() => setQuantity((q) => Math.min(MAX_QTY, q + 1))}
+                >
+                  +
+                </button>
+              </div>
+            )}
+            <button
+              type="button"
+              className="qa-add"
+              disabled={!ready || !available}
+              aria-busy={!detail && Boolean(product)}
+              onClick={addToCart}
+            >
+              {!detail ? 'Loading…' : available ? `Add to cart · ${formatPrice(total)}` : 'Sold out'}
+            </button>
           </div>
-          <div className="quick-view-quantity-row">
-            <p className="quick-view-quantity-label">How many?</p>
-            <div className="quick-view-quantity">
-              <button
-                className="quick-view-quantity-decrease"
-                type="button"
-                aria-label="Decrease quantity"
-                onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-              >
-                −
-              </button>
-              <span className="quick-view-quantity-count" aria-live="polite">
-                {quantity}
-              </span>
-              <button
-                className="quick-view-quantity-increase"
-                type="button"
-                aria-label="Increase quantity"
-                onClick={() => setQuantity((q) => Math.min(MAX_QTY, q + 1))}
-              >
-                +
-              </button>
-            </div>
-          </div>
-          <button
-            className="btn quick-view-add-btn"
-            type="button"
-            disabled={!product || !available || (hasOptions && !detail)}
-            onClick={addToCart}
-          >
-            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-              <path
-                d="M2.5 3.5H4.6l1.6 7.7c.17.82.89 1.4 1.73 1.4h6.17c.82 0 1.53-.55 1.73-1.34l1.3-5.16H5.3"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              ></path>
-              <circle cx="8.2" cy="15.6" r="1.1" fill="currentColor"></circle>
-              <circle cx="14.1" cy="15.6" r="1.1" fill="currentColor"></circle>
-            </svg>{' '}
-            Add to cart
-          </button>
-          <Link
-            href={product ? productUrl(product.slug) : '/collections'}
-            className="quick-view-details-btn"
-            onClick={() => closeQuickView()}
-          >
-            See full details
-          </Link>
+          <small>Cash on delivery · Pay when you receive it</small>
         </div>
       </div>
     </div>
