@@ -151,6 +151,8 @@ export interface ProductDetail extends ProductCard {
   preorder: boolean;
   /** questions customers often ask (product page FAQ tab) */
   faqs: { question: string; answer: string }[];
+  /** Uploaded product videos (/uploads/product-videos/…), shown as "ভিডিওতে দেখুন". */
+  videos: string[];
 }
 
 /** The home page "Trending Items" grid: the first page of a collection in manual order. */

@@ -18,6 +18,7 @@ import { AdminIcon } from './icon';
 import { type MediaState, MediaGrid } from './media-grid';
 import { RichTextEditor } from './rich-text-editor';
 import { VariantsEditor } from './variants-editor';
+import { ProductVideos } from './product-videos';
 import { CrossSellPicker } from './cross-sell-picker';
 import {
   BundleOffersEditor,
@@ -117,6 +118,7 @@ export function ProductForm({
   const [variants, setVariants] = useState<AdminVariantInput[]>(
     product?.variants.map((v) => ({ ...v, id: v.id || null })) ?? [EMPTY_VARIANT],
   );
+  const [videos, setVideos] = useState<string[]>(product?.videos ?? []);
   const [bundleRows, setBundleRows] = useState<BundleRow[]>(
     () => product?.bundles.map(toBundleRow) ?? [],
   );
@@ -184,6 +186,7 @@ export function ProductForm({
       focusKeyword: f.focusKeyword.trim() || null,
       imageAlt: f.imageAlt.trim() || null,
       bundles: fromBundleRows(bundleRows),
+      videos,
     };
     const fd = new FormData();
     fd.set('data', JSON.stringify(input));
@@ -288,6 +291,14 @@ export function ProductForm({
                   setMedia(next);
                 }}
                 disabled={disabled}
+              />
+              <ProductVideos
+                value={videos}
+                disabled={disabled}
+                onChange={(next) => {
+                  setDirty(true);
+                  setVideos(next);
+                }}
               />
             </section>
 

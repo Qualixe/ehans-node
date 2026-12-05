@@ -6,16 +6,20 @@ import type { Prisma } from '../../../generated/prisma/client.js';
 import { PrismaService } from '../../../prisma/prisma.service.js';
 import {
   MAX_PRODUCT_IMAGE_BYTES,
+  PRODUCT_VIDEO_PATH,
   type StoredImage,
   type UploadedImage,
   UploadsService,
 } from '../../uploads/uploads.service.js';
 import { slugify } from './categories-admin.service.js';
 import { type ProductBundleInputDto, ProductInputDto } from './dto/product-input.dto.js';
+import { videosOf } from '../catalog.mapper.js';
 import { sanitizeHtml } from '../../../common/html-sanitizer.js';
 
 const DEFAULT_TITLE = 'Default Title';
 const MAX_IMAGES = 20;
+/** The product page shows two video cards (client demo). */
+const MAX_VIDEOS = 2;
 
 const blankToNull = (value: string | null | undefined) => {
   const v = value?.trim();
@@ -167,6 +171,7 @@ export class ProductFormService {
       allowPreorder: p.allowPreorder,
       faqs: Array.isArray(p.faqs) ? (p.faqs as unknown as ProductFaq[]) : [],
       videoUrl: p.videoUrl,
+      videos: videosOf(p.videos),
       focusKeyword: p.focusKeyword,
       imageAlt: p.imageAlt,
       soldCount: p.soldCount,
@@ -249,7 +254,12 @@ export class ProductFormService {
     const current = id
       ? await this.prisma.product.findUnique({
           where: { id },
-          select: { id: true, sku: true, images: { select: { id: true, path: true } } },
+          select: {
+            id: true,
+            sku: true,
+            videos: true,
+            images: { select: { id: true, path: true } },
+          },
         })
       : null;
     if (id && !current) throw new NotFoundException('Product not found');
@@ -272,6 +282,10 @@ export class ProductFormService {
     await this.assertUnique(id, slug, sku, input.categoryId, input.collectionIds);
 
     await this.assertCrossSells(id, input.buyWithIds, input.upsellIds);
+    const videos = [...new Set(input.videos)];
+    if (videos.length > MAX_VIDEOS || videos.some((v) => !PRODUCT_VIDEO_PATH.test(v))) {
+      throw new BadRequestException([`Add at most ${MAX_VIDEOS} uploaded videos.`]);
+    }
 
     const remove = new Set(input.removeImages);
     const keptImages = (current?.images ?? []).filter((i) => !remove.has(i.id));
@@ -320,6 +334,7 @@ export class ProductFormService {
       videoUrl: blankToNull(input.videoUrl),
       focusKeyword: blankToNull(input.focusKeyword),
       imageAlt: blankToNull(input.imageAlt),
+      videos,
       price: cheapest.price,
       compareAtPrice:
         cheapest.compareAtPrice && cheapest.compareAtPrice > cheapest.price
@@ -348,7 +363,10 @@ export class ProductFormService {
     }
 
     // files of removed images are deleted only after the database change is committed
-    const removedPaths = (current?.images ?? []).filter((i) => remove.has(i.id)).map((i) => i.path);
+    const removedPaths = [
+      ...(current?.images ?? []).filter((i) => remove.has(i.id)).map((i) => i.path),
+      ...videosOf(current?.videos ?? null).filter((v) => !videos.includes(v)),
+    ];
     await Promise.all(removedPaths.map((p) => this.uploads.delete(p)));
     this.logger.log(current ? 'product updated' : 'product created', { productId });
     return { id: productId };

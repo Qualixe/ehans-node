@@ -8,6 +8,7 @@ import type {
   ProductSpecification,
 } from '@ehans/shared';
 import { Prisma } from '../../generated/prisma/client.js';
+import { PRODUCT_VIDEO_PATH } from '../uploads/uploads.service.js';
 
 export const categorySummarySelect = {
   id: true,
@@ -107,6 +108,13 @@ function specifications(value: Prisma.JsonValue | null): ProductSpecification[] 
       ? [{ label: row.label, value: row.value }]
       : [],
   );
+}
+
+/** The product's uploaded video paths (products.videos JSON). */
+export function videosOf(value: Prisma.JsonValue | null): string[] {
+  return Array.isArray(value)
+    ? value.filter((v): v is string => typeof v === 'string' && PRODUCT_VIDEO_PATH.test(v))
+    : [];
 }
 
 function faqsOf(value: Prisma.JsonValue | null): { question: string; answer: string }[] {
@@ -219,5 +227,6 @@ export function toProductDetail(p: ProductDetailRecord, related: ProductCard[]):
       .map(toCategorySummary),
     preorder: p.allowPreorder,
     faqs: faqsOf(p.faqs),
+    videos: videosOf(p.videos),
   };
 }

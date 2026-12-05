@@ -419,6 +419,8 @@ export interface AdminProductInput {
   focusKeyword: string | null;
   /** alt text of the main photo */
   imageAlt: string | null;
+  /** Uploaded product videos (paths from POST admin/products/videos), at most 2. */
+  videos: string[];
   /** Bundle offers ("Sell as bundles"), by pieces; shown while bundlesEnabled is on. */
   bundles: AdminBundleInput[];
 }

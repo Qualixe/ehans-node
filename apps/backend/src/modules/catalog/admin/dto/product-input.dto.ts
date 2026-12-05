@@ -319,6 +319,12 @@ export class ProductInputDto implements AdminProductInput {
   @ValidateNested({ each: true })
   @Type(() => ProductBundleInputDto)
   bundles: ProductBundleInputDto[];
+
+  @IsArray()
+  @ArrayMaxSize(2, { message: 'Add at most 2 videos.' })
+  @IsString({ each: true })
+  @MaxLength(120, { each: true })
+  videos: string[];
 }
 
 /** Multipart body: the form as JSON in `data`, plus up to 20 `images` files. */

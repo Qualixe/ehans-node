@@ -10,6 +10,20 @@ import { checkSvg } from './svg-file.js';
 /** Upload limit per image (glowy: max:2048 KB; product images allow 4096 KB). */
 export const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
 export const MAX_PRODUCT_IMAGE_BYTES = 4 * 1024 * 1024;
+/** Product videos ("ভিডিওতে দেখুন" on the product page): MP4 or WebM, up to 40 MB each. */
+export const MAX_PRODUCT_VIDEO_BYTES = 40 * 1024 * 1024;
+/** Where product videos are kept; their public paths look like /uploads/product-videos/<uuid>.mp4. */
+export const PRODUCT_VIDEO_PATH = /^\/uploads\/product-videos\/[0-9a-f-]{36}\.(mp4|webm)$/;
+
+/** MP4 (ISO "ftyp" box, not QuickTime) or WebM (EBML header), from the first bytes. */
+export function detectVideo(buffer: Buffer): 'mp4' | 'webm' | null {
+  if (buffer.length >= 12 && buffer.toString('latin1', 4, 8) === 'ftyp') {
+    // QuickTime .mov files only play in Safari
+    return buffer.toString('latin1', 8, 12) === 'qt  ' ? null : 'mp4';
+  }
+  if (buffer.length >= 4 && buffer.readUInt32BE(0) === 0x1a45dfa3) return 'webm';
+  return null;
+}
 /** Public URL prefix of uploaded files (the storefront proxies it to the API). */
 export const UPLOADS_URL_PREFIX = '/uploads/';
 
@@ -74,6 +88,23 @@ export class UploadsService {
       width: image.width,
       height: image.height,
     };
+  }
+
+  /** Stores a product video under a random name; returns its public path. */
+  async storeVideo(file: UploadedImage): Promise<string> {
+    if (file.size > MAX_PRODUCT_VIDEO_BYTES) {
+      throw new BadRequestException(
+        `The video may not be greater than ${MAX_PRODUCT_VIDEO_BYTES / 1024 / 1024} MB.`,
+      );
+    }
+    const ext = detectVideo(file.buffer);
+    if (!ext) throw new BadRequestException('The video must be an MP4 or WebM file.');
+    const name = `${randomUUID()}.${ext}`;
+    const dir = path.join(this.root, 'product-videos');
+    await mkdir(dir, { recursive: true });
+    await writeFile(path.join(dir, name), file.buffer, { flag: 'wx' });
+    this.logger.log('video uploaded', { bytes: file.size });
+    return `${UPLOADS_URL_PREFIX}product-videos/${name}`;
   }
 
   /** Deletes an uploaded file; template/live assets (not under /uploads/) are never touched. */

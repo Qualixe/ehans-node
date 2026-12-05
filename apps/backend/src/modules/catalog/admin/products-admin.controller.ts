@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -7,10 +8,11 @@ import {
   Post,
   Put,
   Query,
+  UploadedFile,
   UploadedFiles,
   UseInterceptors,
 } from '@nestjs/common';
-import { FilesInterceptor } from '@nestjs/platform-express';
+import { FileInterceptor, FilesInterceptor } from '@nestjs/platform-express';
 import { ApiConsumes, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type {
   AdminPage,
@@ -19,7 +21,12 @@ import type {
   AdminProductSuggestions,
 } from '@ehans/shared';
 import { AdminOnly } from '../../auth/admin.guard.js';
-import { MAX_PRODUCT_IMAGE_BYTES, type UploadedImage } from '../../uploads/uploads.service.js';
+import {
+  MAX_PRODUCT_IMAGE_BYTES,
+  MAX_PRODUCT_VIDEO_BYTES,
+  type UploadedImage,
+  UploadsService,
+} from '../../uploads/uploads.service.js';
 import { IdParamDto } from './dto/category.dto.js';
 import { ProductFormBodyDto } from './dto/product-input.dto.js';
 import { ListAdminProductsQueryDto } from './dto/product-list.dto.js';
@@ -31,6 +38,10 @@ const imageUploads = FilesInterceptor('images', 20, {
   limits: { fileSize: MAX_PRODUCT_IMAGE_BYTES + 1, files: 20 },
 });
 
+const videoUpload = FileInterceptor('video', {
+  limits: { fileSize: MAX_PRODUCT_VIDEO_BYTES + 1, files: 1 },
+});
+
 @ApiTags('admin: catalog')
 @AdminOnly('products')
 @Controller('admin/products')
@@ -38,6 +49,7 @@ export class ProductsAdminController {
   constructor(
     private readonly products: ProductsAdminService,
     private readonly form: ProductFormService,
+    private readonly uploads: UploadsService,
   ) {}
 
   @Get()
@@ -57,6 +69,18 @@ export class ProductsAdminController {
   @ApiOkResponse({ description: 'AdminProductSuggestions' })
   suggestions(): Promise<AdminProductSuggestions> {
     return this.form.suggestions();
+  }
+
+  @Post('videos')
+  @UseInterceptors(videoUpload)
+  @ApiConsumes('multipart/form-data')
+  @ApiOperation({
+    summary: 'Upload a product video (MP4/WebM, 40 MB); save its path with the product form',
+  })
+  @ApiOkResponse({ description: '{ path }' })
+  async uploadVideo(@UploadedFile() video?: UploadedImage): Promise<{ path: string }> {
+    if (!video) throw new BadRequestException(['Choose a video file.']);
+    return { path: await this.uploads.storeVideo(video) };
   }
 
   @Get(':id')

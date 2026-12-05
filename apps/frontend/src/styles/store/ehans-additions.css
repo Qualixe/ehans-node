@@ -1112,3 +1112,37 @@ html.quick-checkout-open { overflow: hidden; }
 .ehans-bundles .bp-p s { font-size: 12.5px; color: var(--brand-color); }
 .ehans-bundles .bp-p b { font-size: 16px; color: #1b1b1f; }
 .ehans-bundles .bp-badge { position: absolute; top: -9px; right: 10px; background: #1f2329; color: #fff; font-size: 11px; font-weight: 700; line-height: 1.4; border-radius: 5px; padding: 2px 7px; pointer-events: none; }
+
+/* Product page options as buttons (client demo #pdpOptions .opt-line / .chip-opt) */
+.ehans-pdp-opts { border-top: 1px solid rgb(33 25 19 / .08); border-bottom: 1px solid rgb(33 25 19 / .08); margin: 4px 0 6px; }
+.ehans-pdp-opts .opt-line { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 12px; align-items: start; padding: 14px 0; }
+.ehans-pdp-opts .opt-line + .opt-line { border-top: 1px dashed rgb(33 25 19 / .16); }
+.ehans-pdp-opts .opt-name { font-family: var(--paragraph-font); font-weight: 500; font-size: 15px; line-height: 38px; color: var(--black); }
+.ehans-pdp-opts .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.ehans-pdp-opts .chip-opt { display: inline-flex; align-items: center; justify-content: center; height: 38px; padding: 0 14px; border: 1px solid rgb(33 25 19 / .25); border-radius: 6px; background: #fff; font-family: var(--paragraph-font); font-size: 13px; color: var(--black); transition: border-color .15s, background .15s; }
+.ehans-pdp-opts .chip-opt:hover { border-color: var(--black); }
+.ehans-pdp-opts .chip-opt.on { background: var(--black); border-color: var(--black); color: #fff; }
+.ehans-pdp-opts .chip-opt.out:not(.on) { color: rgb(33 25 19 / .4); text-decoration: line-through; }
+@media (max-width: 640px) {
+  .ehans-pdp-opts .opt-line { grid-template-columns: 56px minmax(0, 1fr); gap: 8px; }
+  .ehans-pdp-opts .opt-name { font-size: 14px; line-height: 36px; }
+  .ehans-pdp-opts .chip-opt { height: 36px; padding: 0 11px; }
+}
+
+/* Product videos under the tabs (client demo .pv-in-tabs "ভিডিওতে দেখুন") */
+.ehans-pv { padding: 16px 0 4px; }
+.ehans-pv .pv-divider { display: flex; align-items: center; gap: 12px; font: 600 14px var(--bangla-font); color: var(--muted); margin: 2px 0 12px; }
+.ehans-pv .pv-divider::before, .ehans-pv .pv-divider::after { content: ""; flex: 1; height: 1px; background: var(--product-line); }
+.ehans-pv .reels-track { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.ehans-pv .reel { position: relative; aspect-ratio: 9 / 16; border-radius: 12px; overflow: hidden; background: #f3eeec; }
+.ehans-pv .reel-open { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; background: none; cursor: pointer; }
+.ehans-pv .reel img, .ehans-pv .reel video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.ehans-pv .reel video { background: #000; }
+.ehans-pv .rl-play { position: absolute; inset: 0; display: grid; place-items: center; }
+.ehans-pv .rl-play i { width: 54px; height: 54px; border-radius: 50%; background: rgb(255 255 255 / .92); display: grid; place-items: center; color: var(--brand-color); box-shadow: 0 6px 18px rgb(0 0 0 / .2); transition: transform .2s; }
+.ehans-pv .rl-play svg { width: 22px; height: 22px; fill: currentColor; margin-left: 3px; }
+.ehans-pv .reel-open:hover .rl-play i { transform: scale(1.08); }
+@media (max-width: 640px) {
+  .ehans-pv .reels-track { gap: 8px; }
+  .ehans-pv .rl-play i { width: 44px; height: 44px; }
+}

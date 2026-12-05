@@ -135,7 +135,15 @@ function withDefaults(p: ProductDetail): ProductDetail {
     options: p.options ?? [],
     variants: p.variants ?? [],
     variantPickerEnabled: p.variantPickerEnabled ?? true,
-    bundles: p.bundles ?? [],
+    // demo data bundles are "N% off" and have no fixed price
+    bundles: (p.bundles ?? []).map((b) => ({
+      ...b,
+      price: b.price ?? null,
+      compareAtPrice: b.compareAtPrice ?? null,
+      perPieceText: b.perPieceText ?? null,
+    })),
+    faqs: p.faqs ?? [],
+    videos: p.videos ?? [],
     buyWith: (p.buyWith ?? []).map(card),
     upsells: (p.upsells ?? []).map(card),
     buyWithTitle: p.buyWithTitle ?? null,

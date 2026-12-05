@@ -42,6 +42,7 @@ function cardRecord(overrides: Partial<ProductCardRecord> = {}): ProductCardReco
     allowPreorder: false,
     faqs: null,
     videoUrl: null,
+    videos: null,
     focusKeyword: null,
     imageAlt: null,
     createdAt: new Date(),

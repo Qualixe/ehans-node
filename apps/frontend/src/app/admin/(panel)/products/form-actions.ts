@@ -54,3 +54,19 @@ export async function findCrossSellProducts(q: string): Promise<AdminCrossSellIt
     isActive: p.isActive,
   }));
 }
+
+/** Uploads one product video (MP4/WebM, 40 MB); the form keeps the returned path until saved. */
+export async function uploadProductVideo(
+  form: FormData,
+): Promise<{ ok: true; path: string } | { ok: false; errors: string[] }> {
+  const file = form.get('video');
+  if (!(file instanceof File) || !file.size) return { ok: false, errors: ['Choose a video file.'] };
+  const body = new FormData();
+  body.append('video', file, file.name);
+  try {
+    const { path } = await adminApi<{ path: string }>('/products/videos', { method: 'POST', body });
+    return { ok: true, path };
+  } catch (error) {
+    return { ok: false, errors: errorMessages(error) };
+  }
+}

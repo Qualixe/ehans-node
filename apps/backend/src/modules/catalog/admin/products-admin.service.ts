@@ -8,6 +8,7 @@ import {
 import type { Prisma } from '../../../generated/prisma/client.js';
 import { PrismaService } from '../../../prisma/prisma.service.js';
 import { UploadsService } from '../../uploads/uploads.service.js';
+import { videosOf } from '../catalog.mapper.js';
 
 const PAGE_SIZE = 20;
 
@@ -150,11 +151,14 @@ export class ProductsAdminService {
   async remove(id: string): Promise<{ name: string }> {
     const product = await this.prisma.product.findUnique({
       where: { id },
-      select: { name: true, images: { select: { path: true } } },
+      select: { name: true, videos: true, images: { select: { path: true } } },
     });
     if (!product) throw new NotFoundException('Product not found');
     await this.prisma.product.delete({ where: { id } });
-    await Promise.all(product.images.map((image) => this.uploads.delete(image.path)));
+    await Promise.all([
+      ...product.images.map((image) => this.uploads.delete(image.path)),
+      ...videosOf(product.videos).map((video) => this.uploads.delete(video)),
+    ]);
     this.logger.log('product deleted', { productId: id });
     return { name: product.name };
   }

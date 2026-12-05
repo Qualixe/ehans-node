@@ -94,6 +94,8 @@ model Product {
   /// [{ question, answer }]
   faqs                 Json?
   videoUrl             String?  @map("video_url") @db.VarChar(300)
+  /// uploaded product videos (["/uploads/product-videos/<id>.mp4"]), shown as "ভিডিওতে দেখুন"
+  videos               Json?
   focusKeyword         String?  @map("focus_keyword") @db.VarChar(100)
   imageAlt             String?  @map("image_alt") @db.VarChar(200)
   createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
