@@ -1,5 +1,5 @@
-# Every push to main: lint, typecheck, unit + e2e tests. Deploy to the VPS only when started by
-# hand (Actions → CI and deploy → Run workflow), after the same checks pass.
+# Every push to main: lint, typecheck, unit + e2e tests, then deploy to the VPS when they pass.
+# Also startable by hand (Actions → CI and deploy → Run workflow), e.g. to redeploy.
 # The VPS builds the images itself (infrastructure/scripts/deploy.sh: backup -> build ->
 # migrate -> restart -> health check); a failed build or health check leaves the running
 # version in place. Setup and secrets: docs/deployment.md "Automatic deploys".
@@ -34,8 +34,6 @@ jobs:
   deploy:
     name: Deploy to the VPS
     needs: check
-    # manual for now (Actions → CI and deploy → Run workflow); remove this line to deploy on every push
-    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     environment: production

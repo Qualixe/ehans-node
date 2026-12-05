@@ -206,9 +206,9 @@ If a migration must be undone, restore the pre-deploy backup.
 ### Automatic deploys (GitHub Actions)
 
 `.github/workflows/deploy.yml` runs lint, typecheck, unit and e2e tests on every push to `main`.
-The deploy job runs only when started by hand (Actions → "CI and deploy" → Run workflow): after
-the same checks pass, it connects to the VPS and runs the deploy there. To deploy on every push
-instead, remove the `if: github.event_name == 'workflow_dispatch'` line from the deploy job.
+After those checks pass, the deploy job connects to the VPS and runs the deploy there; a failed
+check means no deploy. It can also be started by hand (Actions → "CI and deploy" → Run workflow)
+to redeploy the current `main`.
 
 One-time setup on the VPS (as root):
 

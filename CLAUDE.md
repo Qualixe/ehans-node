@@ -369,8 +369,8 @@ integer money, explicit relations and indexes, expand → migrate → contract f
 ## Infrastructure
 
 - `docker-compose.yml` is **production**. `docker-compose.dev.yml` is local Postgres only.
-- **Deploys** (manual for now: Actions → "CI and deploy" → Run workflow; pushes to `main` only run the checks; the
-  `if:` on the deploy job switches it to every push): `.github/workflows/deploy.yml` runs lint, typecheck and tests, then
+- **Deploys** (automatic: every push to `main` runs lint, typecheck and tests, then deploys; also Actions → "CI and
+  deploy" → Run workflow): `.github/workflows/deploy.yml` runs lint, typecheck and tests, then
   SSHes to the VPS (`deploy` user, key limited to `/usr/local/bin/ehans-deploy` = `infrastructure/scripts/ci-deploy.sh`)
   which fast-forwards `/opt/ehans` and runs `deploy.sh` (builds on the VPS). Run the full verification before pushing.
   Live at `https://ehans.io` (API `https://api.ehans.io`, `www` redirects; DNS at Hostinger). Any other
