@@ -848,7 +848,8 @@ html.quick-checkout-open { overflow: hidden; }
 .ehans-side-cart.bump { animation: ehans-scbump .4s ease; }
 .ehans-side-cart.got { animation: ehans-gotside .6s cubic-bezier(.3, .7, .3, 1); }
 .ehans-side-cart.got .sc-ic { animation: ehans-scic .6s ease; }
-.ehans-side-cart:focus-visible { outline: 2px solid var(--brand-color); outline-offset: -2px; }
+/* the demo shows no focus ring on the tab (it was the dashed-looking box left after closing the drawer) */
+.ehans-side-cart, .ehans-side-cart:focus, .ehans-side-cart:focus-visible { outline: none; }
 .ehans-side-cart .sc-top { position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 10px 6px 8px; background: var(--brand-color); color: #fff; font-size: 11px; font-weight: 600; line-height: 1.2; }
 .ehans-side-cart .sc-top span { font-family: inherit; }
 .ehans-side-cart .sc-ic { display: inline-flex; width: 22px; height: 22px; }
@@ -868,6 +869,12 @@ html.quick-checkout-open { overflow: hidden; }
   .ehans-side-cart .sc-total { font-size: 12px; }
   .ehans-side-cart .sc-ring { top: 18px; }
 }
+/* Floating cart tab as a card (client request): dashed brand border, rounded all round, off the edge, pink lower half */
+.ehans-side-cart { right: 12px; border: 2px dashed var(--brand-color); border-radius: 12px; background: #fff5f5; box-shadow: 0 8px 22px rgb(255 85 84 / .18); transform: translate(calc(100% + 24px), -50%); }
+.ehans-side-cart.show { transform: translate(0, -50%); }
+.ehans-side-cart .sc-total { padding-top: 9px; }
+.ehans-side-cart:focus-visible { box-shadow: 0 0 0 3px rgb(255 85 84 / .35), 0 8px 22px rgb(255 85 84 / .18); }
+@media (max-width: 640px) { .ehans-side-cart { right: 8px; } }
 @media (prefers-reduced-motion: reduce) {
   .ehans-side-cart, .ehans-side-cart .sc-ic, .ehans-side-cart .sc-ring, .card-btn .btn.card-btn-view, .card-btn .btn.card-btn-view .n { animation: none !important; transition: none; }
 }
@@ -1146,3 +1153,34 @@ html.quick-checkout-open { overflow: hidden; }
   .ehans-pv .reels-track { gap: 8px; }
   .ehans-pv .rl-play i { width: 44px; height: 44px; }
 }
+
+/* Cart drawer = the client demo's (.cd-head / .cd-body / .cd-foot; components/store/layout/cart-drawer.tsx).
+   The theme's .cart-drawer / .cart-drawer-inner still slide it in; only the backdrop tint is the demo's. */
+.cart-drawer.ehans-cd { background: rgb(33 25 19 / .4); }
+.ehans-cd .cart-drawer-inner { color: #211913; font-family: var(--paragraph-font); }
+.ehans-cd .cd-head { display: flex; justify-content: space-between; align-items: center; padding: 18px 20px; border-bottom: 1px solid rgb(33 25 19 / .1); }
+.ehans-cd .cd-head h3 { margin: 0; font-family: Figtree, var(--paragraph-font), sans-serif; font-size: 17px; font-weight: 700; line-height: 1.3; text-transform: uppercase; letter-spacing: .04em; }
+.ehans-cd .cd-head h3 span { color: rgb(33 25 19 / .6); font-weight: 500; text-transform: none; letter-spacing: 0; font-size: 14px; }
+.ehans-cd .cd-close { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; padding: 0; color: #211913; }
+.ehans-cd .cd-close:hover { background: rgb(33 25 19 / .05); }
+.ehans-cd .cd-close svg { width: 14px; height: 14px; }
+.ehans-cd .cd-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 8px 20px; }
+.ehans-cd .cd-empty { text-align: center; padding: 60px 0; color: rgb(33 25 19 / .6); }
+.ehans-cd .cd-empty strong { display: block; color: #211913; font-size: 17px; margin-bottom: 14px; }
+.ehans-cd .cd-item { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 12px; padding: 14px 0; border-bottom: 1px solid rgb(33 25 19 / .1); align-items: start; }
+.ehans-cd .cd-item img, .ehans-cd .cd-noimg { display: block; width: 64px; height: 64px; object-fit: cover; border-radius: 6px; background: #f3ece9; }
+.ehans-cd .cd-item .t { display: block; font-family: "HindSiliguri", "DM Sans", sans-serif; font-size: 13px; line-height: 1.35; color: #211913; }
+.ehans-cd .cd-item .t:hover { color: var(--brand-color); }
+.ehans-cd .cd-item .meta { font-size: 12px; color: rgb(33 25 19 / .6); }
+.ehans-cd .cd-item .p { font-size: 13px; font-weight: 600; margin-top: 2px; }
+.ehans-cd .qty { display: inline-flex; align-items: center; margin-top: 6px; border: 1px solid rgb(33 25 19 / .1); border-radius: 4px; background: #fff; }
+.ehans-cd .cd-item .qty button { -webkit-appearance: none; appearance: none; width: 26px; height: 28px; padding: 0; border: 0; background: none; font-size: 14px; color: #211913; -webkit-text-fill-color: #211913; cursor: pointer; }
+.ehans-cd .qty span { min-width: 26px; text-align: center; font-size: 14px; }
+.ehans-cd .rm { -webkit-appearance: none; appearance: none; background: none; border: 0; cursor: pointer; padding: 0; font-size: 12px; color: rgb(33 25 19 / .6); text-decoration: underline; }
+.ehans-cd .rm:hover { color: var(--brand-color); }
+.ehans-cd .cd-foot { padding: 16px 20px; border-top: 1px solid rgb(33 25 19 / .1); }
+.ehans-cd .cd-total { display: flex; justify-content: space-between; font-weight: 700; margin-bottom: 12px; text-transform: uppercase; font-size: 14px; }
+.ehans-cd .cd-btn { display: inline-flex; align-items: center; justify-content: center; height: 44px; padding: 0 22px; border-radius: 4px; background: var(--brand-color); color: #fff; font-weight: 700; font-size: 14px; letter-spacing: .03em; text-transform: uppercase; transition: filter .2s; }
+.ehans-cd .cd-btn:hover { filter: brightness(.94); color: #fff; }
+.ehans-cd .cd-checkout { width: 100%; height: 48px; margin-top: 4px; }
+.ehans-cd .cd-foot small { display: block; text-align: center; margin-top: 8px; color: rgb(33 25 19 / .6); font-size: 12px; }
