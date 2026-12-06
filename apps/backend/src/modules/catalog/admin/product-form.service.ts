@@ -181,7 +181,7 @@ export class ProductFormService {
       maxPerOrder: p.maxPerOrder,
       allowPreorder: p.allowPreorder,
       faqs: Array.isArray(p.faqs) ? (p.faqs as unknown as ProductFaq[]) : [],
-      videoUrl: p.videoUrl,
+      faqSource: p.faqSource === 'custom' ? 'custom' : 'default',
       videos: videosOf(p.videos),
       focusKeyword: p.focusKeyword,
       imageAlt: p.imageAlt,
@@ -356,7 +356,7 @@ export class ProductFormService {
       faqs: input.faqs
         .map((f) => ({ question: f.question.trim(), answer: f.answer.trim() }))
         .filter((f) => f.question && f.answer),
-      videoUrl: blankToNull(input.videoUrl),
+      faqSource: input.faqSource,
       focusKeyword: blankToNull(input.focusKeyword),
       imageAlt: blankToNull(input.imageAlt),
       videos,

@@ -142,6 +142,7 @@ function withDefaults(p: ProductDetail): ProductDetail {
       compareAtPrice: b.compareAtPrice ?? null,
       perPieceText: b.perPieceText ?? null,
     })),
+    faqSource: p.faqSource ?? (p.faqs?.length ? 'custom' : 'default'),
     faqs: p.faqs ?? [],
     videos: p.videos ?? [],
     buyWith: (p.buyWith ?? []).map(card),

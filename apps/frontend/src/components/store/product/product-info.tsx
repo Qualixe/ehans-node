@@ -2,7 +2,7 @@
 
 import {
   bundleDisplay,
-  FAQ_CATEGORY_KEYS,
+  defaultProductFaqs,
   fillStorePlaceholders,
   type PublicFaq,
 } from '@ehans/shared';
@@ -119,8 +119,8 @@ function Accordion({
 const MARQUEE = Array.from({ length: 6 });
 
 /**
- * `storeFaqs`: Content → FAQs, shown in the FAQ tab (one per topic) when the product has no
- * questions of its own.
+ * `storeFaqs`: Content → FAQs. The FAQ tab shows the product's own questions when its FAQ is
+ * "Custom", else the Products topic of Content → FAQs (defaultProductFaqs()).
  */
 export function ProductInfo({ storeFaqs = [] }: { storeFaqs?: PublicFaq[] }) {
   const { product, variant, setVariantId, unit, bundleQty, setBundleQty, cartLine, setBuyNowOpen } =
@@ -128,10 +128,11 @@ export function ProductInfo({ storeFaqs = [] }: { storeFaqs?: PublicFaq[] }) {
   const { state, add } = useAddToCart();
   const store = useStoreSettings();
   const [tab, setTab] = useState<'description' | 'faq'>('description');
-  // the product's own questions, else the first store question of each topic (demo PDP_FAQ)
-  const faqs = product.faqs.length
+  // product form → FAQ: "Custom" = its own questions, "Default" = Content → FAQs (Products)
+  const custom = product.faqSource === 'custom';
+  const faqs = custom
     ? product.faqs
-    : FAQ_CATEGORY_KEYS.flatMap((c) => storeFaqs.find((f) => f.category === c) ?? []).map((f) => ({
+    : defaultProductFaqs(storeFaqs).map((f) => ({
         question: f.question,
         answer: fillStorePlaceholders(f.answer, store),
       }));
@@ -434,7 +435,7 @@ export function ProductInfo({ storeFaqs = [] }: { storeFaqs?: PublicFaq[] }) {
               items={faqs.map((f) => ({ title: f.question, items: [f.answer] }))}
               startOpen={0}
             />
-            {product.faqs.length ? null : (
+            {custom ? null : (
               <p>
                 <Link href="/faq">More questions →</Link>
               </p>

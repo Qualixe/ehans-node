@@ -3,6 +3,8 @@ import {
   DEFAULT_FOOTER,
   DEFAULT_HOME_CONTENT,
   DEFAULT_SEO,
+  defaultProductFaqs,
+  fillStorePlaceholders,
   type FooterContent,
   type HomeContent,
   type PublicBlogPost,
@@ -12,11 +14,24 @@ import {
 } from '@ehans/shared';
 import { cacheLife, cacheTag } from 'next/cache';
 import { ApiError, apiFetch } from './api-client';
+import { getStoreSettings } from './store-settings';
 
 /**
  * Storefront content managed in the admin (Content). Cached like the catalog and tagged
  * "catalog", so the admin's refreshStorefront() shows a change on the next visit.
  */
+/**
+ * The questions a product on FAQ "Default" shows (Content → FAQs, Products topic), with the
+ * store placeholders filled. For the admin product form; call after `connection()`.
+ */
+export async function getDefaultProductFaqs(): Promise<{ question: string; answer: string }[]> {
+  const [faqs, store] = await Promise.all([getFaqs(), getStoreSettings()]);
+  return defaultProductFaqs(faqs).map((f) => ({
+    question: f.question,
+    answer: fillStorePlaceholders(f.answer, store),
+  }));
+}
+
 export async function getFaqs(): Promise<PublicFaq[]> {
   'use cache';
   cacheLife('minutes');

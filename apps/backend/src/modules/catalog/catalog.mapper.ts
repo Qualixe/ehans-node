@@ -234,6 +234,7 @@ export function toProductDetail(p: ProductDetailRecord, related: ProductCard[]):
       .filter((c): c is NonNullable<typeof c> => Boolean(c))
       .map(toCategorySummary),
     preorder: p.allowPreorder,
+    faqSource: p.faqSource === 'custom' ? 'custom' : 'default',
     faqs: faqsOf(p.faqs),
     videos: videosOf(p.videos),
   };

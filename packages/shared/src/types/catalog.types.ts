@@ -149,7 +149,9 @@ export interface ProductDetail extends ProductCard {
   breadcrumbs: CategorySummary[];
   /** sold even when out of stock */
   preorder: boolean;
-  /** questions customers often ask (product page FAQ tab) */
+  /** FAQ tab: "default" = Content → FAQs (Products topic), "custom" = `faqs` */
+  faqSource: ProductFaqSource;
+  /** the product's own questions (FAQ tab when faqSource is "custom") */
   faqs: { question: string; answer: string }[];
   /** Uploaded product videos, shown as "ভিডিওতে দেখুন" (each with its cover picture). */
   videos: ProductVideo[];
@@ -193,3 +195,7 @@ export interface ProductVideo {
   /** /uploads/product-video-posters/<id>.jpg (uploaded, or a frame taken from the video) */
   poster: string | null;
 }
+
+/** Where a product's FAQ tab comes from (product form → FAQ: Default / Custom). */
+export const PRODUCT_FAQ_SOURCES = ['default', 'custom'] as const;
+export type ProductFaqSource = (typeof PRODUCT_FAQ_SOURCES)[number];

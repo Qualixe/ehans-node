@@ -93,6 +93,8 @@ model Product {
   allowPreorder        Boolean  @default(false) @map("allow_preorder")
   /// [{ question, answer }]
   faqs                 Json?
+  /// FAQ tab: "default" = Content → FAQs (Products topic), "custom" = the product's own `faqs`
+  faqSource            String   @default("default") @map("faq_source") @db.VarChar(10)
   videoUrl             String?  @map("video_url") @db.VarChar(300)
   /// uploaded product videos (["/uploads/product-videos/<id>.mp4"]), shown as "ভিডিওতে দেখুন"
   videos               Json?

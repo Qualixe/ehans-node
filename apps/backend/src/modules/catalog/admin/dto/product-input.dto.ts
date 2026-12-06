@@ -6,6 +6,8 @@ import {
   type AdminVariantInput,
   MAX_BUNDLE_PIECES,
   MAX_BUNDLES,
+  PRODUCT_FAQ_SOURCES,
+  type ProductFaqSource,
   type ProductFaq,
 } from '@ehans/shared';
 import { Type } from 'class-transformer';
@@ -14,11 +16,11 @@ import {
   ArrayMinSize,
   IsArray,
   IsBoolean,
+  IsIn,
   IsInt,
   IsOptional,
   IsString,
   IsUUID,
-  Matches,
   Max,
   MaxLength,
   Min,
@@ -318,11 +320,8 @@ export class ProductInputDto implements AdminProductInput {
   @Type(() => ProductFaqDto)
   faqs: ProductFaqDto[];
 
-  @IsOptional()
-  @IsString()
-  @MaxLength(300)
-  @Matches(/^$|^https:\/\/\S+$/, { message: 'The video link must start with https://' })
-  videoUrl: string | null;
+  @IsIn(PRODUCT_FAQ_SOURCES, { message: 'Choose Default or Custom questions.' })
+  faqSource: ProductFaqSource;
 
   @IsOptional()
   @IsString()

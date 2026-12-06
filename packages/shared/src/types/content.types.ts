@@ -351,3 +351,13 @@ export const DEFAULT_FOOTER: FooterContent = {
 
 /** A link the admin may set: a store path or an http(s) URL. */
 export const CONTENT_HREF = /^(\/(?!\/)[^\s]*|https?:\/\/[^\s]+)$/;
+
+/**
+ * The questions a product with "Default" FAQ shows: Content → FAQs of the Products topic, in
+ * their order; when that topic is empty, the first question of each topic (as before).
+ */
+export function defaultProductFaqs<T extends { category: FaqCategory }>(storeFaqs: T[]): T[] {
+  const products = storeFaqs.filter((f) => f.category === 'product');
+  if (products.length) return products;
+  return FAQ_CATEGORY_KEYS.flatMap((c) => storeFaqs.find((f) => f.category === c) ?? []);
+}

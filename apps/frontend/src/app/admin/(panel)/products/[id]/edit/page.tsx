@@ -10,6 +10,7 @@ import { ReadOnlyNotice } from '@/components/admin/feedback';
 import { ProductForm } from '@/components/admin/product-form';
 import { ApiError } from '@/lib/api-client';
 import { adminApi, getCurrentAdmin } from '@/lib/admin/session';
+import { getDefaultProductFaqs } from '@/lib/content';
 import { deleteProduct } from '../../actions';
 import { findCrossSellProducts, saveProduct } from '../../form-actions';
 
@@ -18,7 +19,7 @@ export const metadata: Metadata = { title: 'Edit product' };
 export default async function EditProductPage({ params }: PageProps<'/admin/products/[id]/edit'>) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const [user, tree, suggestions, product] = await Promise.all([
+  const [user, tree, suggestions, product, defaultFaqs] = await Promise.all([
     getCurrentAdmin(),
     adminApi<AdminCategoryTree>('/categories'),
     adminApi<AdminProductSuggestions>('/products/suggestions'),
@@ -26,6 +27,7 @@ export default async function EditProductPage({ params }: PageProps<'/admin/prod
       if (error instanceof ApiError && error.status === 404) return null;
       throw error;
     }),
+    getDefaultProductFaqs(),
   ]);
   if (!product) notFound();
   const readOnly = !canManage(user, 'products');
@@ -44,6 +46,7 @@ export default async function EditProductPage({ params }: PageProps<'/admin/prod
         deleteAction={deleteProduct.bind(null, product.id, '/admin/products')}
         searchProducts={findCrossSellProducts}
         readOnly={readOnly}
+        defaultFaqs={defaultFaqs}
       />
     </>
   );

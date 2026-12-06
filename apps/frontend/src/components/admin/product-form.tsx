@@ -8,6 +8,7 @@ import type {
   AdminProductSuggestions,
   AdminVariantInput,
   ProductFaq,
+  ProductFaqSource,
   ProductVideo,
 } from '@ehans/shared';
 import Link from 'next/link';
@@ -61,6 +62,7 @@ export function ProductForm({
   deleteAction,
   searchProducts,
   readOnly,
+  defaultFaqs,
 }: {
   product: AdminProductDetail | null;
   categories: { id: string; name: string; depth: number }[];
@@ -70,6 +72,8 @@ export function ProductForm({
   /** Catalog search for the cross-sell pickers. */
   searchProducts: (q: string) => Promise<AdminCrossSellItem[]>;
   readOnly: boolean;
+  /** Content → FAQs, Products topic: what the FAQ tab shows when the product's FAQ is "Default". */
+  defaultFaqs: { question: string; answer: string }[];
 }) {
   const editing = product !== null;
   const [state, formAction, pending] = useActionState(action, {});
@@ -106,11 +110,11 @@ export function ProductForm({
     lowStockAlert: product?.lowStockAlert === null || !product ? '' : String(product.lowStockAlert),
     maxPerOrder: product?.maxPerOrder === null || !product ? '' : String(product.maxPerOrder),
     allowPreorder: product?.allowPreorder ?? false,
-    videoUrl: product?.videoUrl ?? '',
     focusKeyword: product?.focusKeyword ?? '',
     imageAlt: product?.imageAlt ?? '',
   }));
   const [faqs, setFaqs] = useState<ProductFaq[]>(product?.faqs ?? []);
+  const [faqSource, setFaqSource] = useState<ProductFaqSource>(product?.faqSource ?? 'default');
   const setFaq = (i: number, patch: Partial<ProductFaq>) => {
     setDirty(true);
     setFaqs((xs) => xs.map((x, k) => (k === i ? { ...x, ...patch } : x)));
@@ -182,10 +186,10 @@ export function ProductForm({
       lowStockAlert: f.lowStockAlert === '' ? null : Number(f.lowStockAlert),
       maxPerOrder: f.maxPerOrder === '' ? null : Number(f.maxPerOrder),
       allowPreorder: f.allowPreorder,
+      faqSource,
       faqs: faqs
         .map((x) => ({ question: x.question.trim(), answer: x.answer.trim() }))
         .filter((x) => x.question || x.answer),
-      videoUrl: f.videoUrl.trim() || null,
       focusKeyword: f.focusKeyword.trim() || null,
       imageAlt: f.imageAlt.trim() || null,
       bundles: fromBundleRows(bundleRows),
@@ -677,45 +681,98 @@ export function ProductForm({
             </section>
 
             <section className="admin-card space-y-3 p-5">
-              <div className="flex items-center justify-between">
-                <h2 className="text-sm font-semibold text-fg">FAQ</h2>
-                <span className="text-xs text-slate-500">
-                  Shown in a FAQ tab on the product page
-                </span>
-              </div>
-              {faqs.map((x, i) => (
-                <div key={i} className="flex gap-2 rounded-xl border border-ink-600 p-3">
-                  <div className="flex-1 space-y-2">
-                    <input
-                      className="admin-input font-semibold"
-                      maxLength={300}
-                      placeholder="Question, e.g. Is cash on delivery available?"
-                      value={x.question}
-                      onChange={(e) => setFaq(i, { question: e.target.value })}
-                    />
-                    <textarea
-                      className="admin-input"
-                      rows={2}
-                      maxLength={2000}
-                      placeholder="Answer"
-                      value={x.answer}
-                      onChange={(e) => setFaq(i, { answer: e.target.value })}
-                    />
-                  </div>
-                  <button
-                    type="button"
-                    className="admin-btn-secondary self-start"
-                    aria-label="Remove question"
-                    onClick={() => {
-                      setDirty(true);
-                      setFaqs((xs) => xs.filter((_, k) => k !== i));
-                    }}
-                  >
-                    <AdminIcon name="x" className="size-4" />
-                  </button>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-sm font-semibold text-fg">FAQ</h2>
+                  <p className="text-xs text-slate-500">Shown in a FAQ tab on the product page</p>
                 </div>
-              ))}
-              {faqs.length < 20 ? (
+                <div className="inline-flex rounded-lg bg-ink-800 p-0.5 text-sm" role="tablist">
+                  {(
+                    [
+                      ['default', 'Default'],
+                      ['custom', 'Custom'],
+                    ] as const
+                  ).map(([v, text]) => (
+                    <button
+                      key={v}
+                      type="button"
+                      role="tab"
+                      aria-selected={faqSource === v}
+                      onClick={() => {
+                        if (faqSource === v) return;
+                        setDirty(true);
+                        setFaqSource(v);
+                      }}
+                      className={`rounded-md px-4 py-1.5 font-semibold ${faqSource === v ? 'bg-white text-fg shadow dark:bg-ink-600' : 'text-slate-400'}`}
+                    >
+                      {text}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {faqSource === 'default' ? (
+                <>
+                  <p className="text-xs text-slate-500">
+                    The questions of the Products topic in{' '}
+                    <Link
+                      href="/admin/faqs"
+                      className="font-semibold text-blue-500 hover:underline"
+                    >
+                      Content → FAQs
+                    </Link>
+                    , the same for every product on Default.
+                  </p>
+                  {defaultFaqs.length ? (
+                    <ul className="divide-y divide-ink-600 rounded-xl border border-ink-600">
+                      {defaultFaqs.map((x, i) => (
+                        <li key={i} className="p-3">
+                          <p className="text-sm font-semibold text-fg">{x.question}</p>
+                          <p className="mt-1 line-clamp-2 text-xs text-slate-500">{x.answer}</p>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="rounded-xl border border-dashed border-ink-600 p-3 text-xs text-slate-500">
+                      No questions in Content → FAQs yet, so the FAQ tab is hidden.
+                    </p>
+                  )}
+                </>
+              ) : null}
+              {faqSource === 'custom'
+                ? faqs.map((x, i) => (
+                    <div key={i} className="flex gap-2 rounded-xl border border-ink-600 p-3">
+                      <div className="flex-1 space-y-2">
+                        <input
+                          className="admin-input font-semibold"
+                          maxLength={300}
+                          placeholder="Question, e.g. Is cash on delivery available?"
+                          value={x.question}
+                          onChange={(e) => setFaq(i, { question: e.target.value })}
+                        />
+                        <textarea
+                          className="admin-input"
+                          rows={2}
+                          maxLength={2000}
+                          placeholder="Answer"
+                          value={x.answer}
+                          onChange={(e) => setFaq(i, { answer: e.target.value })}
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        className="admin-btn-secondary self-start"
+                        aria-label="Remove question"
+                        onClick={() => {
+                          setDirty(true);
+                          setFaqs((xs) => xs.filter((_, k) => k !== i));
+                        }}
+                      >
+                        <AdminIcon name="x" className="size-4" />
+                      </button>
+                    </div>
+                  ))
+                : null}
+              {faqSource === 'custom' && faqs.length < 20 ? (
                 <button
                   type="button"
                   className="admin-btn-secondary"
@@ -728,19 +785,6 @@ export function ProductForm({
                   Add question
                 </button>
               ) : null}
-              <div>
-                <label htmlFor="videoUrl" className={label}>
-                  Product video link
-                </label>
-                <input
-                  id="videoUrl"
-                  maxLength={300}
-                  className="admin-input"
-                  placeholder="https://youtube.com/…"
-                  value={f.videoUrl}
-                  onChange={(e) => set('videoUrl', e.target.value)}
-                />
-              </div>
             </section>
           </div>
 

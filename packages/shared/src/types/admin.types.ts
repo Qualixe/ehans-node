@@ -1,4 +1,4 @@
-import type { ProductVideo } from './catalog.types.js';
+import type { ProductFaqSource, ProductVideo } from './catalog.types.js';
 /**
  * Admin (back office) contracts shared by the API and the /admin frontend.
  * Ported from glowy: App\Enums\Permission, User::accessLevel(), DashboardMetrics.
@@ -416,10 +416,10 @@ export interface AdminProductInput {
   maxPerOrder: number | null;
   /** take orders when out of stock */
   allowPreorder: boolean;
-  /** questions customers often ask (shown on the product page) */
+  /** FAQ tab: Content → FAQs (Products topic) or the questions below */
+  faqSource: ProductFaqSource;
+  /** the product's own questions (shown when faqSource is "custom"; kept when "default") */
   faqs: ProductFaq[];
-  /** YouTube or Facebook video link */
-  videoUrl: string | null;
   /** SEO: the phrase this page should rank for */
   focusKeyword: string | null;
   /** alt text of the main photo */
