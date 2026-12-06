@@ -867,7 +867,7 @@ export function CheckoutView() {
               </div>
             ) : null}
             <button
-              className="dco-btn dco-submit"
+              className="dco-btn dco-submit cod-animate-shake"
               type="submit"
               disabled={
                 placing ||
