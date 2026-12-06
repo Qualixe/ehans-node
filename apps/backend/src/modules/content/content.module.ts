@@ -4,6 +4,7 @@ import { CatalogModule } from '../catalog/catalog.module.js';
 import { SettingsModule } from '../settings/settings.module.js';
 import { UploadsModule } from '../uploads/uploads.module.js';
 import { HomeContentController } from './home-content.controller.js';
+import { MediaController } from './media.controller.js';
 import { BlogController } from './blog.controller.js';
 import { BlogService } from './blog.service.js';
 import { FaqsController } from './faqs.controller.js';
@@ -12,6 +13,7 @@ import { MessagesController } from './messages.controller.js';
 import { PagesController } from './pages.controller.js';
 import { PagesService } from './pages.service.js';
 import { MessagesService } from './messages.service.js';
+import { ContentMediaUsage } from './content-media-usage.js';
 
 /** Content managed in the admin: contact messages, FAQs, pages, blog posts and comments, home banners, featured collection, footer. */
 @Module({
@@ -22,8 +24,9 @@ import { MessagesService } from './messages.service.js';
     PagesController,
     BlogController,
     HomeContentController,
+    MediaController,
   ],
-  providers: [MessagesService, FaqsService, PagesService, BlogService],
+  providers: [ContentMediaUsage, MessagesService, FaqsService, PagesService, BlogService],
   exports: [MessagesService, BlogService],
 })
 export class ContentModule {}

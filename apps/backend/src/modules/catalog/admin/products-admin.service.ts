@@ -8,7 +8,6 @@ import {
 import type { Prisma } from '../../../generated/prisma/client.js';
 import { PrismaService } from '../../../prisma/prisma.service.js';
 import { UploadsService } from '../../uploads/uploads.service.js';
-import { videosOf } from '../catalog.mapper.js';
 
 const PAGE_SIZE = 20;
 
@@ -147,21 +146,15 @@ export class ProductsAdminService {
     return rows.map(toRow);
   }
 
-  /** Deletes the product (images, variants, memberships cascade) and its uploaded files. */
+  /** Deletes the product (images, variants, memberships cascade); its files stay in Files. */
   async remove(id: string): Promise<{ name: string }> {
     const product = await this.prisma.product.findUnique({
       where: { id },
-      select: { name: true, videos: true, images: { select: { path: true } } },
+      select: { name: true },
     });
     if (!product) throw new NotFoundException('Product not found');
     await this.prisma.product.delete({ where: { id } });
-    await Promise.all([
-      ...product.images.map((image) => this.uploads.delete(image.path)),
-      ...videosOf(product.videos).flatMap((video) => [
-        this.uploads.delete(video.src),
-        this.uploads.delete(video.poster),
-      ]),
-    ]);
+    // its images and videos stay in Content → Files (delete them there when unused)
     this.logger.log('product deleted', { productId: id });
     return { name: product.name };
   }

@@ -27,12 +27,6 @@ const imageUpload = FileInterceptor('image', {
   limits: { fileSize: MAX_PRODUCT_IMAGE_BYTES + 1, files: 1 },
 });
 
-/** Every /uploads/home/… image a home-content value uses. */
-const uploadsIn = (home: HomeContent) =>
-  [...home.heroSlides, ...home.gridBanners]
-    .flatMap((x) => [x.desktop, x.mobile])
-    .filter((p): p is string => !!p?.startsWith('/uploads/home/'));
-
 /**
  * Content → Home banners / Featured collections and Footer (store-wide settings), plus the
  * image upload their editors use. Thin enough to keep the logic here (settings are the store).
@@ -80,7 +74,6 @@ export class HomeContentController {
     if (!(await this.catalog.collectionExists(body.featured.collection))) {
       throw new BadRequestException(['Choose the featured collection from the list.']);
     }
-    const previous = await this.settings.homeContent();
     const value: HomeContent = {
       heroSlides: body.heroSlides.map((s) => ({
         desktop: s.desktop,
@@ -98,9 +91,7 @@ export class HomeContentController {
       featured: { collection: body.featured.collection, title: body.featured.title },
     };
     const saved = await this.settings.setHomeContent(value);
-    // uploaded images that are no longer used anywhere
-    const kept = new Set(uploadsIn(saved));
-    for (const path of uploadsIn(previous)) if (!kept.has(path)) await this.uploads.delete(path);
+    // images taken off the banners stay in Content → Files
     this.logger.log('home content saved', { staffId: admin.id });
     return saved;
   }

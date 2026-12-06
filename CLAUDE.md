@@ -121,7 +121,7 @@ eCommerce **modular monolith** in a pnpm workspace:
   `HomeContentController`, app_settings keys `home` / `footer` via `SettingsService`; public `GET /store/home-content`,
   `GET /store/footer`): hero slides (1–8, desktop + optional phone image in `uploads/home`), up to 3 grid banners, the
   home grid's collection (any collection, menu or not) and title (`CatalogService.home()`), footer text and its three
-  link columns ("Get In Touch" stays Store settings). Images no longer used are deleted on save. Defaults:
+  link columns ("Get In Touch" stays Store settings). Replaced images stay in Content → Files. Defaults:
   `DEFAULT_HOME_CONTENT` / `DEFAULT_FOOTER`; the storefront reads them through `lib/content.ts` (tags `store-settings`, `home-content`, `footer`). **Never fake a success
   screen** for an action that wasn't performed.
 
@@ -244,6 +244,22 @@ eCommerce **modular monolith** in a pnpm workspace:
 - **Products & stock** (demo pageProducts): Products list shows buy price (`cost_per_item` of the cheapest variant), margin,
   sold and stock with −1/+10/+50 (`PATCH /admin/inventory/:kind/:id`, mode `add`/`remove`/`set`; add/remove are atomic
   in the database and remove never goes below zero). Stock levels, Categories and Reviews use the demo list style.
+- **Content → Files** (`/admin/media`, section `content`; Shopify-style media library): `media_files` (uploads module,
+  `UploadsService` records every upload except staff photos; `MediaService` syncs files already on disk at start). Upload
+  (images 4 MB → `uploads/library`, videos 40 MB → `uploads/product-videos`), search, type / used / not used filters,
+  rename + alt text, copy link, "Used in", delete only files nothing uses. Modules report where they use files with
+  `MediaService.registerUsage()` (`CatalogMediaUsage`, `ContentMediaUsage`, `LandingMediaUsage`, `SettingsMediaUsage`,
+  including `/uploads/…` inside HTML); a source that can't answer blocks deleting. Files a product, banner, post, page
+  or logo stops using **stay in Files** (no automatic deletes, except a failed save's new files and staff photos).
+  Laid out like Shopify's Files (`media-library.tsx`): tabs All / Images / Videos / Not used, search as you type, filter
+  pills (file type, size `MEDIA_SIZE_FILTERS`, used in), sort menu (`MEDIA_SORTS`), list / grid view, drop zone, bulk
+  "Delete files", file window (alt text, name, details, references, ← / →, Copy link, Download, **Replace**). Replace
+  (`POST admin/media/:id/replace`) saves a new file (old links are cached for a year) and every module's
+  `registerUsage(…, replace)` points its uses at it (rolled back if one fails); name and alt are kept.
+  Product form: the "Add media" / "Add video" tile opens Shopify's "Select file" window (files dropped on the tile still
+  upload with the product) (`media-picker.tsx`, search, sort, "Add files" uploads
+  through `POST admin/products/media` and selects them) for images (`libraryImages`) and videos (`GET admin/products/media`,
+  products access).
 - **Notification bell** (admin top bar, `NotificationBell`): `GET /admin/navigation` returns the sidebar counts plus a feed
   (pending orders, unread contact messages, pending reviews and blog comments, by permission). The shell re-reads it
   every 15 s through the `pollNavigation()` server action (paused while the tab is hidden) and rebuilds the menu from

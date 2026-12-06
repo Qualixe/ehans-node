@@ -128,6 +128,7 @@ export function ProductForm({
   const [media, setMedia] = useState<MediaState>({
     existing: (product?.images ?? []).map((i) => ({ ...i, remove: false })),
     added: [],
+    library: [],
   });
 
   const set = <K extends keyof typeof f>(key: K, value: (typeof f)[K]) => {
@@ -170,6 +171,7 @@ export function ProductForm({
       metaDescription: f.metaDescription || null,
       imageOrder: media.existing.map((i) => i.id),
       removeImages: media.existing.filter((i) => i.remove).map((i) => i.id),
+      libraryImages: media.library,
       options,
       variants: options.length ? variants : [{ ...single, options: [] }],
       buyWithIds: buyWith.map((p) => p.id),

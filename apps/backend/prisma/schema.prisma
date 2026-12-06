@@ -1235,3 +1235,26 @@ model BillPayment {
   @@index([month])
   @@map("bill_payments")
 }
+
+/// Content → Files: every uploaded image and video (Shopify-style media library). Files stay
+/// here when a product, banner or post stops using them; staff delete unused ones from Files.
+model MediaFile {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  /// public path, /uploads/<folder>/<uuid>.<ext>
+  path      String   @unique
+  /// image | video
+  kind      String
+  folder    String
+  /// original file name (or the stored one for older uploads), editable
+  name      String
+  alt       String?
+  bytes     Int
+  width     Int?
+  height    Int?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([kind, createdAt])
+  @@index([createdAt])
+  @@map("media_files")
+}

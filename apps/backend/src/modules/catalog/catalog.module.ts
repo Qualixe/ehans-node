@@ -15,6 +15,7 @@ import { CatalogController } from './catalog.controller.js';
 import { CatalogCheckoutService } from './catalog-checkout.service.js';
 import { CatalogService } from './catalog.service.js';
 import { CatalogStatsService } from './catalog-stats.service.js';
+import { CatalogMediaUsage } from './admin/catalog-media-usage.js';
 
 /**
  * The catalog: storefront reads (categories, product lists, product detail, search),
@@ -30,6 +31,7 @@ import { CatalogStatsService } from './catalog-stats.service.js';
     ProductsAdminController,
   ],
   providers: [
+    CatalogMediaUsage,
     CatalogService,
     CatalogStatsService,
     CategoriesAdminService,

@@ -203,9 +203,7 @@ export class LandingService {
         await this.uploads.delete(uploaded);
         return duplicateSlug(error);
       });
-    if (current.heroImage && current.heroImage !== heroImage) {
-      await this.uploads.delete(current.heroImage);
-    }
+    // the old file stays in Content → Files (it may be used elsewhere)
     this.logger.log('landing page updated', { landingPageId: id, staffId: admin.id });
     return toAdmin(row);
   }
@@ -266,10 +264,8 @@ export class LandingService {
 
   /** Orders keep their history (their landing page link becomes empty). */
   async remove(id: string, admin: AdminUser): Promise<void> {
-    const row = await this.prisma.landingPage
-      .delete({ where: { id }, select: { heroImage: true } })
-      .catch(notFound);
-    await this.uploads.delete(row.heroImage);
+    // its picture stays in Content → Files
+    await this.prisma.landingPage.delete({ where: { id }, select: { id: true } }).catch(notFound);
     this.logger.log('landing page deleted', { landingPageId: id, staffId: admin.id });
   }
 

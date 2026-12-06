@@ -7,6 +7,7 @@ import {
   uploadProductVideoPoster,
 } from '@/app/admin/(panel)/products/form-actions';
 import { AdminIcon } from './icon';
+import { MediaPicker } from './media-picker';
 
 const MAX_VIDEOS = 2;
 const MAX_MB = 40;
@@ -83,12 +84,12 @@ export function ProductVideos({
   disabled: boolean;
   onChange: (videos: ProductVideo[]) => void;
 }) {
-  const input = useRef<HTMLInputElement>(null);
   const coverInput = useRef<HTMLInputElement>(null);
   const [coverFor, setCoverFor] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [dragging, setDragging] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [picking, setPicking] = useState(false);
   // the list as it is right now (uploads finish one after another)
   const latest = useRef(value);
   useEffect(() => {
@@ -131,6 +132,20 @@ export function ProductVideos({
       URL.revokeObjectURL(local);
       const poster = frame ? await uploadPoster(frame, 'cover.jpg') : null;
       update([...latest.current, { src: r.path, poster }]);
+    }
+    setBusy(null);
+  };
+
+  // videos already in Content → Files: added as they are, with a random frame as the cover
+  const fromFiles = async (paths: string[]) => {
+    setError(null);
+    for (const src of paths) {
+      if (latest.current.length >= MAX_VIDEOS || latest.current.some((v) => v.src === src))
+        continue;
+      setBusy('Taking a cover from the video…');
+      const frame = await randomFrame(src);
+      const poster = frame ? await uploadPoster(frame, 'cover.jpg') : null;
+      update([...latest.current, { src, poster }]);
     }
     setBusy(null);
   };
@@ -249,8 +264,11 @@ export function ProductVideos({
           </div>
         ))}
         {value.length < MAX_VIDEOS ? (
-          <label
-            className="flex aspect-[9/16] cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-ink-500 p-2 text-center text-xs text-slate-400 transition hover:border-slate-400 hover:text-slate-200"
+          <button
+            type="button"
+            className="flex aspect-[9/16] cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-ink-500 p-2 text-center text-xs text-slate-400 transition hover:border-slate-400 hover:text-slate-200 disabled:cursor-not-allowed disabled:opacity-50"
+            disabled={off}
+            onClick={() => setPicking(true)}
             onDragOver={(e) => e.preventDefault()}
             onDrop={(e) => {
               e.preventDefault();
@@ -260,21 +278,18 @@ export function ProductVideos({
             <AdminIcon name="plus" className="size-5" />
             <span className="font-semibold text-slate-200">Add video</span>
             <span>or drop files</span>
-            <input
-              ref={input}
-              type="file"
-              accept="video/mp4,video/webm"
-              multiple
-              className="sr-only"
-              disabled={off}
-              onChange={(e) => {
-                if (e.target.files) void addFiles(e.target.files);
-                e.target.value = '';
-              }}
-            />
-          </label>
+          </button>
         ) : null}
       </div>
+      {picking ? (
+        <MediaPicker
+          kind="video"
+          max={MAX_VIDEOS - value.length}
+          taken={value.map((v) => v.src)}
+          onPick={(files) => void fromFiles(files.map((f) => f.path))}
+          onClose={() => setPicking(false)}
+        />
+      ) : null}
       <input
         ref={coverInput}
         type="file"

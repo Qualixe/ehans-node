@@ -1,14 +1,20 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { AdminIcon } from './icon';
+import { MediaPicker } from './media-picker';
 
 export interface MediaState {
   /** Existing images in display order; `remove` = ticked for removal on save. */
   existing: { id: string; path: string; remove: boolean }[];
   /** New files to upload (appended after the existing images). */
   added: File[];
+  /** Images chosen from Content → Files (paths), added after the new files. */
+  library: string[];
 }
+
+/** Most images on one product (the API checks again). */
+const MAX_IMAGES = 20;
 
 const MAX_BYTES = 4 * 1024 * 1024;
 const TYPES = ['image/jpeg', 'image/png', 'image/webp'];
@@ -25,7 +31,12 @@ export function MediaGrid({
 }) {
   const [dragging, setDragging] = useState<number | null>(null);
   const [rejected, setRejected] = useState<string | null>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const [picking, setPicking] = useState(false);
+  const room =
+    MAX_IMAGES -
+    value.existing.filter((i) => !i.remove).length -
+    value.added.length -
+    value.library.length;
 
   // object URLs for the new files, released when the list changes or the grid unmounts
   const previews = useMemo(() => value.added.map((f) => URL.createObjectURL(f)), [value.added]);
@@ -122,8 +133,34 @@ export function MediaGrid({
             </button>
           </div>
         ))}
-        <label
-          className="flex aspect-square cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-ink-500 p-2 text-center text-xs text-slate-400 transition hover:border-slate-400 hover:text-slate-200"
+        {value.library.map((path) => (
+          <div
+            key={path}
+            className="group relative overflow-hidden rounded-xl border border-dashed border-emerald-500/50 bg-ink-800"
+          >
+            <img src={path} alt="" className="aspect-square size-full object-cover" />
+            <span className="absolute bottom-2 left-2 rounded-md bg-emerald-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
+              From Files
+            </span>
+            <button
+              type="button"
+              className="absolute top-2 right-2 hidden size-6 place-items-center rounded-full bg-black/60 text-white group-hover:grid"
+              title="Don't add"
+              disabled={disabled}
+              onClick={() =>
+                onChange({ ...value, library: value.library.filter((p) => p !== path) })
+              }
+            >
+              <AdminIcon name="x" className="size-3.5" />
+            </button>
+          </div>
+        ))}
+        {/* Shopify: the tile opens "Select file" (Files + upload); files dropped on it upload with the product */}
+        <button
+          type="button"
+          className="flex aspect-square cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-ink-500 p-2 text-center text-xs text-slate-400 transition hover:border-slate-400 hover:text-slate-200 disabled:cursor-not-allowed disabled:opacity-50"
+          disabled={disabled || room <= 0}
+          onClick={() => setPicking(true)}
           onDragOver={(e) => e.preventDefault()}
           onDrop={(e) => {
             e.preventDefault();
@@ -133,23 +170,22 @@ export function MediaGrid({
           <AdminIcon name="plus" className="size-5" />
           <span className="font-semibold text-slate-200">Add media</span>
           <span>or drop files</span>
-          <input
-            ref={inputRef}
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            multiple
-            className="sr-only"
-            disabled={disabled}
-            onChange={(e) => {
-              if (e.target.files) addFiles(e.target.files);
-              if (inputRef.current) inputRef.current.value = '';
-            }}
-          />
-        </label>
+        </button>
       </div>
+      {picking ? (
+        <MediaPicker
+          kind="image"
+          max={Math.max(1, room)}
+          taken={[...value.existing.map((i) => i.path), ...value.library]}
+          onPick={(files) =>
+            onChange({ ...value, library: [...value.library, ...files.map((f) => f.path)] })
+          }
+          onClose={() => setPicking(false)}
+        />
+      ) : null}
       <p className="mt-3 text-xs text-slate-500">
-        Drag to reorder. The first image is the main image. Tick images to remove them when you
-        save. JPG, PNG or WebP up to 4 MB.
+        Drag to reorder. The first image is the main image. Tick images to remove them when you save
+        (they stay in Content → Files). JPG, PNG or WebP up to 4 MB.
       </p>
       {rejected ? <p className="mt-1 text-xs text-rose-400">{rejected}</p> : null}
     </>

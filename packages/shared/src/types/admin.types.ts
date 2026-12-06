@@ -398,6 +398,8 @@ export interface AdminProductInput {
   /** Existing image ids in display order (the first is the main image). */
   imageOrder: string[];
   removeImages: string[];
+  /** Images chosen from Content → Files (paths), added after the new uploads. */
+  libraryImages?: string[];
   options: AdminProductOption[];
   variants: AdminVariantInput[];
   /** Product page "Buy it with" checkboxes, in order. */
@@ -461,7 +463,7 @@ export interface AdminCrossSellItem {
 
 export interface AdminProductDetail extends Omit<
   AdminProductInput,
-  'imageOrder' | 'removeImages' | 'variants' | 'buyWithIds' | 'upsellIds'
+  'imageOrder' | 'removeImages' | 'libraryImages' | 'variants' | 'buyWithIds' | 'upsellIds'
 > {
   buyWith: AdminCrossSellItem[];
   upsells: AdminCrossSellItem[];

@@ -224,18 +224,16 @@ export class BlogService {
         await this.uploads.delete(uploaded);
         return duplicate(error);
       });
-    if (current.coverImage && current.coverImage !== coverImage) {
-      await this.uploads.delete(current.coverImage);
-    }
+    // the old file stays in Content → Files (it may be used elsewhere)
     this.logger.log('blog post updated', { postId: id, staffId: admin.id });
     return this.get(id);
   }
 
   async remove(id: string, admin: AdminUser): Promise<void> {
-    const row = await this.prisma.blogPost
-      .delete({ where: { id }, select: { coverImage: true } })
+    // its cover stays in Content → Files
+    await this.prisma.blogPost
+      .delete({ where: { id }, select: { id: true } })
       .catch(notFound('Article'));
-    await this.uploads.delete(row.coverImage);
     this.logger.log('blog post deleted', { postId: id, staffId: admin.id });
   }
 

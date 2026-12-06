@@ -193,6 +193,7 @@ export function buildMenu(counts: AdminNavigation['counts']): MenuItem[] {
         '/admin/comments',
         '/admin/faqs',
         '/admin/messages',
+        '/admin/media',
       ],
       badge: content ? String(content) : null,
       badgeSoft: true,
@@ -207,6 +208,7 @@ export function buildMenu(counts: AdminNavigation['counts']): MenuItem[] {
           href: '/admin/comments',
         },
         { label: 'FAQs', href: '/admin/faqs' },
+        { label: 'Files', href: '/admin/media' },
         {
           label: `Messages${counts.unreadMessages ? ` (${counts.unreadMessages})` : ''}`,
           href: '/admin/messages',

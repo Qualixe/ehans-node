@@ -16,6 +16,7 @@ import { slugify } from './categories-admin.service.js';
 import { type ProductBundleInputDto, ProductInputDto } from './dto/product-input.dto.js';
 import { videosOf } from '../catalog.mapper.js';
 import { sanitizeHtml } from '../../../common/html-sanitizer.js';
+import { MediaService } from '../../uploads/media.service.js';
 
 const DEFAULT_TITLE = 'Default Title';
 const MAX_IMAGES = 20;
@@ -74,6 +75,7 @@ export class ProductFormService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly uploads: UploadsService,
+    private readonly media: MediaService,
   ) {}
 
   /** Parses and validates the JSON form payload like the global ValidationPipe would. */
@@ -308,7 +310,11 @@ export class ProductFormService {
 
     const remove = new Set(input.removeImages);
     const keptImages = (current?.images ?? []).filter((i) => !remove.has(i.id));
-    if (keptImages.length + files.length > MAX_IMAGES) {
+    // chosen from Content → Files: only images it knows, each once, not already on the product
+    const library = (await this.media.images([...new Set(input.libraryImages ?? [])])).filter(
+      (img) => !keptImages.some((k) => k.path === img.path),
+    );
+    if (keptImages.length + files.length + library.length > MAX_IMAGES) {
       throw new BadRequestException([`A product can have at most ${MAX_IMAGES} images.`]);
     }
 
@@ -368,7 +374,14 @@ export class ProductFormService {
         const product = current
           ? await tx.product.update({ where: { id: current.id }, data, select: { id: true } })
           : await tx.product.create({ data, select: { id: true } });
-        await this.syncImages(tx, product.id, input.imageOrder, remove, stored, data.name);
+        await this.syncImages(
+          tx,
+          product.id,
+          input.imageOrder,
+          remove,
+          [...stored, ...library],
+          data.name,
+        );
         await this.syncVariants(tx, product.id, options, variants);
         await this.syncCollections(tx, product.id, input.categoryId, input.collectionIds);
         await this.syncCrossSells(tx, product.id, input.buyWithIds, input.upsellIds);
@@ -381,16 +394,7 @@ export class ProductFormService {
       throw error;
     }
 
-    // files of removed images are deleted only after the database change is committed
-    const removedPaths = [
-      ...(current?.images ?? []).filter((i) => remove.has(i.id)).map((i) => i.path),
-      // videos taken off the product, and covers no longer used
-      ...videosOf(current?.videos ?? null).flatMap((old) => [
-        ...(videos.some((v) => v.src === old.src) ? [] : [old.src]),
-        ...(old.poster && !videos.some((v) => v.poster === old.poster) ? [old.poster] : []),
-      ]),
-    ];
-    await Promise.all(removedPaths.map((p) => this.uploads.delete(p)));
+    // removed images, videos and covers stay in Content → Files (they may be used elsewhere)
     this.logger.log(current ? 'product updated' : 'product created', { productId });
     return { id: productId };
   }

@@ -24,3 +24,4 @@ export * from './types/sms.types.js';
 export * from './types/payments.types.js';
 export * from './types/couriers.types.js';
 export * from './types/inbox.types.js';
+export * from './types/media.types.js';

@@ -19,8 +19,13 @@ import type {
   AdminProductDetail,
   AdminProductRow,
   AdminProductSuggestions,
+  MediaFileRow,
+  MediaPage,
 } from '@ehans/shared';
+import { MEDIA_MAX_VIDEO_BYTES, MEDIA_UPLOAD_MAX_FILES } from '@ehans/shared';
 import { AdminOnly } from '../../auth/admin.guard.js';
+import { MediaQueryDto } from '../../uploads/media.dto.js';
+import { MediaService } from '../../uploads/media.service.js';
 import {
   MAX_IMAGE_BYTES,
   MAX_PRODUCT_IMAGE_BYTES,
@@ -39,6 +44,10 @@ const imageUploads = FilesInterceptor('images', 20, {
   limits: { fileSize: MAX_PRODUCT_IMAGE_BYTES + 1, files: 20 },
 });
 
+// the picker's "Add files" (Content → Files limits: images 4 MB, videos 40 MB)
+const pickerUploads = FilesInterceptor('files', MEDIA_UPLOAD_MAX_FILES, {
+  limits: { fileSize: MEDIA_MAX_VIDEO_BYTES + 1, files: MEDIA_UPLOAD_MAX_FILES },
+});
 const posterUpload = FileInterceptor('image', {
   // a little over the limit so the service answers with its own message
   limits: { fileSize: MAX_IMAGE_BYTES + 1, files: 1 },
@@ -55,6 +64,7 @@ export class ProductsAdminController {
     private readonly products: ProductsAdminService,
     private readonly form: ProductFormService,
     private readonly uploads: UploadsService,
+    private readonly library: MediaService,
   ) {}
 
   @Get()
@@ -99,6 +109,25 @@ export class ProductsAdminController {
   async uploadVideoPoster(@UploadedFile() image?: UploadedImage): Promise<{ path: string }> {
     if (!image) throw new BadRequestException(['Choose a picture.']);
     return { path: (await this.uploads.storeImage(image, 'product-video-posters')).path };
+  }
+
+  @Get('media')
+  @ApiOperation({ summary: 'Content → Files for the product form pickers (images or videos)' })
+  @ApiOkResponse({ description: 'MediaPage' })
+  media(@Query() q: MediaQueryDto): Promise<MediaPage> {
+    return this.library.list(q);
+  }
+
+  @Post('media')
+  @UseInterceptors(pickerUploads)
+  @ApiConsumes('multipart/form-data')
+  @ApiOperation({ summary: 'Upload to Content → Files from the product form picker' })
+  @ApiOkResponse({ description: '{ items, errors }' })
+  uploadMedia(
+    @UploadedFiles() files: UploadedImage[] = [],
+  ): Promise<{ items: MediaFileRow[]; errors: string[] }> {
+    if (!files.length) throw new BadRequestException(['Choose at least one file.']);
+    return this.library.upload(files);
   }
 
   @Get(':id')

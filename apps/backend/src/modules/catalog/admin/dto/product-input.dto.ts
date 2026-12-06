@@ -252,6 +252,13 @@ export class ProductInputDto implements AdminProductInput {
   @IsUUID('all', { each: true })
   removeImages: string[];
 
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @IsString({ each: true })
+  @MaxLength(120, { each: true })
+  libraryImages: string[] = [];
+
   @IsArray()
   @ArrayMaxSize(3, { message: 'A product can have at most 3 options.' })
   @ValidateNested({ each: true })

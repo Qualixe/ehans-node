@@ -94,7 +94,7 @@ export class CategoriesAdminService {
       data: { ...data, ...(stored ? { image: stored.path } : {}) },
       select,
     });
-    if (stored) await this.uploads.delete(current.image);
+    // the old file stays in Content → Files (it may be used elsewhere)
     this.logger.log('category updated', { categoryId: id });
     return toAdmin(row);
   }
@@ -116,7 +116,7 @@ export class CategoriesAdminService {
       );
     }
     await this.prisma.category.delete({ where: { id } });
-    await this.uploads.delete(category.image);
+    // its image stays in Content → Files
     this.logger.log('category deleted', { categoryId: id });
   }
 
