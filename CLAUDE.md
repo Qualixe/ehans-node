@@ -144,7 +144,7 @@ eCommerce **modular monolith** in a pnpm workspace:
     dates; checkout quote and order pick the best live offer (`totalsFor(..., delivery)`), `orders.delivery_offer_id`
     records it. POS/manual orders don't apply offers.
   - **Product extras** (migration `product_extras`): draft/hidden status, low-stock alert level, max per order,
-    pre-order (sells past zero stock; `reserve` may go negative), FAQs (storefront FAQ tab), video link, focus
+    pre-order (sells past zero stock; `reserve` may go negative), FAQs (storefront FAQ tab), focus
     keyword checks, image alt. Products list tabs `PRODUCT_STATUS_FILTERS` (active/draft/hidden/low/out).
   - **Accounts hub** (`/admin/accounts` = dashboard; tabs Bank & cash `/accounts/bank`, Suppliers, Salary & bills,
     Transactions, Profit & loss; `FinTabs`): suppliers with purchases (add stock + set cost per item) and payments
@@ -273,8 +273,9 @@ eCommerce **modular monolith** in a pnpm workspace:
   Instagram account ID, WhatsApp phone number ID + token, per-channel on/off; the screen polls every 5 s; unread
   conversations = the Inbox badge and bell entries.
 - **Product page = client storefront demo**: Bundle & Save shows the panel demo's bundle cards (`.ehans-bundles`);
-  tabs are Description + FAQ (no Specification; FAQ = the product's own questions, else the first Content → FAQs
-  question of each topic + "More questions"); options are buttons (`.ehans-pdp-opts`), no dropdown; "Buy it with" / upsell lists are not shown (the admin picks still
+  tabs are Description + FAQ (no Specification; FAQ header switch `products.faq_source`, `PRODUCT_FAQ_SOURCES`: "Custom" = the product's own questions,
+  "Default" = Content → FAQs Products topic via `defaultProductFaqs()` + "More questions"; the `product_faq_defaults`
+  migration put the demo's six Bangla PDP_FAQ questions first in that topic; the old YouTube "video link" field is gone); options are buttons (`.ehans-pdp-opts`), no dropdown; "Buy it with" / upsell lists are not shown (the admin picks still
   feed the checkout order bump); uploaded videos (`products.videos`, max 2, MP4/WebM ≤ 40 MB via
   `POST admin/products/videos`, files in `uploads/product-videos`) show as "ভিডিওতে দেখুন" cards under the tabs.
   Videos are `{ src, poster }` (older plain paths read as no cover); the form's video grid (`product-videos.tsx`, like
