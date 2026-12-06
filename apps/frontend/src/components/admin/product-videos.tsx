@@ -192,11 +192,11 @@ export function ProductVideos({
           · up to {MAX_VIDEOS}, MP4 or WebM, {MAX_MB} MB each
         </span>
       </p>
-      <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-5">
+      <div className="grid grid-cols-4 gap-2.5 sm:grid-cols-6 xl:grid-cols-8">
         {value.map((v, index) => (
           <div key={v.src} className="space-y-1.5">
             <div
-              className={`group relative aspect-[9/16] overflow-hidden rounded-xl border border-ink-600 bg-black ${dragging === index ? 'ring-2 ring-blue-500' : ''}`}
+              className={`group relative aspect-square overflow-hidden rounded-xl border border-ink-600 bg-black ${dragging === index ? 'ring-2 ring-blue-500' : ''}`}
               draggable={!off}
               onDragStart={() => setDragging(index)}
               onDragOver={(e) => e.preventDefault()}
@@ -216,7 +216,7 @@ export function ProductVideos({
                 href={v.src}
                 target="_blank"
                 rel="noopener"
-                className="absolute inset-0 m-auto grid size-10 place-items-center rounded-full bg-black/55 text-white"
+                className="absolute inset-0 m-auto grid size-8 place-items-center rounded-full bg-black/55 text-white"
                 aria-label={`Play video ${index + 1}`}
                 title="Play"
               >
@@ -238,10 +238,10 @@ export function ProductVideos({
                 <AdminIcon name="x" className="size-3.5" />
               </button>
             </div>
-            <div className="flex gap-1.5">
+            <div className="grid gap-1">
               <button
                 type="button"
-                className="admin-btn-secondary flex-1 justify-center px-1.5 py-1 text-[11px]"
+                className="admin-btn-secondary justify-center px-1.5 py-1 text-[11px]"
                 disabled={off}
                 title="Upload your own cover picture"
                 onClick={() => {
@@ -253,7 +253,7 @@ export function ProductVideos({
               </button>
               <button
                 type="button"
-                className="admin-btn-secondary flex-1 justify-center px-1.5 py-1 text-[11px]"
+                className="admin-btn-secondary justify-center px-1.5 py-1 text-[11px]"
                 disabled={off}
                 title="Take a still from a random moment of the video"
                 onClick={() => void newFrame(v.src)}
@@ -266,7 +266,7 @@ export function ProductVideos({
         {value.length < MAX_VIDEOS ? (
           <button
             type="button"
-            className="flex aspect-[9/16] cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-ink-500 p-2 text-center text-xs text-slate-400 transition hover:border-slate-400 hover:text-slate-200 disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex aspect-square cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-ink-500 p-2 text-center text-xs text-slate-400 transition hover:border-slate-400 hover:text-slate-200 disabled:cursor-not-allowed disabled:opacity-50"
             disabled={off}
             onClick={() => setPicking(true)}
             onDragOver={(e) => e.preventDefault()}

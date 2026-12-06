@@ -63,7 +63,7 @@ export function MediaGrid({
 
   return (
     <>
-      <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-5">
+      <div className="grid grid-cols-4 gap-2.5 sm:grid-cols-6 xl:grid-cols-8">
         {value.existing.map((image, index) => (
           <div
             key={image.id}
