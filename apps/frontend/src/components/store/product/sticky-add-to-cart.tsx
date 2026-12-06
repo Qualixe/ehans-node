@@ -122,9 +122,10 @@ export function StickyAddToCart() {
               disabled={!unit.inStock}
               onClick={(e) => {
                 const photo = productPhotoOnScreen();
+                const main = cartLine(bundleQty);
                 add(
                   [
-                    { item: cartLine(bundleQty), qty: bundleQty * quantity() },
+                    { item: main.item, qty: main.qty * quantity() },
                     ...extraItems.map((item) => ({ item })),
                   ],
                   { flyFrom: photo ?? e.currentTarget, fromImage: Boolean(photo) },

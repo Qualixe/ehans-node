@@ -13,10 +13,37 @@ export interface CartItem {
   variantId?: string;
   title: string;
   img: string;
-  /** Unit price in taka (bundle discounts already applied). */
+  /** Price in taka of one `qty`: a piece, or the whole pack for a bundle line. */
   price: number;
   url: string;
+  /** Pieces, or packs for a bundle line. */
   qty: number;
+  /** Bundle line: pieces in one pack (the order takes qty × pack pieces from stock). */
+  pack?: number;
+  /** Bundle line: the bundle's name, e.g. "Buy 3". */
+  packTitle?: string;
+}
+
+/** Pieces a line orders (packs × pieces per pack). */
+export function piecesOf(item: Pick<CartItem, 'qty' | 'pack'>): number {
+  return item.qty * (item.pack ?? 1);
+}
+
+/** "Buy 3 · 3 pcs" under a bundle line's name, null for single pieces. */
+export function packLabel(item: Pick<CartItem, 'pack' | 'packTitle'>): string | null {
+  if (!item.pack) return null;
+  const title = item.packTitle?.trim();
+  return title ? `${title} · ${item.pack} pcs` : `Pack of ${item.pack}`;
+}
+
+/** Line id: same product + variant + price (+ pack size) = same line. */
+export function cartLineId(
+  productId: string,
+  variantId: string | undefined,
+  price: number,
+  pack?: number,
+): string {
+  return `${productId}:${variantId ?? ''}:${price}${pack ? `:x${pack}` : ''}`;
 }
 
 const KEY = 'ehans-mart-cart';
@@ -50,7 +77,8 @@ function isCartItem(value: unknown): value is CartItem {
     typeof v?.id === 'string' &&
     typeof v.title === 'string' &&
     typeof v.price === 'number' &&
-    typeof v.qty === 'number'
+    typeof v.qty === 'number' &&
+    (v.pack === undefined || (Number.isInteger(v.pack) && v.pack > 1))
   );
 }
 
@@ -96,7 +124,7 @@ export const cartActions = {
     const items = read().map((i) => ({ ...i }));
     const line = items.find((i) => i.id === id);
     if (!line) return;
-    const newId = `${ids.productId}:${ids.variantId ?? ''}:${line.price}`;
+    const newId = cartLineId(ids.productId, ids.variantId, line.price, line.pack);
     const twin = items.find((i) => i.id === newId && i !== line);
     if (twin) {
       twin.qty = Math.min(MAX_QTY, twin.qty + line.qty);

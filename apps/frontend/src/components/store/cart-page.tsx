@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { formatPrice } from '@/lib/format';
-import { type CartItem, useCart } from './providers/cart-store';
+import { type CartItem, packLabel, useCart } from './providers/cart-store';
 import { useIsClient } from './hooks';
 
 function QtyBox({ item, setQty }: { item: CartItem; setQty: (id: string, qty: number) => void }) {
@@ -112,6 +112,7 @@ export function CartPageView() {
                         <Link href={item.url} className="title">
                           {item.title}
                         </Link>
+                        {item.pack ? <p>{packLabel(item)}</p> : null}
                         <div className="cart-product-mobile-details">
                           <div className="price">
                             <p className="cart-product-price">{formatPrice(item.price)}</p>

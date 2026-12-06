@@ -33,7 +33,7 @@ import { quoteCheckout } from '@/lib/checkout-quote';
 import { trackEvent } from '@/lib/tracking';
 import { getPublicEnv } from '@/lib/env';
 import { useIsClient } from '../hooks';
-import { useCart } from '../providers/cart-store';
+import { packLabel, piecesOf, useCart } from '../providers/cart-store';
 import { useStoreSettings } from '../providers/store-settings';
 import { AdvanceNote, OtpBox } from './checkout-guards';
 import { checkoutSessionKey, resetCheckoutSession, saveDraft } from './incomplete';
@@ -214,9 +214,11 @@ export function CheckoutView() {
   const usable = (i: (typeof items)[number]) =>
     Boolean(i.productId && UUID.test(i.productId) && (!i.variantId || UUID.test(i.variantId)));
   const stale = items.filter((i) => !usable(i));
-  const orderItems: CheckoutItemInput[] = items
-    .filter(usable)
-    .map((i) => ({ productId: i.productId!, variantId: i.variantId ?? null, quantity: i.qty }));
+  const orderItems: CheckoutItemInput[] = items.filter(usable).map((i) => ({
+    productId: i.productId!,
+    variantId: i.variantId ?? null,
+    quantity: piecesOf(i),
+  }));
   const itemsKey = JSON.stringify(orderItems);
 
   // a line made from a cached page may carry demo ids: look its product up by the line's link
@@ -385,10 +387,10 @@ export function CheckoutView() {
   // the product's limit from the quote (10, or its biggest bundle, or its own max per order)
   const limitOf = (i: (typeof items)[number]) =>
     lineFor(i.productId, i.variantId)?.limit ?? MAX_QUANTITY_PER_ITEM;
-  const overLimit = items.filter((i) => usable(i) && i.qty > limitOf(i));
+  const overLimit = items.filter((i) => usable(i) && piecesOf(i) > limitOf(i));
   const overStock = items.filter((i) => {
     const stock = stockOf(i);
-    return usable(i) && stock !== null && i.qty > stock;
+    return usable(i) && stock !== null && piecesOf(i) > stock;
   });
 
   const onSubmit = (e: FormEvent) => {
@@ -720,10 +722,11 @@ export function CheckoutView() {
               {items.map((i) => {
                 const line = lineFor(i.productId, i.variantId);
                 const stock = stockOf(i);
-                // as the demo: the option chosen, how many, the bundle saving ("1 Pc" alone)
+                // as the demo: the option chosen, the pack, how many, the bundle saving ("1 Pc" alone)
                 const detail =
                   [
                     line?.variantTitle,
+                    packLabel(i),
                     i.qty > 1 ? `× ${i.qty}` : null,
                     line?.discountPercent ? `Save ${line.discountPercent}%` : null,
                   ]
@@ -743,13 +746,13 @@ export function CheckoutView() {
                           Needs to be added to your cart again.{' '}
                           <Link href={i.url}>Open product</Link>
                         </small>
-                      ) : stock !== null && i.qty > stock ? (
+                      ) : stock !== null && piecesOf(i) > stock ? (
                         <small className="warn">
                           {stock === 0
                             ? 'Out of stock. Please remove it.'
                             : `Only ${stock} left in stock. Please choose fewer on the product page.`}
                         </small>
-                      ) : i.qty > limitOf(i) ? (
+                      ) : piecesOf(i) > limitOf(i) ? (
                         <small className="warn">At most {limitOf(i)} of this item per order.</small>
                       ) : null}
                     </div>

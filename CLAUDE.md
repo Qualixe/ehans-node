@@ -388,7 +388,9 @@ Run the full verification line before saying a change is done.
   template's options). Media lives in `public/assets/**` with the template's paths.
 - Data comes from the catalog API (`src/lib/catalog.ts`, `'use cache'` functions). Anything reading
   runtime data, `params`/`searchParams` or `usePathname()` must sit inside `<Suspense>` (Cache Components).
-- The browser cart is `components/store/providers/cart-store.ts` (localStorage key `ehans-mart-cart`).
+- The browser cart is `components/store/providers/cart-store.ts` (localStorage key `ehans-mart-cart`). A bundle is one
+  line per pack (`pack` = pieces, `packTitle`, `price` = the pack's price, `qty` = packs, shown "Buy 3 · 3 pcs");
+  checkout sends `piecesOf()` = packs × pieces, so stock and the order still count pieces.
 - Store name, contact details and delivery charges come from Settings → Store settings: server components use
   `getStoreSettings()` / `<WithStoreSettings render>` (`src/lib/store-settings.tsx`, tag `store-settings`), client
   components `useStoreSettings()` (`components/store/providers/store-settings.tsx`). Never hard-code them.

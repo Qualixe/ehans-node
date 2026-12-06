@@ -11,7 +11,7 @@ import {
 import { createContext, type ReactNode, useContext, useEffect, useMemo, useState } from 'react';
 import { productUrl } from '@/lib/format';
 import { trackEvent } from '@/lib/tracking';
-import type { CartItem } from '../providers/cart-store';
+import { type CartItem, cartLineId } from '../providers/cart-store';
 
 /** What is being sold: the chosen variant, or the product itself when it has no options. */
 export interface SellingUnit {
@@ -35,7 +35,8 @@ interface ProductState {
   /** Price of `quantity` units of the chosen variant after the bundle discount. */
   totalFor: (quantity: number) => number;
   /** Cart line for `quantity` units with the matching bundle discount applied. */
-  cartLine: (quantity: number) => Omit<CartItem, 'qty'>;
+  /** Cart line for `quantity` pieces: one pack when a bundle has exactly that many, else pieces. */
+  cartLine: (quantity: number) => { item: Omit<CartItem, 'qty'>; qty: number };
   /** Products marked to go into the cart with this one ("Buy it with" ticks + "Complete your …" ADDED). */
   buyWith: Set<string>;
   toggleBuyWith: (id: string) => void;
@@ -145,16 +146,34 @@ export function ProductProvider({
       offerFor,
       totalFor,
       cartLine: (quantity) => {
-        // whole taka per unit, like every price in the shop (the checkout recomputes totals)
-        const price = Math.round(totalFor(quantity) / quantity);
-        return {
-          id: `${product.id}:${variant?.id ?? ''}:${price}`,
+        const base = {
           productId: product.id,
           variantId: variant?.id,
           title: variant ? `${product.name} (${variant.title})` : product.name,
           img: unit.image ?? '',
-          price,
           url: productUrl(product.slug),
+        };
+        // a bundle goes in as one pack at the bundle's price; the order takes its pieces
+        const bundle =
+          quantity > 1 ? product.bundles.find((b) => b.quantity === quantity) : undefined;
+        if (bundle) {
+          const price = totalFor(quantity);
+          return {
+            item: {
+              ...base,
+              id: cartLineId(product.id, variant?.id, price, quantity),
+              price,
+              pack: quantity,
+              packTitle: bundle.title,
+            },
+            qty: 1,
+          };
+        }
+        // whole taka per unit, like every price in the shop (the checkout recomputes totals)
+        const price = Math.round(totalFor(quantity) / quantity);
+        return {
+          item: { ...base, id: cartLineId(product.id, variant?.id, price), price },
+          qty: quantity,
         };
       },
       buyWith,

@@ -146,7 +146,7 @@ export function ProductInfo({ storeFaqs = [] }: { storeFaqs?: PublicFaq[] }) {
   const addMain = (e: React.MouseEvent<HTMLButtonElement>) => {
     if (!unit.inStock) return;
     const photo = productPhotoOnScreen();
-    add([{ item: cartLine(bundleQty), qty: bundleQty }], {
+    add([cartLine(bundleQty)], {
       flyFrom: photo ?? e.currentTarget,
       fromImage: Boolean(photo),
     });

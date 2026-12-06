@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { formatPrice } from '@/lib/format';
-import { useCart } from '../providers/cart-store';
+import { packLabel, useCart } from '../providers/cart-store';
 import { useStoreUi } from '../providers/store-ui';
 import { CloseIcon } from '../icons';
 
@@ -57,7 +57,9 @@ export function CartDrawer() {
         <div className="cd-body">
           {items.length ? (
             items.map((item) => {
-              const { name, meta } = splitTitle(item.title);
+              const split = splitTitle(item.title);
+              const name = split.name;
+              const meta = [split.meta, packLabel(item)].filter(Boolean).join(' · ');
               return (
                 <div key={item.id} className="cd-item">
                   <Link href={item.url} onClick={closePanel}>

@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { formatPrice, productUrl } from '@/lib/format';
 import { addButtonProps, useAddToCart } from './providers/use-add-to-cart';
 import { useStoreUi } from './providers/store-ui';
-import { useCart } from './providers/cart-store';
+import { piecesOf, useCart } from './providers/cart-store';
 import { RevealMedia } from './reveal-media';
 import { BagIcon } from './layout/side-cart';
 
@@ -28,7 +28,7 @@ export function ProductCard({ product }: { product: ProductCardData }) {
   const href = productUrl(product.slug);
   const btn = addButtonProps(state, product.inStock ? 'Add to cart' : 'Sold out', 'btn');
   // once the product is in the cart the card offers "View cart" (after the "Added ✓" flash)
-  const pieces = items.reduce((n, i) => (i.productId === product.id ? n + i.qty : n), 0);
+  const pieces = items.reduce((n, i) => (i.productId === product.id ? n + piecesOf(i) : n), 0);
   const showViewCart = pieces > 0 && state !== 'added';
 
   return (

@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { getPublicEnv } from '@/lib/env';
 import { formatPrice, productUrl } from '@/lib/format';
 import { flyToCart } from './fly-to-cart';
-import { cartActions } from './providers/cart-store';
+import { cartActions, cartLineId } from './providers/cart-store';
 import { useStoreUi } from './providers/store-ui';
 
 const MAX_QTY = 99;
@@ -15,7 +15,8 @@ const MAX_QTY = 99;
  * Quick add popup of the client's demo ("Choose your pack" / "Choose options"): product row
  * (photo, name, price, "See full details"), option chips, the product's "Bundle & Save" offers,
  * then "Add to cart · Tk total". Products without bundles get a quantity stepper instead.
- * Cart lines match the product page's (unit price after the bundle discount). Styles: `.ehans-qa`
+ * Cart lines match the product page's: a bundle is one pack line (pack price, the order takes its
+ * pieces), single pieces are priced per piece. Styles: `.ehans-qa`
  * in styles/store/ehans-additions.css.
  */
 export function QuickView() {
@@ -95,7 +96,6 @@ export function QuickView() {
 
   const addToCart = () => {
     if (!product || !detail || !ready || !available) return;
-    const unitPrice = Math.round(total / pieces);
     const card = quickViewTrigger?.closest('.product-card');
     const cardImage = card?.querySelector('.card-img');
     const flySource = cardImage ?? quickViewTrigger;
@@ -104,18 +104,32 @@ export function QuickView() {
     requestAnimationFrame(() =>
       requestAnimationFrame(() => flyToCart(flySource, image, { fromImage: Boolean(cardImage) })),
     );
-    // same line as the product page: one line per variant and unit price
+    // same line as the product page; the card may come from a cached page, so the ids are
+    // taken from the product just fetched
+    const base = {
+      productId: detail.id,
+      variantId: selected?.id,
+      title: hasOptions && selected ? `${product.name} (${selected.title})` : product.name,
+      img: image,
+      url: productUrl(product.slug),
+    };
+    if (bundle && pieces > 1) {
+      // a bundle: one pack at the bundle's price (the checkout orders its pieces)
+      cartActions.add(
+        {
+          ...base,
+          id: cartLineId(detail.id, selected?.id, total, pieces),
+          price: total,
+          pack: pieces,
+          packTitle: bundle.title,
+        },
+        1,
+      );
+      return;
+    }
+    const unitPrice = Math.round(total / pieces);
     cartActions.add(
-      {
-        // the card may come from a cached page: the ids are taken from the product just fetched
-        id: `${detail.id}:${selected?.id ?? ''}:${unitPrice}`,
-        productId: detail.id,
-        variantId: selected?.id,
-        title: hasOptions && selected ? `${product.name} (${selected.title})` : product.name,
-        img: image,
-        price: unitPrice,
-        url: productUrl(product.slug),
-      },
+      { ...base, id: cartLineId(detail.id, selected?.id, unitPrice), price: unitPrice },
       pieces,
     );
   };
