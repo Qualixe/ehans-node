@@ -29,6 +29,53 @@ export function blurbOf(html: string | null | undefined, max = 120): string | nu
   return first.length > max ? `${first.slice(0, max - 1).trimEnd()}…` : first;
 }
 
+/** What an offer card needs from a product (order bump, thank-you offer). */
+const OFFER_SELECT = {
+  id: true,
+  name: true,
+  price: true,
+  stock: true,
+  shortDescription: true,
+  description: true,
+  images: { orderBy: { position: 'asc' as const }, take: 1, select: { path: true } },
+  options: { select: { id: true }, take: 1 },
+  variants: {
+    orderBy: { position: 'asc' as const },
+    select: { id: true, title: true, price: true, stock: true, image: { select: { path: true } } },
+  },
+} satisfies Prisma.ProductSelect;
+type OfferRow = Prisma.ProductGetPayload<{ select: typeof OFFER_SELECT }>;
+
+/**
+ * The offer for one product, or null: products with options offer their first variant in
+ * stock; only what is on the shelf now (it ships in the same parcel); and only when `priceOf`
+ * really makes it cheaper.
+ */
+function offerOf(p: OfferRow, priceOf: (price: number) => number): OrderBumpOffer | null {
+  const hasOptions = p.options.length > 0;
+  const variant = hasOptions
+    ? p.variants.find((v) => v.stock > 0)
+    : p.variants.length === 1
+      ? p.variants[0]
+      : undefined;
+  if (hasOptions && !variant) return null;
+  const stock = variant ? variant.stock : p.stock;
+  if (stock <= 0) return null;
+  const compareAt = variant?.price ?? p.price;
+  const price = priceOf(compareAt);
+  if (price >= compareAt) return null;
+  return {
+    productId: p.id,
+    variantId: variant?.id ?? null,
+    name: p.name,
+    variantTitle: hasOptions && variant ? variant.title : null,
+    image: variant?.image?.path ?? p.images[0]?.path ?? null,
+    compareAt,
+    price,
+    blurb: blurbOf(p.shortDescription || p.description),
+  };
+}
+
 export type StockLine = Pick<CheckoutLine, 'productId' | 'variantId' | 'name' | 'quantity'> & {
   /** the product takes orders when out of stock: its stock may go below zero */
   preorder?: boolean;
@@ -196,63 +243,54 @@ export class CatalogCheckoutService {
         relatedProduct: { isActive: true },
       },
       orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
-      select: {
-        productId: true,
-        type: true,
-        relatedProduct: {
-          select: {
-            id: true,
-            name: true,
-            price: true,
-            stock: true,
-            shortDescription: true,
-            description: true,
-            images: { orderBy: { position: 'asc' }, take: 1, select: { path: true } },
-            options: { select: { id: true }, take: 1 },
-            variants: {
-              orderBy: { position: 'asc' },
-              select: {
-                id: true,
-                title: true,
-                price: true,
-                stock: true,
-                image: { select: { path: true } },
-              },
-            },
-          },
-        },
-      },
+      select: { productId: true, type: true, relatedProduct: { select: OFFER_SELECT } },
     });
     // cart order first, then "Buy it with" before upsells
     const rank = (r: (typeof relations)[number]) =>
       ids.indexOf(r.productId) * 2 + (r.type === 'BUY_WITH' ? 0 : 1);
     for (const r of [...relations].sort((a, b) => rank(a) - rank(b))) {
-      const p = r.relatedProduct;
-      const hasOptions = p.options.length > 0;
-      const variant = hasOptions
-        ? p.variants.find((v) => v.stock > 0)
-        : p.variants.length === 1
-          ? p.variants[0]
-          : undefined;
-      if (hasOptions && !variant) continue;
-      const stock = variant ? variant.stock : p.stock;
-      // only what is on the shelf now: the bump ships in the same parcel
-      if (stock <= 0) continue;
-      const compareAt = variant?.price ?? p.price;
-      const price = priceOf(compareAt);
-      if (price >= compareAt) continue;
-      return {
-        productId: p.id,
-        variantId: variant?.id ?? null,
-        name: p.name,
-        variantTitle: hasOptions && variant ? variant.title : null,
-        image: variant?.image?.path ?? p.images[0]?.path ?? null,
-        compareAt,
-        price,
-        blurb: blurbOf(p.shortDescription || p.description),
-      };
+      const offer = offerOf(r.relatedProduct, priceOf);
+      if (offer) return offer;
     }
     return null;
+  }
+
+  /**
+   * An offer from these products, tried in the order given (the first on sale, in stock and
+   * cheaper at `priceOf`), never one of `exclude`. The thank-you offer's fallback when the order
+   * has no cross-sell: best sellers, else any product.
+   */
+  async offerFromProducts(
+    candidates: string[],
+    exclude: string[],
+    priceOf: (price: number) => number,
+  ): Promise<OrderBumpOffer | null> {
+    const ids = candidates.filter((id) => !exclude.includes(id));
+    if (!ids.length) return null;
+    const rows = await this.prisma.product.findMany({
+      where: { id: { in: ids }, isActive: true },
+      select: OFFER_SELECT,
+    });
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    for (const id of ids) {
+      const row = byId.get(id);
+      const offer = row ? offerOf(row, priceOf) : null;
+      if (offer) return offer;
+    }
+    return null;
+  }
+
+  /** Every product on sale with stock (the last fallback for the thank-you offer). */
+  async inStockProductIds(): Promise<string[]> {
+    const rows = await this.prisma.product.findMany({
+      where: {
+        isActive: true,
+        OR: [{ stock: { gt: 0 } }, { variants: { some: { stock: { gt: 0 } } } }],
+      },
+      orderBy: { createdAt: 'asc' },
+      select: { id: true },
+    });
+    return rows.map((r) => r.id);
   }
 
   /** The order bump as an order line: one piece at the bump price, no bundle discount. */

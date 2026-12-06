@@ -511,10 +511,39 @@ export class CheckoutService {
     );
   }
 
-  /** The product the thank-you page offers for this order, at the thank-you price. */
-  private postOfferFor(items: { productId: string | null }[]) {
-    return this.catalog.bumpOffer(
-      items.map((i) => i.productId).filter((id): id is string => id !== null),
+  /**
+   * The product the thank-you page offers for this order, at the thank-you price: a cross-sell
+   * of what was ordered; else one of the best sellers of the last 90 days; else any product in
+   * stock. The fallback pick looks random but is fixed per order (seeded by the order number),
+   * so the product shown is the one that gets added.
+   */
+  private async postOfferFor(order: { number: string; items: { productId: string | null }[] }) {
+    const ordered = order.items.map((i) => i.productId).filter((id): id is string => id !== null);
+    const related = await this.catalog.bumpOffer(ordered, postPurchasePrice);
+    if (related) return related;
+    const best = await this.prisma.orderItem.groupBy({
+      by: ['productId'],
+      where: {
+        productId: { not: null },
+        order: {
+          createdAt: { gte: new Date(Date.now() - 90 * 24 * 3600_000) },
+          status: { notIn: [OrderStatus.CANCELLED, OrderStatus.RETURNED, OrderStatus.FAKE] },
+        },
+      },
+      _sum: { quantity: true },
+      orderBy: { _sum: { quantity: 'desc' } },
+      take: 12,
+    });
+    const top = best.map((b) => b.productId).filter((id): id is string => id !== null);
+    const fromBest = await this.catalog.offerFromProducts(
+      seededShuffle(top, order.number),
+      ordered,
+      postPurchasePrice,
+    );
+    if (fromBest) return fromBest;
+    return this.catalog.offerFromProducts(
+      seededShuffle(await this.catalog.inStockProductIds(), order.number),
+      ordered,
       postPurchasePrice,
     );
   }
@@ -525,7 +554,7 @@ export class CheckoutService {
     // offered until the shopper answers; once added the line shows in the items instead
     const postOffer =
       open && order.postOffer === null && !order.items.some((i) => i.postPurchase)
-        ? await this.postOfferFor(order.items)
+        ? await this.postOfferFor(order)
         : null;
     const images = await this.catalog.mainImages(
       order.items.map((i) => i.productId).filter((id): id is string => id !== null),
@@ -576,7 +605,7 @@ export class CheckoutService {
       ]);
     }
     if (order.postOffer === 'added') return this.confirmation(number, token);
-    const offer = await this.postOfferFor(order.items);
+    const offer = await this.postOfferFor(order);
     if (!offer) throw new BadRequestException(['This offer is no longer available.']);
     const line = this.catalog.bumpLine(offer);
     await this.prisma.$transaction(async (tx) => {
@@ -679,6 +708,19 @@ export class CheckoutService {
     });
     return this.confirmation(number, token);
   }
+}
+
+/** The same "random" order for the same seed (FNV-1a + a small LCG): stable per order. */
+export function seededShuffle<T>(list: T[], seed: string): T[] {
+  let h = 2166136261;
+  for (const ch of seed) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
+  const out = [...list];
+  for (let i = out.length - 1; i > 0; i--) {
+    h = (Math.imul(h, 1664525) + 1013904223) >>> 0;
+    const j = h % (i + 1);
+    [out[i], out[j]] = [out[j]!, out[i]!];
+  }
+  return out;
 }
 
 /**

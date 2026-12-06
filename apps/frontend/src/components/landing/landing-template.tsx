@@ -270,9 +270,10 @@ export function LandingTemplate({
 
   const [values, setValues] = useState({ name: '', phone: '', district: '', address: '' });
   const [errors, setErrors] = useState<Partial<Record<OrderField, string>>>({});
-  // the default Bundle & Save offer when the page shows the product's bundles, else 1 piece
+  // Landing pages → "Bundle & Save": the product's own bundle offers are the only choices
+  const bundles = [...product.bundles].sort((a, b) => a.quantity - b.quantity);
   const [packs, setPacks] = useState(
-    () => product.bundles.find((b) => b.isDefault && b.quantity > 1)?.quantity ?? 1,
+    () => (bundles.find((b) => b.isDefault) ?? bundles[0])?.quantity ?? 1,
   );
   const [addUpsell, setAddUpsell] = useState(false);
   const [quote, setQuote] = useState<CheckoutQuote | null>(null);
@@ -368,7 +369,13 @@ export function LandingTemplate({
   };
   const main = quote?.lines.find((l) => l.productId === product.id);
   const linePrice = main?.lineSubtotal ?? price * packs;
-  const saving = was ? (was - price) * packs : 0;
+  const chosen = bundles.find((b) => b.quantity === packs) ?? null;
+  const chosenShow = chosen ? bundleDisplay(price, chosen) : null;
+  const saving = chosenShow
+    ? Math.max(0, (chosenShow.compareAt ?? price * packs) - linePrice)
+    : was
+      ? (was - price) * packs
+      : 0;
   const zone = values.district ? (quote?.zone ?? null) : null;
   const total = quote?.total ?? null;
 
@@ -610,27 +617,8 @@ export function LandingTemplate({
                   <fieldset className="lp-field">
                     <legend className="lp-label">পরিমাণ নির্বাচন করুন *</legend>
                     <div className="lp-variation-group">
-                      <label className="lp-variation">
-                        <input
-                          type="radio"
-                          name="offer"
-                          className="lp-variation__radio"
-                          checked={!product.bundles.some((b) => b.quantity === packs)}
-                          onChange={() => setPacks(1)}
-                        />
-                        <span className="lp-variation__btn">
-                          <span className="lp-variation__dot" aria-hidden="true"></span>
-                          <span className="lp-variation__name">1 piece</span>
-                          <span className="lp-variation__price">
-                            {was ? <s>{tk(was)}</s> : null}
-                            <span>{tk(price)}</span>
-                          </span>
-                        </span>
-                      </label>
-                      {/* Landing pages → "Bundle & Save": the product's own bundle offers */}
-                      {product.bundles
-                        .filter((b) => b.quantity > 1 && b.quantity <= maxPacks)
-                        .map((b) => {
+                      {bundles.length ? (
+                        bundles.map((b) => {
                           const show = bundleDisplay(price, b);
                           return (
                             <label className="lp-variation" key={b.quantity}>
@@ -639,6 +627,7 @@ export function LandingTemplate({
                                 name="offer"
                                 className="lp-variation__radio"
                                 checked={packs === b.quantity}
+                                disabled={b.quantity > maxPacks}
                                 onChange={() => setPacks(b.quantity)}
                               />
                               <span className="lp-variation__btn">
@@ -657,7 +646,26 @@ export function LandingTemplate({
                               </span>
                             </label>
                           );
-                        })}
+                        })
+                      ) : (
+                        <label className="lp-variation">
+                          <input
+                            type="radio"
+                            name="offer"
+                            className="lp-variation__radio"
+                            checked
+                            readOnly
+                          />
+                          <span className="lp-variation__btn">
+                            <span className="lp-variation__dot" aria-hidden="true"></span>
+                            <span className="lp-variation__name">1 piece</span>
+                            <span className="lp-variation__price">
+                              {was ? <s>{tk(was)}</s> : null}
+                              <span>{tk(price)}</span>
+                            </span>
+                          </span>
+                        </label>
+                      )}
                       {page.upsell ? (
                         <label className="lp-variation">
                           <input
@@ -794,34 +802,36 @@ export function LandingTemplate({
                         <span className="lp-summary__name">{product.name}</span>
                         <span className="lp-summary__package">
                           {variant ? `${variant.title} · ` : ''}
-                          {packs > 1 ? `1 piece × ${bn(packs)}` : '1 piece'}
+                          {chosen ? chosen.title : packs > 1 ? `1 piece × ${bn(packs)}` : '1 piece'}
                         </span>
-                        <div className="lp-summary__qty">
-                          <span className="lp-summary__qty-label">পরিমাণ</span>
-                          <div className="lp-qty">
-                            <button
-                              type="button"
-                              className="lp-qty__btn lp-qty__btn--minus"
-                              aria-label="কমান"
-                              disabled={packs <= 1}
-                              onClick={() => setPacks((p) => Math.max(1, p - 1))}
-                            >
-                              −
-                            </button>
-                            <span className="lp-qty__value" aria-live="polite">
-                              {bn(packs)}
-                            </span>
-                            <button
-                              type="button"
-                              className="lp-qty__btn lp-qty__btn--plus"
-                              aria-label="বাড়ান"
-                              disabled={packs >= maxPacks}
-                              onClick={() => setPacks((p) => Math.min(maxPacks, p + 1))}
-                            >
-                              +
-                            </button>
+                        {chosen ? null : (
+                          <div className="lp-summary__qty">
+                            <span className="lp-summary__qty-label">পরিমাণ</span>
+                            <div className="lp-qty">
+                              <button
+                                type="button"
+                                className="lp-qty__btn lp-qty__btn--minus"
+                                aria-label="কমান"
+                                disabled={packs <= 1}
+                                onClick={() => setPacks((p) => Math.max(1, p - 1))}
+                              >
+                                −
+                              </button>
+                              <span className="lp-qty__value" aria-live="polite">
+                                {bn(packs)}
+                              </span>
+                              <button
+                                type="button"
+                                className="lp-qty__btn lp-qty__btn--plus"
+                                aria-label="বাড়ান"
+                                disabled={packs >= maxPacks}
+                                onClick={() => setPacks((p) => Math.min(maxPacks, p + 1))}
+                              >
+                                +
+                              </button>
+                            </div>
                           </div>
-                        </div>
+                        )}
                       </div>
                       <span className="lp-summary__line-total">{tk(linePrice)}</span>
                     </div>
