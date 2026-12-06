@@ -241,6 +241,7 @@ export class CatalogService {
         price: true,
         compareAtPrice: true,
         images: { orderBy: { position: 'asc' }, take: 1, select: { path: true } },
+        bundles: { orderBy: { quantity: 'asc' } },
       },
     });
     return rows.map((p) => ({
@@ -251,6 +252,17 @@ export class CatalogService {
       isActive: p.isActive,
       price: p.price,
       compareAtPrice: p.compareAtPrice && p.compareAtPrice > p.price ? p.compareAtPrice : null,
+      bundles: p.bundles.map((b) => ({
+        quantity: b.quantity,
+        title: b.title,
+        discountPercent: b.discountPercent,
+        price: b.price,
+        compareAtPrice: b.compareAtPrice,
+        perPieceText: b.perPieceText,
+        badge: b.badge,
+        freeDelivery: b.freeDelivery,
+        isDefault: b.isDefault,
+      })),
     }));
   }
 

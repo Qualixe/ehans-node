@@ -1,4 +1,4 @@
-import type { ProductDetail } from './catalog.types.js';
+import type { ProductDetail, ProductBundleDto } from './catalog.types.js';
 
 /**
  * Landing pages (Landing Pages → All / Create): single-product sales pages for ads, at
@@ -53,6 +53,8 @@ export interface LandingPageInput {
   showCountdown: boolean;
   showReviews: boolean;
   showWhatsapp: boolean;
+  /** the product's Bundle & Save offers instead of one price (the offer price is not used) */
+  showBundles: boolean;
 }
 
 export interface AdminLandingPage extends LandingPageInput {
@@ -126,6 +128,8 @@ export interface LandingProductChoice {
   isActive: boolean;
   price: number;
   compareAtPrice: number | null;
+  /** its Bundle & Save offers (the editor's preview) */
+  bundles: ProductBundleDto[];
 }
 
 export const LANDING_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;

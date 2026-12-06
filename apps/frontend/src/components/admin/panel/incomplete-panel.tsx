@@ -299,7 +299,7 @@ function Panel({
                           className="by"
                           title={`${STATE[i.state][0]} by ${i.handledBy.name} · ${clock(i.handledBy.at)}`}
                         >
-                          <Avatar name={i.handledBy.name} size={22} />
+                          <Avatar name={i.handledBy.name} src={i.handledBy.avatar} size={22} />
                           <span>
                             by <b>{i.handledBy.name}</b>
                             <br />

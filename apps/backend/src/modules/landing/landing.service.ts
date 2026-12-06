@@ -109,7 +109,8 @@ export class LandingService {
       showWhatsapp: page.showWhatsapp,
       upsell: await this.upsellOf(page.upsellProductId, page.productId),
       reviews: page.showReviews ? await this.catalog.approvedReviews(page.productId) : [],
-      product: withOffer(product, page.offerPrice, page.regularPrice),
+      // Bundle & Save on: the product as it is (its bundle prices); else the page's one price
+      product: page.showBundles ? product : withOffer(product, page.offerPrice, page.regularPrice),
     };
   }
 
@@ -133,10 +134,15 @@ export class LandingService {
     if (!id || !/^[0-9a-f-]{36}$/i.test(id)) return null;
     const page = await this.prisma.landingPage.findUnique({
       where: { id },
-      select: { id: true, status: true, productId: true, offerPrice: true },
+      select: { id: true, status: true, productId: true, offerPrice: true, showBundles: true },
     });
     return page?.status === 'live'
-      ? { id: page.id, productId: page.productId, offerPrice: page.offerPrice }
+      ? {
+          id: page.id,
+          productId: page.productId,
+          // Bundle & Save pages are priced by the bundles, not one offer price
+          offerPrice: page.showBundles ? null : page.offerPrice,
+        }
       : null;
   }
 
@@ -246,6 +252,7 @@ export class LandingService {
         showCountdown: src.showCountdown,
         showReviews: src.showReviews,
         showWhatsapp: src.showWhatsapp,
+        showBundles: src.showBundles,
       },
       include,
     });
@@ -320,6 +327,7 @@ export class LandingService {
       showCountdown: input.showCountdown,
       showReviews: input.showReviews,
       showWhatsapp: input.showWhatsapp,
+      showBundles: input.showBundles,
     };
   }
 }
@@ -347,6 +355,7 @@ function toAdmin(r: Row): AdminLandingPage {
     showCountdown: r.showCountdown,
     showReviews: r.showReviews,
     showWhatsapp: r.showWhatsapp,
+    showBundles: r.showBundles,
     visits: r.visits,
     heroImage: r.heroImage,
     product: r.product

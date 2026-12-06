@@ -810,6 +810,8 @@ model LandingPage {
   showCountdown   Boolean  @default(false) @map("show_countdown")
   showReviews     Boolean  @default(true) @map("show_reviews")
   showWhatsapp    Boolean  @default(true) @map("show_whatsapp")
+  /// Show the product's own Bundle & Save offers (their prices) instead of the one offer price.
+  showBundles     Boolean  @default(false) @map("show_bundles")
   /// Page views (counted once per browser session).
   visits          Int      @default(0)
   createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)

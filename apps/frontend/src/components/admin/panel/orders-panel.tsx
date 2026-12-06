@@ -1201,7 +1201,7 @@ function Row({
         ) : null}
         {o.handledBy ? (
           <div className="by" title={`${o.handledBy.text} · ${clock(o.handledBy.at)}`}>
-            <Avatar name={o.handledBy.name} size={22} />
+            <Avatar name={o.handledBy.name} src={o.handledBy.avatar} size={22} />
             <span>
               <b>{o.handledBy.name}</b>
               <br />

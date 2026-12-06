@@ -200,6 +200,14 @@ export class LandingPageDto {
   @IsBoolean()
   showWhatsapp: boolean;
 
+  @ApiPropertyOptional({
+    description: "1 = the product's Bundle & Save offers instead of one price",
+  })
+  @IsOptional()
+  @Transform(flag)
+  @IsBoolean()
+  showBundles: boolean = false;
+
   @ApiPropertyOptional({ description: '1 = remove the hero image (use the product photo)' })
   @IsOptional()
   @Transform(flag)

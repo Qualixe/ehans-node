@@ -121,7 +121,7 @@ export class IncompleteService {
       where: inRange,
       orderBy: { createdAt: 'desc' },
       include: {
-        handledBy: { select: { name: true } },
+        handledBy: { select: { name: true, avatar: true } },
         order: { select: { number: true } },
       },
     });
@@ -175,7 +175,10 @@ export class IncompleteService {
   async get(id: string): Promise<IncompleteRow> {
     const r = await this.prisma.incompleteCheckout.findUnique({
       where: { id },
-      include: { handledBy: { select: { name: true } }, order: { select: { number: true } } },
+      include: {
+        handledBy: { select: { name: true, avatar: true } },
+        order: { select: { number: true } },
+      },
     });
     if (!r) throw new NotFoundException('Incomplete checkout not found');
     return this.toRow(r, [], []);
@@ -196,7 +199,10 @@ export class IncompleteService {
 
   private toRow(
     r: Prisma.IncompleteCheckoutGetPayload<{
-      include: { handledBy: { select: { name: true } }; order: { select: { number: true } } };
+      include: {
+        handledBy: { select: { name: true; avatar: true } };
+        order: { select: { number: true } };
+      };
     }>,
     past: { phone: string; _count: { _all: number } }[],
     pastNames: { phone: string; customerName: string }[],
@@ -216,7 +222,7 @@ export class IncompleteService {
       state: STATES.includes(r.state as IncompleteState) ? (r.state as IncompleteState) : 'new',
       handledBy:
         r.handledBy && r.handledAt
-          ? { name: r.handledBy.name, at: r.handledAt.toISOString() }
+          ? { name: r.handledBy.name, avatar: r.handledBy.avatar, at: r.handledAt.toISOString() }
           : null,
       orderNumber: r.order?.number ?? null,
     };

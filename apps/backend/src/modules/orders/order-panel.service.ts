@@ -94,7 +94,11 @@ const rowInclude = {
   notes: { orderBy: { createdAt: 'asc' } },
   assignedTo: { select: { id: true, name: true, avatar: true } },
   createdBy: { select: { id: true, name: true } },
-  events: { orderBy: { createdAt: 'desc' }, take: 20 },
+  events: {
+    orderBy: { createdAt: 'desc' },
+    take: 20,
+    include: { actor: { select: { avatar: true } } },
+  },
 } satisfies Prisma.OrderInclude;
 type RowRecord = Prisma.OrderGetPayload<{ include: typeof rowInclude }>;
 
@@ -415,6 +419,7 @@ export class OrderPanelService {
       handledBy: handler
         ? {
             name: handler.actorName ?? 'System',
+            avatar: handler.actor?.avatar ?? null,
             at: handler.createdAt.toISOString(),
             text: handler.text,
           }

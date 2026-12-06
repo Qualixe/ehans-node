@@ -37,6 +37,8 @@ export const DEFAULT_SECURITY: SecuritySettings = {
 export interface LoginEventDto {
   email: string;
   name: string | null;
+  /** their profile photo (null = the cartoon face) */
+  avatar: string | null;
   success: boolean;
   ipAddress: string | null;
   userAgent: string | null;

@@ -1161,7 +1161,7 @@ function Security({ data, manage }: { data: SecurityOverview; manage: boolean })
               data.logins.map((l, i) => (
                 <div key={i} className="li">
                   {l.name ? (
-                    <Avatar name={l.name} size={30} />
+                    <Avatar name={l.name} src={l.avatar} size={30} />
                   ) : (
                     <span className="avatar" style={{ background: 'var(--bad)', color: '#fff' }}>
                       ?

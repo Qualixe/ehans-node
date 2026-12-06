@@ -2,11 +2,14 @@
 
 import {
   type AdminLandingPage,
+  bundleDisplay,
+  type DeliveryOfferDto,
   LANDING_LIMITS,
   type LandingProductChoice,
   type LandingStats,
   type LandingStatus,
 } from '@ehans/shared';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import {
@@ -32,11 +35,15 @@ const slugify = (v: string) =>
     .replace(/^-|-$/g, '')
     .slice(0, 40);
 
+type Fees = { inside: number; outside: number };
+
 export function LandingPagesScreen(props: {
   pages: AdminLandingPage[];
   stats: Record<string, LandingStats>;
   products: LandingProductChoice[];
   store: string;
+  deliveryOffers: DeliveryOfferDto[];
+  fees: Fees;
   manage: boolean;
 }) {
   return (
@@ -52,12 +59,16 @@ function Screen({
   stats,
   products,
   store,
+  deliveryOffers,
+  fees,
   manage,
 }: {
   pages: AdminLandingPage[];
   stats: Record<string, LandingStats>;
   products: LandingProductChoice[];
   store: string;
+  deliveryOffers: DeliveryOfferDto[];
+  fees: Fees;
   manage: boolean;
 }) {
   const router = useRouter();
@@ -239,6 +250,8 @@ function Screen({
           page={editing === 'new' ? null : editing}
           products={products}
           store={store}
+          deliveryOffers={deliveryOffers}
+          fees={fees}
           onClose={() => setEditing(null)}
           onSaved={(msg) => {
             setEditing(null);
@@ -268,26 +281,40 @@ interface Draft {
   showCountdown: boolean;
   showReviews: boolean;
   showWhatsapp: boolean;
+  showBundles: boolean;
   status: LandingStatus;
   subheadline: string;
   ctaText: string;
   metaDescription: string;
 }
 
+/** "Free delivery" / "৳50 / ৳80" for one delivery offer (demo drValue). */
+const offerValue = (o: DeliveryOfferDto) =>
+  o.kind === 'free'
+    ? `Free delivery${o.zone === 'inside' ? ' inside Dhaka' : o.zone === 'outside' ? ' outside Dhaka' : ''}`
+    : `${tk(o.insideFee)} / ${tk(o.outsideFee)}`;
+
 function LandingEditor({
   page,
   products,
   store,
+  deliveryOffers,
+  fees,
   onClose,
   onSaved,
 }: {
   page: AdminLandingPage | null;
   products: LandingProductChoice[];
   store: string;
+  deliveryOffers: DeliveryOfferDto[];
+  fees: Fees;
   onClose: () => void;
   onSaved: (message: string) => void;
 }) {
   const toast = useToast();
+  const pageOffers = page
+    ? deliveryOffers.filter((o) => o.target === 'landing' && o.landingPageIds.includes(page.id))
+    : [];
   const sellable = products.filter((p) => p.isActive || p.id === page?.productId);
   const first = sellable[0];
   const [d, setD] = useState<Draft>(() => ({
@@ -305,6 +332,7 @@ function LandingEditor({
     showCountdown: page?.showCountdown ?? true,
     showReviews: page?.showReviews ?? true,
     showWhatsapp: page?.showWhatsapp ?? true,
+    showBundles: page?.showBundles ?? false,
     status: page?.status ?? 'draft',
     subheadline: page?.subheadline ?? '',
     ctaText: page?.ctaText ?? 'অর্ডার কনফার্ম করুন',
@@ -354,6 +382,7 @@ function LandingEditor({
       showCountdown: d.showCountdown ? '1' : '0',
       showReviews: d.showReviews ? '1' : '0',
       showWhatsapp: d.showWhatsapp ? '1' : '0',
+      showBundles: d.showBundles ? '1' : '0',
     };
     for (const [k, v] of Object.entries(fields)) form.set(k, v);
     if (hero) form.set('heroImage', hero);
@@ -458,6 +487,7 @@ function LandingEditor({
                   className="inp num"
                   inputMode="numeric"
                   placeholder={String(product?.price ?? '')}
+                  disabled={d.showBundles}
                   value={d.offerPrice}
                   onChange={(e) => set('offerPrice', e.target.value.replace(/\D/g, ''))}
                 />
@@ -467,10 +497,41 @@ function LandingEditor({
                 <input
                   className="inp num"
                   inputMode="numeric"
+                  disabled={d.showBundles}
                   value={d.regularPrice}
                   onChange={(e) => set('regularPrice', e.target.value.replace(/\D/g, ''))}
                 />
               </label>
+            </div>
+            <label className="tg">
+              <input
+                type="checkbox"
+                checked={d.showBundles}
+                onChange={(e) => set('showBundles', e.target.checked)}
+              />
+              <span></span>
+              Show the product&apos;s bundle offers (Bundle &amp; Save) instead of one price
+            </label>
+            {d.showBundles && !product?.bundles.length ? (
+              <p className="small muted" style={{ margin: '-6px 0 0' }}>
+                This product has no bundle offers yet: add them on the product (Bundle offers).
+              </p>
+            ) : null}
+            <div className="dr-prev" style={{ margin: 0 }}>
+              <Icon name="truck" />
+              <span>
+                {pageOffers.length ? (
+                  <>
+                    Delivery on this page:{' '}
+                    <b>
+                      {pageOffers.map((o) => offerValue(o) + (o.live ? '' : ' (off)')).join(', ')}
+                    </b>
+                  </>
+                ) : (
+                  `Normal delivery charge ${tk(fees.inside)} / ${tk(fees.outside)}`
+                )}{' '}
+                · <Link href="/admin/coupons/delivery">Delivery offers</Link>
+              </span>
             </div>
             <label className="fl">
               Offer line
@@ -646,25 +707,59 @@ function LandingEditor({
                 <b style={{ fontFamily: 'var(--font-display)', fontSize: 17, lineHeight: 1.2 }}>
                   {d.headline || 'Your headline here'}
                 </b>
-                <div className="row">
-                  <b
-                    style={{
-                      color: 'var(--brand)',
-                      fontSize: 20,
-                      fontFamily: 'var(--font-display)',
-                    }}
-                  >
-                    {tk(price)}
-                  </b>
-                  {was > price ? (
-                    <>
-                      <s className="muted">{tk(was)}</s>
-                      <span className="tag" style={{ background: 'var(--brand)', color: '#fff' }}>
-                        −{Math.round((1 - price / was) * 100)}%
-                      </span>
-                    </>
-                  ) : null}
-                </div>
+                {d.showBundles && product?.bundles.length ? (
+                  <div className="pf-bund">
+                    <div className="pf-bh">
+                      <span>Bundle &amp; Save</span>
+                    </div>
+                    {product.bundles.map((b, k) => {
+                      const show = bundleDisplay(product.price, b);
+                      const on =
+                        b.isDefault || (!product.bundles.some((x) => x.isDefault) && k === 0);
+                      return (
+                        <div key={b.quantity} className={`bp sm ${on ? 'on' : ''}`}>
+                          {b.badge ? <span className="bp-badge">{b.badge}</span> : null}
+                          <span className="bp-r"></span>
+                          <div className="bp-l">
+                            <div>
+                              <b>{b.title}</b>
+                              {show.savePercent ? (
+                                <span className="bp-save">Save {show.savePercent}%</span>
+                              ) : null}
+                            </div>
+                            {b.perPieceText ? <small>{b.perPieceText}</small> : null}
+                          </div>
+                          <div className="bp-p">
+                            {show.compareAt && show.compareAt > show.total ? (
+                              <s>{tk(show.compareAt)}</s>
+                            ) : null}
+                            <b>{tk(show.total)}</b>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="row">
+                    <b
+                      style={{
+                        color: 'var(--brand)',
+                        fontSize: 20,
+                        fontFamily: 'var(--font-display)',
+                      }}
+                    >
+                      {tk(price)}
+                    </b>
+                    {was > price ? (
+                      <>
+                        <s className="muted">{tk(was)}</s>
+                        <span className="tag" style={{ background: 'var(--brand)', color: '#fff' }}>
+                          −{Math.round((1 - price / was) * 100)}%
+                        </span>
+                      </>
+                    ) : null}
+                  </div>
+                )}
                 {d.offerText ? (
                   <div
                     className="small"

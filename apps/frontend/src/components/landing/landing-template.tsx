@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  bundleDisplay,
   type CheckoutQuote,
   DISTRICTS,
   MAX_QUANTITY_PER_ITEM,
@@ -269,7 +270,10 @@ export function LandingTemplate({
 
   const [values, setValues] = useState({ name: '', phone: '', district: '', address: '' });
   const [errors, setErrors] = useState<Partial<Record<OrderField, string>>>({});
-  const [packs, setPacks] = useState(1);
+  // the default Bundle & Save offer when the page shows the product's bundles, else 1 piece
+  const [packs, setPacks] = useState(
+    () => product.bundles.find((b) => b.isDefault && b.quantity > 1)?.quantity ?? 1,
+  );
   const [addUpsell, setAddUpsell] = useState(false);
   const [quote, setQuote] = useState<CheckoutQuote | null>(null);
   const [alert, setAlert] = useState<string | null>(null);
@@ -611,7 +615,8 @@ export function LandingTemplate({
                           type="radio"
                           name="offer"
                           className="lp-variation__radio"
-                          defaultChecked
+                          checked={!product.bundles.some((b) => b.quantity === packs)}
+                          onChange={() => setPacks(1)}
                         />
                         <span className="lp-variation__btn">
                           <span className="lp-variation__dot" aria-hidden="true"></span>
@@ -622,6 +627,37 @@ export function LandingTemplate({
                           </span>
                         </span>
                       </label>
+                      {/* Landing pages → "Bundle & Save": the product's own bundle offers */}
+                      {product.bundles
+                        .filter((b) => b.quantity > 1 && b.quantity <= maxPacks)
+                        .map((b) => {
+                          const show = bundleDisplay(price, b);
+                          return (
+                            <label className="lp-variation" key={b.quantity}>
+                              <input
+                                type="radio"
+                                name="offer"
+                                className="lp-variation__radio"
+                                checked={packs === b.quantity}
+                                onChange={() => setPacks(b.quantity)}
+                              />
+                              <span className="lp-variation__btn">
+                                <span className="lp-variation__dot" aria-hidden="true"></span>
+                                <span className="lp-variation__name">
+                                  {b.title}
+                                  {b.badge ? ` · ${b.badge}` : ''}
+                                  {show.savePercent ? ` (${bn(show.savePercent)}% ছাড়)` : ''}
+                                </span>
+                                <span className="lp-variation__price">
+                                  {show.compareAt && show.compareAt > show.total ? (
+                                    <s>{tk(show.compareAt)}</s>
+                                  ) : null}
+                                  <span>{tk(show.total)}</span>
+                                </span>
+                              </span>
+                            </label>
+                          );
+                        })}
                       {page.upsell ? (
                         <label className="lp-variation">
                           <input

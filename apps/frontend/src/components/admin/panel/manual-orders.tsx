@@ -73,6 +73,8 @@ function Screen({
   const [q, setQ] = useState('');
   const [dept, setDept] = useState('');
   const [cart, setCart] = useState<Line[]>([]);
+  /** Inside Dhaka (true) / Outside (false) picked by hand; null = the district's zone */
+  const [zonePick, setZonePick] = useState<boolean | null>(null);
   const [f, setF] = useState({
     phone: '',
     name: '',
@@ -108,7 +110,10 @@ function Screen({
     const p = byId.get(l.productId);
     return p ? n + unitOf(p, l.variantId).price * l.quantity : n;
   }, 0);
-  const delivery = feeFor(f.district, store);
+  // demo posZone: Inside Dhaka / Outside follows the district until staff pick one
+  const districtInside = feeFor(f.district, store) === store.deliveryInsideDhaka;
+  const zoneIn = zonePick ?? districtInside;
+  const delivery = zoneIn ? store.deliveryInsideDhaka : store.deliveryOutsideDhaka;
   const total = Math.max(0, sub + delivery - f.discount);
   const due = Math.max(0, total - f.advance);
   const count = cart.reduce((n, l) => n + l.quantity, 0);
@@ -171,6 +176,7 @@ function Screen({
       toast(`Order #${r.data.number} placed and confirmed`);
       setCart([]);
       setF((s) => ({ ...s, phone: '', name: '', address: '', discount: 0, advance: 0, note: '' }));
+      setZonePick(null);
       router.push('/admin/orders?source=manual');
     });
   };
@@ -422,7 +428,11 @@ function Screen({
                 <select
                   className="inp"
                   value={f.district}
-                  onChange={(e) => set('district', e.target.value)}
+                  onChange={(e) => {
+                    set('district', e.target.value);
+                    // a new district brings its own zone back
+                    setZonePick(null);
+                  }}
                 >
                   {SORTED.map((d) => (
                     <option key={d.key} value={d.key}>
@@ -517,10 +527,27 @@ function Screen({
               </div>
               <div>
                 <span>
-                  Delivery (
-                  {delivery === store.deliveryInsideDhaka ? 'inside Dhaka' : 'outside Dhaka'})
+                  Delivery
+                  <span className="seg" style={{ marginLeft: 6 }}>
+                    <button
+                      type="button"
+                      className={zoneIn ? 'on' : undefined}
+                      aria-pressed={zoneIn}
+                      onClick={() => setZonePick(true)}
+                    >
+                      Inside Dhaka
+                    </button>
+                    <button
+                      type="button"
+                      className={zoneIn ? undefined : 'on'}
+                      aria-pressed={!zoneIn}
+                      onClick={() => setZonePick(false)}
+                    >
+                      Outside
+                    </button>
+                  </span>
                 </span>
-                <span className="num">{tk(delivery)}</span>
+                <span className="num">{delivery === 0 ? 'Free' : tk(delivery)}</span>
               </div>
               {f.discount ? (
                 <div>

@@ -109,7 +109,8 @@ export interface PanelOrderRow {
   paymentStatus: string | null;
   assignedTo: PanelStaff | null;
   /** Who moved it to its current step ("Confirmed by Rakib, 2 h ago"); null = not handled yet. */
-  handledBy: { name: string; at: string; text: string } | null;
+  /** avatar = their profile photo (null = the cartoon face) */
+  handledBy: { name: string; avatar: string | null; at: string; text: string } | null;
   courier: {
     service: string;
     name: string;
@@ -280,7 +281,7 @@ export interface IncompleteRow {
   value: number;
   step: string;
   state: IncompleteState;
-  handledBy: { name: string; at: string } | null;
+  handledBy: { name: string; avatar: string | null; at: string } | null;
   orderNumber: string | null;
 }
 

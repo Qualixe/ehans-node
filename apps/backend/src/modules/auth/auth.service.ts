@@ -322,11 +322,12 @@ export class AuthService {
     });
     const users = await this.prisma.user.findMany({
       where: { id: { in: rows.map((r) => r.userId).filter((id): id is string => !!id) } },
-      select: { id: true, name: true },
+      select: { id: true, name: true, avatar: true },
     });
     return rows.map((r) => ({
       email: r.email,
       name: users.find((u) => u.id === r.userId)?.name ?? null,
+      avatar: users.find((u) => u.id === r.userId)?.avatar ?? null,
       success: r.success,
       ipAddress: r.ipAddress,
       userAgent: r.userAgent,
