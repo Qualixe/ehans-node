@@ -154,6 +154,8 @@ export const RANKING_PERIOD_LABELS: Record<RankingPeriod, string> = {
 export interface TeamAgent {
   id: string;
   name: string;
+  /** profile photo (My account); null = the cartoon face */
+  avatar: string | null;
   /** orders they moved to Ready for delivery: the ranking */
   ready: number;
   /** value of those orders */
@@ -168,9 +170,9 @@ export interface TeamAgent {
   cancelRate: number;
   /** everything they did in the period: status changes, notes, edits… */
   actions: number;
-  /** last thing they did, any time */
+  /** last time they used the admin or acted on an order, any time */
   lastActive: string | null;
-  /** did something in the last 15 minutes */
+  /** used the admin (a signed-in session) in the last 15 minutes */
   online: boolean;
 }
 
@@ -181,8 +183,8 @@ export interface TeamBoard {
   /** the last three calendar months, oldest first: the winner and runner-up by Ready */
   months: {
     label: string;
-    winner: { id: string; name: string; ready: number } | null;
-    second: { id: string; name: string; ready: number } | null;
+    winner: { id: string; name: string; avatar: string | null; ready: number } | null;
+    second: { id: string; name: string; avatar: string | null; ready: number } | null;
   }[];
   /** since each person's first action */
   lifetime: (TeamAgent & { since: string | null })[];

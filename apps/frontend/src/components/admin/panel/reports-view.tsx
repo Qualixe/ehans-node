@@ -610,7 +610,7 @@ function Reports({ r }: { r: SalesReport }) {
                   <tr key={t.id}>
                     <td>
                       <div className="row" style={{ gap: 8 }}>
-                        <Avatar name={t.name} size={28} />
+                        <Avatar name={t.name} src={t.avatar} size={28} />
                         <b className="small">{t.name}</b>
                       </div>
                     </td>

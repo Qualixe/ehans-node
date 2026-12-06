@@ -224,7 +224,10 @@ export class OpsService {
         : {}),
     };
     const [staff, events, notes, lastEvents, lastNotes] = await Promise.all([
-      this.prisma.user.findMany({ where: { isAdmin: true }, select: { id: true, name: true } }),
+      this.prisma.user.findMany({
+        where: { isAdmin: true },
+        select: { id: true, name: true, avatar: true },
+      }),
       this.prisma.orderEvent.findMany({
         where,
         select: {
@@ -285,6 +288,12 @@ export class OpsService {
       const prev = last.get(id);
       if (!prev || at > prev) last.set(id, at);
     }
+    // signed in and using the admin: their sessions' last request (also counts as "last active")
+    const seen = await this.auth.lastSeen(staff.map((s) => s.id));
+    for (const [id, at] of seen) {
+      const prev = last.get(id);
+      if (!prev || at > prev) last.set(id, at);
+    }
     const online = Date.now() - 15 * 60_000;
     return staff
       .map((s) => {
@@ -297,9 +306,11 @@ export class OpsService {
         };
         const decided = n('ready') + n('cancelled') + n('fake');
         const at = last.get(s.id) ?? null;
+        const used = seen.get(s.id);
         return {
           id: s.id,
           name: s.name,
+          avatar: s.avatar,
           ready: n('ready'),
           readyValue: value('ready'),
           confirmed: n('confirmed'),
@@ -310,7 +321,7 @@ export class OpsService {
           cancelRate: decided ? Math.round(((n('cancelled') + n('fake')) / decided) * 100) : 0,
           actions: (by.get(s.id)?.actions ?? 0) + (noteCount.get(s.id) ?? 0),
           lastActive: at?.toISOString() ?? null,
-          online: !!at && at.getTime() > online,
+          online: !!used && used.getTime() > online,
         };
       })
       .sort(
@@ -351,7 +362,7 @@ export class OpsService {
     const lifeRows = active(life);
     const ids = new Set(lifeRows.map((x) => x.id));
     const pick = (x: TeamAgent | undefined) =>
-      x && x.ready ? { id: x.id, name: x.name, ready: x.ready } : null;
+      x && x.ready ? { id: x.id, name: x.name, avatar: x.avatar, ready: x.ready } : null;
     return {
       period,
       agents: agents.filter((x) => ids.has(x.id)),

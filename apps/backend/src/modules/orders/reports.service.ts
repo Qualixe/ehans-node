@@ -327,7 +327,7 @@ export class ReportsService {
   private async racers(
     from: Date,
     to: Date,
-    staff: { id: string; name: string }[],
+    staff: { id: string; name: string; avatar: string | null }[],
   ): Promise<DashboardRacer[]> {
     const events = await this.prisma.orderEvent.findMany({
       where: { createdAt: { gte: from, lt: to }, actorId: { not: null } },
@@ -357,6 +357,7 @@ export class ReportsService {
         return {
           id: s.id,
           name: s.name,
+          avatar: s.avatar,
           ready: n('ready'),
           confirmed: n('confirmed'),
           cancelled: n('cancelled'),
@@ -911,6 +912,7 @@ export class ReportsService {
         .map((t) => ({
           id: t.id,
           name: t.name,
+          avatar: t.avatar,
           confirmed: t.confirmed,
           ready: t.ready,
           cancelled: t.cancelled,

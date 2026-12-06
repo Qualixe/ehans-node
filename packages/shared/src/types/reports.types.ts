@@ -61,6 +61,8 @@ export interface DashboardDelta {
 export interface DashboardRacer {
   id: string;
   name: string;
+  /** profile photo (My account); null = the cartoon face */
+  avatar: string | null;
   /** orders this person moved to Ready for delivery (the ranking) */
   ready: number;
   confirmed: number;
@@ -226,6 +228,7 @@ export interface SalesReport {
   team: {
     id: string;
     name: string;
+    avatar: string | null;
     confirmed: number;
     ready: number;
     cancelled: number;

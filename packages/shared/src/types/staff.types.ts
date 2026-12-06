@@ -25,6 +25,8 @@ export interface StaffMember {
   accessPaused: boolean;
   /** two-step login (authenticator app) is on */
   twoFactorEnabled: boolean;
+  /** profile photo (My account); null = the cartoon face */
+  avatar: string | null;
 }
 
 /** Create (password required) or edit (password empty = keep) a staff member. */

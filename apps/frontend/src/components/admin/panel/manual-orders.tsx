@@ -500,7 +500,7 @@ function Screen({
                         aria-pressed={f.team === s.id}
                         onClick={() => set('team', f.team === s.id ? '' : s.id)}
                       >
-                        <Avatar name={s.name} size={40} />
+                        <Avatar name={s.name} src={s.avatar} size={40} />
                         <span>{s.name.split(' ')[0]}</span>
                       </button>
                     ))}

@@ -278,6 +278,22 @@ export class AuthService {
     this.logger.log('two-step login reset', { userId });
   }
 
+  /**
+   * When each admin last used the admin (their live sessions' last request; refreshed at most
+   * every 5 minutes), for "Online" and "Last active" on the team pages.
+   */
+  async lastSeen(userIds: string[]): Promise<Map<string, Date>> {
+    if (!userIds.length) return new Map();
+    const rows = await this.prisma.session.groupBy({
+      by: ['userId'],
+      where: { userId: { in: userIds }, expiresAt: { gt: new Date() } },
+      _max: { lastUsedAt: true },
+    });
+    return new Map(
+      rows.flatMap((r) => (r._max.lastUsedAt ? [[r.userId, r._max.lastUsedAt] as const] : [])),
+    );
+  }
+
   /** Staff sign-in history (Fraud & security). Never stores the password. */
   private async recordLogin(
     email: string,

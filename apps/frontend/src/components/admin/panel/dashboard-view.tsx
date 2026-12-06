@@ -786,7 +786,7 @@ export function DashboardView({
               <div className="star">
                 <div className="star-av">
                   <span className="star-ring">
-                    <Avatar name={star.name} size={84} />
+                    <Avatar name={star.name} src={star.avatar} size={84} />
                   </span>
                   <span className="star-medal">🏆</span>
                 </div>
@@ -815,7 +815,7 @@ export function DashboardView({
                 {d.topPerformer.rows.slice(1, 3).map((t, i) => (
                   <div className="row" style={{ gap: 8 }} key={t.id}>
                     <span className="star-pos">{i + 2}</span>
-                    <Avatar name={t.name} size={26} />
+                    <Avatar name={t.name} src={t.avatar} size={26} />
                     <b className="small" style={{ flex: 1 }}>
                       {t.name}
                     </b>
@@ -853,7 +853,7 @@ export function DashboardView({
                     title={`${t.name}: ${t.ready} ready · ${t.cancelled} cancelled · ${t.fake} fake`}
                   >
                     <span className="rc-pos">{['🥇', '🥈', '🥉'][i] ?? i + 1}</span>
-                    <Avatar name={t.name} size={36} />
+                    <Avatar name={t.name} src={t.avatar} size={36} />
                     <div className="rc-m">
                       <div className="row" style={{ justifyContent: 'space-between', gap: 6 }}>
                         <b className="small">

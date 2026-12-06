@@ -104,7 +104,7 @@ export function TeamBoardScreen({ data }: { data: TeamBoard }) {
                   </td>
                   <td>
                     <div className="lb-ag">
-                      <Avatar name={t.name} size={38} />
+                      <Avatar name={t.name} src={t.avatar} size={38} />
                       <div>
                         <b>
                           {t.name}
@@ -172,7 +172,7 @@ export function TeamBoardScreen({ data }: { data: TeamBoard }) {
                 <div className="m3-l">{m.label}</div>
                 {m.winner ? (
                   <>
-                    <Avatar name={m.winner.name} size={56} />
+                    <Avatar name={m.winner.name} src={m.winner.avatar} size={56} />
                     <b>{m.winner.name}</b>
                     <span className="num">
                       {m.winner.ready} Ready
@@ -212,7 +212,7 @@ export function TeamBoardScreen({ data }: { data: TeamBoard }) {
               const n = x.cancelled + x.fake + x.blocked;
               return (
                 <div className="cx-r" key={x.id}>
-                  <Avatar name={x.name} size={28} />
+                  <Avatar name={x.name} src={x.avatar} size={28} />
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div className="row" style={{ justifyContent: 'space-between', gap: 8 }}>
                       <b className="small">
@@ -298,7 +298,7 @@ export function TeamBoardScreen({ data }: { data: TeamBoard }) {
                   </td>
                   <td>
                     <div className="lb-ag">
-                      <Avatar name={x.name} size={38} />
+                      <Avatar name={x.name} src={x.avatar} size={38} />
                       <div>
                         <b>
                           {x.name}

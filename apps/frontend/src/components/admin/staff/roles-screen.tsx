@@ -128,7 +128,7 @@ function Screen({
                 <tr key={m.id} style={{ cursor: 'default' }}>
                   <td>
                     <div className="lb-ag">
-                      <Avatar name={m.name} size={36} />
+                      <Avatar name={m.name} src={m.avatar} size={36} />
                       <div>
                         <b>
                           {m.name}
@@ -311,7 +311,7 @@ function Screen({
                         .filter((m) => m.staffRole?.id === r.id)
                         .map((m) => (
                           <span key={m.id} title={m.name}>
-                            <Avatar name={m.name} size={24} />
+                            <Avatar name={m.name} src={m.avatar} size={24} />
                           </span>
                         ))}
                       {r.members ? null : <span className="small muted">—</span>}

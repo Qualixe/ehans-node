@@ -65,6 +65,7 @@ export class StaffService {
         createdAt: true,
         accessPaused: true,
         totpEnabledAt: true,
+        avatar: true,
         staffRole: { select: { id: true, name: true } },
         _count: { select: { sessions: { where: { expiresAt: { gt: new Date() } } } } },
       },
@@ -81,6 +82,7 @@ export class StaffService {
       staffRole: u.role === UserRole.OWNER ? null : u.staffRole,
       accessPaused: u.role === UserRole.OWNER ? false : u.accessPaused,
       twoFactorEnabled: !!u.totpEnabledAt,
+      avatar: u.avatar,
     }));
   }
 

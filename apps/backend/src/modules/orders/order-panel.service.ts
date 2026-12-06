@@ -92,7 +92,7 @@ export function panelWindow(
 const rowInclude = {
   items: { orderBy: { createdAt: 'asc' } },
   notes: { orderBy: { createdAt: 'asc' } },
-  assignedTo: { select: { id: true, name: true } },
+  assignedTo: { select: { id: true, name: true, avatar: true } },
   createdBy: { select: { id: true, name: true } },
   events: { orderBy: { createdAt: 'desc' }, take: 20 },
 } satisfies Prisma.OrderInclude;
@@ -359,7 +359,7 @@ export class OrderPanelService {
     return this.prisma.user.findMany({
       where: { isAdmin: true },
       orderBy: { name: 'asc' },
-      select: { id: true, name: true },
+      select: { id: true, name: true, avatar: true },
     });
   }
 

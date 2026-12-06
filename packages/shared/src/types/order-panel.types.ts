@@ -63,6 +63,8 @@ export interface PanelFilters {
 export interface PanelStaff {
   id: string;
   name: string;
+  /** profile photo (My account); null = the cartoon face */
+  avatar: string | null;
 }
 
 export interface PanelOrderRow {
