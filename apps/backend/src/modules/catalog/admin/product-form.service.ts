@@ -7,6 +7,7 @@ import { PrismaService } from '../../../prisma/prisma.service.js';
 import {
   MAX_PRODUCT_IMAGE_BYTES,
   PRODUCT_VIDEO_PATH,
+  PRODUCT_VIDEO_POSTER_PATH,
   type StoredImage,
   type UploadedImage,
   UploadsService,
@@ -282,8 +283,18 @@ export class ProductFormService {
     await this.assertUnique(id, slug, sku, input.categoryId, input.collectionIds);
 
     await this.assertCrossSells(id, input.buyWithIds, input.upsellIds);
-    const videos = [...new Set(input.videos)];
-    if (videos.length > MAX_VIDEOS || videos.some((v) => !PRODUCT_VIDEO_PATH.test(v))) {
+    // one entry per uploaded video, each with an uploaded cover or none
+    const videos = input.videos
+      .filter((v, i, all) => all.findIndex((x) => x.src === v.src) === i)
+      .map((v) => ({ src: v.src, poster: v.poster || null }));
+    if (
+      videos.length > MAX_VIDEOS ||
+      videos.some(
+        (v) =>
+          !PRODUCT_VIDEO_PATH.test(v.src) ||
+          (v.poster !== null && !PRODUCT_VIDEO_POSTER_PATH.test(v.poster)),
+      )
+    ) {
       throw new BadRequestException([`Add at most ${MAX_VIDEOS} uploaded videos.`]);
     }
 
@@ -365,7 +376,11 @@ export class ProductFormService {
     // files of removed images are deleted only after the database change is committed
     const removedPaths = [
       ...(current?.images ?? []).filter((i) => remove.has(i.id)).map((i) => i.path),
-      ...videosOf(current?.videos ?? null).filter((v) => !videos.includes(v)),
+      // videos taken off the product, and covers no longer used
+      ...videosOf(current?.videos ?? null).flatMap((old) => [
+        ...(videos.some((v) => v.src === old.src) ? [] : [old.src]),
+        ...(old.poster && !videos.some((v) => v.poster === old.poster) ? [old.poster] : []),
+      ]),
     ];
     await Promise.all(removedPaths.map((p) => this.uploads.delete(p)));
     this.logger.log(current ? 'product updated' : 'product created', { productId });

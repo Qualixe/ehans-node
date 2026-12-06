@@ -70,3 +70,22 @@ export async function uploadProductVideo(
     return { ok: false, errors: errorMessages(error) };
   }
 }
+
+/** Uploads a product video's cover: a picture, or a frame taken from the video (JPG/PNG/WebP). */
+export async function uploadProductVideoPoster(
+  form: FormData,
+): Promise<{ ok: true; path: string } | { ok: false; errors: string[] }> {
+  const file = form.get('image');
+  if (!(file instanceof File) || !file.size) return { ok: false, errors: ['Choose a picture.'] };
+  const body = new FormData();
+  body.append('image', file, file.name);
+  try {
+    const { path } = await adminApi<{ path: string }>('/products/video-posters', {
+      method: 'POST',
+      body,
+    });
+    return { ok: true, path };
+  } catch (error) {
+    return { ok: false, errors: errorMessages(error) };
+  }
+}

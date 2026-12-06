@@ -14,6 +14,9 @@ export const MAX_PRODUCT_IMAGE_BYTES = 4 * 1024 * 1024;
 export const MAX_PRODUCT_VIDEO_BYTES = 40 * 1024 * 1024;
 /** Where product videos are kept; their public paths look like /uploads/product-videos/<uuid>.mp4. */
 export const PRODUCT_VIDEO_PATH = /^\/uploads\/product-videos\/[0-9a-f-]{36}\.(mp4|webm)$/;
+/** A product video's cover picture (uploaded or a frame taken from the video in the admin). */
+export const PRODUCT_VIDEO_POSTER_PATH =
+  /^\/uploads\/product-video-posters\/[0-9a-f-]{36}\.(jpg|jpeg|png|webp)$/;
 
 /** MP4 (ISO "ftyp" box, not QuickTime) or WebM (EBML header), from the first bytes. */
 export function detectVideo(buffer: Buffer): 'mp4' | 'webm' | null {
@@ -54,7 +57,15 @@ export class UploadsService {
 
   async storeImage(
     file: UploadedImage,
-    folder: 'categories' | 'products' | 'branding' | 'landing' | 'blog' | 'home' | 'avatars',
+    folder:
+      | 'categories'
+      | 'products'
+      | 'branding'
+      | 'landing'
+      | 'blog'
+      | 'home'
+      | 'avatars'
+      | 'product-video-posters',
     maxBytes = MAX_IMAGE_BYTES,
     /** Also accept a safe SVG (checkSvg); only for artwork shown through <img>, like the logo. */
     options: { svg?: boolean } = {},

@@ -1,3 +1,4 @@
+import type { ProductVideo } from './catalog.types.js';
 /**
  * Admin (back office) contracts shared by the API and the /admin frontend.
  * Ported from glowy: App\Enums\Permission, User::accessLevel(), DashboardMetrics.
@@ -421,8 +422,8 @@ export interface AdminProductInput {
   focusKeyword: string | null;
   /** alt text of the main photo */
   imageAlt: string | null;
-  /** Uploaded product videos (paths from POST admin/products/videos), at most 2. */
-  videos: string[];
+  /** Uploaded product videos (paths from POST admin/products/videos) with covers, at most 2. */
+  videos: ProductVideo[];
   /** Bundle offers ("Sell as bundles"), by pieces; shown while bundlesEnabled is on. */
   bundles: AdminBundleInput[];
 }

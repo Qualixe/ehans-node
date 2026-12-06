@@ -12,14 +12,15 @@ export function ProductVideoCards() {
   const { product } = useProduct();
   const [playing, setPlaying] = useState<number | null>(null);
   const photos = product.images.map((i) => i.url);
-  // demo productVideos(): the second photo, else the first, covers each card
-  const poster = (i: number) => photos[i + 1] ?? photos[0] ?? undefined;
+  // the video's own cover; else (demo productVideos()) the second photo, else the first
+  const poster = (i: number) =>
+    product.videos[i]?.poster ?? photos[i + 1] ?? photos[0] ?? undefined;
 
   return (
     <div className="ehans-pv">
       <div className="pv-divider">ভিডিওতে দেখুন</div>
       <div className="reels-track">
-        {product.videos.map((src, i) => (
+        {product.videos.map(({ src }, i) => (
           <div key={src} className={`reel${playing === i ? ' playing' : ''}`}>
             {playing === i ? (
               <video src={src} poster={poster(i)} autoPlay playsInline controls />

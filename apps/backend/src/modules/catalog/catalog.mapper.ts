@@ -1,4 +1,5 @@
 import type {
+  ProductVideo,
   CategorySummary,
   CrossSellCard,
   ProductBundleDto,
@@ -8,7 +9,7 @@ import type {
   ProductSpecification,
 } from '@ehans/shared';
 import { Prisma } from '../../generated/prisma/client.js';
-import { PRODUCT_VIDEO_PATH } from '../uploads/uploads.service.js';
+import { PRODUCT_VIDEO_PATH, PRODUCT_VIDEO_POSTER_PATH } from '../uploads/uploads.service.js';
 
 export const categorySummarySelect = {
   id: true,
@@ -111,10 +112,17 @@ function specifications(value: Prisma.JsonValue | null): ProductSpecification[] 
 }
 
 /** The product's uploaded video paths (products.videos JSON). */
-export function videosOf(value: Prisma.JsonValue | null): string[] {
-  return Array.isArray(value)
-    ? value.filter((v): v is string => typeof v === 'string' && PRODUCT_VIDEO_PATH.test(v))
-    : [];
+/** Saved videos: `{ src, poster }` (older products saved plain paths: no cover). */
+export function videosOf(value: Prisma.JsonValue | null): ProductVideo[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((v): ProductVideo[] => {
+    if (typeof v === 'string') return PRODUCT_VIDEO_PATH.test(v) ? [{ src: v, poster: null }] : [];
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return [];
+    const src = typeof v.src === 'string' ? v.src : '';
+    const poster =
+      typeof v.poster === 'string' && PRODUCT_VIDEO_POSTER_PATH.test(v.poster) ? v.poster : null;
+    return PRODUCT_VIDEO_PATH.test(src) ? [{ src, poster }] : [];
+  });
 }
 
 function faqsOf(value: Prisma.JsonValue | null): { question: string; answer: string }[] {

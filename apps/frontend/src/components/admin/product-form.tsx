@@ -8,6 +8,7 @@ import type {
   AdminProductSuggestions,
   AdminVariantInput,
   ProductFaq,
+  ProductVideo,
 } from '@ehans/shared';
 import Link from 'next/link';
 import { startTransition, useActionState, useMemo, useState } from 'react';
@@ -118,7 +119,7 @@ export function ProductForm({
   const [variants, setVariants] = useState<AdminVariantInput[]>(
     product?.variants.map((v) => ({ ...v, id: v.id || null })) ?? [EMPTY_VARIANT],
   );
-  const [videos, setVideos] = useState<string[]>(product?.videos ?? []);
+  const [videos, setVideos] = useState<ProductVideo[]>(product?.videos ?? []);
   const [bundleRows, setBundleRows] = useState<BundleRow[]>(
     () => product?.bundles.map(toBundleRow) ?? [],
   );

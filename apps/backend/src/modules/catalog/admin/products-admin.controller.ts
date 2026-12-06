@@ -22,6 +22,7 @@ import type {
 } from '@ehans/shared';
 import { AdminOnly } from '../../auth/admin.guard.js';
 import {
+  MAX_IMAGE_BYTES,
   MAX_PRODUCT_IMAGE_BYTES,
   MAX_PRODUCT_VIDEO_BYTES,
   type UploadedImage,
@@ -38,6 +39,10 @@ const imageUploads = FilesInterceptor('images', 20, {
   limits: { fileSize: MAX_PRODUCT_IMAGE_BYTES + 1, files: 20 },
 });
 
+const posterUpload = FileInterceptor('image', {
+  // a little over the limit so the service answers with its own message
+  limits: { fileSize: MAX_IMAGE_BYTES + 1, files: 1 },
+});
 const videoUpload = FileInterceptor('video', {
   limits: { fileSize: MAX_PRODUCT_VIDEO_BYTES + 1, files: 1 },
 });
@@ -81,6 +86,19 @@ export class ProductsAdminController {
   async uploadVideo(@UploadedFile() video?: UploadedImage): Promise<{ path: string }> {
     if (!video) throw new BadRequestException(['Choose a video file.']);
     return { path: await this.uploads.storeVideo(video) };
+  }
+
+  @Post('video-posters')
+  @UseInterceptors(posterUpload)
+  @ApiConsumes('multipart/form-data')
+  @ApiOperation({
+    summary:
+      "Upload a product video's cover (JPG/PNG/WebP): a picture, or a frame taken from the video",
+  })
+  @ApiOkResponse({ description: '{ path }' })
+  async uploadVideoPoster(@UploadedFile() image?: UploadedImage): Promise<{ path: string }> {
+    if (!image) throw new BadRequestException(['Choose a picture.']);
+    return { path: (await this.uploads.storeImage(image, 'product-video-posters')).path };
   }
 
   @Get(':id')

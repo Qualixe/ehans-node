@@ -157,7 +157,10 @@ export class ProductsAdminService {
     await this.prisma.product.delete({ where: { id } });
     await Promise.all([
       ...product.images.map((image) => this.uploads.delete(image.path)),
-      ...videosOf(product.videos).map((video) => this.uploads.delete(video)),
+      ...videosOf(product.videos).flatMap((video) => [
+        this.uploads.delete(video.src),
+        this.uploads.delete(video.poster),
+      ]),
     ]);
     this.logger.log('product deleted', { productId: id });
     return { name: product.name };

@@ -151,8 +151,8 @@ export interface ProductDetail extends ProductCard {
   preorder: boolean;
   /** questions customers often ask (product page FAQ tab) */
   faqs: { question: string; answer: string }[];
-  /** Uploaded product videos (/uploads/product-videos/…), shown as "ভিডিওতে দেখুন". */
-  videos: string[];
+  /** Uploaded product videos, shown as "ভিডিওতে দেখুন" (each with its cover picture). */
+  videos: ProductVideo[];
 }
 
 /** The home page "Trending Items" grid: the first page of a collection in manual order. */
@@ -184,4 +184,12 @@ export interface ProductListResponse {
   total: number;
   totalPages: number;
   priceRange: { min: number; max: number };
+}
+
+/** A product video and its cover (null = a product photo covers it). */
+export interface ProductVideo {
+  /** /uploads/product-videos/<id>.mp4|webm */
+  src: string;
+  /** /uploads/product-video-posters/<id>.jpg (uploaded, or a frame taken from the video) */
+  poster: string | null;
 }

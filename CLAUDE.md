@@ -260,6 +260,9 @@ eCommerce **modular monolith** in a pnpm workspace:
   question of each topic + "More questions"); options are buttons (`.ehans-pdp-opts`), no dropdown; "Buy it with" / upsell lists are not shown (the admin picks still
   feed the checkout order bump); uploaded videos (`products.videos`, max 2, MP4/WebM ≤ 40 MB via
   `POST admin/products/videos`, files in `uploads/product-videos`) show as "ভিডিওতে দেখুন" cards under the tabs.
+  Videos are `{ src, poster }` (older plain paths read as no cover); the form's video grid (`product-videos.tsx`, like
+  the image grid) gives each new video a cover from a random frame (browser canvas), with "Random frame" / "Upload
+  cover" (`POST admin/products/video-posters`, `uploads/product-video-posters`); no cover = a product photo.
   **Bundles** are fixed-price (`product_bundles.price` / `compare_at_price` / `cost` / `per_piece_text`, product form
   "Bundle offers"); `bundleDiscount()` in `@ehans/shared` prices them everywhere; older bundles without a price stay "N% off".
 - Admin forms submit with `onSubmit={submitKeepingValues(formAction)}` (`lib/admin/submit-keeping-values.ts`): React 19

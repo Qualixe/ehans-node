@@ -155,6 +155,18 @@ export class ProductBundleInputDto implements AdminBundleInput {
 }
 
 /** glowy ProductRequest (beauty-shop fields left out). */
+/** One product video and its cover picture (paths returned by the upload endpoints). */
+export class ProductVideoInputDto {
+  @IsString()
+  @MaxLength(120)
+  src: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  poster: string | null = null;
+}
+
 export class ProductInputDto implements AdminProductInput {
   @IsString()
   @MinLength(1, { message: 'The title field is required.' })
@@ -322,9 +334,9 @@ export class ProductInputDto implements AdminProductInput {
 
   @IsArray()
   @ArrayMaxSize(2, { message: 'Add at most 2 videos.' })
-  @IsString({ each: true })
-  @MaxLength(120, { each: true })
-  videos: string[];
+  @ValidateNested({ each: true })
+  @Type(() => ProductVideoInputDto)
+  videos: ProductVideoInputDto[];
 }
 
 /** Multipart body: the form as JSON in `data`, plus up to 20 `images` files. */
