@@ -223,25 +223,14 @@ export function ProductInfo({ storeFaqs = [] }: { storeFaqs?: PublicFaq[] }) {
         >
           {btn.children}
         </button>{' '}
-        {/* client demo: "Order now" opens the buy-now popup */}
+        {/* theme "buy it now" (shakes now and then, like ehans.qualixe.com); opens the Buy now popup */}
         <button
           type="button"
-          className="btn product-order-btn"
+          className="btn product-buy-now-btn cod-animate-shake"
           disabled={!unit.inStock}
           onClick={() => setBuyNowOpen(true)}
         >
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M13 2 4 14h7l-1 8 9-12h-7z"></path>
-          </svg>
-          order now
+          buy it now
         </button>
         <div className="product-contact-btn-wrap">
           <a href={`tel:${store.phone}`} className="btn product-call-btn">

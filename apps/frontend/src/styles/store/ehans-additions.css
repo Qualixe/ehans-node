@@ -1400,13 +1400,14 @@ html.quick-checkout-open { overflow: hidden; }
 .product-section .product-contact-btn-wrap { display: contents; }
 .product-section .product-btn-wrap .btn { gap: 8px; min-height: 0; height: 48px; padding: 0 22px; border: 0; border-radius: 4px; font-family: var(--heading-font); font-size: 15px; font-weight: 700; line-height: 22.5px; letter-spacing: .03em; text-transform: uppercase; color: #fff; }
 .product-section .product-btn-wrap .btn svg { width: 18px; height: 18px; flex: none; }
-.product-section .product-btn-wrap .product-add-to-cart-btn { border: 1.5px solid #ff5554; background: #fff; color: #ff5554; }
-.product-section .product-btn-wrap .product-add-to-cart-btn:hover { background: #fff1f0; color: #ff5554; }
+/* Add to cart + Buy it now: the theme's look (Figtree, 2 px border) at the demo's 48 px / 15 px size */
+.product-section .product-btn-wrap > .btn { height: 48px; border: 2px solid #ff5554; font-size: 15px; font-weight: 400; line-height: 1; letter-spacing: 1px; }
+.product-section .product-btn-wrap .product-add-to-cart-btn { background: #fff; color: #ff5554; }
+.product-section .product-btn-wrap .product-add-to-cart-btn:hover { background: #ff5554; color: #fff; }
 .product-section .product-btn-wrap .product-add-to-cart-btn.added { border-color: var(--product-green); background: var(--product-green); color: #fff; }
-.product-section .product-btn-wrap .product-order-btn { background: #ff5554; box-shadow: 0 8px 20px -6px rgb(255 85 84 / .55), inset 0 1px 0 rgb(255 255 255 / .25); }
-.product-section .product-btn-wrap .product-order-btn:hover { box-shadow: 0 10px 24px -6px rgb(255 85 84 / .65), inset 0 1px 0 rgb(255 255 255 / .3); }
-.product-section .product-btn-wrap .product-order-btn:active { transform: translateY(1px); box-shadow: 0 4px 12px -4px rgb(255 85 84 / .5); }
-.product-section .product-btn-wrap .product-order-btn:disabled { opacity: .6; cursor: not-allowed; }
+.product-section .product-btn-wrap .product-buy-now-btn { background: #ff5554; color: #fff; }
+.product-section .product-btn-wrap .product-buy-now-btn:disabled { opacity: .6; cursor: not-allowed; animation: none; }
+@media (prefers-reduced-motion: reduce) { .product-section .product-btn-wrap .product-buy-now-btn { animation: none; } }
 .product-section .product-contact-btn-wrap .product-call-btn { background: #211913; }
 .product-section .product-contact-btn-wrap .product-call-btn:hover { background: #3a2e26; }
 .product-section .product-contact-btn-wrap .product-whatsapp-btn { background: #25d366; }

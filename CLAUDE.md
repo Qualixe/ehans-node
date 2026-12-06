@@ -282,7 +282,8 @@ eCommerce **modular monolith** in a pnpm workspace:
   `ip_address`); new reviews are pending until approved in Products → Reviews (which keeps the product's rating). No photos.
 - **Product page = client storefront demo** (layout, sizes and fonts measured on the demo's `.pdp`; overrides scoped to
   `.product-section` at the end of `ehans-additions.css`: 1.1fr/.9fr grid, 64 px thumbs + round arrows, no ratings row
-  or Returns/Care accordions, "N people viewing this now", Add to cart / Order now (opens Buy now) full width (buttons and bundle cards in Figtree, the owner's choice), Call +
+  or Returns/Care accordions, "N people viewing this now", Add to cart / Buy it now (the theme's look, Figtree 15 px, 48 px tall; Buy it now shakes now and then
+  as on ehans.qualixe.com and opens the Buy now popup) full width, bundle cards in Figtree (owner's choice), Call +
   WhatsApp side by side, Description/FAQ card with `.fq` questions and the videos inside; sticky bar = the demo's
   `.sticky-bar` as `.ehans-sb`: photo, name, variant · bundle, price, Add to cart, no quantity box): Bundle & Save shows the panel demo's bundle cards (`.ehans-bundles`);
   tabs are Description + FAQ (no Specification; FAQ header switch `products.faq_source`, `PRODUCT_FAQ_SOURCES`: "Custom" = the product's own questions,
