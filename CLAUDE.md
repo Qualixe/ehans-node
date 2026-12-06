@@ -44,6 +44,8 @@ eCommerce **modular monolith** in a pnpm workspace:
   `payment_status` `unverified`, `payment_reference` = TrxID, `online_amount` = total. Staff press "Money received"
   (paid, `advance` = amount) or "Not received" (failed, advance 0) on the order page
   (`POST admin/order-payments/:number/manual`). Counts as paying the risky-number advance.
+  Every non-COD order row in `/admin/orders` shows the method, payment status, TrxID (copy), the wallet it came from and
+  "Check payment →" / "Payment details →" to `/admin/orders/<n>` (the payment box with these buttons).
   **Order bump** (cart checkout only): `CatalogCheckoutService.bumpOffer()` = the first in-stock cross-sell of the
   cart ("Buy it with", then upsells) not in the cart, at `bumpPrice()` (`BUMP_DISCOUNT_PERCENT` 20 %, rounded to
   10 taka); quote `withBump` returns `bump`, `addBump` adds the line; `place` with `addBump` prices it again.

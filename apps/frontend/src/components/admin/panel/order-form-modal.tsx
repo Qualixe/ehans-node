@@ -24,6 +24,7 @@ import {
 import { useStoreSettings } from '@/components/store/providers/store-settings';
 import { Icon } from '../demo-icon';
 import { clock, Modal, tk, useToast } from './panel-ui';
+import { PaymentLine } from './payment-line';
 
 export interface FormLine {
   productId: string;
@@ -564,6 +565,11 @@ export function OrderFormModal({
               <Icon name="cash" />
               Payment summary
             </h4>
+            {detail?.paymentStatus ? (
+              <div style={{ marginBottom: 12 }}>
+                <PaymentLine o={detail} />
+              </div>
+            ) : null}
             <div className="sum">
               <div>
                 <span>Subtotal ({qty} items)</span>

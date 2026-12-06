@@ -415,6 +415,9 @@ export class OrderPanelService {
       due: Math.max(0, o.total - o.advance),
       payment: o.paymentMethod,
       paymentStatus: o.paymentStatus,
+      paymentReference: o.paymentReference,
+      paymentAccount: o.paymentAccount,
+      onlineAmount: o.onlineAmount,
       assignedTo: o.assignedTo,
       handledBy: handler
         ? {

@@ -1,8 +1,6 @@
 'use client';
 
 import {
-  PAYMENT_STATUSES,
-  type PaymentStatus,
   type FraudCheckDto,
   fraudRisk,
   ORDER_SOURCES,
@@ -38,6 +36,7 @@ import {
   NotesModal,
 } from './order-modals';
 import { SmsModal } from './sms-modal';
+import { PaymentLine } from './payment-line';
 import {
   ago,
   Avatar,
@@ -1125,14 +1124,8 @@ function Row({
             {o.insideDhaka ? 'Inside Dhaka' : 'Outside Dhaka'} {tk(o.delivery)}
             {o.discount ? ` · Discount −${tk(o.discount)}` : ''}
           </div>
-          {o.payment === 'bkash' && o.paymentStatus === 'paid' ? (
-            <div className="small num" style={{ color: 'var(--ok)', fontWeight: 600 }}>
-              Paid with bKash · collect {tk(o.due)}
-            </div>
-          ) : o.payment === 'bkash' && o.paymentStatus ? (
-            <div className="small" style={{ color: 'var(--warn)', fontWeight: 600 }}>
-              bKash: {PAYMENT_STATUSES[o.paymentStatus as PaymentStatus] ?? o.paymentStatus}
-            </div>
+          {o.paymentStatus ? (
+            <PaymentLine o={o} />
           ) : o.advance ? (
             <div className="small num" style={{ color: 'var(--ok)', fontWeight: 600 }}>
               Advance {tk(o.advance)} · collect {tk(o.due)}

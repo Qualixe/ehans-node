@@ -107,6 +107,12 @@ export interface PanelOrderRow {
   payment: string;
   /** online payments (bKash): pending / paid / failed …; null for cash on delivery */
   paymentStatus: string | null;
+  /** TrxID: from the gateway (bKash / Nagad / SSLCommerz) or typed by the shopper (Send Money) */
+  paymentReference: string | null;
+  /** wallet number the money came from, when the gateway reports it */
+  paymentAccount: string | null;
+  /** taka asked online (whole total, a plan share, or the risky-number advance) */
+  onlineAmount: number | null;
   assignedTo: PanelStaff | null;
   /** Who moved it to its current step ("Confirmed by Rakib, 2 h ago"); null = not handled yet. */
   /** avatar = their profile photo (null = the cartoon face) */
