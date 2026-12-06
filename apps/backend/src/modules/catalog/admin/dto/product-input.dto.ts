@@ -285,6 +285,10 @@ export class ProductInputDto implements AdminProductInput {
   upsellIds: string[];
 
   @IsOptional()
+  @IsUUID('all', { message: 'Pick the checkout offer product again.' })
+  checkoutOfferId: string | null;
+
+  @IsOptional()
   @IsString()
   @MaxLength(120)
   buyWithTitle: string | null;

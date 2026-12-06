@@ -407,6 +407,8 @@ export interface AdminProductInput {
   buyWithIds: string[];
   /** Product page "Complete your …" list, in order. */
   upsellIds: string[];
+  /** Checkout offer: the one product offered at checkout (order bump); null = none. */
+  checkoutOfferId: string | null;
   buyWithTitle: string | null;
   upsellTitle: string | null;
   /** inactive + draft = Draft (not finished), inactive + not draft = Hidden (stopped selling) */
@@ -464,10 +466,17 @@ export interface AdminCrossSellItem {
 
 export interface AdminProductDetail extends Omit<
   AdminProductInput,
-  'imageOrder' | 'removeImages' | 'libraryImages' | 'variants' | 'buyWithIds' | 'upsellIds'
+  | 'imageOrder'
+  | 'removeImages'
+  | 'libraryImages'
+  | 'variants'
+  | 'buyWithIds'
+  | 'upsellIds'
+  | 'checkoutOfferId'
 > {
   buyWith: AdminCrossSellItem[];
   upsells: AdminCrossSellItem[];
+  checkoutOffer: AdminCrossSellItem | null;
   id: string;
   slug: string;
   sku: string;

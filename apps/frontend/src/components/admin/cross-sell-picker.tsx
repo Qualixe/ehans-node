@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, useTransition } from 'react';
 import { money } from '@/lib/admin/format';
 import { AdminIcon } from './icon';
 
-const MAX = 6;
+const MAX_DEFAULT = 6;
 
 /**
  * Picks the products shown in one product-page section ("Buy it with" or "Complete your …"):
@@ -18,6 +18,7 @@ export function CrossSellPicker({
   search,
   excludeId,
   disabled = false,
+  max: MAX = MAX_DEFAULT,
 }: {
   label: string;
   value: AdminCrossSellItem[];
@@ -25,6 +26,8 @@ export function CrossSellPicker({
   search: (q: string) => Promise<AdminCrossSellItem[]>;
   excludeId?: string;
   disabled?: boolean;
+  /** How many products can be picked (default 6). */
+  max?: number;
 }) {
   const [q, setQ] = useState('');
   const [results, setResults] = useState<AdminCrossSellItem[]>([]);

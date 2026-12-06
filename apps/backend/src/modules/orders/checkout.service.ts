@@ -512,14 +512,16 @@ export class CheckoutService {
   }
 
   /**
-   * The product the thank-you page offers for this order, at the thank-you price: a cross-sell
-   * of what was ordered; else one of the best sellers of the last 90 days; else any product in
+   * The product the thank-you page offers for this order, at the thank-you price: the checkout
+   * offer of what was ordered (most expensive product first), else a cross-sell of it; else one of the best sellers of the last 90 days; else any product in
    * stock. The fallback pick looks random but is fixed per order (seeded by the order number),
    * so the product shown is the one that gets added.
    */
   private async postOfferFor(order: { number: string; items: { productId: string | null }[] }) {
     const ordered = order.items.map((i) => i.productId).filter((id): id is string => id !== null);
-    const related = await this.catalog.bumpOffer(ordered, postPurchasePrice);
+    const related =
+      (await this.catalog.bumpOffer(ordered, postPurchasePrice)) ??
+      (await this.catalog.crossSellOffer(ordered, postPurchasePrice));
     if (related) return related;
     const best = await this.prisma.orderItem.groupBy({
       by: ['productId'],

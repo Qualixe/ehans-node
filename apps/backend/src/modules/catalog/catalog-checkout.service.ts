@@ -231,14 +231,42 @@ export class CatalogCheckoutService {
   }
 
   /**
-   * Checkout order bump: the first cross-sell of the cart's products ("Buy it with" first, then
-   * upsells, in the admin's order) that is on sale, not in the cart and in stock (pre-orders
-   * aren't offered), at bumpPrice(). Products with options offer their first variant in stock.
+   * Checkout order bump: the "Checkout offer" product set on the cart's products (product form).
+   * With several products in the cart, the most expensive one's offer is shown; when that one
+   * can't be offered (not set, in the cart, hidden or out of stock) the next most expensive is
+   * tried. Priced at bumpPrice(); products with options offer their first variant in stock.
    * null when none fits.
    */
   async bumpOffer(
     productIds: string[],
     priceOf: (price: number) => number = bumpPrice,
+  ): Promise<OrderBumpOffer | null> {
+    const ids = [...new Set(productIds)];
+    if (!ids.length) return null;
+    const rows = await this.prisma.product.findMany({
+      where: { id: { in: ids }, checkoutOfferId: { not: null, notIn: ids } },
+      select: {
+        price: true,
+        createdAt: true,
+        checkoutOffer: { select: { ...OFFER_SELECT, isActive: true } },
+      },
+    });
+    rows.sort((a, b) => b.price - a.price || a.createdAt.getTime() - b.createdAt.getTime());
+    for (const row of rows) {
+      if (!row.checkoutOffer?.isActive) continue;
+      const offer = offerOf(row.checkoutOffer, priceOf);
+      if (offer) return offer;
+    }
+    return null;
+  }
+
+  /**
+   * The first cross-sell of these products ("Buy it with" first, then upsells, in the admin's
+   * order) that is on sale, not among them and in stock: the thank-you offer's fallback.
+   */
+  async crossSellOffer(
+    productIds: string[],
+    priceOf: (price: number) => number,
   ): Promise<OrderBumpOffer | null> {
     const ids = [...new Set(productIds)];
     if (!ids.length) return null;

@@ -100,6 +100,9 @@ model Product {
   videos               Json?
   focusKeyword         String?  @map("focus_keyword") @db.VarChar(100)
   imageAlt             String?  @map("image_alt") @db.VarChar(200)
+  /// Checkout offer ("order bump"): the one product offered at checkout with this product;
+  /// with several products in the cart, the most expensive one's offer is shown
+  checkoutOfferId      String?  @map("checkout_offer_id") @db.Uuid
   createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt            DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -110,6 +113,8 @@ model Product {
   bundles        ProductBundle[]
   relations      ProductRelation[] @relation("ProductRelationSource")
   relatedTo      ProductRelation[] @relation("ProductRelationTarget")
+  checkoutOffer  Product?          @relation("ProductCheckoutOffer", fields: [checkoutOfferId], references: [id], onDelete: SetNull)
+  offeredWith    Product[]         @relation("ProductCheckoutOffer")
   /// Collection memberships (many-to-many, like Shopify collections). `categoryId` is the
   /// primary category (breadcrumbs); listings filter by membership.
   collections    ProductCategory[]

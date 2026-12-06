@@ -116,6 +116,15 @@ export class ProductFormService {
             },
           },
         },
+        checkoutOffer: {
+          select: {
+            id: true,
+            name: true,
+            price: true,
+            isActive: true,
+            images: { orderBy: { position: 'asc' }, take: 1, select: { path: true } },
+          },
+        },
       },
     });
     if (!p) throw new NotFoundException('Product not found');
@@ -174,6 +183,15 @@ export class ProductFormService {
       metaDescription: p.metaDescription,
       buyWith: crossSells('BUY_WITH'),
       upsells: crossSells('UPSELL'),
+      checkoutOffer: p.checkoutOffer
+        ? {
+            id: p.checkoutOffer.id,
+            name: p.checkoutOffer.name,
+            price: p.checkoutOffer.price,
+            isActive: p.checkoutOffer.isActive,
+            image: p.checkoutOffer.images[0]?.path ?? null,
+          }
+        : null,
       buyWithTitle: p.buyWithTitle,
       upsellTitle: p.upsellTitle,
       isDraft: p.isDraft,
@@ -293,6 +311,15 @@ export class ProductFormService {
     await this.assertUnique(id, slug, sku, input.categoryId, input.collectionIds);
 
     await this.assertCrossSells(id, input.buyWithIds, input.upsellIds);
+    const checkoutOfferId = input.checkoutOfferId ?? null;
+    if (checkoutOfferId) {
+      if (checkoutOfferId === id) {
+        throw new BadRequestException(['A product cannot be its own checkout offer.']);
+      }
+      if (!(await this.prisma.product.count({ where: { id: checkoutOfferId } }))) {
+        throw new BadRequestException(['The checkout offer product no longer exists.']);
+      }
+    }
     // one entry per uploaded video, each with an uploaded cover or none
     const videos = input.videos
       .filter((v, i, all) => all.findIndex((x) => x.src === v.src) === i)
@@ -348,6 +375,7 @@ export class ProductFormService {
       metaDescription: blankToNull(input.metaDescription),
       buyWithTitle: blankToNull(input.buyWithTitle),
       upsellTitle: blankToNull(input.upsellTitle),
+      checkoutOfferId,
       // a draft is never live
       isDraft: !input.isActive && input.isDraft,
       lowStockAlert: input.lowStockAlert,

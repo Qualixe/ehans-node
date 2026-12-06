@@ -46,8 +46,9 @@ eCommerce **modular monolith** in a pnpm workspace:
   (`POST admin/order-payments/:number/manual`). Counts as paying the risky-number advance.
   Every non-COD order row in `/admin/orders` shows the method, payment status, TrxID (copy), the wallet it came from and
   "Check payment →" / "Payment details →" to `/admin/orders/<n>` (the payment box with these buttons).
-  **Order bump** (cart checkout only): `CatalogCheckoutService.bumpOffer()` = the first in-stock cross-sell of the
-  cart ("Buy it with", then upsells) not in the cart, at `bumpPrice()` (`BUMP_DISCOUNT_PERCENT` 20 %, rounded to
+  **Order bump** (cart checkout only): `CatalogCheckoutService.bumpOffer()` = the product form's **Checkout offer**
+  (`products.checkout_offer_id`, one product) of the most expensive cart product (next one when it can't be offered:
+  hidden, out of stock or in the cart); the migration started each product with its first cross-sell; at `bumpPrice()` (`BUMP_DISCOUNT_PERCENT` 20 %, rounded to
   10 taka); quote `withBump` returns `bump`, `addBump` adds the line; `place` with `addBump` prices it again.
   **Thank-you page** (`/orders/<n>?t=`, `thank-you-view.tsx`, client's storefront demo pageThanks, `.dco .thanks` /
   `.post-up` / `.pu-*` styles): "Thank you, {first name}!", Payment / Deliver to, items, totals, Continue shopping,
@@ -282,8 +283,8 @@ eCommerce **modular monolith** in a pnpm workspace:
 - **Product page = client storefront demo**: Bundle & Save shows the panel demo's bundle cards (`.ehans-bundles`);
   tabs are Description + FAQ (no Specification; FAQ header switch `products.faq_source`, `PRODUCT_FAQ_SOURCES`: "Custom" = the product's own questions,
   "Default" = Content → FAQs Products topic via `defaultProductFaqs()` + "More questions"; the `product_faq_defaults`
-  migration put the demo's six Bangla PDP_FAQ questions first in that topic; the old YouTube "video link" field is gone); options are buttons (`.ehans-pdp-opts`), no dropdown; "Buy it with" / upsell lists are not shown (the admin picks still
-  feed the checkout order bump); uploaded videos (`products.videos`, max 2, MP4/WebM ≤ 40 MB via
+  migration put the demo's six Bangla PDP_FAQ questions first in that topic; the old YouTube "video link" field is gone); options are buttons (`.ehans-pdp-opts`), no dropdown; "Buy it with" / upsell lists are not shown (the thank-you offer still
+  falls back to them after the checkout offer); uploaded videos (`products.videos`, max 2, MP4/WebM ≤ 40 MB via
   `POST admin/products/videos`, files in `uploads/product-videos`) show as "ভিডিওতে দেখুন" cards under the tabs.
   Videos are `{ src, poster }` (older plain paths read as no cover); the form's video grid (`product-videos.tsx`, like
   the image grid) gives each new video a cover from a random frame (browser canvas), with "Random frame" / "Upload

@@ -1,15 +1,16 @@
 'use client';
 
-import type {
-  AdminCrossSellItem,
-  AdminProductDetail,
-  AdminProductInput,
-  AdminProductOption,
-  AdminProductSuggestions,
-  AdminVariantInput,
-  ProductFaq,
-  ProductFaqSource,
-  ProductVideo,
+import {
+  BUMP_DISCOUNT_PERCENT,
+  type AdminCrossSellItem,
+  type AdminProductDetail,
+  type AdminProductInput,
+  type AdminProductOption,
+  type AdminProductSuggestions,
+  type AdminVariantInput,
+  type ProductFaq,
+  type ProductFaqSource,
+  type ProductVideo,
 } from '@ehans/shared';
 import Link from 'next/link';
 import { startTransition, useActionState, useMemo, useState } from 'react';
@@ -129,6 +130,9 @@ export function ProductForm({
   );
   const [buyWith, setBuyWith] = useState<AdminCrossSellItem[]>(product?.buyWith ?? []);
   const [upsells, setUpsells] = useState<AdminCrossSellItem[]>(product?.upsells ?? []);
+  const [checkoutOffer, setCheckoutOffer] = useState<AdminCrossSellItem[]>(
+    product?.checkoutOffer ? [product.checkoutOffer] : [],
+  );
   const [media, setMedia] = useState<MediaState>({
     existing: (product?.images ?? []).map((i) => ({ ...i, remove: false })),
     added: [],
@@ -180,6 +184,7 @@ export function ProductForm({
       variants: options.length ? variants : [{ ...single, options: [] }],
       buyWithIds: buyWith.map((p) => p.id),
       upsellIds: upsells.map((p) => p.id),
+      checkoutOfferId: checkoutOffer[0]?.id ?? null,
       buyWithTitle: f.buyWithTitle || null,
       upsellTitle: f.upsellTitle || null,
       isDraft: f.status === 'draft',
@@ -556,6 +561,35 @@ export function ProductForm({
                   />
                 </div>
               </div>
+            </section>
+
+            <section className="admin-card space-y-3 p-5">
+              <div>
+                <h2 className="text-sm font-semibold text-fg">Checkout offer</h2>
+                <p className="text-xs text-slate-500">
+                  One product offered on the checkout page (“Add to your order”) at{' '}
+                  {BUMP_DISCOUNT_PERCENT}% off when this product is in the cart. With several
+                  products in the cart, the most expensive one&apos;s offer is shown. Also offered
+                  on the thank-you page.
+                </p>
+              </div>
+              <CrossSellPicker
+                label="Offer product"
+                max={1}
+                value={checkoutOffer}
+                excludeId={product?.id}
+                search={searchProducts}
+                disabled={disabled}
+                onChange={(next) => {
+                  setDirty(true);
+                  setCheckoutOffer(next.slice(0, 1));
+                }}
+              />
+              {checkoutOffer[0] && !checkoutOffer[0].isActive ? (
+                <p className="text-xs text-amber-500">
+                  This product is not on sale, so the checkout shows no offer for it.
+                </p>
+              ) : null}
             </section>
 
             <section className="admin-card p-5">
