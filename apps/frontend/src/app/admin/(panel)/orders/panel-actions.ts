@@ -135,6 +135,7 @@ export async function bookCourier(
     courier: string;
     cod?: number;
     note?: string | null;
+    weightKg?: number;
     pathao?: { cityId: number; zoneId: number; areaId?: number | null };
   },
 ) {
@@ -151,14 +152,14 @@ export async function bookCourier(
   );
 }
 
-export async function bookCourierBulk(numbers: string[]) {
+export async function bookCourierBulk(numbers: string[], courier = 'steadfast') {
   return run(
     () =>
       adminApi<{ booked: string[]; failed: { number: string; reason: string }[] }>(
         '/order-panel/courier/bulk',
         {
           method: 'POST',
-          ...json({ courier: 'steadfast', numbers }),
+          ...json({ courier, numbers }),
         },
       ),
     'The parcels could not be booked.',

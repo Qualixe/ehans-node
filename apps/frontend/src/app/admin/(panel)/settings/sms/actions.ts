@@ -1,6 +1,12 @@
 'use server';
 
-import type { SmsLogRow, SmsSendResult, SmsSettingsInput, SmsSettingsView } from '@ehans/shared';
+import type {
+  SmsGatewayId,
+  SmsLogRow,
+  SmsSendResult,
+  SmsSettingsInput,
+  SmsSettingsView,
+} from '@ehans/shared';
 import { errorMessages } from '@/lib/admin/form-errors';
 import { adminApi } from '@/lib/admin/session';
 
@@ -25,9 +31,36 @@ export async function removeSmsKey() {
   return run(() => adminApi<SmsSettingsView>('/sms/key', { method: 'DELETE' }));
 }
 
-export async function sendTestSms(phone: string) {
+/** A test SMS through `gateway` (default: the active one). */
+export async function sendTestSms(phone: string, gateway?: SmsGatewayId) {
   return run(() =>
-    adminApi<SmsSendResult>('/sms/test', { method: 'POST', body: JSON.stringify({ phone }) }),
+    adminApi<SmsSendResult>('/sms/test', {
+      method: 'POST',
+      body: JSON.stringify({ phone, ...(gateway ? { gateway } : {}) }),
+    }),
+  );
+}
+
+/** Saves one of the other gateways (a secret left empty keeps the saved one). */
+export async function saveSmsGateway(
+  id: Exclude<SmsGatewayId, 'bulksmsbd'>,
+  values: Record<string, string>,
+) {
+  return run(() =>
+    adminApi<SmsSettingsView>(`/sms/gateways/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify({ values }),
+    }),
+  );
+}
+
+/** Makes a connected gateway the one that sends every SMS. */
+export async function setSmsProvider(provider: SmsGatewayId) {
+  return run(() =>
+    adminApi<SmsSettingsView>('/sms/provider', {
+      method: 'PUT',
+      body: JSON.stringify({ provider }),
+    }),
   );
 }
 

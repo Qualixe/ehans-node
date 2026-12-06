@@ -1,7 +1,8 @@
-import type { BdCourierKeyView, SecuritySettings } from '@ehans/shared';
+import type { BdCourierKeyView, FraudSource, SecuritySettings } from '@ehans/shared';
 import Link from 'next/link';
 import { Icon } from '../demo-icon';
 import { FraudKeyCard } from '../fraud-key-card';
+import { SourceCard } from './fraud-source-card';
 
 export type FraudTab = 'check' | 'sources';
 
@@ -28,17 +29,39 @@ export function FraudTabs({ on, main }: { on: FraudTab; main: string }) {
   );
 }
 
+/** Couriers whose own merchant API gives a customer's delivery record. */
+const COURIER_SOURCES: {
+  id: 'steadfast' | 'pathao';
+  name: string;
+  color: string;
+  sub: string;
+  note: string;
+}[] = [
+  {
+    id: 'steadfast',
+    name: 'Steadfast',
+    color: '#0E7C66',
+    sub: 'Its merchant API · Steadfast parcels only',
+    note: 'Uses the Steadfast keys from the Couriers page. Steadfast limits how many numbers you can look up; checked numbers are saved and reused.',
+  },
+  {
+    id: 'pathao',
+    name: 'Pathao',
+    color: '#E2552C',
+    sub: 'Its merchant API · Pathao parcels only',
+    note: 'Uses the Pathao keys from the Couriers page. Pathao has no public documentation for this; if your account only gets a rating, the check says so.',
+  },
+];
+
+/** Still no way to connect (no API). */
 const LATER: [string, string, string][] = [
-  ['Steadfast account', '#0E7C66', 'Your Steadfast merchant login'],
-  ['Pathao account', '#E2552C', 'Your Pathao merchant login'],
   ['RedX account', '#C2342F', 'Your RedX merchant login'],
   ['Other fraud API', '#5E6470', 'Any checker with an API link and key'],
 ];
 
 /**
- * Fraud checker → Integrations (demo fraudSources). BD Courier is the real source; the courier
- * logins in the demo have no public fraud API, so they are shown as not available instead of
- * taking passwords that would never be used.
+ * Fraud checker → Integrations (demo fraudSources): BD Courier (all couriers), or Steadfast /
+ * Pathao through their own merchant APIs. The main source answers every fraud check.
  */
 export function FraudSources({
   keyView,
@@ -51,6 +74,8 @@ export function FraudSources({
   canSettings: boolean;
   canManageSettings: boolean;
 }) {
+  const ready = (id: FraudSource) => keyView?.sources.find((s) => s.id === id)?.ready ?? false;
+  const main = keyView?.source ?? 'bdcourier';
   return (
     <>
       <div className="row" style={{ justifyContent: 'space-between', marginBottom: 12, gap: 12 }}>
@@ -66,23 +91,15 @@ export function FraudSources({
         ) : null}
       </div>
       <div className="gw-grid">
-        <div className={`card mk-card gw ${keyView?.complete ? 'act' : ''}`}>
-          <div className="ic-h">
-            <span className="ic-logo" style={{ '--lc': '#E5484D' } as React.CSSProperties}>
-              B
-            </span>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <b>BD Courier</b>
-              <div className="small muted">Paid API · all couriers in one check</div>
-            </div>
-            <span
-              className={`pill ${keyView?.complete ? 't-confirmed' : 't-returned'}`}
-              style={{ fontSize: 11 }}
-            >
-              <span className="dot"></span>
-              {keyView ? (keyView.complete ? 'Main source' : 'Not set') : 'Settings only'}
-            </span>
-          </div>
+        <SourceCard
+          id="bdcourier"
+          name="BD Courier"
+          color="#E5484D"
+          sub="Paid API · all couriers in one check"
+          ready={ready('bdcourier')}
+          main={main === 'bdcourier'}
+          canSwitch={!!keyView && canManageSettings}
+        >
           {canSettings && keyView ? null : (
             <p className="small muted" style={{ margin: 0 }}>
               The API key is set under Settings, which you can’t open.
@@ -94,7 +111,28 @@ export function FraudSources({
               Buy API
             </a>
           </div>
-        </div>
+        </SourceCard>
+        {COURIER_SOURCES.map((c) => (
+          <SourceCard
+            key={c.id}
+            id={c.id}
+            name={c.name}
+            color={c.color}
+            sub={c.sub}
+            ready={ready(c.id)}
+            main={main === c.id}
+            canSwitch={!!keyView && canManageSettings}
+          >
+            <p className="small muted" style={{ margin: 0 }}>
+              {ready(c.id) ? c.note : `Connect ${c.name} on the Couriers page to use it here.`}
+            </p>
+            {ready(c.id) ? null : (
+              <Link className="small" href="/admin/shipments">
+                Open Couriers
+              </Link>
+            )}
+          </SourceCard>
+        ))}
         {LATER.map(([name, col, sub]) => (
           <div key={name} className="card mk-card gw" style={{ opacity: 0.7 }}>
             <div className="ic-h">
@@ -110,7 +148,7 @@ export function FraudSources({
               </span>
             </div>
             <p className="small muted" style={{ margin: 0 }}>
-              No public fraud-check API to connect to yet. BD Courier already covers this courier’s
+              No public fraud-check API to connect to. BD Courier already covers this courier’s
               history.
             </p>
           </div>

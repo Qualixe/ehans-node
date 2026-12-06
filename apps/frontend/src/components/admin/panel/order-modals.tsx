@@ -9,6 +9,8 @@ import {
   type PanelOrderDetail,
   type PanelOrderRow,
   type PanelSettings,
+  type CourierChoice,
+  COURIERS_WITH_WEIGHT,
 } from '@ehans/shared';
 import { type ReactNode, useEffect, useState, useTransition } from 'react';
 import {
@@ -33,6 +35,7 @@ const OPEN = ['pending', 'confirmed', 'no_answer', 'follow_up', 'ready'];
 export const COURIER_COLOR: Record<string, string> = {
   steadfast: '#0E9F6E',
   pathao: '#E5322D',
+  carrybee: '#F2A900',
   redx: '#C8102E',
   paperfly: '#1C6FD1',
 };
@@ -756,6 +759,7 @@ export function BlockModal({
 const COURIER_ETA: Record<string, string> = {
   steadfast: 'Inside Dhaka 24h · Outside 48–72h',
   pathao: 'Inside Dhaka 24h · Outside 48h',
+  carrybee: 'Inside Dhaka 24h · Outside 48–72h',
   redx: 'Inside Dhaka 24h · Outside 72h',
   paperfly: 'Inside Dhaka 48h · Outside 72h',
 };
@@ -767,16 +771,25 @@ export function CourierModal({
   onDone,
 }: {
   orders: PanelOrderRow[];
-  couriers: { id: string; name: string; ready: boolean }[];
+  couriers: CourierChoice[];
   onClose: Done;
   onDone: Done;
 }) {
   const toast = useToast();
   const list = orders.filter((o) => !o.courier && !o.blocked && OPEN.includes(o.status));
   const one = list.length === 1 ? list[0]! : null;
-  const [pick, setPick] = useState(couriers.find((c) => c.ready)?.id ?? 'steadfast');
+  const first = couriers.find((c) => c.ready) ?? couriers[0];
+  const [pick, setPick] = useState<string>(first?.id ?? 'steadfast');
   const [cod, setCod] = useState(one ? String(one.due) : '');
+  // empty = the order's own note, else the courier's default note (filled in by the API)
   const [note, setNote] = useState('');
+  const [weight, setWeight] = useState(String(first?.weightKg ?? 0.5));
+  const choose = (id: string) => {
+    const c = couriers.find((x) => x.id === id);
+    setPick(id);
+    if (c) setWeight(String(c.weightKg));
+  };
+  const takesWeight = (COURIERS_WITH_WEIGHT as readonly string[]).includes(pick);
   const [cities, setCities] = useState<{ id: number; name: string }[]>([]);
   const [zones, setZones] = useState<{ id: number; name: string }[]>([]);
   const [areas, setAreas] = useState<{ id: number; name: string }[]>([]);
@@ -819,6 +832,7 @@ export function CourierModal({
           courier: pick,
           cod: Number(cod) || 0,
           note: note || null,
+          ...(takesWeight && Number(weight) > 0 ? { weightKg: Number(weight) } : {}),
           ...(pick === 'pathao'
             ? {
                 pathao: {
@@ -832,7 +846,10 @@ export function CourierModal({
         if (!r.ok) return setError(r.error);
         toast(`Parcel booked · CN ${r.data.consignmentId}`);
       } else {
-        const r = await bookCourierBulk(list.map((o) => o.number));
+        const r = await bookCourierBulk(
+          list.map((o) => o.number),
+          pick,
+        );
         if (!r.ok) return setError(r.error);
         toast(
           `${r.data.booked.length} parcels booked${r.data.failed.length ? ` · ${r.data.failed.length} failed` : ''}`,
@@ -899,7 +916,7 @@ export function CourierModal({
               key={c.id}
               type="button"
               className={pick === c.id ? 'choice on' : 'choice'}
-              onClick={() => setPick(c.id)}
+              onClick={() => choose(c.id)}
             >
               <span className="cl" style={{ background: COURIER_COLOR[c.id] ?? '#5E6470' }}>
                 {c.name[0]}
@@ -996,16 +1013,33 @@ export function CourierModal({
                 </label>
               </div>
             ) : null}
-            <label className="fl">
-              Note for rider
-              <input
-                className="inp"
-                maxLength={250}
-                placeholder="e.g. Call before delivery"
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-              />
-            </label>
+            <div className={takesWeight ? 'grid2' : undefined}>
+              {takesWeight ? (
+                <label className="fl">
+                  Parcel weight (kg)
+                  <input
+                    className="inp num"
+                    inputMode="decimal"
+                    value={weight}
+                    onChange={(e) => setWeight(e.target.value.replace(/[^\d.]/g, ''))}
+                  />
+                </label>
+              ) : null}
+              <label className="fl">
+                Note for rider
+                <input
+                  className="inp"
+                  maxLength={250}
+                  placeholder={
+                    couriers.find((c) => c.id === pick)?.note
+                      ? `Empty = order note, else "${couriers.find((c) => c.id === pick)!.note}"`
+                      : 'Empty = the order note · e.g. Call before delivery'
+                  }
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                />
+              </label>
+            </div>
           </>
         ) : (
           <div className="small muted">{list.map((o) => `#${o.number}`).join(', ')}</div>

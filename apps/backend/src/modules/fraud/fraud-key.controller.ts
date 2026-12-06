@@ -1,8 +1,13 @@
 import { Body, Controller, Delete, Get, Header, Put } from '@nestjs/common';
-import { ApiOperation, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
-import type { AdminUser, BdCourierKeyView } from '@ehans/shared';
+import { ApiOperation, ApiProperty, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
+import {
+  type AdminUser,
+  type BdCourierKeyView,
+  FRAUD_SOURCES,
+  type FraudSource,
+} from '@ehans/shared';
 import { Transform } from 'class-transformer';
-import { IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
 import { AdminOnly, CurrentAdmin } from '../auth/admin.guard.js';
 import { FraudService } from './fraud.service.js';
 
@@ -13,6 +18,12 @@ export class BdCourierKeyDto {
   @IsString()
   @MaxLength(300)
   apiKey?: string | null;
+}
+
+export class FraudSourceDto {
+  @ApiProperty({ enum: FRAUD_SOURCES })
+  @IsIn(FRAUD_SOURCES)
+  source: FraudSource;
 }
 
 /** Settings → Couriers: the BD Courier fraud-check API key (section `settings`). */
@@ -33,6 +44,15 @@ export class FraudKeyController {
   @ApiOperation({ summary: 'Save the BD Courier API key' })
   save(@Body() body: BdCourierKeyDto, @CurrentAdmin() admin: AdminUser): Promise<BdCourierKeyView> {
     return this.fraud.saveKey(body.apiKey, admin);
+  }
+
+  @Put('source')
+  @ApiOperation({ summary: 'Fraud checker → Integrations: the source every fraud check uses' })
+  setSource(
+    @Body() body: FraudSourceDto,
+    @CurrentAdmin() admin: AdminUser,
+  ): Promise<BdCourierKeyView> {
+    return this.fraud.setSource(body.source, admin);
   }
 
   @Delete()

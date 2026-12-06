@@ -57,7 +57,99 @@ export const DEFAULT_SMS_TEMPLATES: Record<SmsEvent, SmsTemplate> = {
 };
 
 /** What the admin sees: the key itself is never sent back, only its last 4 characters. */
+/**
+ * SMS companies the store can send through (Marketing → SMS gateway). One is active at a time;
+ * BulkSMSBD keeps its own fields (apiKey / senderId) from before the others existed.
+ */
+export const SMS_GATEWAY_IDS = [
+  'bulksmsbd',
+  'alpha',
+  'ssl',
+  'greenweb',
+  'mimsms',
+  'reve',
+  'twilio',
+] as const;
+export type SmsGatewayId = (typeof SMS_GATEWAY_IDS)[number];
+
+export interface SmsGatewayField {
+  key: string;
+  label: string;
+  /** a secret: never sent back, only "••••last4"; empty on save = keep */
+  secret?: boolean;
+  /** may be left empty */
+  optional?: boolean;
+  placeholder?: string;
+}
+
+export const SMS_GATEWAYS: Record<
+  Exclude<SmsGatewayId, 'bulksmsbd'>,
+  { name: string; color: string; fields: SmsGatewayField[]; note?: string }
+> = {
+  alpha: {
+    name: 'Alpha SMS (sms.net.bd)',
+    color: '#2F6DB0',
+    fields: [
+      { key: 'apiKey', label: 'API key', secret: true },
+      { key: 'senderId', label: 'Sender ID', optional: true, placeholder: 'only if approved' },
+    ],
+  },
+  ssl: {
+    name: 'SSL Wireless',
+    color: '#1F4E9C',
+    fields: [
+      { key: 'apiToken', label: 'API token', secret: true },
+      { key: 'sid', label: 'SID' },
+    ],
+  },
+  greenweb: {
+    name: 'Green Web SMS',
+    color: '#3E8E2E',
+    fields: [{ key: 'token', label: 'Token', secret: true }],
+  },
+  mimsms: {
+    name: 'MiM SMS',
+    color: '#B0411E',
+    fields: [
+      { key: 'username', label: 'Username' },
+      { key: 'apiKey', label: 'API key', secret: true },
+      { key: 'senderName', label: 'Sender name' },
+    ],
+  },
+  reve: {
+    name: 'REVE SMS',
+    color: '#6A55B5',
+    fields: [
+      { key: 'apiKey', label: 'API key', secret: true },
+      { key: 'secretKey', label: 'Secret key', secret: true },
+      { key: 'callerId', label: 'Caller ID' },
+    ],
+  },
+  twilio: {
+    name: 'Twilio',
+    color: '#E5484D',
+    fields: [
+      { key: 'accountSid', label: 'Account SID' },
+      { key: 'authToken', label: 'Auth token', secret: true },
+      { key: 'from', label: 'From number', placeholder: '+1…' },
+    ],
+    note: 'International: check that Twilio delivers to Bangladeshi numbers on your account.',
+  },
+};
+
+/** One extra gateway as the admin sees it (secrets as hints only). */
+export interface SmsGatewayView {
+  /** non-secret values as saved */
+  values: Record<string, string>;
+  /** secret fields: "••••last4" when saved */
+  hints: Record<string, string | null>;
+  complete: boolean;
+}
+
 export interface SmsSettingsView {
+  /** the gateway that sends every SMS */
+  provider: SmsGatewayId;
+  gateways: Record<Exclude<SmsGatewayId, 'bulksmsbd'>, SmsGatewayView>;
   enabled: boolean;
   apiKeySet: boolean;
   apiKeyHint: string | null;
@@ -108,4 +200,9 @@ export function smsParts(text: string): { unicode: boolean; parts: number; lengt
   const multi = unicode ? 67 : 153;
   const parts = length === 0 ? 0 : length <= single ? 1 : Math.ceil(length / multi);
   return { unicode, parts, length };
+}
+
+/** PUT /admin/sms/gateways/:id — values by field key (a secret left empty keeps the saved one). */
+export interface SmsGatewayInput {
+  values: Record<string, string>;
 }

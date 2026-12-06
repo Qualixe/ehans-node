@@ -1,5 +1,11 @@
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { type AdminUser, NOT_SALE_STATUSES, type OrderStatusName } from '@ehans/shared';
+import {
+  type AdminUser,
+  COURIER_IDS,
+  type CourierName,
+  NOT_SALE_STATUSES,
+  type OrderStatusName,
+} from '@ehans/shared';
 import { OrderStatus } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { CourierService } from '../couriers/courier.service.js';
@@ -10,6 +16,8 @@ export interface CourierBookingInput {
   /** Cash to collect; defaults to the order's total minus advance */
   cod?: number;
   note?: string | null;
+  /** Pathao / CarryBee parcel weight (kg); default = the courier's default weight */
+  weightKg?: number;
   pathao?: { cityId: number; zoneId: number; areaId?: number | null; weightKg?: number };
 }
 
@@ -45,6 +53,9 @@ export class OrderCourierService {
     }
 
     const cod = Math.max(0, Math.round(input.cod ?? order.total - order.advance));
+    const defaults = (COURIER_IDS as readonly string[]).includes(input.courier)
+      ? this.couriers.defaultsFor(input.courier as CourierName)
+      : null;
     const booking = await this.couriers.book(input.courier, {
       invoice: order.number,
       name: order.customerName,
@@ -57,7 +68,9 @@ export class OrderCourierService {
         )
         .join(', '),
       quantity: order.items.reduce((n, i) => n + i.quantity, 0),
-      note: input.note ?? order.note,
+      // the rider note: typed now, else the order's note, else the courier's default note
+      note: input.note ?? order.note ?? (defaults?.note || null),
+      weightKg: input.weightKg ?? input.pathao?.weightKg ?? defaults?.weightKg,
       pathao: input.pathao,
     });
     const name = COURIER_NAMES[input.courier] ?? input.courier;

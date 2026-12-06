@@ -21,7 +21,12 @@ export default async function FraudCheckerRoute({
   const [{ tab }, user] = await Promise.all([searchParams, getCurrentAdmin()]);
   const canSettings = canView(user, 'settings');
   const keyView = canSettings ? await adminApi<BdCourierKeyView>('/fraud-key') : null;
-  const main = keyView ? (keyView.complete ? 'BD Courier' : 'not connected') : 'BD Courier';
+  const current = keyView?.sources.find((s) => s.id === keyView.source);
+  const main = current
+    ? current.ready
+      ? current.name
+      : `${current.name} (not connected)`
+    : 'BD Courier';
   if (tab === 'sources') {
     const security = await adminApi<SecuritySettings>('/ops/security').catch(() => null);
     return (

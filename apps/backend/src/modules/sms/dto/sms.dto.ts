@@ -6,6 +6,7 @@ import {
   type SmsSettingsInput,
   type SmsTemplate,
 } from '@ehans/shared';
+import { SMS_GATEWAY_IDS, type SmsGatewayId } from '@ehans/shared';
 import { Transform, Type } from 'class-transformer';
 import {
   IsBoolean,
@@ -15,6 +16,9 @@ import {
   MaxLength,
   MinLength,
   ValidateNested,
+  IsIn,
+  IsObject,
+  registerDecorator,
 } from 'class-validator';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
@@ -105,4 +109,53 @@ export class SmsSendDto extends SmsTestDto {
   @MaxLength(40)
   @Matches(/^[\w-]+$/)
   orderNumber?: string;
+}
+
+const OTHER_GATEWAYS = SMS_GATEWAY_IDS.filter((g) => g !== 'bulksmsbd');
+
+export class SmsGatewayParamDto {
+  @ApiProperty({ enum: OTHER_GATEWAYS })
+  @IsIn(OTHER_GATEWAYS)
+  id!: Exclude<SmsGatewayId, 'bulksmsbd'>;
+}
+
+/** One gateway's fields by key (a secret left empty keeps the saved one). */
+export class SmsGatewayDto {
+  @ApiProperty({ example: { apiKey: 'xxxx', senderId: '8809617600000' } })
+  @IsObject()
+  @IsStringRecord()
+  values!: Record<string, string>;
+}
+
+export class SmsProviderDto {
+  @ApiProperty({ enum: SMS_GATEWAY_IDS })
+  @IsIn(SMS_GATEWAY_IDS)
+  provider!: SmsGatewayId;
+}
+
+/** Test SMS, optionally through one gateway (default: the active one). */
+export class SmsGatewayTestDto extends SmsTestDto {
+  @ApiPropertyOptional({ enum: SMS_GATEWAY_IDS })
+  @IsOptional()
+  @IsIn(SMS_GATEWAY_IDS)
+  gateway?: SmsGatewayId;
+}
+
+/** Every value is a string of at most 300 characters (at most 10 keys). */
+function IsStringRecord() {
+  return (object: object, propertyName: string) =>
+    registerDecorator({
+      name: 'isStringRecord',
+      target: object.constructor,
+      propertyName,
+      options: { message: 'Each field is text of at most 300 characters.' },
+      validator: {
+        validate: (value: unknown) =>
+          !!value &&
+          typeof value === 'object' &&
+          !Array.isArray(value) &&
+          Object.keys(value).length <= 10 &&
+          Object.values(value).every((v) => typeof v === 'string' && v.length <= 300),
+      },
+    });
 }

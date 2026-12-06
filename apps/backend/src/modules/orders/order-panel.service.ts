@@ -99,9 +99,13 @@ const rowInclude = {
 type RowRecord = Prisma.OrderGetPayload<{ include: typeof rowInclude }>;
 
 /** The courier services the panel knows (booking is done by the courier module). */
+/** Who changed a status: a staff member, or a courier's webhook (no user behind it). */
+type StatusActor = Pick<AdminUser, 'name'> & { id: string | null };
+
 export const COURIER_NAMES: Record<string, string> = {
   steadfast: 'Steadfast',
   pathao: 'Pathao',
+  carrybee: 'CarryBee',
   redx: 'RedX',
   paperfly: 'Paperfly',
 };
@@ -672,6 +676,19 @@ export class OrderPanelService {
     if (changed) this.notify(number, status);
   }
 
+  /** A courier's webhook reported the outcome (delivered / partial / returned). */
+  async setStatusByCourier(
+    number: string,
+    status: OrderStatusName,
+    courier: string,
+  ): Promise<void> {
+    const actor: StatusActor = { id: null, name: `${courier} (webhook)` };
+    const changed = await this.prisma.$transaction((tx) =>
+      this.transition(tx, number, status, actor),
+    );
+    if (changed) this.notify(number, status);
+  }
+
   /** Customer SMS for a status change, sent after the change is saved (never blocks it). */
   notify(number: string, to: OrderStatusName): void {
     const event = SMS_FOR_STATUS[to];
@@ -1015,7 +1032,7 @@ export class OrderPanelService {
     tx: Prisma.TransactionClient,
     number: string,
     to: OrderStatusName,
-    actor: AdminUser,
+    actor: StatusActor,
   ): Promise<boolean> {
     const order = await tx.order.findUnique({ where: { number }, include: { items: true } });
     if (!order) throw new NotFoundException('Order not found');
@@ -1031,7 +1048,9 @@ export class OrderPanelService {
       data: {
         status: toDb(to),
         // confirming hands the order to whoever confirmed it, if nobody had it yet
-        ...(to === 'confirmed' && !order.assignedToId ? { assignedToId: actor.id } : {}),
+        ...(to === 'confirmed' && !order.assignedToId && actor.id
+          ? { assignedToId: actor.id }
+          : {}),
       },
     });
     await tx.orderEvent.create({ data: this.statusEvent(order.id, to, actor) });
@@ -1042,7 +1061,7 @@ export class OrderPanelService {
   private statusEvent(
     orderId: string,
     to: OrderStatusName,
-    actor: AdminUser,
+    actor: StatusActor,
   ): Prisma.OrderEventCreateManyInput {
     return {
       orderId,

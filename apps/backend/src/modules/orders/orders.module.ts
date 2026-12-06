@@ -12,6 +12,8 @@ import { AccountOrdersController } from './account-orders.controller.js';
 import { AccountOrdersService } from './account-orders.service.js';
 import { CheckoutController } from './checkout.controller.js';
 import { CheckoutOtpService } from './checkout-otp.service.js';
+import { CourierWebhookController } from './courier-webhook.controller.js';
+import { CourierWebhookService } from './courier-webhook.service.js';
 import { CheckoutService } from './checkout.service.js';
 import { CustomersAdminController } from './customers-admin.controller.js';
 import { CustomersAdminService } from './customers-admin.service.js';
@@ -55,6 +57,7 @@ import { OrderPaymentsService } from './order-payments.service.js';
     LandingModule,
   ],
   controllers: [
+    CourierWebhookController,
     CheckoutController,
     OrderPaymentsController,
     AccountOrdersController,
@@ -75,6 +78,7 @@ import { OrderPaymentsService } from './order-payments.service.js';
     OrderStatsService,
     CheckoutService,
     CheckoutOtpService,
+    CourierWebhookService,
     OrdersAdminService,
     OrderPanelService,
     OrderCourierService,

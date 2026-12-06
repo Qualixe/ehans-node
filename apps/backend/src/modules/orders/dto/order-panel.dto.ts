@@ -11,6 +11,7 @@ import {
   type PanelTab,
   POS_MAX_QUANTITY,
 } from '@ehans/shared';
+import { COURIER_IDS } from '@ehans/shared';
 import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -19,6 +20,7 @@ import {
   IsBoolean,
   IsIn,
   IsInt,
+  IsNumber,
   IsOptional,
   IsString,
   IsUUID,
@@ -369,9 +371,21 @@ export class PanelPathaoDto {
 }
 
 export class PanelCourierDto {
-  @ApiProperty({ enum: ['steadfast', 'pathao'] })
-  @IsIn(['steadfast', 'pathao'])
+  @ApiProperty({ enum: COURIER_IDS })
+  @IsIn(COURIER_IDS)
   courier: string;
+
+  @ApiPropertyOptional({
+    minimum: 0.1,
+    maximum: 25,
+    description: 'Parcel weight in kg (Pathao, CarryBee); default = the courier default',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0.1)
+  @Max(25)
+  weightKg?: number;
 
   @ApiPropertyOptional({ description: 'Cash to collect (default: total minus advance)' })
   @IsOptional()
@@ -397,10 +411,10 @@ export class PanelCourierDto {
 
 export class PanelBulkCourierDto {
   @ApiProperty({
-    enum: ['steadfast'],
-    description: 'Bulk booking is Steadfast only (Pathao needs a zone per parcel)',
+    enum: ['steadfast', 'carrybee'],
+    description: 'Bulk booking: Steadfast or CarryBee (Pathao needs a zone per parcel)',
   })
-  @IsIn(['steadfast'])
+  @IsIn(['steadfast', 'carrybee'])
   courier: string;
 
   @ApiProperty({ type: [String] })

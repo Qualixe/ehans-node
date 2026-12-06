@@ -8,7 +8,14 @@ import type {
   SmsSettingsView,
 } from '@ehans/shared';
 import { AdminOnly, CurrentAdmin } from '../auth/admin.guard.js';
-import { SmsSendDto, SmsSettingsDto, SmsTestDto } from './dto/sms.dto.js';
+import {
+  SmsGatewayDto,
+  SmsGatewayParamDto,
+  SmsGatewayTestDto,
+  SmsProviderDto,
+  SmsSendDto,
+  SmsSettingsDto,
+} from './dto/sms.dto.js';
 import { SmsService } from './sms.service.js';
 
 /** Settings → SMS (section `settings`) and the order page's SMS box (section `orders`). */
@@ -33,6 +40,27 @@ export class SmsController {
     return this.sms.save(body, admin);
   }
 
+  @Put('gateways/:id')
+  @AdminOnly('settings')
+  @ApiOperation({ summary: 'Save one SMS gateway (Alpha, SSL, Green Web, MiM, REVE, Twilio)' })
+  saveGateway(
+    @Param() { id }: SmsGatewayParamDto,
+    @Body() body: SmsGatewayDto,
+    @CurrentAdmin() admin: AdminUser,
+  ): Promise<SmsSettingsView> {
+    return this.sms.saveGateway(id, body.values, admin);
+  }
+
+  @Put('provider')
+  @AdminOnly('settings')
+  @ApiOperation({ summary: 'Make a connected gateway the one that sends every SMS' })
+  setProvider(
+    @Body() body: SmsProviderDto,
+    @CurrentAdmin() admin: AdminUser,
+  ): Promise<SmsSettingsView> {
+    return this.sms.setProvider(body.provider, admin);
+  }
+
   @Delete('key')
   @AdminOnly('settings')
   @ApiOperation({ summary: 'Remove the saved API key (switches order SMS off)' })
@@ -43,11 +71,12 @@ export class SmsController {
   @Post('test')
   @AdminOnly('settings')
   @ApiOperation({ summary: 'Send a test SMS with the saved key' })
-  test(@Body() body: SmsTestDto, @CurrentAdmin() admin: AdminUser): Promise<SmsSendResult> {
+  test(@Body() body: SmsGatewayTestDto, @CurrentAdmin() admin: AdminUser): Promise<SmsSendResult> {
     return this.sms.sendManual(
       { phone: body.phone, message: 'Test SMS from {store_name}. SMS sending works.' },
       'test',
       admin,
+      body.gateway,
     );
   }
 

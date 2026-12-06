@@ -150,10 +150,21 @@ eCommerce **modular monolith** in a pnpm workspace:
     (dues), employees with salary/advances, monthly bills (`SuppliersService`, `PayrollService`). Each money movement
     is also an `account_transactions` row; linked entries can't be deleted from Transactions.
   - **Couriers** (`/admin/shipments`, tabs Setup / Parcels): default courier + auto-send on confirm
-    (`CourierService.savePreferences`, `OrderCourierService.autoSend`). CarryBee has no API: "Coming later".
+    (`CourierService.savePreferences`, `OrderCourierService.autoSend`; Steadfast or CarryBee). Couriers: Steadfast,
+    Pathao, **CarryBee** (merchant API `developers.carrybee.com` / sandbox `stage-sandbox.carrybee.com`, Client-ID /
+    Client-Secret / Client-Context headers; booking finds city/zone from the address via `/api/v2/address-details`,
+    weight in grams; no official public docs: built from a working open-source integration). Per courier booking
+    defaults (`CourierDefaults`: weight kg for Pathao/CarryBee, rider note used when the order has none) and a
+    **status webhook** (`POST /webhooks/couriers/steadfast|pathao|carrybee`, `CourierWebhookService`; secret made on
+    the setup popup: Steadfast `Authorization: Bearer`, Pathao `X-PATHAO-Signature` + the 202 handshake header from
+    Pathao's own plugin, CarryBee `X-Carrybee-Webhook-Signature`): saves the courier status/fee and moves the order to
+    Delivered / Partial / Return via `OrderPanelService.setStatusByCourier` (history: "by Steadfast (webhook)").
   - **Marketing tabs** (demo MK_TABS, `MarketingTabs`): SEO = `/admin/marketing`, Tracking & pixels =
     `/admin/settings/tracking` (`TrackingScreen`), SMS marketing = `/admin/marketing/sms`, SMS gateway =
-    `/admin/settings/sms` (`SmsGatewayScreen`, section `settings`; other gateways shown "Not available yet"), plus
+    `/admin/settings/sms` (`SmsGatewayScreen`, section `settings`; gateways `SMS_GATEWAY_IDS`: BulkSMSBD + Alpha SMS,
+    SSL Wireless, Green Web, MiM SMS, REVE, Twilio in `sms/gateways.ts`; one `provider` sends every SMS, secrets kept
+    as `••••last4`, `PUT admin/sms/gateways/:id`, `PUT admin/sms/provider`, test per gateway; balance for BulkSMSBD and
+    Alpha only), plus
     Facebook history = `/admin/marketing/ads` (KPIs + read-only campaigns, kept at the owner's request).
     **SEO** (`/admin/marketing`; old `/admin/marketing/seo` redirects; app_settings key `seo`, public `GET /store/seo`, tag `seo`): home title /
     description / keywords (`generateMetadata` in `(store)/layout.tsx` and the home page), Google + Bing verification,
@@ -166,8 +177,10 @@ eCommerce **modular monolith** in a pnpm workspace:
     `users.access_paused`; `admin/staff-roles`, `PUT admin/staff/:id/role|access`): roles are named section-permission
     sets (`DEFAULT_STAFF_ROLES` created on first open); giving a member a role copies its permissions, editing a role
     updates its members, hand-picked permissions make a member "Custom". Access off = signed out and sign-in refused.
-  - **Fraud checker → Integrations** (`/admin/fraud-checker?tab=sources`): BD Courier is the real source (key card);
-    the demo's courier-login sources have no API and show "Not available yet".
+  - **Fraud checker → Integrations** (`/admin/fraud-checker?tab=sources`): main source (`FRAUD_SOURCES`, app_settings
+    `bdcourier.source`, `PUT admin/fraud-key/source`): BD Courier, or Steadfast (`/fraud_check/score/{phone}`, its
+    merchant keys, small lookup quota) / Pathao (merchant API customer success, undocumented: counts read
+    defensively, a rating-only answer is refused, `fraud/courier-sources.ts`). RedX and "Other fraud API" have no API.
   - **Invoice note** (Settings → Store settings, `PanelSettings.invoiceNote`): printed at the bottom of invoices.
 - **Coupons** (Marketing → Coupons, section `marketing`; `modules/coupons`, `/admin/coupons`): percent (optional taka
   cap), fixed taka or free delivery; minimum products total, total and per-phone limits, start/end dates (Dhaka time),

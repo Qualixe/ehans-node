@@ -9,6 +9,8 @@ import {
   type SmsOverview,
   smsParts,
   type SmsTemplate,
+  SMS_GATEWAYS,
+  type SmsGatewayId,
 } from '@ehans/shared';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -16,20 +18,12 @@ import { useState, useTransition } from 'react';
 import {
   removeSmsKey,
   saveSmsSettings,
+  saveSmsGateway,
   sendTestSms,
+  setSmsProvider,
 } from '@/app/admin/(panel)/settings/sms/actions';
 import { Icon } from '../demo-icon';
 import { ago, tk, ToastProvider, useToast } from '../panel/panel-ui';
-
-/** The demo's other SMS companies: none is connected yet, so they are shown as not available. */
-const LATER: [string, string][] = [
-  ['Alpha SMS (sms.net.bd)', '#2F6DB0'],
-  ['SSL Wireless', '#1F4E9C'],
-  ['Green Web SMS', '#3E8E2E'],
-  ['MiM SMS', '#B0411E'],
-  ['REVE SMS', '#6A55B5'],
-  ['Twilio', '#E5484D'],
-];
 
 const KIND: Record<string, string> = {
   placed: 'Order placed',
@@ -64,7 +58,18 @@ function Screen({ data, readOnly }: { data: SmsOverview; readOnly: boolean }) {
   const [testPhone, setTestPhone] = useState('');
   const [test, setTest] = useState<{ ok: boolean; text: string } | null>(null);
   const [sure, setSure] = useState(false);
-  const active = view.apiKeySet && !!view.senderId;
+  const bulkConnected = view.apiKeySet && !!view.senderId;
+  const active = view.provider === 'bulksmsbd' && bulkConnected;
+
+  const makeActive = (id: SmsGatewayId) =>
+    start(async () => {
+      setError(null);
+      const r = await setSmsProvider(id);
+      if (!r.ok) return setError(r.errors.join(' '));
+      setView(r.data);
+      toast('Active SMS gateway changed');
+      router.refresh();
+    });
 
   const setTemplate = (e: SmsEvent, patch: Partial<SmsTemplate>) =>
     setTemplates((t) => ({ ...t, [e]: { ...t[e], ...patch } }));
@@ -95,10 +100,10 @@ function Screen({ data, readOnly }: { data: SmsOverview; readOnly: boolean }) {
     });
   };
 
-  const sendTest = () => {
+  const sendTest = (gateway?: SmsGatewayId) => {
     setTest(null);
     start(async () => {
-      const r = await sendTestSms(testPhone);
+      const r = await sendTestSms(testPhone, gateway);
       if (!r.ok) setTest({ ok: false, text: r.errors.join(' ') });
       else if (!r.data.ok) setTest({ ok: false, text: r.data.error ?? 'Not sent.' });
       else setTest({ ok: true, text: `Test SMS sent to ${testPhone}.` });
@@ -113,6 +118,17 @@ function Screen({ data, readOnly }: { data: SmsOverview; readOnly: boolean }) {
           Connect the SMS company you buy SMS from. The <b>active</b> one sends order SMS and
           campaigns.
         </p>
+        {readOnly ? null : (
+          <input
+            className="inp"
+            style={{ maxWidth: 170 }}
+            inputMode="tel"
+            placeholder="Test number 01XXXXXXXXX"
+            aria-label="Test phone number"
+            value={testPhone}
+            onChange={(e) => setTestPhone(e.target.value)}
+          />
+        )}
         <span className="small muted">
           Balance{' '}
           <b style={{ color: 'var(--ink)' }}>{data.balance === null ? '—' : tk(data.balance)}</b>
@@ -142,16 +158,20 @@ function Screen({ data, readOnly }: { data: SmsOverview; readOnly: boolean }) {
             <div style={{ flex: 1, minWidth: 0 }}>
               <b>BulkSMSBD</b>
               <div className="small muted">
-                {active ? 'Sending all SMS' : 'Not connected'}
+                {active
+                  ? 'Sending all SMS'
+                  : bulkConnected
+                    ? 'Connected · not active'
+                    : 'Not connected'}
                 {active && !enabled ? ' · order SMS off' : ''}
               </div>
             </div>
             <span
-              className={`pill ${active ? 't-confirmed' : 't-returned'}`}
+              className={`pill ${bulkConnected ? 't-confirmed' : 't-returned'}`}
               style={{ fontSize: 11 }}
             >
               <span className="dot"></span>
-              {active ? 'Active' : 'Not set'}
+              {active ? 'Active' : bulkConnected ? 'Connected' : 'Not set'}
             </span>
           </div>
           <label className="fl">
@@ -200,21 +220,26 @@ function Screen({ data, readOnly }: { data: SmsOverview; readOnly: boolean }) {
           </label>
           {readOnly ? null : (
             <div className="row" style={{ gap: 6 }}>
-              <input
-                className="inp"
-                style={{ maxWidth: 150 }}
-                inputMode="tel"
-                placeholder="01XXXXXXXXX"
-                aria-label="Test phone number"
-                value={testPhone}
-                onChange={(e) => setTestPhone(e.target.value)}
-              />
+              {active ? (
+                <span className="small" style={{ color: 'var(--ok)', fontWeight: 600 }}>
+                  ✓ Active gateway
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  className="btn sm"
+                  disabled={pending || !bulkConnected}
+                  onClick={() => makeActive('bulksmsbd')}
+                >
+                  Make active
+                </button>
+              )}
               <button
                 type="button"
                 className="btn sm"
-                disabled={pending || !view.apiKeySet}
-                title={view.apiKeySet ? 'Uses the saved key and sender ID' : 'Save the key first'}
-                onClick={sendTest}
+                disabled={pending || !view.apiKeySet || !testPhone}
+                title={view.apiKeySet ? 'Type a test number at the top' : 'Save the key first'}
+                onClick={() => sendTest('bulksmsbd')}
               >
                 <Icon name="msg" />
                 Test SMS
@@ -246,24 +271,23 @@ function Screen({ data, readOnly }: { data: SmsOverview; readOnly: boolean }) {
             server&apos;s IP or turn it off.
           </p>
         </div>
-        {LATER.map(([name, col]) => (
-          <div key={name} className="card mk-card gw" style={{ opacity: 0.7 }}>
-            <div className="ic-h">
-              <span className="ic-logo" style={{ '--lc': col } as React.CSSProperties}>
-                {name[0]}
-              </span>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <b>{name}</b>
-                <div className="small muted">Not connected</div>
-              </div>
-              <span className="pill t-returned" style={{ fontSize: 11 }}>
-                <span className="dot"></span>Not available yet
-              </span>
-            </div>
-            <p className="small muted" style={{ margin: 0 }}>
-              Sending through {name} isn&apos;t built yet. BulkSMSBD sends every SMS for now.
-            </p>
-          </div>
+        {(Object.keys(SMS_GATEWAYS) as Exclude<SmsGatewayId, 'bulksmsbd'>[]).map((id) => (
+          <GatewayCard
+            key={id}
+            id={id}
+            view={view}
+            readOnly={readOnly}
+            busy={pending}
+            canTest={!!testPhone}
+            onSaved={(v) => {
+              setView(v);
+              toast(`${SMS_GATEWAYS[id].name} saved`);
+              router.refresh();
+            }}
+            onError={setError}
+            onActivate={() => makeActive(id)}
+            onTest={() => sendTest(id)}
+          />
         ))}
       </div>
 
@@ -382,5 +406,135 @@ function Screen({ data, readOnly }: { data: SmsOverview; readOnly: boolean }) {
         </div>
       </div>
     </>
+  );
+}
+
+/** One SMS company (demo mkSmsGw card): its fields, Save, Make active and Test SMS. */
+function GatewayCard({
+  id,
+  view,
+  readOnly,
+  busy,
+  canTest,
+  onSaved,
+  onError,
+  onActivate,
+  onTest,
+}: {
+  id: Exclude<SmsGatewayId, 'bulksmsbd'>;
+  view: SmsOverview['settings'];
+  readOnly: boolean;
+  busy: boolean;
+  canTest: boolean;
+  onSaved: (v: SmsOverview['settings']) => void;
+  onError: (e: string | null) => void;
+  onActivate: () => void;
+  onTest: () => void;
+}) {
+  const g = SMS_GATEWAYS[id];
+  const saved = view.gateways[id];
+  const [values, setValues] = useState<Record<string, string>>(() =>
+    Object.fromEntries(g.fields.map((f) => [f.key, f.secret ? '' : (saved.values[f.key] ?? '')])),
+  );
+  const [pending, start] = useTransition();
+  const active = view.provider === id && saved.complete;
+  const save = () =>
+    start(async () => {
+      onError(null);
+      const r = await saveSmsGateway(id, values);
+      if (!r.ok) return onError(r.errors.join(' '));
+      setValues((v) =>
+        Object.fromEntries(g.fields.map((f) => [f.key, f.secret ? '' : (v[f.key] ?? '')])),
+      );
+      onSaved(r.data);
+    });
+  return (
+    <div className={`card mk-card gw ${active ? 'act' : ''}`}>
+      <div className="ic-h">
+        <span className="ic-logo" style={{ '--lc': g.color } as React.CSSProperties}>
+          {g.name[0]}
+        </span>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <b>{g.name}</b>
+          <div className="small muted">
+            {active
+              ? 'Sending all SMS'
+              : saved.complete
+                ? 'Connected · not active'
+                : 'Not connected'}
+          </div>
+        </div>
+        <span
+          className={`pill ${saved.complete ? 't-confirmed' : 't-returned'}`}
+          style={{ fontSize: 11 }}
+        >
+          <span className="dot"></span>
+          {active ? 'Active' : saved.complete ? 'Connected' : 'Not set'}
+        </span>
+      </div>
+      {g.fields.map((f) => (
+        <label className="fl" key={f.key}>
+          <span>
+            {f.label}
+            {f.optional ? <small className="muted"> optional</small> : null}{' '}
+            {f.secret && saved.hints[f.key] ? (
+              <span className="pill t-confirmed">{saved.hints[f.key]}</span>
+            ) : null}
+          </span>
+          <input
+            className="inp mono"
+            type={f.secret ? 'password' : 'text'}
+            autoComplete="off"
+            maxLength={300}
+            disabled={readOnly || busy || pending}
+            placeholder={
+              f.secret && saved.hints[f.key]
+                ? 'Leave empty to keep the saved one'
+                : (f.placeholder ?? `e.g. paste ${f.label.toLowerCase()}`)
+            }
+            value={values[f.key] ?? ''}
+            onChange={(e) => setValues({ ...values, [f.key]: e.target.value })}
+          />
+        </label>
+      ))}
+      {g.note ? (
+        <p className="small muted" style={{ margin: 0 }}>
+          {g.note}
+        </p>
+      ) : null}
+      {readOnly ? null : (
+        <div className="row" style={{ gap: 6 }}>
+          <button type="button" className="btn sm" disabled={busy || pending} onClick={save}>
+            <Icon name="check" />
+            {pending ? 'Saving…' : 'Save'}
+          </button>
+          {active ? (
+            <span className="small" style={{ color: 'var(--ok)', fontWeight: 600 }}>
+              ✓ Active gateway
+            </span>
+          ) : (
+            <button
+              type="button"
+              className="btn sm"
+              disabled={busy || pending || !saved.complete}
+              onClick={onActivate}
+            >
+              Make active
+            </button>
+          )}
+          <span style={{ flex: 1 }}></span>
+          <button
+            type="button"
+            className="btn sm"
+            disabled={busy || pending || !saved.complete || !canTest}
+            title={saved.complete ? 'Type a test number at the top' : 'Save every field first'}
+            onClick={onTest}
+          >
+            <Icon name="msg" />
+            Test SMS
+          </button>
+        </div>
+      )}
+    </div>
   );
 }

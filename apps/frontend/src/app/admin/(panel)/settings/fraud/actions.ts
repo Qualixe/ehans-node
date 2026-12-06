@@ -1,6 +1,6 @@
 'use server';
 
-import type { BdCourierKeyView } from '@ehans/shared';
+import type { BdCourierKeyView, FraudSource } from '@ehans/shared';
 import { errorMessages } from '@/lib/admin/form-errors';
 import { adminApi } from '@/lib/admin/session';
 
@@ -23,4 +23,14 @@ export async function saveFraudKey(apiKey: string) {
 
 export async function removeFraudKey() {
   return run(() => adminApi<BdCourierKeyView>('/fraud-key', { method: 'DELETE' }));
+}
+
+/** Fraud checker → Integrations: the source every fraud check uses. */
+export async function setFraudSource(source: FraudSource) {
+  return run(() =>
+    adminApi<BdCourierKeyView>('/fraud-key/source', {
+      method: 'PUT',
+      body: JSON.stringify({ source }),
+    }),
+  );
 }

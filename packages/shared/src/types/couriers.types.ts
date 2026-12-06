@@ -41,11 +41,58 @@ export interface PathaoSettingsInput {
   password?: string | null;
 }
 
-export type CourierName = 'steadfast' | 'pathao';
+/** CarryBee merchant API (Client ID / Secret / Context from the merchant panel's API Integration). */
+export interface CarrybeeSettingsView {
+  clientId: string;
+  clientSecretHint: string | null;
+  clientContext: string;
+  storeId: string;
+  sandbox: boolean;
+  complete: boolean;
+}
+
+export interface CarrybeeSettingsInput {
+  clientId: string;
+  clientContext: string;
+  storeId: string;
+  sandbox: boolean;
+  /** empty = keep */
+  clientSecret?: string | null;
+}
+
+export const COURIER_IDS = ['steadfast', 'pathao', 'carrybee'] as const;
+export type CourierName = (typeof COURIER_IDS)[number];
+
+/** Couriers that take a parcel weight (Steadfast doesn't). */
+export const COURIERS_WITH_WEIGHT: readonly CourierName[] = ['pathao', 'carrybee'];
+
+/** Per courier: what a new booking starts with (the booking form can change both). */
+export interface CourierDefaults {
+  /** kg, 0.1–25 */
+  weightKg: number;
+  /** rider note when the order has none ("" = none) */
+  note: string;
+}
+
+export const DEFAULT_COURIER_DEFAULTS: CourierDefaults = { weightKg: 0.5, note: '' };
+
+/**
+ * The courier pushes delivery status here. The secret is ours: we make it, the owner pastes it
+ * into the courier's merchant panel (Steadfast bearer token, Pathao / CarryBee webhook secret).
+ */
+export interface CourierWebhookView {
+  /** null = off (every call is refused) */
+  secret: string | null;
+  /** last accepted call */
+  lastAt: string | null;
+}
 
 export interface CourierSettingsView {
   steadfast: SteadfastSettingsView;
   pathao: PathaoSettingsView;
+  carrybee: CarrybeeSettingsView;
+  defaults: Record<CourierName, CourierDefaults>;
+  webhooks: Record<CourierName, CourierWebhookView>;
   /** picked first when sending orders; null = the first one connected */
   defaultCourier: CourierName | null;
   /** book confirmed orders with the default courier straight away (Steadfast only: Pathao needs an area) */
@@ -57,9 +104,26 @@ export interface CourierPreferencesInput {
   autoSend: boolean;
 }
 
+/** Where the fraud check reads a customer's delivery record. */
+export const FRAUD_SOURCES = ['bdcourier', 'steadfast', 'pathao'] as const;
+export type FraudSource = (typeof FRAUD_SOURCES)[number];
+
 /** Settings → Couriers: the BD Courier fraud-check key (falls back to BDCOURIER_API_KEY). */
 export interface BdCourierKeyView {
   apiKeyHint: string | null;
   complete: boolean;
   fromEnv: boolean;
+  /** the source every fraud check uses */
+  source: FraudSource;
+  /** each source and whether it can be used (BD Courier key / the courier's merchant keys) */
+  sources: { id: FraudSource; name: string; ready: boolean }[];
+}
+
+/** Booking form choices: each courier with its keys state and booking defaults. */
+export interface CourierChoice {
+  id: CourierName;
+  name: string;
+  ready: boolean;
+  weightKg: number;
+  note: string;
 }

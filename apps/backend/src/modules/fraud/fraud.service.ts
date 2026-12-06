@@ -5,12 +5,30 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import type { AdminUser, BdCourierKeyView, FraudCheckDto, FraudCourierRow } from '@ehans/shared';
+import type {
+  AdminUser,
+  BdCourierKeyView,
+  FraudCheckDto,
+  FraudCourierRow,
+  FraudSource,
+} from '@ehans/shared';
 import type { Env } from '../../config/env.schema.js';
 import type { FraudCheck } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { SettingsService } from '../settings/settings.service.js';
+import { CourierService } from '../couriers/courier.service.js';
 import { normalizePhone, type ParsedCheck, parseBdCourier } from './bd-courier.js';
+import {
+  parsePathaoSuccess,
+  parseSteadfastScore,
+  UnreadableCheckError,
+} from './courier-sources.js';
+
+const SOURCE_NAME: Record<FraudSource, string> = {
+  bdcourier: 'BD Courier',
+  steadfast: 'Steadfast',
+  pathao: 'Pathao',
+};
 
 const TIMEOUT_MS = 20_000;
 
@@ -27,6 +45,8 @@ export class FraudService implements OnModuleInit {
   private readonly envKey: string | undefined;
   /** the key saved in Settings → Couriers */
   private savedKey: string | null = null;
+  /** Fraud checker → Integrations: the main source */
+  private source: FraudSource = 'bdcourier';
   private readonly endpoint: string;
   private readonly cacheMs: number;
 
@@ -34,6 +54,7 @@ export class FraudService implements OnModuleInit {
     private readonly prisma: PrismaService,
     config: ConfigService<Env, true>,
     private readonly settings: SettingsService,
+    private readonly couriers: CourierService,
   ) {
     this.envKey = config.get('BDCOURIER_API_KEY', { infer: true });
     this.endpoint = config.get('BDCOURIER_ENDPOINT', { infer: true });
@@ -45,8 +66,31 @@ export class FraudService implements OnModuleInit {
   }
 
   private async reload(): Promise<void> {
-    const s = await this.settings.get<{ apiKey: string | null }>('bdcourier', { apiKey: null });
+    const s = await this.settings.get<{ apiKey: string | null; source?: FraudSource }>(
+      'bdcourier',
+      { apiKey: null },
+    );
     this.savedKey = typeof s.apiKey === 'string' && s.apiKey ? s.apiKey : null;
+    this.source = s.source && s.source in SOURCE_NAME ? s.source : 'bdcourier';
+  }
+
+  private sourceReady(source: FraudSource): boolean {
+    return source === 'bdcourier' ? Boolean(this.apiKey) : this.couriers.ready(source);
+  }
+
+  /** Fraud checker → Integrations: which source every check uses. */
+  async setSource(source: FraudSource, actor: AdminUser): Promise<BdCourierKeyView> {
+    await this.reload();
+    if (!this.sourceReady(source)) {
+      throw new UnprocessableEntityException(
+        source === 'bdcourier'
+          ? 'Add the BD Courier API key first.'
+          : `Connect ${SOURCE_NAME[source]} on the Couriers page first.`,
+      );
+    }
+    await this.settings.set('bdcourier', { apiKey: this.savedKey, source });
+    this.logger.log('fraud source changed', { staffId: actor.id, source });
+    return this.keyView();
   }
 
   /** Settings → Couriers first, else the environment. */
@@ -55,7 +99,7 @@ export class FraudService implements OnModuleInit {
   }
 
   get enabled(): boolean {
-    return Boolean(this.apiKey);
+    return this.sourceReady(this.source);
   }
 
   // ---------------------------------------------------------------- Settings → Couriers
@@ -67,6 +111,12 @@ export class FraudService implements OnModuleInit {
       apiKeyHint: key ? `••••${key.slice(-4)}` : null,
       complete: Boolean(key),
       fromEnv: !this.savedKey && Boolean(this.envKey),
+      source: this.source,
+      sources: (Object.keys(SOURCE_NAME) as FraudSource[]).map((id) => ({
+        id,
+        name: SOURCE_NAME[id],
+        ready: this.sourceReady(id),
+      })),
     };
   }
 
@@ -74,14 +124,18 @@ export class FraudService implements OnModuleInit {
   async saveKey(apiKey: string | null | undefined, actor: AdminUser): Promise<BdCourierKeyView> {
     const next = apiKey?.trim();
     if (next) {
-      await this.settings.set('bdcourier', { apiKey: next });
+      await this.settings.set('bdcourier', { apiKey: next, source: this.source });
       this.logger.log('bd courier key saved', { staffId: actor.id });
     }
     return this.keyView();
   }
 
   async removeKey(actor: AdminUser): Promise<BdCourierKeyView> {
-    await this.settings.set('bdcourier', { apiKey: null });
+    // without a key BD Courier can't be the source any more
+    await this.settings.set('bdcourier', {
+      apiKey: null,
+      source: this.source === 'bdcourier' ? 'bdcourier' : this.source,
+    });
     this.logger.log('bd courier key removed', { staffId: actor.id });
     return this.keyView();
   }
@@ -129,6 +183,7 @@ export class FraudService implements OnModuleInit {
   }
 
   private async fetch(phone: string): Promise<ParsedCheck> {
+    if (this.source !== 'bdcourier') return this.fetchFromCourier(this.source, phone);
     if (!this.apiKey) {
       throw new UnprocessableEntityException(
         'Add your BD Courier API key in Settings → Fraud checker to enable fraud checks.',
@@ -161,6 +216,26 @@ export class FraudService implements OnModuleInit {
       );
     }
     return parseBdCourier(json);
+  }
+
+  /** A courier's own record (Steadfast fraud score, Pathao customer success). */
+  private async fetchFromCourier(
+    source: 'steadfast' | 'pathao',
+    phone: string,
+  ): Promise<ParsedCheck> {
+    const json =
+      source === 'steadfast'
+        ? await this.couriers.steadfastFraudScore(phone)
+        : await this.couriers.pathaoCustomerSuccess(phone);
+    try {
+      return source === 'steadfast' ? parseSteadfastScore(json) : parsePathaoSuccess(json);
+    } catch (error) {
+      if (error instanceof UnreadableCheckError) {
+        this.logger.warn('fraud source answer unreadable', { source });
+        throw new UnprocessableEntityException(`${SOURCE_NAME[source]}: ${error.message}`);
+      }
+      throw error;
+    }
   }
 }
 

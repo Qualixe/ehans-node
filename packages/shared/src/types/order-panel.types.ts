@@ -1,3 +1,4 @@
+import type { CourierChoice } from './couriers.types.js';
 import type { AdminPage, OrderStatusName } from './admin.types.js';
 import type { FraudCheckDto } from './admin-orders.types.js';
 
@@ -147,7 +148,8 @@ export interface PanelOrdersPage extends AdminPage<PanelOrderRow> {
   summary: { count: number; value: number };
   allOrders: number;
   staff: PanelStaff[];
-  couriers: { id: string; name: string; ready: boolean }[];
+  /** each courier with its keys state and booking defaults (weight, rider note) */
+  couriers: CourierChoice[];
   fraudChecks: Record<string, FraudCheckDto>;
   fraudEnabled: boolean;
 }

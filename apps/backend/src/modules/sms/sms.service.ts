@@ -2,6 +2,10 @@ import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import {
   type AdminUser,
   DEFAULT_SMS_TEMPLATES,
+  SMS_GATEWAYS,
+  SMS_GATEWAY_IDS,
+  type SmsGatewayId,
+  type SmsGatewayView,
   SMS_EVENTS,
   type SmsEvent,
   type SmsKind,
@@ -23,6 +27,10 @@ import {
   parseBalance,
   parseSendReply,
 } from './bulksmsbd.js';
+import { alphaBalance, type GatewayCreds, gatewayComplete, sendVia } from './gateways.js';
+
+type OtherGateway = Exclude<SmsGatewayId, 'bulksmsbd'>;
+const OTHER_GATEWAYS = SMS_GATEWAY_IDS.filter((g): g is OtherGateway => g !== 'bulksmsbd');
 
 const TIMEOUT_MS = 15_000;
 const DHAKA_OFFSET_MS = 6 * 3600_000;
@@ -30,9 +38,14 @@ const DHAKA_OFFSET_MS = 6 * 3600_000;
 /** Saved in app_settings key `sms`; the API key never leaves the server. */
 interface StoredSms {
   enabled: boolean;
+  /** BulkSMSBD (the first gateway; its fields stay here) */
   apiKey: string | null;
   senderId: string;
   templates: Partial<Record<SmsEvent, SmsTemplate>>;
+  /** the gateway that sends every SMS (missing = BulkSMSBD) */
+  provider?: SmsGatewayId;
+  /** the other gateways' fields, by gateway */
+  gateways?: Partial<Record<OtherGateway, GatewayCreds>>;
 }
 
 const STORED_DEFAULTS: StoredSms = {
@@ -83,9 +96,30 @@ export class SmsService {
     return { ...s, templates };
   }
 
+  /** The active gateway, and whether it has everything it needs. */
+  private active(s: StoredSms): { id: SmsGatewayId; complete: boolean } {
+    const id = s.provider ?? 'bulksmsbd';
+    if (id === 'bulksmsbd') return { id, complete: !!s.apiKey && !!s.senderId };
+    return { id, complete: gatewayComplete(id, s.gateways?.[id] ?? {}) };
+  }
+
   async view(): Promise<SmsSettingsView> {
     const s = await this.stored();
+    const gateways = Object.fromEntries(
+      OTHER_GATEWAYS.map((g) => {
+        const creds = s.gateways?.[g] ?? {};
+        const view: SmsGatewayView = { values: {}, hints: {}, complete: gatewayComplete(g, creds) };
+        for (const f of SMS_GATEWAYS[g].fields) {
+          const v = creds[f.key] ?? '';
+          if (f.secret) view.hints[f.key] = v ? `••••${v.slice(-4)}` : null;
+          else view.values[f.key] = v;
+        }
+        return [g, view];
+      }),
+    ) as SmsSettingsView['gateways'];
     return {
+      provider: this.active(s).id,
+      gateways,
       enabled: s.enabled,
       apiKeySet: !!s.apiKey,
       apiKeyHint: s.apiKey ? `••••${s.apiKey.slice(-4)}` : null,
@@ -97,22 +131,60 @@ export class SmsService {
   async save(input: SmsSettingsInput, actor: AdminUser): Promise<SmsSettingsView> {
     const current = await this.stored();
     const apiKey = input.apiKey?.trim() ? input.apiKey.trim() : current.apiKey;
-    if (input.enabled && (!apiKey || !input.senderId.trim())) {
-      throw new BadRequestException([
-        'Add the API key and sender ID before switching order SMS on.',
-      ]);
-    }
-    await this.settings.set<StoredSms>('sms', {
+    const next: StoredSms = {
+      ...current,
       enabled: input.enabled,
       apiKey,
       senderId: input.senderId.trim(),
       templates: input.templates,
-    });
+    };
+    if (input.enabled && !this.active(next).complete) {
+      throw new BadRequestException([
+        'Connect the active SMS gateway (all its fields) before switching order SMS on.',
+      ]);
+    }
+    await this.settings.set<StoredSms>('sms', next);
     this.logger.log('sms settings saved', {
       staffId: actor.id,
       enabled: input.enabled,
       keyChanged: apiKey !== current.apiKey,
     });
+    return this.view();
+  }
+
+  /** Saves one of the other gateways' fields (a secret left empty keeps the saved one). */
+  async saveGateway(
+    id: OtherGateway,
+    values: Record<string, string>,
+    actor: AdminUser,
+  ): Promise<SmsSettingsView> {
+    const current = await this.stored();
+    const old = current.gateways?.[id] ?? {};
+    const creds: GatewayCreds = {};
+    for (const f of SMS_GATEWAYS[id].fields) {
+      const v = (values[f.key] ?? '').trim();
+      if (v.length > 300) throw new BadRequestException([`${f.label} is too long.`]);
+      creds[f.key] = f.secret ? v || old[f.key] || null : v || null;
+    }
+    const next: StoredSms = { ...current, gateways: { ...current.gateways, [id]: creds } };
+    // the active gateway can't be left half filled while order SMS are on
+    if (next.enabled && this.active(next).id === id && !this.active(next).complete) {
+      throw new BadRequestException(['Fill in every field: this gateway sends your order SMS.']);
+    }
+    await this.settings.set<StoredSms>('sms', next);
+    this.logger.log('sms gateway saved', { staffId: actor.id, gateway: id });
+    return this.view();
+  }
+
+  /** Makes a connected gateway the one that sends every SMS. */
+  async setProvider(id: SmsGatewayId, actor: AdminUser): Promise<SmsSettingsView> {
+    const current = await this.stored();
+    const next: StoredSms = { ...current, provider: id };
+    if (!this.active(next).complete) {
+      throw new BadRequestException(['Connect this gateway (all its fields) first.']);
+    }
+    await this.settings.set<StoredSms>('sms', next);
+    this.logger.log('sms gateway switched', { staffId: actor.id, gateway: id });
     return this.view();
   }
 
@@ -146,9 +218,16 @@ export class SmsService {
     return rows.map(toRow);
   }
 
-  /** Account balance in taka; null without a key or when BulkSMSBD can't be reached. */
+  /** Account balance in taka (BulkSMSBD, Alpha SMS); null when it can't be read. */
   async balance(): Promise<number | null> {
-    const { apiKey } = await this.stored();
+    const s = await this.stored();
+    const active = this.active(s).id;
+    if (active === 'alpha') {
+      const key = s.gateways?.alpha?.apiKey;
+      return key ? alphaBalance(key) : null;
+    }
+    if (active !== 'bulksmsbd') return null;
+    const { apiKey } = s;
     if (!apiKey) return null;
     try {
       const url = `${BULKSMSBD_BALANCE_URL}?api_key=${encodeURIComponent(apiKey)}`;
@@ -165,17 +244,18 @@ export class SmsService {
     input: { phone: string; message: string; orderNumber?: string | null },
     kind: 'manual' | 'test',
     actor: AdminUser,
+    /** a test through this gateway instead of the active one */
+    gateway?: SmsGatewayId,
   ): Promise<SmsSendResult> {
     const store = await this.settings.store();
     const body = fillSms(input.message.trim(), { store_name: store.name, phone: store.phone });
     if (!body) throw new BadRequestException(['Type a message.']);
-    return this.send(input.phone, body, kind, input.orderNumber ?? null, actor);
+    return this.send(input.phone, body, kind, input.orderNumber ?? null, actor, undefined, gateway);
   }
 
-  /** Whether the gateway key and sender ID are saved. */
+  /** Whether the active gateway has everything it needs. */
   async ready(): Promise<boolean> {
-    const s = await this.stored();
-    return !!s.apiKey && !!s.senderId;
+    return this.active(await this.stored()).complete;
   }
 
   /**
@@ -207,7 +287,7 @@ export class SmsService {
     try {
       const s = await this.stored();
       const template = s.templates[event];
-      if (!s.enabled || !s.apiKey || !template.on || !template.text.trim()) return;
+      if (!s.enabled || !this.active(s).complete || !template.on || !template.text.trim()) return;
       const store = await this.settings.store();
       const body = fillSms(template.text, {
         name: order.name.trim().split(/\s+/)[0] ?? order.name,
@@ -228,7 +308,7 @@ export class SmsService {
     }
   }
 
-  /** Sends one SMS through BulkSMSBD and logs it (sent or not). */
+  /** Sends one SMS through the active gateway (or `gateway`) and logs it (sent or not). */
   private async send(
     phone: string,
     body: string,
@@ -237,14 +317,24 @@ export class SmsService {
     actor: AdminUser | null,
     /** what the log keeps when it differs from what is sent (codes hidden) */
     logBody?: string,
+    gateway?: SmsGatewayId,
   ): Promise<SmsSendResult> {
     const s = await this.stored();
+    const via = gateway ?? this.active(s).id;
     const number = gatewayNumber(phone);
     let reply: GatewayReply;
     if (!number) reply = { ok: false, code: null, error: 'Not a Bangladeshi mobile number.' };
-    else if (!s.apiKey || !s.senderId) {
-      reply = { ok: false, code: null, error: 'Add the BulkSMSBD API key and sender ID first.' };
-    } else reply = await this.post(s.apiKey, s.senderId, number, body);
+    else if (via === 'bulksmsbd') {
+      reply =
+        !s.apiKey || !s.senderId
+          ? { ok: false, code: null, error: 'Add the BulkSMSBD API key and sender ID first.' }
+          : await this.post(s.apiKey, s.senderId, number, body);
+    } else {
+      const creds = s.gateways?.[via] ?? {};
+      reply = gatewayComplete(via, creds)
+        ? await sendVia(via, creds, number, body)
+        : { ok: false, code: null, error: `${SMS_GATEWAYS[via].name}: fill in every field first.` };
+    }
 
     await this.prisma.smsMessage.create({
       data: {

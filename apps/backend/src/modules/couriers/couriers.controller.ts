@@ -15,8 +15,11 @@ import type { AdminUser, CourierSettingsView } from '@ehans/shared';
 import { AdminOnly, CurrentAdmin } from '../auth/admin.guard.js';
 import { CourierService } from './courier.service.js';
 import {
+  CarrybeeSettingsDto,
+  CourierDefaultsDto,
   CourierParamDto,
   CourierPreferencesDto,
+  CourierWebhookDto,
   PathaoSettingsDto,
   SteadfastSettingsDto,
 } from './dto/courier-settings.dto.js';
@@ -61,6 +64,35 @@ export class CouriersController {
     @CurrentAdmin() admin: AdminUser,
   ): Promise<CourierSettingsView> {
     return this.couriers.savePathao(body, admin);
+  }
+
+  @Put('carrybee')
+  @ApiOperation({ summary: 'Save the CarryBee merchant API credentials' })
+  saveCarrybee(
+    @Body() body: CarrybeeSettingsDto,
+    @CurrentAdmin() admin: AdminUser,
+  ): Promise<CourierSettingsView> {
+    return this.couriers.saveCarrybee(body, admin);
+  }
+
+  @Put(':courier/defaults')
+  @ApiOperation({ summary: 'Booking defaults for a courier: parcel weight and rider note' })
+  saveDefaults(
+    @Param() { courier }: CourierParamDto,
+    @Body() body: CourierDefaultsDto,
+    @CurrentAdmin() admin: AdminUser,
+  ): Promise<CourierSettingsView> {
+    return this.couriers.saveDefaults(courier, { weightKg: body.weightKg, note: body.note }, admin);
+  }
+
+  @Put(':courier/webhook')
+  @ApiOperation({ summary: 'Make a new webhook secret for a courier, or turn its webhook off' })
+  setWebhook(
+    @Param() { courier }: CourierParamDto,
+    @Body() body: CourierWebhookDto,
+    @CurrentAdmin() admin: AdminUser,
+  ): Promise<CourierSettingsView> {
+    return this.couriers.setWebhook(courier, body.on, admin);
   }
 
   @Delete(':courier')
