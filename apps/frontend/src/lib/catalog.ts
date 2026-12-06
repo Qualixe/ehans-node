@@ -1,4 +1,5 @@
 import type {
+  ProductReviewsPage,
   CategoryNode,
   HomeCatalog,
   ProductCard,
@@ -79,6 +80,20 @@ export async function getProducts(params: ProductListParams): Promise<ProductLis
 }
 
 /** Returns null when the product does not exist (caller renders notFound()). */
+/** First page of a product's approved reviews (newest first); refreshed with the catalog tag. */
+export async function getProductReviews(slug: string): Promise<ProductReviewsPage | null> {
+  'use cache';
+  cacheTag('catalog', `product:${slug}`);
+  cacheLife('minutes');
+  try {
+    return await apiFetch<ProductReviewsPage>(
+      `/catalog/products/${encodeURIComponent(slug)}/reviews`,
+    );
+  } catch {
+    return null;
+  }
+}
+
 export async function getProduct(slug: string): Promise<ProductDetail | null> {
   'use cache';
   cacheTag('catalog', `product:${slug}`);

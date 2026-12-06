@@ -199,3 +199,43 @@ export interface ProductVideo {
 /** Where a product's FAQ tab comes from (product form → FAQ: Default / Custom). */
 export const PRODUCT_FAQ_SOURCES = ['default', 'custom'] as const;
 export type ProductFaqSource = (typeof PRODUCT_FAQ_SOURCES)[number];
+
+// ---------------------------------------------------------------- product reviews (storefront)
+
+export const REVIEW_SORTS = ['recent', 'highest', 'lowest'] as const;
+export type ReviewSort = (typeof REVIEW_SORTS)[number];
+export const REVIEW_SORT_LABELS: Record<ReviewSort, string> = {
+  recent: 'Most recent',
+  highest: 'Highest rating',
+  lowest: 'Lowest rating',
+};
+export const REVIEW_LIMITS = { name: 60, email: 120, title: 150, body: 3000 } as const;
+/** Words under the stars in the "Write a review" popup, 1 → 5. */
+export const REVIEW_RATING_WORDS = ['Bad', 'Not great', 'Okay', 'Good', 'Great'] as const;
+
+/** An approved review as the product page shows it. */
+export interface PublicReview {
+  id: string;
+  name: string;
+  rating: number;
+  title: string | null;
+  body: string;
+  createdAt: string;
+}
+
+export interface ProductReviewsPage {
+  /** Approved reviews only. `breakdown[0]` = 5 stars … `breakdown[4]` = 1 star. */
+  summary: { average: number; count: number; breakdown: number[] };
+  items: PublicReview[];
+  page: number;
+  totalPages: number;
+}
+
+/** The storefront "Write a review" popup; saved as pending until staff approve it. */
+export interface ReviewInput {
+  rating: number;
+  title?: string | null;
+  body: string;
+  name: string;
+  email?: string | null;
+}

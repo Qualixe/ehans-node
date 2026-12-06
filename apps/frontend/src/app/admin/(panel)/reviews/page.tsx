@@ -81,6 +81,7 @@ export default async function ReviewsPage({ searchParams }: PageProps<'/admin/re
                     <span style={{ color: 'var(--line-2)' }}>{'★'.repeat(5 - r.rating)}</span>
                   </td>
                   <td className="small" style={{ maxWidth: 380, whiteSpace: 'normal' }}>
+                    {r.title ? <b style={{ display: 'block' }}>{r.title}</b> : null}
                     {r.body}
                   </td>
                   <td className="small">

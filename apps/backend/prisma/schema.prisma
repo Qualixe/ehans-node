@@ -262,7 +262,11 @@ model Review {
   name       String
   email      String?
   rating     Int      @db.SmallInt
+  /// Optional headline from the storefront "Write a review" popup.
+  title      String?  @db.VarChar(150)
   body       String
+  /// Network the review came from (spam limit, never shown).
+  ipAddress  String?  @map("ip_address") @db.VarChar(45)
   isApproved Boolean  @default(false) @map("is_approved")
   createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)

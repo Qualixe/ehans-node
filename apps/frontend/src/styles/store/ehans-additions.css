@@ -1261,3 +1261,69 @@ html.quick-checkout-open { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .dco .bump-ants rect { animation: none; }
 }
+
+/* Product page Ratings & Reviews + "Write a review" popup (Shopify-style), product-reviews.tsx */
+.ehans-rv .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.ehans-rv-stars { display: inline-flex; gap: 2px; color: #ff8a00; vertical-align: middle; }
+.ehans-rv-summary { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 32px; padding: 24px; border: 1px solid var(--border-color2); border-radius: 16px; }
+.ehans-rv-score { display: flex; align-items: center; gap: 16px; }
+.ehans-rv-score .review-summary-meta-text { margin: 6px 0 0; }
+.ehans-rv-bars { display: grid; gap: 6px; max-width: 360px; width: 100%; }
+.ehans-rv-bars li { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--muted); }
+.ehans-rv-bar { flex: 1; height: 8px; border-radius: 99px; background: var(--item-bg3); overflow: hidden; }
+.ehans-rv-bar i { display: block; height: 100%; border-radius: 99px; background: #ff8a00; }
+.ehans-rv-bar-n { min-width: 24px; text-align: right; }
+.ehans-rv-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 24px 0 8px; font-weight: 600; color: var(--black); }
+.ehans-rv-toolbar select { width: auto; padding: 8px 32px 8px 12px; border: 1px solid var(--border-color2); border-radius: 8px; font-size: 14px; background: var(--white) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23211913' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 12px center; }
+.ehans-rv-list { display: grid; transition: opacity .2s; }
+.ehans-rv-list.loading { opacity: .5; }
+.ehans-rv-item { padding: 20px 0; border-bottom: 1px solid var(--border-color2); }
+.ehans-rv-item-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--muted); }
+.ehans-rv-author { display: flex; align-items: center; gap: 8px; margin: 10px 0 8px; font-size: 14px; color: var(--black); }
+.ehans-rv-avatar { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--item-bg3); font-weight: 700; font-size: 13px; }
+.ehans-rv-item-title { margin-bottom: 4px; font-size: 16px; font-weight: 600; }
+.ehans-rv-item-body { font-size: 15px; white-space: pre-line; overflow-wrap: anywhere; }
+.ehans-rv .review-all-link-wrap { margin-top: 20px; }
+.ehans-rv .review-all-link:disabled { opacity: .6; cursor: default; }
+.ehans-rv-empty { padding: 28px 0 8px; text-align: center; display: grid; justify-items: center; gap: 8px; color: var(--muted); }
+.ehans-rv-modal { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 16px; animation: ehans-fadein .2s ease; }
+.ehans-rv-backdrop { position: absolute; inset: 0; background: rgb(0 0 0 / .5); cursor: default; }
+.ehans-rv-card { position: relative; width: 100%; max-width: 480px; max-height: 92dvh; overflow-y: auto; padding: 20px 24px 24px; border-radius: 16px; background: var(--white); box-shadow: 0 20px 60px rgb(0 0 0 / .25); }
+.ehans-rv-card-head { display: flex; align-items: center; gap: 16px; margin-bottom: 8px; }
+.ehans-rv-progress { flex: 1; display: flex; gap: 6px; }
+.ehans-rv-progress i { flex: 1; height: 4px; border-radius: 99px; background: var(--item-bg3); transition: background .3s; }
+.ehans-rv-progress i.on { background: var(--black); }
+.ehans-rv-x { width: 32px; height: 32px; border-radius: 50%; font-size: 24px; line-height: 1; color: var(--black); }
+.ehans-rv-x:hover { background: var(--item-bg3); }
+.ehans-rv-step { display: grid; gap: 14px; padding: 12px 0 4px; text-align: center; }
+.ehans-rv-step h3 { font-size: 22px; font-weight: 700; }
+.ehans-rv-thumb { width: 88px; height: 88px; margin: 0 auto; border-radius: 12px; }
+.ehans-rv-product { font-size: 14px; color: var(--muted); }
+.ehans-rv-pick { display: flex; justify-content: center; gap: 6px; }
+.ehans-rv-pick button { width: 48px; height: 48px; padding: 4px; color: #ff8a00; }
+.ehans-rv-pick svg { width: 100%; height: 100%; fill: none; stroke: currentColor; transition: transform .15s; }
+.ehans-rv-pick button.on svg { fill: currentColor; }
+.ehans-rv-pick button:hover svg { transform: scale(1.12); }
+.ehans-rv-word { min-height: 22px; font-weight: 600; color: var(--black); }
+.ehans-rv-chosen { display: flex; align-items: center; justify-content: center; gap: 12px; }
+.ehans-rv-chosen button { font-size: 13px; text-decoration: underline; color: var(--muted); }
+.ehans-rv-field { display: grid; gap: 6px; text-align: left; font-size: 14px; font-weight: 600; color: var(--black); }
+.ehans-rv-field small { font-weight: 400; color: var(--muted); font-size: 12px; }
+.ehans-rv-field input, .ehans-rv-field textarea { padding: 12px 14px; border: 1px solid var(--border-color2); border-radius: 10px; font-size: 15px; cursor: text; resize: vertical; }
+.ehans-rv-field input:focus, .ehans-rv-field textarea:focus { border-color: var(--black); }
+.ehans-rv-note { font-size: 13px; color: var(--muted); }
+.ehans-rv-errors { margin-top: 12px; padding: 10px 14px; border-radius: 10px; background: #fdecec; color: #b42318; font-size: 14px; }
+.ehans-rv-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 18px; }
+.ehans-rv-back { padding: 10px 4px; font-size: 14px; font-weight: 600; text-decoration: underline; color: var(--black); }
+.ehans-rv-next { width: auto; min-width: 140px; padding: 13px 28px; color: var(--white); background: var(--black); border-color: var(--black); border-radius: 999px; }
+.ehans-rv-next:hover { opacity: .9; color: var(--white); background: var(--black); }
+.ehans-rv-next:disabled { opacity: .6; cursor: default; }
+.ehans-rv-done .ehans-rv-tick { display: grid; place-items: center; width: 64px; height: 64px; margin: 8px auto 0; border-radius: 50%; background: #e7f6ec; color: #0a8f2e; font-size: 30px; font-weight: 700; }
+.ehans-rv-done p { color: var(--muted); }
+@media only screen and (max-width: 767px) {
+  .ehans-rv-summary { grid-template-columns: 1fr; gap: 20px; padding: 16px; }
+  .ehans-rv-bars { max-width: none; }
+  .ehans-rv-summary .btn { width: 100%; }
+  .ehans-rv-modal { align-items: flex-end; padding: 0; }
+  .ehans-rv-card { max-width: none; border-radius: 16px 16px 0 0; }
+}

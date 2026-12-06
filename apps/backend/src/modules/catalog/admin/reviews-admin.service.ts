@@ -31,6 +31,7 @@ export class ReviewsAdminService {
         name: r.name,
         email: r.email,
         rating: r.rating,
+        title: r.title,
         body: r.body,
         isApproved: r.isApproved,
         createdAt: r.createdAt.toISOString(),

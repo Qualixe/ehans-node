@@ -276,6 +276,7 @@ export interface AdminReview {
   name: string;
   email: string | null;
   rating: number;
+  title: string | null;
   body: string;
   isApproved: boolean;
   createdAt: string;

@@ -10,9 +10,9 @@ import { ProductProvider } from '@/components/store/product/product-context';
 import { ProductGallery } from '@/components/store/product/product-gallery';
 import { ProductInfo } from '@/components/store/product/product-info';
 import { RecentlyViewed } from '@/components/store/product/recently-viewed';
-import { ReviewTabSection } from '@/components/store/product/review-tab-section';
+import { ProductReviews } from '@/components/store/product/product-reviews';
 import { StickyAddToCart } from '@/components/store/product/sticky-add-to-cart';
-import { getCategories, getHomeCatalog, getProduct } from '@/lib/catalog';
+import { getCategories, getHomeCatalog, getProduct, getProductReviews } from '@/lib/catalog';
 import { getSeoSettings } from '@/lib/content';
 import { getPublicEnv } from '@/lib/env';
 import { collectionUrl } from '@/lib/format';
@@ -109,10 +109,11 @@ async function ProductContent({ params }: { params: PageProps<'/products/[slug]'
   const product = await getProduct(slug);
   if (!product) notFound();
 
-  const [home, categories, storeFaqs] = await Promise.all([
+  const [home, categories, storeFaqs, reviews] = await Promise.all([
     getHomeCatalog().catch(() => null),
     getCategories().catch(() => []),
     getFaqs().catch(() => []),
+    getProductReviews(product.slug),
   ]);
   const popular = (home?.popular ?? []).filter((p) => p.id !== product.id);
   const topCategory = categories.find((c) => c.id === product.breadcrumbs[0]?.id);
@@ -133,9 +134,11 @@ async function ProductContent({ params }: { params: PageProps<'/products/[slug]'
         </div>
       </section>
       <BuyNowPopup />
-      <ReviewTabSection
-        product={{ score: product.ratingAverage ?? 0, count: product.ratingCount }}
-        category={{ score: 0, count: 0 }}
+      <ProductReviews
+        slug={product.slug}
+        productName={product.name}
+        productImage={product.images[0]?.url ?? null}
+        initial={reviews}
       />
       <CardSliderSection
         title="Popular Right Now"

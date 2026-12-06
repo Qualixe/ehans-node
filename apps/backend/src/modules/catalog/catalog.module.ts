@@ -11,6 +11,8 @@ import { ProductsAdminController } from './admin/products-admin.controller.js';
 import { ProductsAdminService } from './admin/products-admin.service.js';
 import { ReviewsAdminController } from './admin/reviews-admin.controller.js';
 import { ReviewsAdminService } from './admin/reviews-admin.service.js';
+import { ReviewsController } from './reviews.controller.js';
+import { ReviewsService } from './reviews.service.js';
 import { CatalogController } from './catalog.controller.js';
 import { CatalogCheckoutService } from './catalog-checkout.service.js';
 import { CatalogService } from './catalog.service.js';
@@ -27,6 +29,7 @@ import { CatalogMediaUsage } from './admin/catalog-media-usage.js';
     CatalogController,
     CategoriesAdminController,
     ReviewsAdminController,
+    ReviewsController,
     InventoryAdminController,
     ProductsAdminController,
   ],
@@ -36,6 +39,7 @@ import { CatalogMediaUsage } from './admin/catalog-media-usage.js';
     CatalogStatsService,
     CategoriesAdminService,
     ReviewsAdminService,
+    ReviewsService,
     InventoryAdminService,
     ProductsAdminService,
     ProductFormService,

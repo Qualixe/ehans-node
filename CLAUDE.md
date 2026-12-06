@@ -272,6 +272,11 @@ eCommerce **modular monolith** in a pnpm workspace:
   last message. Settings → Inbox (section `settings`, app_settings key `inbox`): app secret, Page ID + token,
   Instagram account ID, WhatsApp phone number ID + token, per-channel on/off; the screen polls every 5 s; unread
   conversations = the Inbox badge and bell entries.
+- **Product reviews** (Shopify style, `components/store/product/product-reviews.tsx`, `.ehans-rv-*` styles; replaces the
+  template's Product/Category review tabs): average + 5→1 breakdown, sort (`REVIEW_SORTS`), 5 per page with "Show more"
+  (`lib/review-actions.ts`), and a step popup (rate → review + optional title → name + optional email → thank you).
+  Public `GET/POST /catalog/products/:slug/reviews` (`ReviewsService`, 3 per 10 min per network, `reviews.title` /
+  `ip_address`); new reviews are pending until approved in Products → Reviews (which keeps the product's rating). No photos.
 - **Product page = client storefront demo**: Bundle & Save shows the panel demo's bundle cards (`.ehans-bundles`);
   tabs are Description + FAQ (no Specification; FAQ header switch `products.faq_source`, `PRODUCT_FAQ_SOURCES`: "Custom" = the product's own questions,
   "Default" = Content → FAQs Products topic via `defaultProductFaqs()` + "More questions"; the `product_faq_defaults`
