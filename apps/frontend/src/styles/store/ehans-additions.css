@@ -1374,7 +1374,9 @@ html.quick-checkout-open { overflow: hidden; }
 .product-section .product-price-wrap .product-price-save { padding: 2px 8px; border-radius: 4px; background: #fff1f0; color: #ff5554; font-size: 12px; font-weight: 700; line-height: 18px; letter-spacing: 0; }
 
 .product-section .ehans-bundles { display: block; margin: 0 0 14px; }
-.product-section .ehans-bundles .bh { display: block; position: relative; margin: 20px 0 14px; text-align: center; font-family: var(--paragraph-font); font-size: 16px; font-weight: 400; line-height: 24px; color: #211913; }
+/* Figtree for the bundle cards and the buy buttons (owner's choice over the demo's DM Sans) */
+.product-section .ehans-bundles, .product-section .ehans-bundles * { font-family: var(--heading-font); }
+.product-section .ehans-bundles .bh { display: block; position: relative; margin: 20px 0 14px; text-align: center; font-size: 16px; font-weight: 400; line-height: 24px; color: #211913; }
 .product-section .ehans-bundles .bh::before, .product-section .ehans-bundles .bh::after { content: ""; position: absolute; top: 50%; width: calc(50% - 72px); height: 1px; background: rgb(33 25 19 / .1); }
 .product-section .ehans-bundles .bh::before { left: 0; }
 .product-section .ehans-bundles .bh::after { right: 0; }
@@ -1384,7 +1386,7 @@ html.quick-checkout-open { overflow: hidden; }
 .product-section .ehans-bundles .bp-r { display: grid; place-items: center; width: 18px; height: 18px; border: 1.5px solid rgb(33 25 19 / .5); background: none; }
 .product-section .ehans-bundles .bp.on .bp-r { border-color: #ff5554; background: none; box-shadow: none; }
 .product-section .ehans-bundles .bp.on .bp-r::after { content: ""; width: 10px; height: 10px; border-radius: 50%; background: #ff5554; }
-.product-section .ehans-bundles .bp-l b { font-family: var(--paragraph-font); font-size: 15px; font-weight: 500; color: #211913; }
+.product-section .ehans-bundles .bp-l b { font-size: 15px; font-weight: 500; color: #211913; }
 .product-section .ehans-bundles .bp-save { display: inline; padding: 2px 7px; border-radius: 4px; font-size: 11px; line-height: 16.5px; vertical-align: baseline; }
 .product-section .ehans-bundles .bp-l small { margin-top: 0; font-size: 12px; line-height: 18px; color: rgb(33 25 19 / .6); }
 .product-section .ehans-bundles .bp-l .free { display: inline-block; font-size: 11px; color: #0a8f2e; font-weight: 600; }
@@ -1396,7 +1398,7 @@ html.quick-checkout-open { overflow: hidden; }
 .product-section .product-btn-wrap { grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 6px; }
 .product-section .product-btn-wrap > .btn { grid-column: 1 / -1; }
 .product-section .product-contact-btn-wrap { display: contents; }
-.product-section .product-btn-wrap .btn { gap: 8px; min-height: 0; height: 48px; padding: 0 22px; border: 0; border-radius: 4px; font-family: var(--paragraph-font); font-size: 15px; font-weight: 700; line-height: 22.5px; letter-spacing: .03em; text-transform: uppercase; color: #fff; }
+.product-section .product-btn-wrap .btn { gap: 8px; min-height: 0; height: 48px; padding: 0 22px; border: 0; border-radius: 4px; font-family: var(--heading-font); font-size: 15px; font-weight: 700; line-height: 22.5px; letter-spacing: .03em; text-transform: uppercase; color: #fff; }
 .product-section .product-btn-wrap .btn svg { width: 18px; height: 18px; flex: none; }
 .product-section .product-btn-wrap .product-add-to-cart-btn { border: 1.5px solid #ff5554; background: #fff; color: #ff5554; }
 .product-section .product-btn-wrap .product-add-to-cart-btn:hover { background: #fff1f0; color: #ff5554; }
