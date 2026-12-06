@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { bumpPrice } from './checkout.types.ts';
+import { bumpPrice, postPurchasePrice } from './checkout.types.ts';
 import { cleanTrxId, isManualMethod, TRX_ID_PATTERN } from './payments.types.ts';
 
 test('order bump: 20% off, rounded to 10 taka', () => {
@@ -12,6 +12,13 @@ test('order bump: 20% off, rounded to 10 taka', () => {
 test('order bump: never free, never above the price', () => {
   assert.equal(bumpPrice(10), 10);
   assert.equal(bumpPrice(5), 5);
+});
+
+test('thank-you offer: 50% off, rounded to 10 taka, never free', () => {
+  assert.equal(postPurchasePrice(350), 180);
+  assert.equal(postPurchasePrice(990), 500);
+  assert.equal(postPurchasePrice(1250), 630);
+  assert.equal(postPurchasePrice(10), 10);
 });
 
 test('TrxID: cleaned to upper-case letters and digits, 8–12 long', () => {

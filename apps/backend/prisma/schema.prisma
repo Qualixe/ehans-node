@@ -449,6 +449,8 @@ model Order {
   /// The courier paid this parcel's COD to us ("Mark received" on Courier & COD).
   codSettledAt     DateTime?    @map("cod_settled_at") @db.Timestamptz(3)
   couponCode       String?      @map("coupon_code")
+  /// Thank-you page offer: "added" (a post_purchase line is in the order) or "declined"; null = not answered.
+  postOffer        String?      @map("post_offer") @db.VarChar(10)
   /// the delivery offer that set the delivery charge, if any
   deliveryOfferId  String?      @map("delivery_offer_id") @db.Uuid
   /// Secret for the customer's confirmation link (/orders/<number>?t=<token>); null for POS/admin orders.
@@ -498,6 +500,8 @@ model OrderItem {
   unitPrice    Int      @map("unit_price")
   quantity     Int
   lineTotal    Int      @map("line_total")
+  /// Added by the shopper from the thank-you page offer (one per order, can be undone while pending).
+  postPurchase Boolean  @default(false) @map("post_purchase")
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 

@@ -1,6 +1,11 @@
 'use server';
 
-import type { IncompleteCapture, PlacedOrder, PlaceOrderRequest } from '@ehans/shared';
+import type {
+  IncompleteCapture,
+  OrderConfirmation,
+  PlacedOrder,
+  PlaceOrderRequest,
+} from '@ehans/shared';
 import { headers } from 'next/headers';
 import { getCustomerToken } from './account/session';
 import { ApiError, apiFetch } from './api-client';
@@ -75,5 +80,27 @@ export async function sendCheckoutOtp(
     });
   } catch (error) {
     return { error: messages(error, 'We could not send the code. Please try again.')[0]! };
+  }
+}
+
+/**
+ * Thank-you page offer: add it to the order, take it back out, or say no. The order link's
+ * token proves it is the shopper's own order; the API checks the order is still pending.
+ */
+export async function postOfferAction(
+  number: string,
+  token: string,
+  action: 'add' | 'undo' | 'decline',
+): Promise<{ order: OrderConfirmation } | { error: string }> {
+  const base = `/orders/${encodeURIComponent(number)}/post-offer`;
+  const path = action === 'decline' ? `${base}/decline` : base;
+  try {
+    const order = await apiFetch<OrderConfirmation>(`${path}?t=${encodeURIComponent(token)}`, {
+      method: action === 'undo' ? 'DELETE' : 'POST',
+      cache: 'no-store',
+    });
+    return { order };
+  } catch (error) {
+    return { error: messages(error, 'Something went wrong. Please try again.')[0]! };
   }
 }

@@ -92,11 +92,15 @@ export class AccountOrdersService {
         unitPrice: i.unitPrice,
         quantity: i.quantity,
         lineTotal: i.lineTotal,
+        postPurchase: i.postPurchase,
       })),
       subtotal: order.subtotal,
       discount: order.discount,
       shippingFee: order.shippingFee,
       total: order.total,
+      // the thank-you offer lives on the confirmation page only
+      postOffer: null,
+      postOfferOpen: false,
     };
   }
 }

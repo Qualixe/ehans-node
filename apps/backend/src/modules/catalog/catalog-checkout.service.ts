@@ -15,6 +15,20 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 
 /** A priced line plus what the order needs to reserve stock and apply delivery rules. */
 /** What reserving or releasing stock needs from an order line. */
+/** A product's first sentence as plain text (at most 120 characters), for a short offer card. */
+export function blurbOf(html: string | null | undefined, max = 120): string | null {
+  const text = (html ?? '')
+    .replace(/<br\s*\/?>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!text) return null;
+  const first = text.split(/(?<=[।!?.])\s+/).find((x) => x.length > 12) ?? text;
+  return first.length > max ? `${first.slice(0, max - 1).trimEnd()}…` : first;
+}
+
 export type StockLine = Pick<CheckoutLine, 'productId' | 'variantId' | 'name' | 'quantity'> & {
   /** the product takes orders when out of stock: its stock may go below zero */
   preorder?: boolean;
@@ -169,7 +183,10 @@ export class CatalogCheckoutService {
    * aren't offered), at bumpPrice(). Products with options offer their first variant in stock.
    * null when none fits.
    */
-  async bumpOffer(productIds: string[]): Promise<OrderBumpOffer | null> {
+  async bumpOffer(
+    productIds: string[],
+    priceOf: (price: number) => number = bumpPrice,
+  ): Promise<OrderBumpOffer | null> {
     const ids = [...new Set(productIds)];
     if (!ids.length) return null;
     const relations = await this.prisma.productRelation.findMany({
@@ -188,6 +205,8 @@ export class CatalogCheckoutService {
             name: true,
             price: true,
             stock: true,
+            shortDescription: true,
+            description: true,
             images: { orderBy: { position: 'asc' }, take: 1, select: { path: true } },
             options: { select: { id: true }, take: 1 },
             variants: {
@@ -220,7 +239,7 @@ export class CatalogCheckoutService {
       // only what is on the shelf now: the bump ships in the same parcel
       if (stock <= 0) continue;
       const compareAt = variant?.price ?? p.price;
-      const price = bumpPrice(compareAt);
+      const price = priceOf(compareAt);
       if (price >= compareAt) continue;
       return {
         productId: p.id,
@@ -230,6 +249,7 @@ export class CatalogCheckoutService {
         image: variant?.image?.path ?? p.images[0]?.path ?? null,
         compareAt,
         price,
+        blurb: blurbOf(p.shortDescription || p.description),
       };
     }
     return null;

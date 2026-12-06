@@ -11,6 +11,14 @@ export const bumpPrice = (price: number): number => {
   return p > 0 && p < price ? p : price;
 };
 
+/** Thank-you page offer: one related product added to the same (still pending) order at this much off. */
+export const POST_PURCHASE_DISCOUNT_PERCENT = 50;
+/** The thank-you offer price: the discount, rounded to the nearest 10 taka (never free, never above). */
+export const postPurchasePrice = (price: number): number => {
+  const p = Math.round((price * (1 - POST_PURCHASE_DISCOUNT_PERCENT / 100)) / 10) * 10;
+  return p > 0 && p < price ? p : price;
+};
+
 /** The checkout's order bump offer (picked and priced by the API from the cart's cross-sells). */
 export interface OrderBumpOffer {
   productId: string;
@@ -22,6 +30,8 @@ export interface OrderBumpOffer {
   compareAt: number;
   /** price when added from the checkout */
   price: number;
+  /** the product's first sentence, plain text (the thank-you offer shows it) */
+  blurb?: string | null;
 }
 
 /**
@@ -186,9 +196,15 @@ export interface OrderConfirmation {
     unitPrice: number;
     quantity: number;
     lineTotal: number;
+    /** added from the thank-you page offer */
+    postPurchase: boolean;
   }[];
   subtotal: number;
   discount: number;
   shippingFee: number;
   total: number;
+  /** Thank-you page: the product offered at POST_PURCHASE_DISCOUNT_PERCENT off (null = none to show). */
+  postOffer: OrderBumpOffer | null;
+  /** The order can still take or drop the offer (pending, cash on delivery). */
+  postOfferOpen: boolean;
 }

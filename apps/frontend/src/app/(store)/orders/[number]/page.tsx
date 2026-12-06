@@ -4,11 +4,11 @@ import { notFound } from 'next/navigation';
 import { connection } from 'next/server';
 import { Suspense } from 'react';
 import { ApiError, apiFetch } from '@/lib/api-client';
-import { OrderSummary } from '@/components/store/checkout/order-summary';
+import { ThankYouView } from '@/components/store/checkout/thank-you-view';
 import { TrackPurchase } from '@/components/store/tracking/track-purchase';
 import { BkashFinish } from '@/components/store/checkout/bkash-finish';
 
-export const metadata: Metadata = { title: 'Order confirmed', robots: { index: false } };
+export const metadata: Metadata = { title: 'Thank you', robots: { index: false } };
 
 async function Confirmation({
   params,
@@ -30,33 +30,16 @@ async function Confirmation({
   }
 
   return (
-    <section className="cart-section order-confirmation">
-      <div className="container">
-        <div className="order-confirmation-head">
-          <span className="buy-now-popup-success-icon" aria-hidden="true">
-            ✓
-          </span>
-          <p className="buy-now-popup-success-subtitle">Order confirmed</p>
-          <h1 className="buy-now-popup-success-title">Thank you for your order!</h1>
-          <p className="buy-now-popup-success-text">
-            We&apos;ve received your order and will call you at <strong>{order.phone}</strong> to
-            confirm it shortly.
-          </p>
-          <p className="buy-now-popup-order-id">
-            Order number: <strong>{order.number}</strong>
-          </p>
-        </div>
-
-        <OrderSummary order={order} />
-        {order.paymentStatus === 'paid' ? <BkashFinish order={order.number} /> : null}
-        <TrackPurchase
-          number={order.number}
-          total={order.total}
-          productIds={order.items.map((i) => i.productId).filter((id): id is string => id !== null)}
-          items={order.items.reduce((n, i) => n + i.quantity, 0)}
-        />
-      </div>
-    </section>
+    // the client's storefront demo thank-you page (offer, confetti) around the order
+    <ThankYouView order={order} token={token}>
+      {order.paymentStatus === 'paid' ? <BkashFinish order={order.number} /> : null}
+      <TrackPurchase
+        number={order.number}
+        total={order.total}
+        productIds={order.items.map((i) => i.productId).filter((id): id is string => id !== null)}
+        items={order.items.reduce((n, i) => n + i.quantity, 0)}
+      />
+    </ThankYouView>
   );
 }
 

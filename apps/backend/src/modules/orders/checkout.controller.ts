@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Header,
   HttpCode,
@@ -87,5 +88,40 @@ export class CheckoutController {
     @Query() { t }: OrderTokenQueryDto,
   ): Promise<OrderConfirmation> {
     return this.checkout.confirmation(number, t);
+  }
+
+  @Post('orders/:number/post-offer')
+  @HttpCode(HttpStatus.OK)
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({ summary: 'Thank-you page: add the offered product to this pending order' })
+  @ApiOkResponse({ description: 'OrderConfirmation' })
+  addPostOffer(
+    @Param() { number }: OrderNumberParamDto,
+    @Query() { t }: OrderTokenQueryDto,
+  ): Promise<OrderConfirmation> {
+    return this.checkout.addPostOffer(number, t);
+  }
+
+  @Delete('orders/:number/post-offer')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({ summary: 'Thank-you page: take the added offer back out' })
+  @ApiOkResponse({ description: 'OrderConfirmation' })
+  undoPostOffer(
+    @Param() { number }: OrderNumberParamDto,
+    @Query() { t }: OrderTokenQueryDto,
+  ): Promise<OrderConfirmation> {
+    return this.checkout.undoPostOffer(number, t);
+  }
+
+  @Post('orders/:number/post-offer/decline')
+  @HttpCode(HttpStatus.OK)
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({ summary: 'Thank-you page: "No, thanks" (the offer is not shown again)' })
+  @ApiOkResponse({ description: 'OrderConfirmation' })
+  declinePostOffer(
+    @Param() { number }: OrderNumberParamDto,
+    @Query() { t }: OrderTokenQueryDto,
+  ): Promise<OrderConfirmation> {
+    return this.checkout.declinePostOffer(number, t);
   }
 }

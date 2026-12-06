@@ -46,6 +46,14 @@ eCommerce **modular monolith** in a pnpm workspace:
   **Order bump** (cart checkout only): `CatalogCheckoutService.bumpOffer()` = the first in-stock cross-sell of the
   cart ("Buy it with", then upsells) not in the cart, at `bumpPrice()` (`BUMP_DISCOUNT_PERCENT` 20 %, rounded to
   10 taka); quote `withBump` returns `bump`, `addBump` adds the line; `place` with `addBump` prices it again.
+  **Thank-you page** (`/orders/<n>?t=`, `thank-you-view.tsx`, client's storefront demo pageThanks, `.dco .thanks` /
+  `.post-up` / `.pu-*` styles): "Thank you, {first name}!", Payment / Deliver to, items, totals, Continue shopping,
+  confetti once per order per browser (`confetti.ts`). **Thank-you offer**: the confirmation returns `postOffer` (same
+  pick as the order bump, priced by `postPurchasePrice()`, `POST_PURCHASE_DISCOUNT_PERCENT` 50 %, with a `blurb`) while
+  `postOfferOpen` (pending + cash on delivery + nothing paid). `POST /orders/:n/post-offer?t=` adds one piece to the same
+  order (stock reserved, subtotal/total up, `order_items.post_purchase`, order event "Added from the thank-you offer"),
+  `DELETE` takes it back out, `POST …/decline` hides it; `orders.post_offer` (`added` / `declined`) makes it one answer
+  per order (undo = declined, as the demo).
 - **Customer accounts (glowy "customer" guard):** `/account/login`, `/account/register` (mobile + password),
   `/account` (my orders = orders placed while signed in), `/account/orders/<n>`, `/account/profile` (default address,
   password). Customers are `users` with `isAdmin=false`; the API refuses customer tokens on admin routes and vice

@@ -18,6 +18,7 @@ import {
   type DeliveryFees,
   deliveryFee,
   advanceFor,
+  postPurchasePrice,
   districtByKey,
   ONLINE_METHOD_LABELS,
   type OnlineMethod,
@@ -25,7 +26,7 @@ import {
   MANUAL_METHODS,
   MANUAL_WALLETS,
 } from '@ehans/shared';
-import { OrderChannel } from '../../generated/prisma/client.js';
+import { OrderChannel, OrderStatus } from '../../generated/prisma/client.js';
 import { ConfigService } from '@nestjs/config';
 import type { Env } from '../../config/env.schema.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
@@ -479,7 +480,8 @@ export class CheckoutService {
   }
 
   /** The confirmation page, for whoever holds the link (number + secret token, 30 days). */
-  async confirmation(number: string, token: string): Promise<OrderConfirmation> {
+  /** The order behind a confirmation link (number + secret token, 30 days), or 404. */
+  private async linkedOrder(number: string, token: string) {
     const order = await this.prisma.order.findUnique({
       where: { number },
       include: { items: { orderBy: { createdAt: 'asc' } } },
@@ -490,6 +492,41 @@ export class CheckoutService {
       token.length === order.accessToken.length &&
       timingSafeEqual(Buffer.from(token), Buffer.from(order.accessToken));
     if (!order || expired || !tokenOk) throw new NotFoundException('Order not found');
+    return order;
+  }
+
+  /**
+   * The thank-you offer can still change the order: our team hasn't confirmed it yet and it is
+   * cash on delivery (nothing paid online that a new total would contradict).
+   */
+  private static postOfferOpen(order: {
+    status: OrderStatus;
+    paymentMethod: string;
+    paymentStatus: string | null;
+  }): boolean {
+    return (
+      order.status === OrderStatus.PENDING &&
+      order.paymentMethod === 'cod' &&
+      order.paymentStatus === null
+    );
+  }
+
+  /** The product the thank-you page offers for this order, at the thank-you price. */
+  private postOfferFor(items: { productId: string | null }[]) {
+    return this.catalog.bumpOffer(
+      items.map((i) => i.productId).filter((id): id is string => id !== null),
+      postPurchasePrice,
+    );
+  }
+
+  async confirmation(number: string, token: string): Promise<OrderConfirmation> {
+    const order = await this.linkedOrder(number, token);
+    const open = CheckoutService.postOfferOpen(order);
+    // offered until the shopper answers; once added the line shows in the items instead
+    const postOffer =
+      open && order.postOffer === null && !order.items.some((i) => i.postPurchase)
+        ? await this.postOfferFor(order.items)
+        : null;
     const images = await this.catalog.mainImages(
       order.items.map((i) => i.productId).filter((id): id is string => id !== null),
     );
@@ -516,12 +553,131 @@ export class CheckoutService {
         unitPrice: i.unitPrice,
         quantity: i.quantity,
         lineTotal: i.lineTotal,
+        postPurchase: i.postPurchase,
       })),
       subtotal: order.subtotal,
       discount: order.discount,
       shippingFee: order.shippingFee,
       total: order.total,
+      postOffer,
+      postOfferOpen: open,
     };
+  }
+
+  /**
+   * Thank-you page "অর্ডারে যোগ করুন": one piece of the offered product goes into the same
+   * parcel at the thank-you price. Stock is reserved; delivery stays the same.
+   */
+  async addPostOffer(number: string, token: string): Promise<OrderConfirmation> {
+    const order = await this.linkedOrder(number, token);
+    if (!CheckoutService.postOfferOpen(order)) {
+      throw new BadRequestException([
+        'This order is already being processed. Please call us to add a product.',
+      ]);
+    }
+    if (order.postOffer === 'added') return this.confirmation(number, token);
+    const offer = await this.postOfferFor(order.items);
+    if (!offer) throw new BadRequestException(['This offer is no longer available.']);
+    const line = this.catalog.bumpLine(offer);
+    await this.prisma.$transaction(async (tx) => {
+      // one answer per order, and only while it is still pending (two taps can't add it twice)
+      const claimed = await tx.order.updateMany({
+        where: {
+          id: order.id,
+          status: OrderStatus.PENDING,
+          OR: [{ postOffer: null }, { postOffer: 'declined' }],
+        },
+        data: {
+          postOffer: 'added',
+          subtotal: { increment: line.lineSubtotal },
+          total: { increment: line.lineSubtotal },
+        },
+      });
+      if (!claimed.count) {
+        throw new BadRequestException(['This order can no longer be changed here.']);
+      }
+      await this.catalog.reserve(tx, [line]);
+      await tx.orderItem.create({
+        data: {
+          orderId: order.id,
+          productId: line.productId,
+          variantId: line.variantId,
+          productName: line.name,
+          variantTitle: line.variantTitle,
+          unitPrice: line.unitPrice,
+          quantity: 1,
+          lineTotal: line.lineSubtotal,
+          postPurchase: true,
+        },
+      });
+      await tx.orderEvent.create({
+        data: {
+          orderId: order.id,
+          kind: 'edited',
+          actorName: 'Customer',
+          text: `Added from the thank-you offer: ${line.name}${line.variantTitle ? ` (${line.variantTitle})` : ''} at ৳${line.unitPrice}`,
+        },
+      });
+    });
+    this.logger.log('thank-you offer added', { orderId: order.id, price: line.unitPrice });
+    return this.confirmation(number, token);
+  }
+
+  /** "ভুল করে যোগ হয়েছে? সরিয়ে দিন": takes the offer line back out (stock returned). */
+  async undoPostOffer(number: string, token: string): Promise<OrderConfirmation> {
+    const order = await this.linkedOrder(number, token);
+    const item = order.items.find((i) => i.postPurchase);
+    if (!item) return this.confirmation(number, token);
+    if (!CheckoutService.postOfferOpen(order)) {
+      throw new BadRequestException([
+        'This order is already being processed. Please call us to remove a product.',
+      ]);
+    }
+    await this.prisma.$transaction(async (tx) => {
+      const claimed = await tx.order.updateMany({
+        where: { id: order.id, status: OrderStatus.PENDING, postOffer: 'added' },
+        data: {
+          // as the demo: taken back out = answered, the offer isn't shown again
+          postOffer: 'declined',
+          subtotal: { decrement: item.lineTotal },
+          total: { decrement: item.lineTotal },
+        },
+      });
+      if (!claimed.count) {
+        throw new BadRequestException(['This order can no longer be changed here.']);
+      }
+      await tx.orderItem.delete({ where: { id: item.id } });
+      if (item.productId) {
+        await this.catalog.release(tx, [
+          {
+            productId: item.productId,
+            variantId: item.variantId,
+            name: item.productName,
+            quantity: item.quantity,
+          },
+        ]);
+      }
+      await tx.orderEvent.create({
+        data: {
+          orderId: order.id,
+          kind: 'edited',
+          actorName: 'Customer',
+          text: `Removed the thank-you offer: ${item.productName}`,
+        },
+      });
+    });
+    this.logger.log('thank-you offer removed', { orderId: order.id });
+    return this.confirmation(number, token);
+  }
+
+  /** "না, ধন্যবাদ": the offer isn't shown again for this order. */
+  async declinePostOffer(number: string, token: string): Promise<OrderConfirmation> {
+    const order = await this.linkedOrder(number, token);
+    await this.prisma.order.updateMany({
+      where: { id: order.id, postOffer: null },
+      data: { postOffer: 'declined' },
+    });
+    return this.confirmation(number, token);
   }
 }
 
