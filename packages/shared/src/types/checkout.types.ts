@@ -65,6 +65,8 @@ export interface CheckoutLine {
   lineDiscount: number;
   /** Units in stock right now (the checkout page warns when the quantity is above it). */
   stock?: number;
+  /** Most of this product one order may hold (quantityLimit()). */
+  limit?: number;
 }
 
 export interface CheckoutQuote {

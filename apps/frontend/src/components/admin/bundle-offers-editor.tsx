@@ -186,7 +186,7 @@ export function BundleOffersEditor({
                       aria-label="Pieces"
                       value={r.quantity}
                       disabled={disabled}
-                      onChange={(e) => setRow(i, { quantity: digits(e.target.value).slice(0, 2) })}
+                      onChange={(e) => setRow(i, { quantity: digits(e.target.value).slice(0, 3) })}
                     />
                     <span className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-xs text-slate-500">
                       pcs

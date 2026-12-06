@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
 import type { ProductBundleInputDto } from './dto/product-input.dto.js';
+import { quantityLimit } from '@ehans/shared';
 import { validatedBundles } from './product-form.service.js';
 
 const bundle = (patch: Partial<ProductBundleInputDto> = {}): ProductBundleInputDto => ({
@@ -37,5 +38,23 @@ describe('validatedBundles', () => {
     expect(() => validatedBundles({ bundles: [bundle({ cost: 350 })] })).toThrow(
       BadRequestException,
     );
+  });
+
+  it("allows bundles above 10 pieces, but not above the product's own max per order", () => {
+    const big = bundle({ quantity: 12, price: 3600, cost: 1900 });
+    expect(validatedBundles({ bundles: [bundle(), big] }).at(-1)!.quantity).toBe(12);
+    expect(validatedBundles({ bundles: [big], maxPerOrder: 12 })).toHaveLength(1);
+    expect(() => validatedBundles({ bundles: [big], maxPerOrder: 6 })).toThrow(BadRequestException);
+  });
+});
+
+describe('quantityLimit', () => {
+  it("is 10, raised to the biggest bundle, or the product's own max per order", () => {
+    expect(quantityLimit(null, [])).toBe(10);
+    expect(quantityLimit(null, [1, 2, 3])).toBe(10);
+    expect(quantityLimit(null, [1, 12, 20])).toBe(20);
+    expect(quantityLimit(4, [1, 2])).toBe(4);
+    expect(quantityLimit(30, [])).toBe(30);
+    expect(quantityLimit(null, [500])).toBe(100);
   });
 });

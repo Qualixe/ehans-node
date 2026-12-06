@@ -382,7 +382,10 @@ export function CheckoutView() {
         l.productId !== quote.bump?.productId,
     );
   const stockOf = (i: (typeof items)[number]) => lineFor(i.productId, i.variantId)?.stock ?? null;
-  const overLimit = items.filter((i) => usable(i) && i.qty > MAX_QUANTITY_PER_ITEM);
+  // the product's limit from the quote (10, or its biggest bundle, or its own max per order)
+  const limitOf = (i: (typeof items)[number]) =>
+    lineFor(i.productId, i.variantId)?.limit ?? MAX_QUANTITY_PER_ITEM;
+  const overLimit = items.filter((i) => usable(i) && i.qty > limitOf(i));
   const overStock = items.filter((i) => {
     const stock = stockOf(i);
     return usable(i) && stock !== null && i.qty > stock;
@@ -746,10 +749,8 @@ export function CheckoutView() {
                             ? 'Out of stock. Please remove it.'
                             : `Only ${stock} left in stock. Please choose fewer on the product page.`}
                         </small>
-                      ) : i.qty > MAX_QUANTITY_PER_ITEM ? (
-                        <small className="warn">
-                          At most {MAX_QUANTITY_PER_ITEM} of one item per order.
-                        </small>
+                      ) : i.qty > limitOf(i) ? (
+                        <small className="warn">At most {limitOf(i)} of this item per order.</small>
                       ) : null}
                     </div>
                     <div className="p">

@@ -5,7 +5,8 @@ import {
   type CheckoutItemInput,
   type OrderBumpOffer,
   type CheckoutLine,
-  MAX_QUANTITY_PER_ITEM,
+  MAX_BUNDLE_PIECES,
+  quantityLimit,
   type PosCatalog,
   type ProductEconomics,
   type StockChoice,
@@ -107,14 +108,14 @@ export class CatalogCheckoutService {
   constructor(private readonly prisma: PrismaService) {}
 
   /**
-   * Prices the lines from the catalog. Storefront checkout applies Bundle & Save and the
-   * 10-per-item limit; POS sells at the plain price (glowy PosController) up to 100.
+   * Prices the lines from the catalog. Storefront checkout applies Bundle & Save and
+   * quantityLimit() (10 per item, more when a bundle is bigger); POS sells at the plain price (glowy PosController) up to 100.
    */
   async resolve(
     items: CheckoutItemInput[],
     {
       bundles = true,
-      maxQuantity = MAX_QUANTITY_PER_ITEM,
+      maxQuantity = MAX_BUNDLE_PIECES,
       checkStock = true,
     }: {
       bundles?: boolean;
@@ -180,9 +181,13 @@ export class CatalogCheckoutService {
       // a product without options may still have its single "Default Title" variant (admin-made)
       if (!hasOptions && !variant && product.variants.length === 1) variant = product.variants[0];
 
-      // the product's own "max pieces in one order" applies to storefront orders
-      const limit =
-        bundles && product.maxPerOrder ? Math.min(maxQuantity, product.maxPerOrder) : maxQuantity;
+      // storefront: the product's own max per order, else 10 raised to its biggest bundle
+      const limit = bundles
+        ? quantityLimit(
+            product.maxPerOrder,
+            product.bundlesEnabled ? product.bundles.map((b) => b.quantity) : [],
+          )
+        : maxQuantity;
       if (item.quantity > limit) {
         throw new BadRequestException([
           `You can order at most ${limit} of “${product.name}” at a time.`,
@@ -218,6 +223,7 @@ export class CatalogCheckoutService {
         lineSubtotal,
         lineDiscount,
         stock: available,
+        limit,
         freeDelivery: tier?.freeDelivery ?? false,
         preorder: product.allowPreorder,
       };

@@ -31,7 +31,9 @@ const blankToNull = (value: string | null | undefined) => {
  * Demo "Bundle offers" save rules: at least one bundle, sorted by pieces, one bundle per number
  * of pieces, a buying cost below the sale price, one pre-selected (the first unless chosen).
  */
-export function validatedBundles(input: Pick<ProductInputDto, 'bundles'>): ProductBundleInputDto[] {
+export function validatedBundles(
+  input: Pick<ProductInputDto, 'bundles'> & { maxPerOrder?: number | null },
+): ProductBundleInputDto[] {
   const bundles = [...input.bundles].sort((a, b) => a.quantity - b.quantity);
   const errors: string[] = [];
   if (!bundles.length) errors.push('Add at least one bundle with pieces and sale price.');
@@ -42,6 +44,12 @@ export function validatedBundles(input: Pick<ProductInputDto, 'bundles'>): Produ
   });
   if (bundles.some((b) => b.cost >= b.price)) {
     errors.push('A bundle’s buying cost is higher than its sale price, check the numbers.');
+  }
+  const biggest = bundles[bundles.length - 1]?.quantity ?? 0;
+  if (input.maxPerOrder && biggest > input.maxPerOrder) {
+    errors.push(
+      `A bundle has ${biggest} pieces but Max per order is ${input.maxPerOrder}: raise Max per order or make the bundle smaller.`,
+    );
   }
   if (errors.length) throw new BadRequestException([...new Set(errors)]);
   const chosen = Math.max(

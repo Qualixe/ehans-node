@@ -8,7 +8,7 @@ import {
   MANUAL_METHODS,
   ONLINE_METHODS,
   TRX_ID_PATTERN,
-  MAX_QUANTITY_PER_ITEM,
+  MAX_BUNDLE_PIECES,
   type PlaceOrderRequest,
 } from '@ehans/shared';
 import { Transform, Type } from 'class-transformer';
@@ -47,12 +47,12 @@ export class CheckoutItemDto implements CheckoutItemInput {
   @IsUUID()
   variantId?: string | null;
 
-  @ApiProperty({ minimum: 1, maximum: MAX_QUANTITY_PER_ITEM })
+  @ApiProperty({ minimum: 1, maximum: MAX_BUNDLE_PIECES })
   @IsInt()
   @Min(1)
   // lines of one product are merged before the per-item limit is checked
-  @Max(MAX_QUANTITY_PER_ITEM, {
-    message: `You can order at most ${MAX_QUANTITY_PER_ITEM} of one item at a time.`,
+  @Max(MAX_BUNDLE_PIECES, {
+    message: `You can order at most ${MAX_BUNDLE_PIECES} of one item at a time.`,
   })
   quantity: number;
 }

@@ -4,7 +4,8 @@ import {
   type AdminProductInput,
   type AdminProductOption,
   type AdminVariantInput,
-  MAX_QUANTITY_PER_ITEM,
+  MAX_BUNDLE_PIECES,
+  MAX_BUNDLES,
   type ProductFaq,
 } from '@ehans/shared';
 import { Type } from 'class-transformer';
@@ -116,8 +117,8 @@ export class ProductBundleInputDto implements AdminBundleInput {
 
   @IsInt({ message: 'Every bundle needs a number of pieces.' })
   @Min(1, { message: 'A bundle needs at least 1 piece.' })
-  @Max(MAX_QUANTITY_PER_ITEM, {
-    message: `A bundle can have at most ${MAX_QUANTITY_PER_ITEM} pieces.`,
+  @Max(MAX_BUNDLE_PIECES, {
+    message: `A bundle can have at most ${MAX_BUNDLE_PIECES} pieces.`,
   })
   quantity: number;
 
@@ -296,8 +297,8 @@ export class ProductInputDto implements AdminProductInput {
   @IsOptional()
   @IsInt()
   @Min(1, { message: 'Max pieces per order must be at least 1.' })
-  @Max(MAX_QUANTITY_PER_ITEM, {
-    message: `Max pieces per order can be at most ${MAX_QUANTITY_PER_ITEM}.`,
+  @Max(MAX_BUNDLE_PIECES, {
+    message: `Max pieces per order can be at most ${MAX_BUNDLE_PIECES}.`,
   })
   maxPerOrder: number | null;
 
@@ -327,7 +328,7 @@ export class ProductInputDto implements AdminProductInput {
   imageAlt: string | null;
 
   @IsArray()
-  @ArrayMaxSize(MAX_QUANTITY_PER_ITEM, { message: 'Add at most 10 bundles.' })
+  @ArrayMaxSize(MAX_BUNDLES, { message: `Add at most ${MAX_BUNDLES} bundles.` })
   @ValidateNested({ each: true })
   @Type(() => ProductBundleInputDto)
   bundles: ProductBundleInputDto[];

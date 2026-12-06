@@ -4,7 +4,7 @@ import {
   advanceFor,
   type OnlineMethod,
   type CheckoutQuote,
-  MAX_QUANTITY_PER_ITEM,
+  MAX_BUNDLE_PIECES,
   ONLINE_METHOD_LABELS,
   type PaymentPlan,
 } from '@ehans/shared';
@@ -91,7 +91,8 @@ export function BuyNowPopup() {
   // InitiateCheckout once per opening, with the first priced total
   const checkoutTracked = useRef(false);
   const [shown, setShown] = useState(false);
-  const quantity = Math.min(bundleQty, MAX_QUANTITY_PER_ITEM);
+  // the bundle's pieces (the API checks the product's limit)
+  const quantity = Math.min(bundleQty, MAX_BUNDLE_PIECES);
 
   // open/close the native modal dialog with the product page's state
   useEffect(() => {

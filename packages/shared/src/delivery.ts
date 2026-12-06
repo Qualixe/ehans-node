@@ -143,5 +143,21 @@ export const districtByKey = (key: string): District | undefined =>
 /** Bangladeshi mobile number (glowy QuickCheckoutRequest): 01XXXXXXXXX, optional +88 / 88. */
 export const BD_MOBILE = /^(?:\+?88)?01[3-9]\d{8}$/;
 
-/** Most units of one product (or variant) in a single order (glowy shop.max_quantity_per_item). */
+/**
+ * Most loose units of one product (or variant) in a single order (glowy
+ * shop.max_quantity_per_item), when the product has no bigger bundle and no own limit.
+ */
 export const MAX_QUANTITY_PER_ITEM = 10;
+/** Most pieces in one bundle offer, and the highest "max per order" a product can have. */
+export const MAX_BUNDLE_PIECES = 100;
+/** Most bundle offer cards on one product. */
+export const MAX_BUNDLES = 10;
+
+/**
+ * How many of one product a storefront order may hold: the product's own "max per order" when
+ * set; otherwise the shop default (10), raised to its biggest bundle so every bundle can be bought.
+ */
+export function quantityLimit(maxPerOrder: number | null, bundleSizes: readonly number[]): number {
+  if (maxPerOrder) return Math.min(maxPerOrder, MAX_BUNDLE_PIECES);
+  return Math.min(Math.max(MAX_QUANTITY_PER_ITEM, ...bundleSizes), MAX_BUNDLE_PIECES);
+}

@@ -796,8 +796,9 @@ export function ProductForm({
                 </div>
               </div>
               <p className="text-xs text-slate-500">
-                Empty uses the shop default (alert at 5, up to 10 per order). A lower max stops
-                reseller bulk orders.
+                Empty uses the shop default (alert at 5; up to 10 per order, or the biggest bundle
+                if it has more pieces). A lower max stops reseller bulk orders; it can&apos;t be
+                below the biggest bundle.
               </p>
               <label className="flex items-center gap-3 text-sm text-slate-200">
                 <input
