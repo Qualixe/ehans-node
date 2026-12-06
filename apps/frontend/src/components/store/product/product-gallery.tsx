@@ -8,14 +8,14 @@ import { useProduct } from './product-context';
 const THUMB_OPTIONS: SliderOptions = {
   direction: 'vertical',
   loop: false,
-  spaceBetween: 8,
+  spaceBetween: 10,
   slidesPerView: 'auto',
   freeMode: true,
   mousewheel: true,
   watchSlidesProgress: true,
   breakpoints: {
-    1: { direction: 'horizontal', spaceBetween: 8 },
-    768: { direction: 'vertical', spaceBetween: 8 },
+    1: { direction: 'horizontal', spaceBetween: 10 },
+    768: { direction: 'vertical', spaceBetween: 10 },
   },
 };
 
@@ -24,7 +24,22 @@ const MAIN_OPTIONS: SliderOptions = {
   autoHeight: true,
   spaceBetween: 10,
   pagination: { el: 'product-slider-pagination', clickable: true },
+  navigation: { prevEl: 'ehans-pdp-nav.prev', nextEl: 'ehans-pdp-nav.next' },
 };
+
+const Chevron = ({ d }: { d: string }) => (
+  <svg
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <path d={d}></path>
+  </svg>
+);
 
 /** Product image slider with thumbnails + full-screen image modal (template product-slider-area). */
 export function ProductGallery() {
@@ -55,7 +70,26 @@ export function ProductGallery() {
                 setModalOpen(true);
               },
             }}
-            controls={<div className="swiper-pagination product-slider-pagination"></div>}
+            controls={
+              <>
+                <div className="swiper-pagination product-slider-pagination"></div>
+                {images.length > 1 ? (
+                  // client demo: round prev / next buttons on the main photo
+                  <>
+                    <button
+                      type="button"
+                      className="ehans-pdp-nav prev"
+                      aria-label="Previous image"
+                    >
+                      <Chevron d="m15 18-6-6 6-6" />
+                    </button>
+                    <button type="button" className="ehans-pdp-nav next" aria-label="Next image">
+                      <Chevron d="m9 18 6-6-6-6" />
+                    </button>
+                  </>
+                ) : null}
+              </>
+            }
           >
             {images.map((img, i) => (
               <div key={img.url + i} className="swiper-slide">

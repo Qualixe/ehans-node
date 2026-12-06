@@ -8,7 +8,7 @@ const clamp = (n: number) => Math.min(MAX, Math.max(MIN, n));
 const random = (from: number, to: number) => from + Math.floor(Math.random() * (to - from + 1));
 
 /**
- * The live theme's "● (avatars) 152 people watching" row. The count is random: it starts from a
+ * The client demo's "● (faces) 152 people viewing this now" row. The count is random: it starts from a
  * stable per-product number (server and browser render the same HTML), jumps to a random value
  * once the page is interactive, then drifts by a few every few seconds.
  */
@@ -34,7 +34,7 @@ export function LiveViewers({ seed }: { seed: number }) {
         <img src="/assets/videos/review-4.jpg" alt="customer" />
       </div>
       <p className="product-happy-customer-text" aria-live="off">
-        {count} people watching
+        <b>{count}</b> people viewing this now
       </p>
     </div>
   );

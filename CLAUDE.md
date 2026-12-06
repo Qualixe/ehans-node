@@ -280,7 +280,10 @@ eCommerce **modular monolith** in a pnpm workspace:
   (`lib/review-actions.ts`), and a step popup (rate → review + optional title → name + optional email → thank you).
   Public `GET/POST /catalog/products/:slug/reviews` (`ReviewsService`, 3 per 10 min per network, `reviews.title` /
   `ip_address`); new reviews are pending until approved in Products → Reviews (which keeps the product's rating). No photos.
-- **Product page = client storefront demo**: Bundle & Save shows the panel demo's bundle cards (`.ehans-bundles`);
+- **Product page = client storefront demo** (layout, sizes and fonts measured on the demo's `.pdp`; overrides scoped to
+  `.product-section` at the end of `ehans-additions.css`: 1.1fr/.9fr grid, 64 px thumbs + round arrows, no ratings row
+  or Returns/Care accordions, "N people viewing this now", Add to cart / Order now (opens Buy now) full width, Call +
+  WhatsApp side by side, Description/FAQ card with `.fq` questions and the videos inside): Bundle & Save shows the panel demo's bundle cards (`.ehans-bundles`);
   tabs are Description + FAQ (no Specification; FAQ header switch `products.faq_source`, `PRODUCT_FAQ_SOURCES`: "Custom" = the product's own questions,
   "Default" = Content → FAQs Products topic via `defaultProductFaqs()` + "More questions"; the `product_faq_defaults`
   migration put the demo's six Bangla PDP_FAQ questions first in that topic; the old YouTube "video link" field is gone); options are buttons (`.ehans-pdp-opts`), no dropdown; "Buy it with" / upsell lists are not shown (the thank-you offer still

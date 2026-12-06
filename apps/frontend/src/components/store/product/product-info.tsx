@@ -7,7 +7,7 @@ import {
   type PublicFaq,
 } from '@ehans/shared';
 import Link from 'next/link';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { formatPrice } from '@/lib/format';
 import { whatsappUrl } from '@/lib/whatsapp';
 import { useStoreSettings } from '../providers/store-settings';
@@ -17,101 +17,19 @@ import { ProductVideoCards } from './product-video-cards';
 import { useProduct } from './product-context';
 import { productPhotoOnScreen } from '../fly-to-cart';
 
-/** Inline styles the live cash-on-delivery app puts on its "ORDER NOW" button. */
-const COD_BUTTON_STYLE: React.CSSProperties = {
-  backgroundColor: 'rgb(255, 84, 84)',
-  color: 'rgb(255, 255, 255)',
-  fontSize: 16,
-  fontWeight: 700,
-  fontStyle: 'normal',
-  padding: '14px 28px',
-  border: 'none',
-  borderRadius: 4,
-  boxShadow: 'rgba(0, 0, 0, 0.125) 0px 1px 3px',
-  gap: 0,
-};
-
-const CaretIcon = () => (
-  <svg aria-hidden="true" focusable="false" className="icon icon-caret" viewBox="0 0 10 6">
-    <path
-      fillRule="evenodd"
-      clipRule="evenodd"
-      d="M9.354.646a.5.5 0 00-.708 0L5 4.293 1.354.646a.5.5 0 00-.708.708l4 4a.5.5 0 00.708 0l4-4a.5.5 0 000-.708z"
-      fill="black"
-    ></path>
-  </svg>
-);
-
-const ACCORDION = [
-  {
-    title: 'Returns',
-    items: [
-      'Not satisfied? Return it easily — no stress, no hassle',
-      'Product must be unused with original box & accessories',
-      'No return for misuse, water damage, or physical damage',
-      'Return request within 7 days of delivery',
-    ],
-  },
-  {
-    title: 'Care Instructions',
-    items: [
-      'Test on a small hidden area before first use',
-      'Close the lid tightly after use',
-      'Store in a cool, dry place away from direct sunlight',
-      'Keep out of reach of children; avoid contact with eyes',
-    ],
-  },
-];
-
-function Accordion({
-  items = ACCORDION,
-  startOpen = 0,
-}: {
-  items?: { title: string; items: string[] }[];
-  startOpen?: number;
-}) {
-  const [open, setOpen] = useState(startOpen); // first item open by default (template)
-  const refs = useRef<(HTMLDivElement | null)[]>([]);
-  const [heights, setHeights] = useState<Record<number, number>>({});
+/** The client demo's FAQ tab (`.fq` questions, the first one open). */
+function FaqList({ items }: { items: { question: string; answer: string }[] }) {
   return (
-    <div className="product-description-accordion">
-      <div className="product-accordion-items">
-        {items.map((item, i) => (
-          <div key={item.title} className={`product-accordion-item${open === i ? ' active' : ''}`}>
-            <div
-              className="item-title-wrapper product-accordion-toggle-btn"
-              onClick={() => {
-                setHeights((h) => ({ ...h, [i]: refs.current[i]?.scrollHeight ?? 0 }));
-                setOpen(open === i ? -1 : i);
-              }}
-            >
-              <h6 className="item-title">{item.title}</h6>
-              <span className="icon">
-                <CaretIcon />
-              </span>
-            </div>
-            <div
-              className="product-accordion-item-content"
-              ref={(el) => {
-                refs.current[i] = el;
-              }}
-              style={
-                open === i ? { maxHeight: heights[i] ? `${heights[i]}px` : 'none' } : undefined
-              }
-            >
-              <div className="product-accordion-item-content-inner">
-                <ul>
-                  {item.items.map((t) => (
-                    <li key={t}>
-                      <p>{t}</p>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-          </div>
-        ))}
-      </div>
+    <div className="ehans-fq">
+      {items.map((f, k) => (
+        <details key={f.question} className="fq" open={k === 0}>
+          <summary>
+            {f.question}
+            <span className="fq-ic" aria-hidden="true"></span>
+          </summary>
+          <p>{f.answer}</p>
+        </details>
+      ))}
     </div>
   );
 }
@@ -141,7 +59,6 @@ export function ProductInfo({ storeFaqs = [] }: { storeFaqs?: PublicFaq[] }) {
     unit.inStock ? 'add to cart' : 'sold out',
     'btn product-add-to-cart-btn',
   );
-  const rating = product.ratingAverage ?? 0;
 
   const addMain = (e: React.MouseEvent<HTMLButtonElement>) => {
     if (!unit.inStock) return;
@@ -164,17 +81,6 @@ export function ProductInfo({ storeFaqs = [] }: { storeFaqs?: PublicFaq[] }) {
         </div>
       </div>
       <LiveViewers seed={product.soldCount + product.name.length} />
-      {product.ratingCount ? (
-        <a href="#product-review" className="product-rattings">
-          <span
-            className="product-rattings-stars"
-            style={{ '--rating': String(rating) } as React.CSSProperties}
-          ></span>{' '}
-          <span className="rattings-count">
-            {rating.toFixed(1)} From {product.ratingCount} Reviews
-          </span>
-        </a>
-      ) : null}
       <h1 className="product-title">{product.name}</h1>
       <div className="product-price-wrap">
         {unit.compareAtPrice && unit.compareAtPrice > unit.price ? (
@@ -183,7 +89,7 @@ export function ProductInfo({ storeFaqs = [] }: { storeFaqs?: PublicFaq[] }) {
         <p className="latest-price">{formatPrice(unit.price)}</p>
         {unit.compareAtPrice && unit.compareAtPrice > unit.price ? (
           <p className="product-price-save">
-            - {Math.floor(((unit.compareAtPrice - unit.price) / unit.compareAtPrice) * 100)}%
+            Save {Math.floor(((unit.compareAtPrice - unit.price) / unit.compareAtPrice) * 100)}%
           </p>
         ) : null}
       </div>
@@ -317,54 +223,38 @@ export function ProductInfo({ storeFaqs = [] }: { storeFaqs?: PublicFaq[] }) {
         >
           {btn.children}
         </button>{' '}
-        {/* live ehansmart.com: the cash-on-delivery app's "ORDER NOW" button (its inline styles
-            are the app's settings); here it opens the buy-now popup */}
-        <div className="cod-btn-wrapper cod-btn-wrapper--product">
-          <button
-            type="button"
-            className="cod-buy-btn cod-animate-shake"
-            style={COD_BUTTON_STYLE}
-            disabled={!unit.inStock}
-            onClick={() => setBuyNowOpen(true)}
+        {/* client demo: "Order now" opens the buy-now popup */}
+        <button
+          type="button"
+          className="btn product-order-btn"
+          disabled={!unit.inStock}
+          onClick={() => setBuyNowOpen(true)}
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
           >
-            <span className="cod-buy-btn__content">
-              <span style={{ width: 20, height: 20, display: 'inline-flex' }}>
-                <svg
-                  width="100%"
-                  height="100%"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="M16 10a4 4 0 0 1-8 0"></path>
-                  <path d="M3.103 6.034h17.794"></path>
-                  <path d="M3.4 5.467a2 2 0 0 0-.4 1.2V20a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6.667a2 2 0 0 0-.4-1.2l-2-2.667A2 2 0 0 0 17 2H7a2 2 0 0 0-1.6.8z"></path>
-                </svg>
-              </span>
-              <span>ORDER NOW</span>
-            </span>
-          </button>
-        </div>
+            <path d="M13 2 4 14h7l-1 8 9-12h-7z"></path>
+          </svg>
+          order now
+        </button>
         <div className="product-contact-btn-wrap">
           <a href={`tel:${store.phone}`} className="btn product-call-btn">
             <svg
-              width="20"
-              height="20"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
-              strokeWidth="1.8"
+              strokeWidth="2"
               strokeLinecap="round"
               strokeLinejoin="round"
               aria-hidden="true"
             >
-              <path d="M6.6 3.5 9 3l2 4-2 1.5a13 13 0 0 0 6.5 6.5L17 13l4 2-.5 2.4a3 3 0 0 1-3.2 2.4C10.4 19 5 13.6 4.2 6.7A3 3 0 0 1 6.6 3.5Z"></path>
-              <path d="M15.5 4.5a6 6 0 0 1 4 4"></path>
-              <path d="M15.5 7.5a3 3 0 0 1 1.5 1.5"></path>
+              <path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"></path>
             </svg>{' '}
             call now
           </a>{' '}
@@ -374,19 +264,8 @@ export function ProductInfo({ storeFaqs = [] }: { storeFaqs?: PublicFaq[] }) {
             target="_blank"
             rel="noopener"
           >
-            <svg
-              width="20"
-              height="20"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M20 11.5a8 8 0 0 1-11.8 7L4 20l1.5-4.1A8 8 0 1 1 20 11.5Z"></path>
-              <path d="M8.5 8.5c.3-.6.6-.6.9-.1l.7 1.2c.2.3.1.6-.1.8l-.5.5c.6 1.1 1.5 2 2.6 2.6l.5-.5c.2-.2.5-.3.8-.1l1.2.7c.5.3.5.6-.1.9"></path>
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2c-1.5 0-3-.4-4.3-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.4.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3z"></path>
             </svg>{' '}
             whatsapp
           </a>
@@ -431,10 +310,7 @@ export function ProductInfo({ storeFaqs = [] }: { storeFaqs?: PublicFaq[] }) {
             className={`product-tab-panel${tab === 'faq' ? ' active' : ''}`}
             id="product-tab-faq"
           >
-            <Accordion
-              items={faqs.map((f) => ({ title: f.question, items: [f.answer] }))}
-              startOpen={0}
-            />
+            <FaqList items={faqs} />
             {custom ? null : (
               <p>
                 <Link href="/faq">More questions →</Link>
@@ -444,7 +320,6 @@ export function ProductInfo({ storeFaqs = [] }: { storeFaqs?: PublicFaq[] }) {
         ) : null}
         {product.videos.length ? <ProductVideoCards /> : null}
       </div>
-      <Accordion />
     </div>
   );
 }
