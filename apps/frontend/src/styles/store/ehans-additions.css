@@ -1195,7 +1195,11 @@ html.quick-checkout-open { overflow: hidden; }
 .dco .thanks .ty-addr { text-align: right; }
 .dco .ty-items { margin-top: 10px; }
 .dco .ty-actions { margin-top: 22px; display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
-.dco .ty-continue { min-width: 220px; }
+.dco .ty-continue { position: relative; overflow: hidden; min-width: 220px; }
+/* demo: a gentle shine sweeps across Continue shopping every few seconds */
+.dco .ty-continue::after { content: ""; position: absolute; top: 0; bottom: 0; left: -45%; width: 35%; background: linear-gradient(100deg, transparent, rgb(255 255 255 / .35), transparent); transform: skewX(-18deg); animation: ehans-ty-shine 3.2s ease-in-out infinite; pointer-events: none; }
+@keyframes ehans-ty-shine { 0%, 55% { left: -45%; } 85%, 100% { left: 120%; } }
+@media (prefers-reduced-motion: reduce) { .dco .ty-continue::after { animation: none; display: none; } }
 .dco .ty-offer { text-align: left; }
 .dco .ty-offer.pu-wait { height: 0; overflow: hidden; pointer-events: none; transition: height .42s cubic-bezier(.3, .7, .3, 1); }
 .dco .ty-offer.pu-wait > * { opacity: 0; transform: scale(.9); }

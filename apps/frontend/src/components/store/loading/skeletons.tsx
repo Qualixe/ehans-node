@@ -183,3 +183,30 @@ export function CollectionPageSkeleton() {
     </>
   );
 }
+
+/** Thank-you page while the order loads: same box as the page, so the footer stays below it. */
+export function ThankYouSkeleton() {
+  return (
+    <div className="dco" aria-busy="true" aria-label="Loading your order">
+      <div className="container thanks">
+        <Block
+          style={{
+            display: 'block',
+            width: 64,
+            height: 64,
+            margin: '0 auto 18px',
+            borderRadius: '50%',
+          }}
+        />
+        <Block style={{ display: 'block', width: '55%', height: 30, margin: '0 auto 14px' }} />
+        <Block style={{ display: 'block', width: '85%', height: 16, margin: '0 auto 8px' }} />
+        <Block style={{ display: 'block', width: '70%', height: 16, margin: '0 auto 28px' }} />
+        <Block style={{ display: 'block', height: 120, marginBottom: 16, borderRadius: 12 }} />
+        <Block style={{ display: 'block', height: 220, marginBottom: 22, borderRadius: 12 }} />
+        <Block
+          style={{ display: 'block', width: 220, height: 44, margin: '0 auto', borderRadius: 4 }}
+        />
+      </div>
+    </div>
+  );
+}

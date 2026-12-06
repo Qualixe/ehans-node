@@ -7,6 +7,7 @@ import { ApiError, apiFetch } from '@/lib/api-client';
 import { ThankYouView } from '@/components/store/checkout/thank-you-view';
 import { TrackPurchase } from '@/components/store/tracking/track-purchase';
 import { BkashFinish } from '@/components/store/checkout/bkash-finish';
+import { ThankYouSkeleton } from '@/components/store/loading/skeletons';
 
 export const metadata: Metadata = { title: 'Thank you', robots: { index: false } };
 
@@ -45,7 +46,7 @@ async function Confirmation({
 
 export default function OrderPage({ params, searchParams }: PageProps<'/orders/[number]'>) {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<ThankYouSkeleton />}>
       <Confirmation params={params} searchParams={searchParams} />
     </Suspense>
   );
