@@ -58,8 +58,9 @@ const SCRIPT = String.raw`(function(){
 var C=window.__EHC,P=window.parent,seq=0,wait={};
 function ask(m,cb){m.id=++seq;wait[m.id]=cb;P.postMessage(m,'*')}
 window.addEventListener('message',function(e){if(e.source!==P)return;var d=e.data;if(d&&d.t==='ehc:reply'&&wait[d.id]){var cb=wait[d.id];delete wait[d.id];cb(d)}});
-// links leave the frame for the real tab (the frame is a sandbox)
-document.addEventListener('click',function(e){var a=e.target&&e.target.closest&&e.target.closest('a[href]');if(!a)return;var h=a.getAttribute('href')||'';if(h.charAt(0)==='#'||/^javascript:/i.test(h))return;if(!a.target)a.target='_top'},true);
+// links leave the frame for the real tab (the frame is a sandbox); #anchors scroll in place
+// (a sandboxed srcdoc frame can't navigate to about:srcdoc#x: it would show an error page)
+document.addEventListener('click',function(e){var a=e.target&&e.target.closest&&e.target.closest('a[href]');if(!a)return;var h=a.getAttribute('href')||'';if(h.charAt(0)==='#'){e.preventDefault();var id=h.slice(1),t=null;try{t=id?document.getElementById(decodeURIComponent(id)):null}catch(_){}if(t)t.scrollIntoView({behavior:'smooth',block:'start'});else if(!id||id==='top')window.scrollTo({top:0,behavior:'smooth'});return}if(/^javascript:/i.test(h))return;if(!a.target)a.target='_top'},true);
 var tk=function(n){return'৳'+Math.round(n).toLocaleString('en-US')};
 var esc=function(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})};
 var en=function(v){return v.replace(/[০-৯]/g,function(d){return d.charCodeAt(0)-0x09E6})};
