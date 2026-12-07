@@ -949,6 +949,7 @@ export function ProductForm({
                       <label
                         key={c.id}
                         className="flex items-center gap-2 rounded-md px-1.5 py-1 text-sm text-slate-300 hover:bg-ink-800"
+                        style={c.depth ? { marginLeft: c.depth * 22 } : undefined}
                       >
                         <input
                           type="checkbox"
@@ -963,7 +964,7 @@ export function ProductForm({
                             )
                           }
                         />
-                        <span className={c.depth ? 'pl-3' : 'font-medium text-slate-200'}>
+                        <span className={c.depth ? undefined : 'font-medium text-slate-200'}>
                           {c.name}
                         </span>
                       </label>
