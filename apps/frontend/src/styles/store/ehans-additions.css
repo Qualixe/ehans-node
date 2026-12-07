@@ -1183,7 +1183,7 @@ html.quick-checkout-open { overflow: hidden; }
 .ehans-cd .rm:hover { color: var(--brand-color); }
 .ehans-cd .cd-foot { padding: 16px 20px; border-top: 1px solid rgb(33 25 19 / .1); }
 .ehans-cd .cd-total { display: flex; justify-content: space-between; font-weight: 700; margin-bottom: 12px; text-transform: uppercase; font-size: 14px; }
-.ehans-cd .cd-btn { display: inline-flex; align-items: center; justify-content: center; height: 44px; padding: 0 22px; border-radius: 4px; background: var(--brand-color); color: #fff; font-weight: 700; font-size: 14px; letter-spacing: .03em; text-transform: uppercase; transition: filter .2s; }
+.ehans-cd .cd-btn { display: inline-flex; align-items: center; justify-content: center; height: 44px; padding: 0 22px; border-radius: 4px; background: var(--brand-color); color: #fff; font-family: Figtree, var(--paragraph-font), sans-serif; font-weight: 700; font-size: 14px; letter-spacing: .03em; text-transform: uppercase; transition: filter .2s; }
 .ehans-cd .cd-btn:hover { filter: brightness(.94); color: #fff; }
 .ehans-cd .cd-checkout { width: 100%; height: 48px; margin-top: 4px; }
 .ehans-cd .cd-foot small { display: block; text-align: center; margin-top: 8px; color: rgb(33 25 19 / .6); font-size: 12px; }
@@ -1408,7 +1408,7 @@ html.quick-checkout-open { overflow: hidden; }
 .product-section .product-btn-wrap .product-add-to-cart-btn { background: #fff; color: #ff5554; }
 .product-section .product-btn-wrap .product-add-to-cart-btn:hover { background: #ff5554; color: #fff; }
 .product-section .product-btn-wrap .product-add-to-cart-btn.added { border-color: var(--product-green); background: var(--product-green); color: #fff; }
-.product-section .product-btn-wrap .product-buy-now-btn { background: #ff5554; color: #fff; }
+.product-section .product-btn-wrap .product-buy-now-btn { background: #ff5554; color: #fff; font-weight: 700; }
 .product-section .product-btn-wrap .product-buy-now-btn:disabled { opacity: .6; cursor: not-allowed; animation: none; }
 @media (prefers-reduced-motion: reduce) { .product-section .product-btn-wrap .product-buy-now-btn { animation: none; } }
 .product-section .product-contact-btn-wrap .product-call-btn { background: #211913; }
