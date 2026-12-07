@@ -31,7 +31,8 @@ eCommerce **modular monolith** in a pnpm workspace:
   Stock is reserved in the order transaction (`CatalogCheckoutService`). Confirmation: `/orders/<number>?t=<token>`
   (secret link, 30 days).
   The `/checkout` page is the client's demo checkout (`checkout-view.tsx`, styles `.dco` in `ehans-additions.css`):
-  "Delivery information" (name, mobile, address, district filled from the address by `guessDistrict()`, note behind
+  "Delivery information" (name, mobile, address with area suggestions while typing (`suggestAreas()` /
+  `applyAreaSuggestion()`, "Mirpur, Dhaka", `.dco-sug`; picking one sets the district), district filled from the address by `guessDistrict()`, note behind
   "+ Add a note"; the last order's details are refilled from localStorage `ehans-mart-customer`, else the signed-in
   profile, with "মুছে দিন"), "Payment method" (cash on delivery, or bKash / Nagad **Send Money**), "Your order" (lines
   with ×, totals, order bump, "অর্ডার কনফার্ম করুন · ৳total"). No email, thana, coupon, billing address or terms box

@@ -681,3 +681,58 @@ export function guessDistrict(address: string): AddressGuess | null {
   }
   return null;
 }
+
+export interface AreaSuggestion {
+  /** "Mirpur, Dhaka" */
+  label: string;
+  /** Area / thana typed into the address ("Mirpur"); empty for a district on its own. */
+  area: string;
+  district: District;
+}
+
+/** Every area customers pick from: Dhaka's areas, then each district's thanas, then districts. */
+const AREA_INDEX: readonly { area: string; district: District; words: string }[] = (() => {
+  const byKey = new Map(DISTRICTS.map((d) => [d.key, d]));
+  const out: { area: string; district: District; words: string }[] = [];
+  const seen = new Set<string>();
+  const add = (area: string, district: District | undefined) => {
+    const id = `${norm(area)}|${district?.key}`;
+    if (!district || seen.has(id)) return;
+    seen.add(id);
+    out.push({ area, district, words: norm(`${area} ${district.name} ${district.bn}`) });
+  };
+  for (const a of DHAKA_AREAS) add(a, byKey.get('dhaka'));
+  for (const [key, list] of Object.entries(THANAS)) for (const t of list) add(t, byKey.get(key));
+  for (const d of DISTRICTS)
+    out.push({ area: '', district: d, words: norm(`${d.name} ${d.bn} ${d.aliases ?? ''}`) });
+  return out;
+})();
+
+/**
+ * Checkout address suggestions for the part being typed (after the last comma), e.g.
+ * "House 5, Road 2, mirp" → "Mirpur, Dhaka", "Mirpur 10, Dhaka"… Matches the start of a word,
+ * English or Bangla district names. Pick one with `applyAreaSuggestion()`.
+ */
+export function suggestAreas(address: string, limit = 6): AreaSuggestion[] {
+  const part = norm(address.split(',').at(-1) ?? '');
+  if (part.length < 2) return [];
+  const starts = (words: string) => words.startsWith(part) || words.includes(` ${part}`);
+  const scored = AREA_INDEX.filter((e) => starts(e.words)).map((e) => ({
+    e,
+    // the area's own name first, then a district's name; shorter names first
+    rank: norm(e.area || e.district.name).startsWith(part) ? 0 : starts(norm(e.area)) ? 1 : 2,
+  }));
+  scored.sort((a, b) => a.rank - b.rank || a.e.area.length - b.e.area.length);
+  return scored.slice(0, limit).map(({ e }) => ({
+    label: e.area ? `${e.area}, ${e.district.name}` : e.district.name,
+    area: e.area,
+    district: e.district,
+  }));
+}
+
+/** Replaces the part being typed with the picked "Area, District" (keeps house / road before it). */
+export function applyAreaSuggestion(address: string, s: AreaSuggestion): string {
+  const cut = address.lastIndexOf(',');
+  const before = cut >= 0 ? address.slice(0, cut + 1).trim() : '';
+  return `${before ? `${before} ` : ''}${s.label}`;
+}

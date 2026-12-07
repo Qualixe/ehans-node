@@ -1,6 +1,8 @@
 'use client';
 
 import {
+  type AreaSuggestion,
+  applyAreaSuggestion,
   type CheckoutItemInput,
   type CheckoutPaymentMethod,
   type CheckoutQuote,
@@ -14,6 +16,7 @@ import {
   MAX_QUANTITY_PER_ITEM,
   ONLINE_METHOD_LABELS,
   type ProductDetail,
+  suggestAreas,
   TRX_ID_PATTERN,
 } from '@ehans/shared';
 import Link from 'next/link';
@@ -365,6 +368,33 @@ export function CheckoutView() {
     mark('district', true);
   };
 
+  // address suggestions ("Mirpur, Dhaka") for the part being typed; picking one fills the district
+  const [sugOpen, setSugOpen] = useState(false);
+  const [sugAt, setSugAt] = useState(0);
+  const suggestions = sugOpen ? suggestAreas(values.address) : [];
+  const typedPart = values.address.split(',').at(-1)?.trim().toLowerCase() ?? '';
+  const showSug =
+    suggestions.length > 0 && !suggestions.some((x) => x.label.toLowerCase().endsWith(typedPart));
+  const pickArea = (s: AreaSuggestion) => {
+    const address = applyAreaSuggestion(values.address, s);
+    setValues((v) => ({ ...v, address, district: s.district.key }));
+    if (s.district.key !== values.district) setAutoFlash((n) => n + 1);
+    mark('district', true);
+    validate('address', address);
+    setSugOpen(false);
+  };
+  const onAddressKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (!showSug) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const n = suggestions.length;
+      setSugAt((i) => (i + (e.key === 'ArrowDown' ? 1 : n - 1)) % n);
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      pickArea(suggestions[Math.min(sugAt, suggestions.length - 1)]!);
+    } else if (e.key === 'Escape') setSugOpen(false);
+  };
+
   const clearSaved = () => {
     try {
       window.localStorage.removeItem(SAVED_KEY);
@@ -563,9 +593,47 @@ export function CheckoutView() {
                   maxLength={450}
                   placeholder="Full address (house, road, area, thana, district)"
                   value={values.address}
-                  onChange={(e) => onAddress(e.target.value)}
-                  onBlur={() => values.address && validate('address')}
+                  role="combobox"
+                  aria-expanded={showSug}
+                  aria-controls="checkout_address_sug"
+                  aria-autocomplete="list"
+                  onChange={(e) => {
+                    onAddress(e.target.value);
+                    setSugOpen(true);
+                    setSugAt(0);
+                  }}
+                  onFocus={() => setSugOpen(true)}
+                  onKeyDown={onAddressKey}
+                  onBlur={() => {
+                    setSugOpen(false);
+                    if (values.address) validate('address');
+                  }}
                 />
+                {showSug ? (
+                  <ul className="dco-sug" id="checkout_address_sug" role="listbox">
+                    {suggestions.map((x, i) => (
+                      <li
+                        key={x.label}
+                        role="option"
+                        aria-selected={i === sugAt}
+                        className={i === sugAt ? 'on' : undefined}
+                        // mousedown: before the input's blur closes the list
+                        onMouseDown={(e) => {
+                          e.preventDefault();
+                          pickArea(x);
+                        }}
+                        onMouseEnter={() => setSugAt(i)}
+                      >
+                        {ICONS.district}
+                        <span>
+                          {x.area ? <b>{x.area}</b> : null}
+                          {x.area ? `, ${x.district.name}` : <b>{x.district.name}</b>}
+                        </span>
+                        <small>{x.district.bn}</small>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
                 <div className="msg">{ERRORS.address}</div>
               </div>
               <div key={autoFlash} className={`${field('district')}${autoFlash ? ' auto' : ''}`}>
