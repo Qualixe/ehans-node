@@ -105,6 +105,8 @@ export interface LandingUpsell {
   variantId: string | null;
   name: string;
   price: number;
+  /** its regular price when above price (struck through), else null */
+  compareAtPrice: number | null;
   image: string | null;
 }
 

@@ -36,6 +36,12 @@ const BN = '০১২৩৪৫৬৭৮৯';
 const bnDigits = (v: number | string) => String(v).replace(/\d/g, (d) => BN[Number(d)]!);
 /** Bangla digits typed into the phone box become English ones. */
 const enDigits = (v: string) => v.replace(/[০-৯]/g, (d) => String(BN.indexOf(d)));
+/** pieces in a variant like "3 Pcs" / "৩ পিস" (1 when the title says none) */
+const piecesIn = (title: string) => {
+  const m = /(\d+)\s*(?:pcs?|pieces?|পিস)/i.exec(enDigits(title));
+  return m ? Math.max(1, Number(m[1])) : 1;
+};
+
 const norm = (v: string) =>
   v
     .normalize('NFC')
@@ -234,7 +240,7 @@ export function LandingTemplate({
           qty: 1,
           variantId: v.id,
           title: v.title,
-          sub: null,
+          sub: `${tk(v.price / piecesIn(v.title))}/PCS`,
           price: v.price,
           compareAt: v.compareAtPrice && v.compareAtPrice > v.price ? v.compareAtPrice : null,
           badge: null,
@@ -247,7 +253,7 @@ export function LandingTemplate({
             qty: 1,
             variantId: null,
             title: product.name,
-            sub: null,
+            sub: `${tk(product.price)}/PCS`,
             price: product.price,
             compareAt: unitWas && unitWas > unit ? unitWas : null,
             badge: null,
@@ -507,7 +513,7 @@ export function LandingTemplate({
   const tel = `tel:${store.phone.replace(/[^\d+]/g, '')}`;
   const wa = store.whatsapp.replace(/\D/g, '');
   const waText = encodeURIComponent(`আসসালামু আলাইকুম, আমি ${product.name} অর্ডার করতে চাই।`);
-  const packCards = choices.length > 1;
+  const packCards = choices.length > 0; // the file always shows the package cards
   const lineImg = chosen.img ?? hero;
 
   return (
@@ -751,7 +757,7 @@ export function LandingTemplate({
                     </div>
                   </>
                 ) : null}
-                {!bundles.length ? (
+                {!bundles.length && !hasOptions ? (
                   <>
                     <p className="lbl">পরিমাণ</p>
                     <div className="qty">
@@ -848,7 +854,11 @@ export function LandingTemplate({
                       />
                       <input
                         id="lpd-district"
-                        className={bad === 'district' ? 'bad chip-on' : 'chip-on'}
+                        className={
+                          [bad === 'district' ? 'bad' : '', !district || zone ? 'chip-on' : '']
+                            .filter(Boolean)
+                            .join(' ') || undefined
+                        }
                         role="combobox"
                         aria-label="জেলা"
                         aria-expanded={distOpen}
@@ -940,110 +950,106 @@ export function LandingTemplate({
                     </p>
                   ) : null}
                 </div>
-                {wallets.length ? (
-                  <>
-                    <div className="sep"></div>
-                    <p className="lbl">পেমেন্ট মেথড</p>
-                    <div className="pays">
-                      {!adv ? (
-                        <label className={method === 'cod' ? 'pay full on' : 'pay full'}>
-                          <input
-                            type="radio"
-                            name="pay"
-                            value="cod"
-                            checked={method === 'cod'}
-                            onChange={() => setPay('cod')}
-                          />
-                          <span className="dot"></span>
-                          <span className="pn">
-                            <b>ক্যাশ অন ডেলিভারি</b>
-                            <small>পণ্য হাতে পেয়ে টাকা দিন</small>
-                          </span>
-                        </label>
-                      ) : null}
-                      {wallets.map((m) => (
-                        <label key={m} className={method === m ? 'pay on' : 'pay'}>
-                          <input
-                            type="radio"
-                            name="pay"
-                            value={m}
-                            checked={method === m}
-                            onChange={() => setPay(m)}
-                          />
-                          <span className="dot"></span>
-                          <span className="pn">
-                            <b>{WALLETS[m].name}</b>
-                          </span>
-                          <span className={`pm-logo ${WALLETS[m].cls}`}>{WALLETS[m].bn}</span>
-                        </label>
-                      ))}
+                {/* the file always shows the payment block */}
+                <div className="sep"></div>
+                <p className="lbl">পেমেন্ট মেথড</p>
+                <div className="pays">
+                  {!adv ? (
+                    <label className={method === 'cod' ? 'pay full on' : 'pay full'}>
+                      <input
+                        type="radio"
+                        name="pay"
+                        value="cod"
+                        checked={method === 'cod'}
+                        onChange={() => setPay('cod')}
+                      />
+                      <span className="dot"></span>
+                      <span className="pn">
+                        <b>ক্যাশ অন ডেলিভারি</b>
+                        <small>পণ্য হাতে পেয়ে টাকা দিন</small>
+                      </span>
+                    </label>
+                  ) : null}
+                  {wallets.map((m) => (
+                    <label key={m} className={method === m ? 'pay on' : 'pay'}>
+                      <input
+                        type="radio"
+                        name="pay"
+                        value={m}
+                        checked={method === m}
+                        onChange={() => setPay(m)}
+                      />
+                      <span className="dot"></span>
+                      <span className="pn">
+                        <b>{WALLETS[m].name}</b>
+                      </span>
+                      <span className={`pm-logo ${WALLETS[m].cls}`}>{WALLETS[m].bn}</span>
+                    </label>
+                  ))}
+                </div>
+                {adv ? (
+                  <p className="c-hint">
+                    <span>এই নম্বরে অর্ডারের জন্য আগে পেমেন্ট করতে হবে।</span>
+                  </p>
+                ) : null}
+                {wallet && account ? (
+                  <div className={wallet.cls === 'ng' ? 'wal ng' : 'wal'}>
+                    <div className="wal-h">
+                      <span className={`pm-logo ${wallet.cls}`}>{wallet.bn}</span>
+                      <span>
+                        <b>{wallet.bn}ে পেমেন্ট করুন</b>
+                        <small>
+                          {MANUAL_ACCOUNT_KINDS[account.kind].action} করুন, তারপর ট্রানজেকশন আইডি দিন
+                        </small>
+                      </span>
                     </div>
-                    {adv ? (
-                      <p className="c-hint">
-                        <span>এই নম্বরে অর্ডারের জন্য আগে পেমেন্ট করতে হবে।</span>
-                      </p>
-                    ) : null}
-                    {wallet && account ? (
-                      <div className={wallet.cls === 'ng' ? 'wal ng' : 'wal'}>
-                        <div className="wal-h">
-                          <span className={`pm-logo ${wallet.cls}`}>{wallet.bn}</span>
-                          <span>
-                            <b>{wallet.bn}-এ পেমেন্ট করুন</b>
-                            <small>
-                              {MANUAL_ACCOUNT_KINDS[account.kind].action} করুন, তারপর ট্রানজেকশন আইডি
-                              দিন
-                            </small>
-                          </span>
-                        </div>
-                        <div className="wal-r">
-                          <span>পরিমাণ</span>
-                          <b className={zone ? 'num' : 'num pend'}>
-                            {zone ? tk(total) : 'আগে জেলা বেছে নিন'}
-                          </b>
-                          <button
-                            type="button"
-                            className={copied === 'amt' ? 'cp done' : 'cp'}
-                            disabled={!zone}
-                            onClick={() => void copy('amt', String(Math.round(total)))}
-                          >
-                            <Icon d={COPY_D} />
-                            <span>{copied === 'amt' ? 'কপি ✓' : 'কপি'}</span>
-                          </button>
-                        </div>
-                        <div className="wal-r">
-                          <span>
-                            {wallet.bn} নম্বর ({MANUAL_ACCOUNT_KINDS[account.kind].bn})
-                          </span>
-                          <b className="num">{account.number}</b>
-                          <button
-                            type="button"
-                            className={copied === 'num' ? 'cp done' : 'cp'}
-                            onClick={() => void copy('num', account.number)}
-                          >
-                            <Icon d={COPY_D} />
-                            <span>{copied === 'num' ? 'কপি ✓' : 'কপি'}</span>
-                          </button>
-                        </div>
-                        <label className="wal-tx">
-                          <span>ট্রানজেকশন আইডি (TrxID)</span>
-                          <input
-                            id="lpd-trx"
-                            className={bad === 'trx' ? 'bad' : undefined}
-                            autoComplete="off"
-                            autoCapitalize="characters"
-                            maxLength={20}
-                            placeholder="যেমন: 9BX7K2M4QA"
-                            value={trx}
-                            onChange={(e) => {
-                              setTrx(e.target.value.replace(/[^a-z0-9]/gi, '').toUpperCase());
-                              if (bad === 'trx') setBad(null);
-                              setError(null);
-                            }}
-                          />
-                        </label>
-                      </div>
-                    ) : null}
-                  </>
+                    <div className="wal-r">
+                      <span>পরিমাণ</span>
+                      <b className={zone ? 'num' : 'num pend'}>
+                        {zone ? tk(total) : 'আগে জেলা বেছে নিন'}
+                      </b>
+                      <button
+                        type="button"
+                        className={copied === 'amt' ? 'cp done' : 'cp'}
+                        disabled={!zone}
+                        onClick={() => void copy('amt', String(Math.round(total)))}
+                      >
+                        <Icon d={COPY_D} />
+                        <span>{copied === 'amt' ? 'কপি ✓' : 'কপি'}</span>
+                      </button>
+                    </div>
+                    <div className="wal-r">
+                      <span>
+                        {wallet.bn} নম্বর ({MANUAL_ACCOUNT_KINDS[account.kind].bn})
+                      </span>
+                      <b className="num">{account.number}</b>
+                      <button
+                        type="button"
+                        className={copied === 'num' ? 'cp done' : 'cp'}
+                        onClick={() => void copy('num', account.number)}
+                      >
+                        <Icon d={COPY_D} />
+                        <span>{copied === 'num' ? 'কপি ✓' : 'কপি'}</span>
+                      </button>
+                    </div>
+                    <label className="wal-tx">
+                      <span>ট্রানজেকশন আইডি (TrxID)</span>
+                      <input
+                        id="lpd-trx"
+                        className={bad === 'trx' ? 'bad' : undefined}
+                        autoComplete="off"
+                        autoCapitalize="characters"
+                        maxLength={20}
+                        placeholder="যেমন: 9BX7K2M4QA"
+                        value={trx}
+                        onChange={(e) => {
+                          setTrx(e.target.value.replace(/[^a-z0-9]/gi, '').toUpperCase());
+                          if (bad === 'trx') setBad(null);
+                          setError(null);
+                        }}
+                      />
+                    </label>
+                  </div>
                 ) : null}
               </div>
 
@@ -1131,6 +1137,9 @@ export function LandingTemplate({
                       <div>
                         <b>{page.upsell.name}</b>
                         <div className="bp num">
+                          {page.upsell.compareAtPrice ? (
+                            <s>{tk(page.upsell.compareAtPrice)}</s>
+                          ) : null}
                           <strong>{tk(page.upsell.price)}</strong>
                         </div>
                         <small>একই পার্সেলে যাবে — আলাদা ডেলিভারি চার্জ নেই</small>
@@ -1206,7 +1215,13 @@ export function LandingTemplate({
           <div className="wrap">
             <div className="hbar">
               <span className="hb-ic">
-                <Icon d={PHONE_D} />
+                {page.showWhatsapp && wa ? (
+                  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d={WA_PATH} />
+                  </svg>
+                ) : (
+                  <Icon d={PHONE_D} />
+                )}
               </span>
               <span className="hb-tx">
                 <b>অর্ডার করতে সমস্যা হচ্ছে?</b>

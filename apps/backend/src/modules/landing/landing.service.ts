@@ -284,11 +284,14 @@ export class LandingService {
     if (!p) return null;
     const variant = p.options.length ? p.variants.find((v) => v.stock > 0) : undefined;
     if (p.options.length ? !variant : p.stock <= 0) return null;
+    const price = variant?.price ?? p.price;
+    const was = (variant ? variant.compareAtPrice : p.compareAtPrice) ?? null;
     return {
       productId: p.id,
       variantId: variant?.id ?? null,
       name: variant ? `${p.name} (${variant.title})` : p.name,
-      price: variant?.price ?? p.price,
+      price,
+      compareAtPrice: was !== null && was > price ? was : null,
       image: variant?.imageUrl ?? p.images[0]?.url ?? null,
     };
   }
