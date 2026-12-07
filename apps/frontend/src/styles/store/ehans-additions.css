@@ -1186,7 +1186,7 @@ html.quick-checkout-open { overflow: hidden; }
 .ehans-cd .rm:hover { color: var(--brand-color); }
 .ehans-cd .cd-foot { padding: 16px 20px; border-top: 1px solid rgb(33 25 19 / .1); }
 .ehans-cd .cd-total { display: flex; justify-content: space-between; font-weight: 700; margin-bottom: 12px; text-transform: uppercase; font-size: 14px; }
-.ehans-cd .cd-btn { display: inline-flex; align-items: center; justify-content: center; height: 44px; padding: 0 22px; border-radius: 4px; background: var(--brand-color); color: #fff; font-family: Figtree, var(--paragraph-font), sans-serif; font-weight: 700; font-size: 14px; letter-spacing: .03em; text-transform: uppercase; transition: filter .2s; }
+.ehans-cd .cd-btn { display: inline-flex; align-items: center; justify-content: center; height: 44px; padding: 0 22px; border-radius: 4px; background: var(--brand-color); color: #fff; font-family: Figtree, var(--paragraph-font), sans-serif; font-weight: 500; font-size: 14px; letter-spacing: .03em; text-transform: uppercase; transition: filter .2s; }
 .ehans-cd .cd-btn:hover { filter: brightness(.94); color: #fff; }
 .ehans-cd .cd-checkout { width: 100%; height: 48px; margin-top: 4px; }
 .ehans-cd .cd-foot small { display: block; text-align: center; margin-top: 8px; color: rgb(33 25 19 / .6); font-size: 12px; }
@@ -1407,15 +1407,15 @@ html.quick-checkout-open { overflow: hidden; }
 .product-section .product-btn-wrap .btn { gap: 8px; min-height: 0; height: 48px; padding: 0 22px; border: 0; border-radius: 4px; font-family: var(--heading-font); font-size: 15px; font-weight: 700; line-height: 22.5px; letter-spacing: .03em; text-transform: uppercase; color: #fff; }
 .product-section .product-btn-wrap .btn svg { width: 18px; height: 18px; flex: none; }
 /* Add to cart + Buy it now: the theme's look (Figtree, 2 px border) at the demo's 48 px / 15 px size */
-.product-section .product-btn-wrap > .btn { height: 48px; border: 2px solid #ff5554; font-size: 15px; font-weight: 400; line-height: 1; letter-spacing: 1px; }
+.product-section .product-btn-wrap > .btn { height: 48px; border: 2px solid #ff5554; font-size: 15px; font-weight: 500; line-height: 1; letter-spacing: 1px; }
 .product-section .product-btn-wrap .product-add-to-cart-btn { background: #fff; color: #ff5554; }
 .product-section .product-btn-wrap .product-add-to-cart-btn:hover { background: #ff5554; color: #fff; }
 .product-section .product-btn-wrap .product-add-to-cart-btn.added { border-color: var(--product-green); background: var(--product-green); color: #fff; }
-.product-section .product-btn-wrap .product-buy-now-btn { background: #ff5554; color: #fff; font-weight: 700; }
+.product-section .product-btn-wrap .product-buy-now-btn { background: #ff5554; color: #fff; font-weight: 500; }
 .product-section .product-btn-wrap .product-buy-now-btn:disabled { opacity: .6; cursor: not-allowed; animation: none; }
 @media (prefers-reduced-motion: reduce) { .product-section .product-btn-wrap .product-buy-now-btn { animation: none; } }
 /* Call + WhatsApp: the same type as Buy it now */
-.product-section .product-contact-btn-wrap .btn { font-family: var(--heading-font); font-weight: 700; font-size: 15px; letter-spacing: 1px; }
+.product-section .product-contact-btn-wrap .btn { font-family: var(--heading-font); font-weight: 500; font-size: 15px; letter-spacing: 1px; }
 .product-section .product-contact-btn-wrap .product-call-btn { background: #211913; }
 .product-section .product-contact-btn-wrap .product-call-btn:hover { background: #3a2e26; }
 .product-section .product-contact-btn-wrap .product-whatsapp-btn { background: #25d366; }
@@ -1507,4 +1507,7 @@ body:has(.ehans-sb.show) .wa-float { bottom: 90px; }
 .dco .dco-dlist li.none { cursor: default; color: var(--muted); }
 
 /* Footer menus on phones: 10 px around the list (as the titles' side padding) */
-@media (max-width: 992px) { .footer-list, .footer-contact { padding: 10px; } }
+@media (max-width: 992px) {
+  .footer-list, .footer-contact { padding: 10px; }
+  .footer-item-title { padding-top: 10px; padding-bottom: 10px; }
+}
