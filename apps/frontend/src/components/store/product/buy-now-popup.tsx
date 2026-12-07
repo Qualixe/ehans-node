@@ -2,6 +2,7 @@
 
 import {
   advanceFor,
+  guessDistrict,
   type OnlineMethod,
   type CheckoutQuote,
   MAX_BUNDLE_PIECES,
@@ -174,6 +175,17 @@ export function BuyNowPopup() {
     }
   };
 
+  // typing the address picks the district, like the cart checkout (a later pick by hand still wins
+  // until the address names another district)
+  const [autoFlash, setAutoFlash] = useState(0);
+  const onAddress = (address: string) => {
+    set('address', address);
+    const guess = guessDistrict(address);
+    if (!guess || guess.district.key === values.district) return;
+    set('district', guess.district.key);
+    setAutoFlash((n) => n + 1);
+  };
+
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
     const found = Object.fromEntries(
@@ -313,7 +325,17 @@ export function BuyNowPopup() {
           {quote?.otpRequired ? (
             <OtpBox phone={quotePhone} code={otpCode} onCode={setOtpCode} look="qc" />
           ) : null}
-          <div className={`qc-field${errors.district ? ' has-error' : ''}`}>
+          {field('address', 'home', 'Full address', {
+            type: 'text',
+            placeholder: 'Full address (house, road, area, thana, district)',
+            autoComplete: 'street-address',
+            maxLength: 500,
+            onChange: (e) => onAddress(e.target.value),
+          })}
+          <div
+            key={autoFlash}
+            className={`qc-field${errors.district ? ' has-error' : ''}${autoFlash ? ' auto' : ''}`}
+          >
             <DistrictPicker
               id="qc-district"
               value={values.district}
@@ -322,12 +344,6 @@ export function BuyNowPopup() {
             />
             {errors.district ? <p className="qc-error">{errors.district}</p> : null}
           </div>
-          {field('address', 'home', 'Full address', {
-            type: 'text',
-            placeholder: 'Full address (house, road, area, thana)',
-            autoComplete: 'street-address',
-            maxLength: 500,
-          })}
 
           <CouponBox
             look="qc"

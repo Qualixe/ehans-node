@@ -973,6 +973,8 @@ html.quick-checkout-open { overflow: hidden; }
 .dco .field[hidden] { display: none; }
 .dco .field.auto select { animation: dco-autofill 1.2s ease; }
 @keyframes dco-autofill { 0% { box-shadow: 0 0 0 0 rgb(10 143 46 / 0); border-color: rgb(10 143 46 / .6); } 30% { box-shadow: 0 0 0 3px rgb(10 143 46 / .12); } 100% { box-shadow: 0 0 0 0 rgb(10 143 46 / 0); } }
+.quick-checkout .qc-field.auto .district-trigger { animation: dco-autofill 1.2s ease; } /* Buy now: district picked from the address */
+@media (prefers-reduced-motion: reduce) { .quick-checkout .qc-field.auto .district-trigger { animation: none; } }
 .dco .af-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin: -4px 0 12px; line-height: 1.5; color: rgb(33 25 19 / .45); font-size: 12.5px; }
 .dco .af-line button { font: inherit; color: rgb(33 25 19 / .55); text-decoration: underline; text-underline-offset: 2px; }
 .dco .af-line button:hover { color: var(--fg); }
