@@ -1472,3 +1472,9 @@ html.quick-checkout-open { overflow: hidden; }
   .ehans-sb .t { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 13px; }
   .ehans-sb .btn { height: 40px; padding: 0 14px; font-size: 12px; }
 }
+
+/* The client demo's round WhatsApp button (bottom right); moves up over the product sticky bar */
+.wa-float { position: fixed; right: 18px; bottom: 18px; z-index: 45; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: #25d366; color: #fff; box-shadow: 0 8px 20px rgb(37 211 102 / .4); transition: bottom .3s; }
+.wa-float:hover { color: #fff; }
+.wa-float svg { width: 28px; height: 28px; }
+body:has(.ehans-sb.show) .wa-float { bottom: 90px; }
