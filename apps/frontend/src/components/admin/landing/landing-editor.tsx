@@ -13,6 +13,7 @@ import { removeLanding, saveLanding } from '@/app/admin/(panel)/landing-pages/ac
 import { Icon } from '../demo-icon';
 import { ConfirmModal } from '../panel/order-modals';
 import { ToastProvider, useToast } from '../panel/panel-ui';
+import { ProductPicker } from './product-picker';
 
 type EditorProps = {
   page: AdminLandingPage | null;
@@ -138,21 +139,15 @@ function Editor({ page, products, takenSlugs, manage }: EditorProps) {
         <div className="edit-grid" style={{ gridTemplateColumns: '1fr 330px' }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <div className="grid2">
-              <label className="fl">
+              <div className="fl">
                 Product (what the order form sells)
-                <select
-                  className="inp"
+                <ProductPicker
+                  products={products}
                   value={productId}
                   disabled={!manage}
-                  onChange={(e) => setProductId(e.target.value)}
-                >
-                  {sellable.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  onChange={setProductId}
+                />
+              </div>
               <label className="fl">
                 Status
                 <select
