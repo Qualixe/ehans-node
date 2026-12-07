@@ -23,6 +23,7 @@ import {
 } from '@/app/admin/(panel)/orders/panel-actions';
 import { useStoreSettings } from '@/components/store/providers/store-settings';
 import { Icon } from '../demo-icon';
+import { OrderViewersNotice, useOrderViewers } from './order-presence';
 import { clock, Modal, tk, useToast } from './panel-ui';
 import { PaymentLine } from './payment-line';
 
@@ -131,6 +132,7 @@ export function OrderFormModal({
   const [hint, setHint] = useState<CustomerHint | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  const viewers = useOrderViewers(number);
 
   useEffect(() => {
     void panelProducts().then((r) => r.ok && setCatalog(r.data));
@@ -304,6 +306,11 @@ export function OrderFormModal({
         </>
       }
     >
+      {viewers.length ? (
+        <div style={{ marginBottom: 14 }}>
+          <OrderViewersNotice viewers={viewers} />
+        </div>
+      ) : null}
       <div className="edit-grid">
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div className="panel">

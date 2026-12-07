@@ -7,6 +7,7 @@ import {
   ORDER_STATUS_LABELS,
   ORDER_STATUSES,
   type OrderStatusName,
+  type OrderViewer,
   PANEL_DATE_RANGES,
   type PanelFilters,
   type PanelOrderDetail,
@@ -27,6 +28,7 @@ import {
 import { runFraudCheck } from '@/app/admin/(panel)/orders/actions';
 import { type DemoIconName, Icon } from '../demo-icon';
 import { OrderFormModal, seedFromOrder, type FormSeed } from './order-form-modal';
+import { OrderViewersBadge, useOrdersBeingViewed } from './order-presence';
 import {
   BlockModal,
   ConfirmModal,
@@ -127,6 +129,7 @@ function Panel({
 }) {
   const router = useRouter();
   const toast = useToast();
+  const beingViewed = useOrdersBeingViewed();
   const copy = useCopy();
   const [, startNav] = useTransition();
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -670,6 +673,7 @@ function Panel({
                   <Row
                     key={o.id}
                     o={o}
+                    viewers={beingViewed[o.number]}
                     manage={manage}
                     selected={selected.has(o.number)}
                     onSelect={() =>
@@ -896,6 +900,7 @@ function SourceTags({ o }: { o: PanelOrderRow }) {
 
 function Row({
   o,
+  viewers,
   manage,
   selected,
   onSelect,
@@ -915,6 +920,7 @@ function Row({
   copy,
 }: {
   o: PanelOrderRow;
+  viewers?: OrderViewer[];
   manage: boolean;
   selected: boolean;
   onSelect: () => void;
@@ -1039,6 +1045,7 @@ function Row({
           <div className="small muted" title={clock(o.createdAt)}>
             {ago(o.createdAt)}
           </div>
+          <OrderViewersBadge viewers={viewers} />
           <SourceTags o={o} />
           <div className="ip">
             <Icon name={o.manual ? 'users' : 'globe'} />

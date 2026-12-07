@@ -26,6 +26,7 @@ import { OpsService } from './ops.service.js';
 import { OrderCourierService } from './order-courier.service.js';
 import { OrderPanelController } from './order-panel.controller.js';
 import { OrderPanelService } from './order-panel.service.js';
+import { OrderPresenceService } from './order-presence.service.js';
 import { OrdersAdminController } from './orders-admin.controller.js';
 import { OrdersAdminService } from './orders-admin.service.js';
 import { PosAdminController } from './pos-admin.controller.js';
@@ -81,6 +82,7 @@ import { OrderPaymentsService } from './order-payments.service.js';
     CourierWebhookService,
     OrdersAdminService,
     OrderPanelService,
+    OrderPresenceService,
     OrderCourierService,
     IncompleteService,
     OpsService,

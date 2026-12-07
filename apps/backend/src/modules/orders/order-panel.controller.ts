@@ -24,6 +24,8 @@ import type {
   BlockedContactDto,
   BlockImportResult,
   CustomerHint,
+  OrderViewer,
+  OrdersBeingViewed,
   PanelOrderDetail,
   PanelOrdersPage,
 } from '@ehans/shared';
@@ -48,6 +50,7 @@ import {
 } from './dto/order-panel.dto.js';
 import { OrderCourierService } from './order-courier.service.js';
 import { OrderPanelService } from './order-panel.service.js';
+import { OrderPresenceService } from './order-presence.service.js';
 
 /** The order panel (section "orders"): list, edit, notes, duplicates, block list, manual orders. */
 @ApiTags('admin: order panel')
@@ -58,6 +61,7 @@ export class OrderPanelController {
     private readonly panel: OrderPanelService,
     private readonly couriers: CourierService,
     private readonly booking: OrderCourierService,
+    private readonly presence: OrderPresenceService,
   ) {}
 
   @Get('orders')
@@ -174,6 +178,28 @@ export class OrderPanelController {
   @ApiNoContentResponse()
   async unblock(@Param('id', ParseUUIDPipe) id: string): Promise<void> {
     await this.panel.unblock(id);
+  }
+
+  @Get('viewing')
+  @ApiOperation({ summary: 'Orders other staff have open right now' })
+  @ApiOkResponse({ description: 'OrdersBeingViewed' })
+  viewing(@CurrentAdmin() admin: AdminUser): OrdersBeingViewed {
+    return this.presence.all(admin.id);
+  }
+
+  @Post('orders/:number/viewing')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Heartbeat while an order is open; returns the other staff on it' })
+  @ApiOkResponse({ description: 'OrderViewer[]' })
+  view(@Param() { number }: PanelOrderNumberDto, @CurrentAdmin() admin: AdminUser): OrderViewer[] {
+    return this.presence.heartbeat(number, admin);
+  }
+
+  @Delete('orders/:number/viewing')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiNoContentResponse()
+  leave(@Param() { number }: PanelOrderNumberDto, @CurrentAdmin() admin: AdminUser): void {
+    this.presence.leave(number, admin.id);
   }
 
   @Get('orders/:number')

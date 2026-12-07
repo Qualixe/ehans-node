@@ -17,6 +17,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ReadOnlyNotice } from '@/components/admin/feedback';
 import { FraudCheck } from '@/components/admin/fraud-check';
+import { OrderPresence } from '@/components/admin/panel/order-presence';
 import { PaymentBox } from '@/components/admin/payment-box';
 import { SmsBox } from '@/components/admin/sms-box';
 import { AdminIcon } from '@/components/admin/icon';
@@ -94,6 +95,8 @@ export default async function OrderPage({
           <AdminIcon name="printer" className="size-4" /> Invoice
         </a>
       </PageHeader>
+
+      {manage ? <OrderPresence number={order.number} /> : null}
 
       {offerReceipt ? (
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-500/30 bg-blue-500/10 px-4 py-3 text-sm text-blue-200">

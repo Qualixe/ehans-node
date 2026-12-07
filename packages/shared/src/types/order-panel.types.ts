@@ -312,3 +312,15 @@ export interface ManualSummaryTile {
   orders: number;
   value: number;
 }
+
+/** A staff member who has an order open right now (order popup or order page). */
+export interface OrderViewer {
+  adminId: string;
+  name: string;
+  avatar: string | null;
+  /** When they opened it (ISO). */
+  since: string;
+}
+
+/** Orders open right now: order number → who has it open. */
+export type OrdersBeingViewed = Record<string, OrderViewer[]>;

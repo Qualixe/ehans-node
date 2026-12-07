@@ -4,6 +4,8 @@ import type {
   CustomerHint,
   IncompleteRow,
   OrderStatusName,
+  OrderViewer,
+  OrdersBeingViewed,
   PanelOrderDetail,
   PanelOrderInput,
   PosCatalog,
@@ -204,4 +206,24 @@ export async function incompleteDelete(id: string) {
 
 export async function incompleteGet(id: string) {
   return run(() => adminApi<IncompleteRow>(`/incomplete/${id}`), 'Could not load.');
+}
+
+/** Heartbeat while an order is open (popup or order page): the other staff who have it open. */
+export async function orderViewing(number: string): Promise<OrderViewer[] | null> {
+  try {
+    return await adminApi<OrderViewer[]>(`/order-panel/orders/${number}/viewing`, {
+      method: 'POST',
+    });
+  } catch {
+    return null; // view-only staff (no manage access) or the API is away: just show nothing
+  }
+}
+
+export async function orderLeft(number: string): Promise<void> {
+  await adminApi(`/order-panel/orders/${number}/viewing`, { method: 'DELETE' }).catch(() => {});
+}
+
+/** Orders other staff have open right now (badges in the orders list). */
+export async function ordersViewing(): Promise<OrdersBeingViewed> {
+  return adminApi<OrdersBeingViewed>('/order-panel/viewing').catch(() => ({}));
 }

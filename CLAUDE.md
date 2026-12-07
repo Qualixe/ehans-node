@@ -86,6 +86,9 @@ eCommerce **modular monolith** in a pnpm workspace:
   (Steadfast + Pathao merchant APIs; keys in Settings → Couriers, app_settings key `couriers`, loaded at start and
   after each save, falling back to `STEADFAST_*` / `PATHAO_*` env; only real consignments; bulk = Steadfast).
   "Teams" are staff accounts (`orders.assigned_to_id`).
+  **Who has an order open** (`OrderPresenceService`, in memory, 30 s TTL): the edit popup and `/admin/orders/<n>`
+  send `POST admin/order-panel/orders/:n/viewing` every 10 s (manage access) and show "X has this order open too";
+  the list polls `GET admin/order-panel/viewing` and badges the row "X is viewing" (`order-presence.tsx`).
 - **Ops screens** (from the same demo; `OpsService`, `/admin/ops/*`, all on the `orders` section): `/admin/shipments`
   (Courier & COD: parcels per courier, payouts = COD − courier fee − 1%, "Mark received" sets `orders.cod_settled_at`),
   `/admin/block-list`, `/admin/fraud-checker` (any number via BD Courier + our orders), `/admin/security` (rules in
