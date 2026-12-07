@@ -308,7 +308,7 @@ eCommerce **modular monolith** in a pnpm workspace:
   reloads pages in a loop (stop dev, build, delete `.next` if it loops, restart dev).
 - `getStoreSettings()` / `getTrackingSettings()` are short-lived caches: call them after `await connection()` (or
   through `<WithStoreSettings>`), never during a prerender, or the dev server loops on "Date.now() while prerendering".
-- **Landing pages** (`/admin/landing-pages`, section `marketing`; `modules/landing`, `LandingService`; public
+- **Landing pages** (`/admin/landing-pages`, section `marketing`; the editor is its own page, `/admin/landing-pages/new` and `/admin/landing-pages/<id>` (`landing-editor.tsx`), not a popup; `modules/landing`, `LandingService`; public
   `GET /landing/:slug`, storefront `/lp/<slug>`): one product per page with headline, subheadline, optional hero image
   (`uploads/landing`), highlights, sanitized body HTML (`common/html-sanitizer.ts`, shared with products), FAQs, order
   button text. The built-in page (`landing-template.tsx`) is the client's landing design (Anti-Lost Belt file):
