@@ -101,8 +101,8 @@ function Screen({
           <div style={{ flex: 1 }}>
             <h2 className="section-title">Build a landing page</h2>
             <p className="small muted" style={{ margin: '4px 0 0' }}>
-              Pick a product, write a headline and benefits, add FAQ, video, countdown and an
-              upsell. The order form with cash on delivery is built in.
+              Pick a product and paste your own HTML page. Put [checkout] where the order form goes:
+              it becomes the real checkout with cash on delivery.
             </p>
           </div>
           <Link className="btn primary" href="/admin/landing-pages/new">
