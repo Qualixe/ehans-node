@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  applyAreaSuggestion,
   bundleDisplay,
   DISTRICTS,
   guessDistrict,
@@ -8,6 +9,7 @@ import {
   MAX_QUANTITY_PER_ITEM,
   type PublicLandingPage,
   type PublicStoreSettings,
+  suggestAreas,
   TRX_ID_PATTERN,
 } from '@ehans/shared';
 import { useRouter } from 'next/navigation';
@@ -234,6 +236,24 @@ export function LandingHtml({
       }
       if (m.t === 'ehc:guess') {
         return reply({ district: guessDistrict(text(m.address, 300))?.district.key ?? null });
+      }
+      if (m.t === 'ehc:areas') {
+        // "Mirpur, Dhaka" for the part being typed (none once it is already one of them)
+        const address = text(m.address, 300);
+        const typed = address.split(',').at(-1)?.trim().toLowerCase() ?? '';
+        const found = suggestAreas(address);
+        const done = found.some((x) => x.label.toLowerCase().endsWith(typed));
+        return reply({
+          list: done
+            ? []
+            : found.map((x) => ({
+                area: x.area,
+                name: x.district.name,
+                bn: x.district.bn,
+                key: x.district.key,
+                address: applyAreaSuggestion(address, x),
+              })),
+        });
       }
       if (m.t === 'ehc:focus') {
         const list = items(m.sel);

@@ -1,6 +1,8 @@
 'use client';
 
 import {
+  type AreaSuggestion,
+  applyAreaSuggestion,
   bundleDisplay,
   type CheckoutPaymentMethod,
   type CheckoutQuote,
@@ -11,6 +13,7 @@ import {
   type PublicLandingPage,
   type PublicPaymentOptions,
   type PublicStoreSettings,
+  suggestAreas,
   TRX_ID_PATTERN,
 } from '@ehans/shared';
 import { useRouter } from 'next/navigation';
@@ -281,6 +284,8 @@ export function LandingTemplate({
   const [distText, setDistText] = useState('');
   const [distOpen, setDistOpen] = useState(false);
   const [distAt, setDistAt] = useState(0);
+  const [addrOpen, setAddrOpen] = useState(false);
+  const [addrAt, setAddrAt] = useState(0);
   const distByHand = useRef(false);
   const [bad, setBad] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -447,6 +452,17 @@ export function LandingTemplate({
     setDistOpen(false);
     if (bad === 'district') setBad(null);
     setError(null);
+  };
+
+  /* ---------- address suggestions ("Mirpur, Dhaka", as the checkout page) ---------- */
+  const areas = addrOpen ? suggestAreas(values.address) : [];
+  const typedPart = values.address.split(',').at(-1)?.trim().toLowerCase() ?? '';
+  const showAreas =
+    areas.length > 0 && !areas.some((x) => x.label.toLowerCase().endsWith(typedPart));
+  const pickArea = (a: AreaSuggestion) => {
+    set('address', applyAreaSuggestion(values.address, a));
+    chooseDistrict(a.district.key);
+    setAddrOpen(false);
   };
 
   const set = (k: keyof typeof values, v: string) => {
@@ -819,28 +835,75 @@ export function LandingTemplate({
                       onChange={(e) => set('phone', e.target.value)}
                     />
                   </span>
-                  <span className="inp">
-                    <Icon
-                      w={1.9}
-                      d={
-                        <>
-                          <path d="M3 10.5 12 3l9 7.5" />
-                          <path d="M5 9v12h14V9" />
-                          <path d="M10 21v-6h4v6" />
-                        </>
-                      }
-                    />
-                    <input
-                      id="lpd-address"
-                      className={bad === 'address' ? 'bad' : undefined}
-                      autoComplete="shipping street-address"
-                      aria-label="সম্পূর্ণ ঠিকানা"
-                      placeholder="সম্পূর্ণ ঠিকানা (বাসা, রোড, এলাকা, থানা)"
-                      maxLength={300}
-                      value={values.address}
-                      onChange={(e) => set('address', e.target.value)}
-                    />
-                  </span>
+                  <div className={showAreas ? 'cb open' : 'cb'}>
+                    <span className="inp">
+                      <Icon
+                        w={1.9}
+                        d={
+                          <>
+                            <path d="M3 10.5 12 3l9 7.5" />
+                            <path d="M5 9v12h14V9" />
+                            <path d="M10 21v-6h4v6" />
+                          </>
+                        }
+                      />
+                      <input
+                        id="lpd-address"
+                        className={bad === 'address' ? 'bad' : undefined}
+                        autoComplete="shipping street-address"
+                        aria-label="সম্পূর্ণ ঠিকানা"
+                        placeholder="সম্পূর্ণ ঠিকানা (বাসা, রোড, এলাকা, থানা)"
+                        maxLength={300}
+                        value={values.address}
+                        role="combobox"
+                        aria-expanded={showAreas}
+                        aria-controls="lpd-addr-list"
+                        aria-autocomplete="list"
+                        onChange={(e) => {
+                          set('address', e.target.value);
+                          setAddrOpen(true);
+                          setAddrAt(0);
+                        }}
+                        onFocus={() => setAddrOpen(true)}
+                        onBlur={() => setAddrOpen(false)}
+                        onKeyDown={(e) => {
+                          if (!showAreas) return;
+                          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                            e.preventDefault();
+                            const n = areas.length;
+                            setAddrAt((i) => (i + (e.key === 'ArrowDown' ? 1 : n - 1)) % n);
+                          } else if (e.key === 'Enter') {
+                            e.preventDefault();
+                            pickArea(areas[Math.min(addrAt, areas.length - 1)]!);
+                          } else if (e.key === 'Escape') setAddrOpen(false);
+                        }}
+                      />
+                    </span>
+                    {showAreas ? (
+                      <ul className="cb-list" id="lpd-addr-list" role="listbox">
+                        {areas.map((a, i) => (
+                          <li
+                            key={a.label}
+                            role="option"
+                            aria-selected={i === addrAt}
+                            className={i === addrAt ? 'act' : undefined}
+                            // mousedown: before the input's blur closes the list
+                            onMouseDown={(e) => {
+                              e.preventDefault();
+                              pickArea(a);
+                            }}
+                            onMouseEnter={() => setAddrAt(i)}
+                          >
+                            <span>
+                              {a.area ? <b>{a.area}</b> : null}
+                              {a.area ? `, ${a.district.name}` : <b>{a.district.name}</b>}
+                            </span>
+                            <small>{a.district.bn}</small>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
+                  </div>
                   <div className={distOpen ? 'cb open' : 'cb'}>
                     <span className="inp">
                       <Icon

@@ -248,7 +248,7 @@ html{scroll-behavior:smooth}
 .lpd .row.tot{border-top:1px dashed #dcdce0;padding-top:10px;font-weight:700;font-size:18px}
 .lpd .row.tot .num{color:var(--brand)}
 .lpd .err{margin-top:12px;color:#b42318;background:#fff1f1;border-radius:10px;padding:10px 12px;font-size:14px}
-.lpd .submit{width:100%;margin-top:14px;min-height:58px;font-size:18px}
+.lpd .submit{width:100%;margin-top:14px;min-height:58px;font-size:18px;border-radius:10px}@media (max-width:600px){.lpd .submit{min-height:50px;font-size:16px;border-radius:8px}}
 .lpd .note{margin:10px 0 0;text-align:center;color:#8d929b;font-size:13px}
 .lpd .bump{position:relative;margin-top:16px;border-radius:14px;background:#fffaf9;border:2px solid transparent;transition:background .2s,border-color .2s}
 .lpd .bump.on{background:#f2faf5;border-color:var(--green)}

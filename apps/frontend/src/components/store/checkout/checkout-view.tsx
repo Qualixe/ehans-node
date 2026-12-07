@@ -52,7 +52,16 @@ import { availableGateways } from './payment-choice';
 
 type Values = Record<OrderField | 'note', string>;
 
-const SORTED = [...DISTRICTS].sort((a, b) => a.name.localeCompare(b.name));
+/** Dhaka first, then by Bangla name (the landing page's district list). */
+const SORTED = [...DISTRICTS].sort((a, b) =>
+  a.key === 'dhaka' ? -1 : b.key === 'dhaka' ? 1 : a.bn.localeCompare(b.bn, 'bn'),
+);
+/** Bangla or English typing, spaces and marks ignored */
+const normName = (v: string) =>
+  v
+    .normalize('NFC')
+    .toLowerCase()
+    .replace(/[^a-zঀ-৿]/g, '');
 const NOTE_MAX = 200;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** The last order's delivery details, filled in next time (this browser only). */
@@ -395,6 +404,41 @@ export function CheckoutView() {
     } else if (e.key === 'Escape') setSugOpen(false);
   };
 
+  // district: a search list (Bangla or English), as the landing page's checkout
+  const [distEdit, setDistEdit] = useState<string | null>(null);
+  const [distOpen, setDistOpen] = useState(false);
+  const [distAt, setDistAt] = useState(0);
+  const pickedDistrict = DISTRICTS.find((d) => d.key === values.district);
+  const distText = distEdit ?? pickedDistrict?.bn ?? '';
+  const distQuery = distEdit === null ? '' : normName(distEdit);
+  const distShown = distQuery
+    ? SORTED.filter(
+        (d) => normName(d.bn).includes(distQuery) || normName(d.name).includes(distQuery),
+      )
+    : SORTED;
+  const chooseDistrict = (key: string) => {
+    setDistEdit(null);
+    setDistOpen(false);
+    set('district', key);
+    validate('district', key);
+  };
+  const onDistrictKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setDistOpen(true);
+      setDistAt((i) => Math.min(i + 1, distShown.length - 1));
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setDistAt((i) => Math.max(i - 1, 0));
+    } else if (e.key === 'Enter' && distOpen) {
+      const d = distShown[distAt];
+      if (d) {
+        e.preventDefault();
+        chooseDistrict(d.key);
+      }
+    } else if (e.key === 'Escape') setDistOpen(false);
+  };
+
   const clearSaved = () => {
     try {
       window.localStorage.removeItem(SAVED_KEY);
@@ -638,23 +682,92 @@ export function CheckoutView() {
               </div>
               <div key={autoFlash} className={`${field('district')}${autoFlash ? ' auto' : ''}`}>
                 <span className="ic">{ICONS.district}</span>
-                <select
+                <input
                   id="checkout_district"
+                  className={`dco-dist${!values.district || estZone ? ' chip-on' : ''}`}
+                  role="combobox"
                   aria-label="District"
+                  aria-expanded={distOpen}
+                  aria-controls="checkout_district_list"
+                  aria-autocomplete="list"
                   autoComplete="address-level2"
-                  value={values.district}
-                  onChange={(e) => {
-                    set('district', e.target.value);
-                    validate('district', e.target.value);
+                  placeholder="জেলা"
+                  value={distText}
+                  onFocus={(e) => {
+                    e.target.select();
+                    setDistOpen(true);
+                    setDistAt(0);
                   }}
+                  onChange={(e) => {
+                    setDistEdit(e.target.value);
+                    set('district', '');
+                    setDistOpen(true);
+                    setDistAt(0);
+                  }}
+                  onKeyDown={onDistrictKey}
+                  onBlur={() => {
+                    setDistOpen(false);
+                    // a name typed in full counts as picked
+                    const n = distEdit === null ? '' : normName(distEdit);
+                    const hit = n
+                      ? DISTRICTS.find((d) => normName(d.bn) === n || normName(d.name) === n)
+                      : undefined;
+                    if (hit) chooseDistrict(hit.key);
+                    else if (distEdit !== null) {
+                      setDistEdit(null);
+                      if (distEdit) validate('district', '');
+                    }
+                  }}
+                />
+                {distOpen ? null : (
+                  <span
+                    className={values.district ? 'dco-dchip' : 'dco-dchip wait'}
+                    aria-live="polite"
+                  >
+                    {!values.district
+                      ? 'চার্জ অটো বসবে'
+                      : estZone
+                        ? `${estZone === 'inside_dhaka' ? 'ঢাকার ভিতরে' : 'ঢাকার বাইরে'} · ${delivery === 'Free' ? 'ফ্রি' : delivery}`
+                        : null}
+                  </span>
+                )}
+                <svg
+                  className="dco-chev"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
                 >
-                  <option value="">District</option>
-                  {SORTED.map((d) => (
-                    <option key={d.key} value={d.key}>
-                      {d.name}
-                    </option>
-                  ))}
-                </select>
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+                {distOpen ? (
+                  <ul className="dco-sug dco-dlist" id="checkout_district_list" role="listbox">
+                    {distShown.length ? (
+                      distShown.map((d, i) => (
+                        <li
+                          key={d.key}
+                          role="option"
+                          aria-selected={d.key === values.district}
+                          className={i === distAt ? 'on' : undefined}
+                          // mousedown: before the input's blur closes the list
+                          onMouseDown={(e) => {
+                            e.preventDefault();
+                            chooseDistrict(d.key);
+                          }}
+                          onMouseEnter={() => setDistAt(i)}
+                        >
+                          <span>{d.bn}</span>
+                          <small>{d.name}</small>
+                        </li>
+                      ))
+                    ) : (
+                      <li className="none">কিছু পাওয়া যায়নি — বানান চেক করুন</li>
+                    )}
+                  </ul>
+                ) : null}
                 <div className="msg">{ERRORS.district}</div>
               </div>
               <div className="note-lite">

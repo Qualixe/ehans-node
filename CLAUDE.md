@@ -32,7 +32,7 @@ eCommerce **modular monolith** in a pnpm workspace:
   (secret link, 30 days).
   The `/checkout` page is the client's demo checkout (`checkout-view.tsx`, styles `.dco` in `ehans-additions.css`):
   "Delivery information" (name, mobile, address with area suggestions while typing (`suggestAreas()` /
-  `applyAreaSuggestion()`, "Mirpur, Dhaka", `.dco-sug`; picking one sets the district), district filled from the address by `guessDistrict()`, note behind
+  `applyAreaSuggestion()`, "Mirpur, Dhaka", `.dco-sug`; picking one sets the district), district filled from the address by `guessDistrict()` and picked from a search list like the landing page (Bangla/English typing, charge chip, `.dco-dist`), note behind
   "+ Add a note"; the last order's details are refilled from localStorage `ehans-mart-customer`, else the signed-in
   profile, with "মুছে দিন"), "Payment method" (cash on delivery, or bKash / Nagad **Send Money**), "Your order" (lines
   with ×, totals, order bump, "অর্ডার কনফার্ম করুন · ৳total"). No email, thana, coupon, billing address or terms box
@@ -323,7 +323,7 @@ eCommerce **modular monolith** in a pnpm workspace:
   `LandingService.liveId`). Per-page order counts: `GET /admin/landing-stats` (orders module). **Custom HTML** (`landing_pages.custom_html`, editor
   toggle "Use my own HTML page"): the admin's whole page, stored raw and shown at `/lp/<slug>` in a full-window
   sandboxed iframe (`landing-html.tsx`; no allow-same-origin, so its scripts can't reach the shop); the first
-  `[checkout]` (`LANDING_CHECKOUT_SHORTCODE`, required) becomes a vanilla-JS order form (`checkout-embed.ts`: the landing design's whole checkout section, its CSS scoped under `.ehc`, cash on delivery + bKash/Nagad Send Money)
+  `[checkout]` (`LANDING_CHECKOUT_SHORTCODE`, required) becomes a vanilla-JS order form (`checkout-embed.ts`: the landing design's whole checkout section, address area suggestions via `ehc:areas`, its CSS scoped under `.ehc`, cash on delivery + bKash/Nagad Send Money)
   that asks the parent by postMessage for quotes, district guesses, drafts and to place the order; the parent
   allows only the page's product, variants, bundle sizes and upsell. `EhansCheckout.selectPack(n)` /
   `selectVariant()` / `scrollTo()` for the page's own buttons; colours from the page's `--brand`.
