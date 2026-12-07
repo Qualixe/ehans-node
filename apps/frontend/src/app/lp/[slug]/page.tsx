@@ -20,9 +20,6 @@ export async function generateMetadata({ params }: PageProps<'/lp/[slug]'>): Pro
   };
 }
 
-/** Theme colours of the landing template (its --lp-* variables). */
-const THEME = `:root{--lp-accent:#ea580c;--lp-accent-text:#ffffff;--lp-bg:#fff8f1;--lp-surface:#ffffff;--lp-text:#44403c;--lp-heading:#1c1917;--lp-radius:16px;--lp-heading-font:'Hind Siliguri',sans-serif;--lp-body-font:'Hind Siliguri',sans-serif}`;
-
 async function Landing({ params }: { params: PageProps<'/lp/[slug]'>['params'] }) {
   const { slug } = await params;
   await connection();
@@ -36,11 +33,8 @@ async function Landing({ params }: { params: PageProps<'/lp/[slug]'>['params'] }
 /** A landing page: one product, its offer and the cash-on-delivery order form. */
 export default function LandingPage({ params }: PageProps<'/lp/[slug]'>) {
   return (
-    <>
-      <style>{THEME}</style>
-      <Suspense fallback={null}>
-        <Landing params={params} />
-      </Suspense>
-    </>
+    <Suspense fallback={null}>
+      <Landing params={params} />
+    </Suspense>
   );
 }

@@ -2,59 +2,99 @@
 
 import {
   bundleDisplay,
+  type CheckoutPaymentMethod,
   type CheckoutQuote,
   DISTRICTS,
+  guessDistrict,
+  MANUAL_ACCOUNT_KINDS,
   MAX_QUANTITY_PER_ITEM,
   type PublicLandingPage,
+  type PublicPaymentOptions,
   type PublicStoreSettings,
+  TRX_ID_PATTERN,
 } from '@ehans/shared';
 import { useRouter } from 'next/navigation';
-import { type FormEvent, useEffect, useRef, useState, useTransition } from 'react';
+import { type FormEvent, type ReactNode, useEffect, useRef, useState, useTransition } from 'react';
 import {
   checkoutSessionKey,
   resetCheckoutSession,
   saveDraft,
 } from '@/components/store/checkout/incomplete';
 import {
-  ORDER_FIELDS,
   ORDER_RULES,
-  type OrderField,
   confirmationUrl,
   normalizePhone,
 } from '@/components/store/checkout/order-form';
 import { placeOrder } from '@/lib/checkout-actions';
-import { quoteCheckout } from '@/lib/checkout-quote';
+import { paymentOptions, quoteCheckout } from '@/lib/checkout-quote';
 import { countLandingView } from '@/lib/landing-actions';
 import { trackEvent } from '@/lib/tracking';
 
 /** "৳1,150" */
 const tk = (n: number) => `৳${Math.round(n).toLocaleString('en-US')}`;
-/** Bangla digits (the template writes counts and the countdown in Bangla). */
-const bn = (v: number | string) => String(v).replace(/\d/g, (d) => '০১২৩৪৫৬৭৮৯'[Number(d)]!);
-const SORTED = [...DISTRICTS].sort((a, b) => a.name.localeCompare(b.name));
-const MESSAGES: Record<OrderField, string> = {
-  name: 'আপনার নাম লিখুন',
-  phone: 'সঠিক ১১ ডিজিটের মোবাইল নাম্বার দিন (01XXXXXXXXX)',
-  district: 'আপনার জেলা নির্বাচন করুন',
-  address: 'পুরো ঠিকানা লিখুন (বাসা, রোড, এলাকা, থানা)',
-};
+const BN = '০১২৩৪৫৬৭৮৯';
+const bnDigits = (v: number | string) => String(v).replace(/\d/g, (d) => BN[Number(d)]!);
+/** Bangla digits typed into the phone box become English ones. */
+const enDigits = (v: string) => v.replace(/[০-৯]/g, (d) => String(BN.indexOf(d)));
+const norm = (v: string) =>
+  v
+    .normalize('NFC')
+    .toLowerCase()
+    .replace(/[^a-zঀ-৿]/g, '');
+/** Dhaka first, then by Bangla name (the design's district list). */
+const DISTRICT_LIST = [...DISTRICTS].sort((a, b) =>
+  a.key === 'dhaka' ? -1 : b.key === 'dhaka' ? 1 : a.bn.localeCompare(b.bn, 'bn'),
+);
 
-const Check = () => (
-  <svg viewBox="0 0 24 24" aria-hidden="true">
-    <path
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.4"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      d="m5 12.5 4.5 4.5L19 7.5"
-    />
+/* ---------- icons (the design's) ---------- */
+const Icon = ({ d, w = 2, className }: { d: ReactNode; w?: number; className?: string }) => (
+  <svg
+    className={className}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth={w}
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    {d}
   </svg>
 );
+const PHONE_D = (
+  <path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z" />
+);
+const CHECK_D = <path d="M20 6 9 17l-5-5" />;
+const X_D = <path d="M18 6 6 18M6 6l12 12" />;
+const CHEV_D = <path d="m6 9 6 6 6-6" />;
+const COPY_D = (
+  <>
+    <rect x="9" y="9" width="12" height="12" rx="2" />
+    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+  </>
+);
+const BOLT = (
+  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d="M13 2 3 14h8l-1 8 10-12h-8l1-8z" />
+  </svg>
+);
+const CHIP_ICONS = [
+  <g key="lock">
+    <rect x="4" y="11" width="16" height="10" rx="2" />
+    <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+  </g>,
+  <path key="arrows" d="M3 12h18M3 12l4-4M3 12l4 4M21 12l-4-4M21 12l-4 4" />,
+  <path key="shield" d="M12 2 4 6v6c0 5 3.5 8.5 8 10 4.5-1.5 8-5 8-10V6z" />,
+];
 const WA_PATH =
   'M17.47 14.38c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.03-.52-.07-.15-.67-1.61-.92-2.21-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.21 3.08c.15.2 2.1 3.2 5.08 4.49.71.31 1.26.49 1.69.63.71.23 1.36.2 1.87.12.57-.09 1.76-.72 2-1.41.25-.7.25-1.29.17-1.41-.07-.13-.27-.2-.57-.35M12.05 21.5h-.01a9.4 9.4 0 0 1-4.8-1.32l-.34-.2-3.57.94.95-3.48-.22-.36a9.4 9.4 0 0 1-1.44-5.02c0-5.2 4.24-9.44 9.45-9.44 2.52 0 4.9.99 6.68 2.77a9.38 9.38 0 0 1 2.76 6.68c0 5.21-4.24 9.44-9.46 9.44m8.04-17.48A11.3 11.3 0 0 0 12.05.7C5.78.7.67 5.8.67 12.07c0 2 .52 3.96 1.52 5.69L.57 23.7l6.07-1.6a11.33 11.33 0 0 0 5.42 1.38h.01c6.27 0 11.38-5.1 11.38-11.38 0-3.04-1.18-5.9-3.33-8.05';
-const CALL_PATH =
-  'M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z';
+
+const WALLETS = {
+  bkash_manual: { key: 'bkash', cls: 'bk', name: 'bKash', bn: 'বিকাশ' },
+  nagad_manual: { key: 'nagad', cls: 'ng', name: 'Nagad', bn: 'নগদ' },
+} as const;
+type WalletMethod = keyof typeof WALLETS;
+const WALLET_METHODS = Object.keys(WALLETS) as WalletMethod[];
 
 /** Seconds left until midnight in Bangladesh (the daily offer). */
 const secondsToMidnight = () => {
@@ -73,180 +113,82 @@ function Countdown() {
       window.clearInterval(t);
     };
   }, []);
-  const cell = (v: number | null, label: string) => (
-    <div className="lp-countdown__box">
-      <span className="lp-countdown__number">
-        {v === null ? '০০' : bn(String(v).padStart(2, '0'))}
-      </span>
-      <span className="lp-countdown__label">{label}</span>
+  const two = (v: number | null) => (v === null ? '০০' : bnDigits(String(v).padStart(2, '0')));
+  return (
+    <div className="cdown">
+      <span>অফার শেষ হতে বাকি</span>
+      <b>{two(left === null ? null : Math.floor(left / 3600))}</b>:
+      <b>{two(left === null ? null : Math.floor((left % 3600) / 60))}</b>:
+      <b>{two(left === null ? null : left % 60)}</b>
     </div>
   );
-  return (
-    <section className="lp-countdown">
-      <div className="lp-countdown__inner">
-        <h2 className="lp-countdown__title">Offer ends soon – order today!</h2>
-        <div className="lp-countdown__clock">
-          {cell(left === null ? null : Math.floor(left / 3600), 'ঘন্টা')}
-          {cell(left === null ? null : Math.floor((left % 3600) / 60), 'মিনিট')}
-          {cell(left === null ? null : left % 60, 'সেকেন্ড')}
-        </div>
-      </div>
-    </section>
-  );
 }
 
-/** Photo carousel with thumbnails and a zoom button (template data-carousel). */
-function Carousel({
-  images,
-  alt,
-  onZoom,
-}: {
-  images: string[];
-  alt: string;
-  onZoom: (src: string) => void;
-}) {
-  const track = useRef<HTMLDivElement>(null);
-  const [active, setActive] = useState(0);
-  const [edge, setEdge] = useState({ start: true, end: images.length < 2 });
-  const step = () => {
-    const slides = track.current?.children;
-    if (!slides || slides.length < 2) return track.current?.clientWidth ?? 0;
-    return (slides[1] as HTMLElement).offsetLeft - (slides[0] as HTMLElement).offsetLeft;
-  };
-  const sync = () => {
-    const t = track.current;
-    if (!t) return;
-    setEdge({ start: t.scrollLeft <= 2, end: t.scrollLeft >= t.scrollWidth - t.clientWidth - 2 });
-    setActive(Math.min(Math.round(t.scrollLeft / Math.max(1, step())), images.length - 1));
-  };
-  const go = (i: number) => {
-    const slides = track.current?.children;
-    if (!slides?.[i]) return;
-    track.current!.scrollTo({
-      left: (slides[i] as HTMLElement).offsetLeft - (slides[0] as HTMLElement).offsetLeft,
-      behavior: 'smooth',
-    });
-  };
-  return (
-    <section className="lp-carousel-section">
-      <div className="lp-carousel-wrap">
-        <div className="lp-carousel-header">
-          <h2 className="lp-carousel-title">Take a closer look</h2>
-        </div>
-        <div className="lp-carousel">
-          <button
-            type="button"
-            className="lp-carousel__nav lp-carousel__nav--prev"
-            aria-label="Previous photo"
-            disabled={edge.start}
-            onClick={() => track.current?.scrollBy({ left: -step(), behavior: 'smooth' })}
-          >
-            ‹
-          </button>
-          <div
-            className="lp-carousel__track"
-            ref={track}
-            onScroll={() => requestAnimationFrame(sync)}
-          >
-            {images.map((src) => (
-              <div key={src} className="lp-carousel__card">
-                <img src={src} alt={alt} loading="lazy" decoding="async" />
-                <button
-                  type="button"
-                  className="lp-carousel__zoom"
-                  aria-label="View larger photo"
-                  onClick={() => onZoom(src)}
-                >
-                  ⤢
-                </button>
-              </div>
-            ))}
-          </div>
-          <button
-            type="button"
-            className="lp-carousel__nav lp-carousel__nav--next"
-            aria-label="Next photo"
-            disabled={edge.end}
-            onClick={() => track.current?.scrollBy({ left: step(), behavior: 'smooth' })}
-          >
-            ›
-          </button>
-        </div>
-        <div className="lp-carousel-thumbs">
-          {images.map((src, i) => (
-            <button
-              key={src}
-              type="button"
-              className={i === active ? 'lp-thumb is-active' : 'lp-thumb'}
-              aria-label={`Show photo ${i + 1}`}
-              onClick={() => go(i)}
-            >
-              <img src={src} alt="" loading="lazy" decoding="async" />
-            </button>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-/** YouTube / Facebook video (YouTube loads only when tapped, like the template). */
+/** YouTube / Facebook video (YouTube loads only when tapped). */
 function Video({ url }: { url: string }) {
   const yt = url.match(
     /(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|shorts\/|embed\/))([\w-]{6,})/,
   )?.[1];
   const [playing, setPlaying] = useState(false);
   const fb = /facebook\.com|fb\.watch/.test(url);
+  if (!yt && !fb) return null;
   return (
-    <section className="lp-section">
-      <div className="lp-container lp-narrow">
-        <div className="lp-heading">
-          <h2>Watch the video</h2>
+    <section className="sec">
+      <div className="wrap">
+        <span className="eyebrow">ভিডিও</span>
+        <div className="sec-h rv">
+          <h2>ভিডিওতে দেখুন</h2>
         </div>
-        {yt ? (
-          <div
-            className="lp-video"
-            style={{ cursor: playing ? 'default' : 'pointer' }}
-            onClick={() => setPlaying(true)}
-          >
-            {playing ? (
-              <iframe
-                src={`https://www.youtube-nocookie.com/embed/${yt}?autoplay=1&rel=0`}
-                title="Product video"
-                allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture"
-                allowFullScreen
-              ></iframe>
-            ) : (
-              <>
-                <img src={`https://i.ytimg.com/vi/${yt}/hqdefault.jpg`} alt="" loading="lazy" />
-                <span className="lp-video__play" aria-label="Play video">
-                  ▶
-                </span>
-              </>
-            )}
-          </div>
-        ) : fb ? (
-          <div className="lp-video">
+        <div className="vid rv" onClick={() => setPlaying(true)}>
+          {fb || playing ? (
             <iframe
-              src={`https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(url)}&show_text=false`}
+              src={
+                yt
+                  ? `https://www.youtube-nocookie.com/embed/${yt}?autoplay=1&rel=0`
+                  : `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(url)}&show_text=false`
+              }
               title="Product video"
-              allow="autoplay; clipboard-write; encrypted-media; picture-in-picture"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
               allowFullScreen
             ></iframe>
-          </div>
-        ) : (
-          <div className="lp-center">
-            <a className="lp-btn" href={url} target="_blank" rel="noopener">
-              Watch the video
-            </a>
-          </div>
-        )}
+          ) : (
+            <>
+              <img src={`https://i.ytimg.com/vi/${yt}/hqdefault.jpg`} alt="" loading="lazy" />
+              <span className="play" aria-label="ভিডিও চালান">
+                ▶
+              </span>
+            </>
+          )}
+        </div>
       </div>
     </section>
   );
 }
 
-/** The landing page (template "landing", class for class), on the real product and checkout. */
+/** "Title — text" highlights become a card title and its line. */
+const splitHighlight = (h: string): [string, string | null] => {
+  const m = /^(.{2,60}?)\s+[—–-]\s+(.+)$/.exec(h) ?? /^(.{2,40}?):\s+(.+)$/.exec(h);
+  return m ? [m[1]!, m[2]!] : [h, null];
+};
+
+type Choice = {
+  key: string;
+  qty: number;
+  variantId: string | null;
+  title: string;
+  sub: string | null;
+  price: number;
+  compareAt: number | null;
+  badge: string | null;
+  img: string | null;
+  soldOut: boolean;
+};
+
+/**
+ * The landing page in the client's landing design (hero with packages, feature cards, the
+ * checkout card with Send Money, order bump, help bar, sticky mobile bar), on the real
+ * product, its bundles, the API's prices and the real order.
+ */
 export function LandingTemplate({
   page,
   store,
@@ -256,37 +198,101 @@ export function LandingTemplate({
 }) {
   const router = useRouter();
   const product = page.product;
-  const inStock = product.variants.filter((v) => v.stock > 0);
-  const [variantId, setVariantId] = useState<string | null>(
-    product.options.length ? (inStock[0]?.id ?? null) : null,
-  );
-  const variant = product.variants.find((v) => v.id === variantId);
-  const price = variant?.price ?? product.price;
-  const compare = variant?.compareAtPrice ?? product.compareAtPrice;
-  const was = compare && compare > price ? compare : null;
-  const stock = product.options.length ? (variant?.stock ?? 0) : product.stock;
   const images = product.images.map((i) => i.url).filter(Boolean);
-  const hero = page.heroImage ?? images[0] ?? null;
-
-  const [values, setValues] = useState({ name: '', phone: '', district: '', address: '' });
-  const [errors, setErrors] = useState<Partial<Record<OrderField, string>>>({});
-  // Landing pages → "Bundle & Save": the product's own bundle offers are the only choices
+  const hasOptions = product.options.length > 0;
   const bundles = [...product.bundles].sort((a, b) => a.quantity - b.quantity);
-  const [packs, setPacks] = useState(
+  const [variantId, setVariantId] = useState<string | null>(
+    hasOptions ? (product.variants.find((v) => v.stock > 0)?.id ?? null) : null,
+  );
+  const variant = product.variants.find((v) => v.id === variantId) ?? null;
+  const unit = variant?.price ?? product.price;
+  const unitWas = variant?.compareAtPrice ?? product.compareAtPrice;
+  const stock = hasOptions ? (variant?.stock ?? 0) : product.stock;
+  const maxQty = Math.max(1, Math.min(MAX_QUANTITY_PER_ITEM, stock || 1));
+  const hero = page.heroImage ?? variant?.imageUrl ?? images[0] ?? null;
+
+  // package cards: the product's bundles, else its variants, else the product itself
+  const choices: Choice[] = bundles.length
+    ? bundles.map((b, i) => {
+        const show = bundleDisplay(unit, b);
+        return {
+          key: `b${b.quantity}`,
+          qty: b.quantity,
+          variantId,
+          title: b.title,
+          sub: b.perPieceText ?? `${tk(show.total / b.quantity)}/PCS`,
+          price: show.total,
+          compareAt: show.compareAt,
+          badge: b.badge,
+          img: variant?.imageUrl ?? images[i % Math.max(1, images.length)] ?? null,
+          soldOut: false,
+        };
+      })
+    : hasOptions
+      ? product.variants.map((v) => ({
+          key: v.id,
+          qty: 1,
+          variantId: v.id,
+          title: v.title,
+          sub: null,
+          price: v.price,
+          compareAt: v.compareAtPrice && v.compareAtPrice > v.price ? v.compareAtPrice : null,
+          badge: null,
+          img: v.imageUrl ?? images[0] ?? null,
+          soldOut: v.stock <= 0,
+        }))
+      : [
+          {
+            key: 'one',
+            qty: 1,
+            variantId: null,
+            title: product.name,
+            sub: null,
+            price: product.price,
+            compareAt: unitWas && unitWas > unit ? unitWas : null,
+            badge: null,
+            img: images[0] ?? null,
+            soldOut: false,
+          },
+        ];
+  const [packQty, setPackQty] = useState(
     () => (bundles.find((b) => b.isDefault) ?? bundles[0])?.quantity ?? 1,
   );
+  const [qty, setQty] = useState(1); // no bundles: pieces
+  const chosen =
+    choices.find((c) =>
+      bundles.length ? c.qty === packQty : hasOptions ? c.variantId === variantId : true,
+    ) ?? choices[0]!;
+  const pieces = bundles.length ? chosen.qty : Math.min(qty, maxQty);
+  const pick = (c: Choice) => {
+    if (c.soldOut) return;
+    if (bundles.length) setPackQty(c.qty);
+    else if (c.variantId) setVariantId(c.variantId);
+  };
+
+  const [values, setValues] = useState({ name: '', phone: '', address: '' });
+  const [district, setDistrict] = useState('');
+  const [distText, setDistText] = useState('');
+  const [distOpen, setDistOpen] = useState(false);
+  const [distAt, setDistAt] = useState(0);
+  const distByHand = useRef(false);
+  const [bad, setBad] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [addUpsell, setAddUpsell] = useState(false);
   const [quote, setQuote] = useState<CheckoutQuote | null>(null);
-  const [alert, setAlert] = useState<string | null>(null);
+  const [payments, setPayments] = useState<PublicPaymentOptions | null>(null);
+  const [pay, setPay] = useState<'cod' | WalletMethod>('cod');
+  const [trx, setTrx] = useState('');
+  const [copied, setCopied] = useState<string | null>(null);
   const [placing, startPlacing] = useTransition();
-  const [zoom, setZoom] = useState<string | null>(null);
-  const [sticky, setSticky] = useState(false);
-  const lightbox = useRef<HTMLDialogElement>(null);
+  const [showBar, setShowBar] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
   const tracked = useRef(false);
-  const maxPacks = Math.max(1, Math.min(MAX_QUANTITY_PER_ITEM, stock || 1));
 
+  const phone = normalizePhone(values.phone);
+  const quotePhone = ORDER_RULES.phone(values.phone) ? phone : null;
   const items = [
-    { productId: product.id, variantId, quantity: packs },
+    { productId: product.id, variantId: hasOptions ? variantId : null, quantity: pieces },
     ...(addUpsell && page.upsell
       ? [{ productId: page.upsell.productId, variantId: page.upsell.variantId, quantity: 1 }]
       : []),
@@ -305,112 +311,184 @@ export function LandingTemplate({
     void countLandingView(page.slug);
   }, [page.slug]);
 
-  // exact prices from the API (offer price, upsell, delivery by district)
+  // Send Money wallets switched on in Settings → Payments
+  useEffect(() => {
+    void paymentOptions().then(setPayments);
+  }, []);
+
+  // exact prices from the API (bundles, upsell, delivery by district and offers)
   useEffect(() => {
     let cancelled = false;
     const t = window.setTimeout(async () => {
       const r = await quoteCheckout(
         JSON.parse(itemsKey),
-        values.district || null,
+        district || null,
         null,
-        null,
+        quotePhone,
         page.id,
       );
       if (cancelled) return;
-      if ('quote' in r) {
-        setQuote(r.quote);
-        setAlert(null);
-      } else setAlert(r.error);
+      if ('quote' in r) setQuote(r.quote);
+      else setError(r.error);
     }, 200);
     return () => {
       cancelled = true;
       window.clearTimeout(t);
     };
-  }, [itemsKey, values.district, page.id]);
+  }, [itemsKey, district, quotePhone, page.id]);
 
   // the order panel's "Incomplete orders" once a valid phone is typed
   useEffect(() => {
-    saveDraft({ ...values, items: JSON.parse(itemsKey) });
-  }, [values, itemsKey]);
+    saveDraft({ ...values, district, items: JSON.parse(itemsKey) });
+  }, [values, district, itemsKey]);
 
-  // sticky bar: after the hero, hidden at the order form (template data-sticky-bar)
+  // read the district from the address the shopper types (unless picked by hand)
   useEffect(() => {
-    const heroEl = document.querySelector('.lp-hero');
+    if (distByHand.current) return;
+    const t = window.setTimeout(() => {
+      const g = guessDistrict(values.address);
+      if (g && g.district.key !== district) {
+        setDistrict(g.district.key);
+        setDistText(g.district.bn);
+      }
+    }, 350);
+    return () => window.clearTimeout(t);
+  }, [values.address, district]);
+
+  // reveal on scroll + the mobile bar (hidden over the order section)
+  useEffect(() => {
+    root.current?.classList.add('js'); // reveal animations only once scripts run
+    const els = document.querySelectorAll('.lpd .rv');
+    let io: IntersectionObserver | null = null;
+    if ('IntersectionObserver' in window) {
+      const observer = new IntersectionObserver(
+        (es) =>
+          es.forEach((en) => {
+            if (en.isIntersecting) {
+              en.target.classList.add('in');
+              observer.unobserve(en.target);
+            }
+          }),
+        { rootMargin: '0px 0px -8% 0px' },
+      );
+      els.forEach((el) => observer.observe(el));
+      io = observer;
+    } else els.forEach((el) => el.classList.add('in'));
     const order = document.getElementById('order');
-    if (!('IntersectionObserver' in window)) return;
-    const state = { pastHero: !heroEl, atOrder: false };
-    const update = () => setSticky(state.pastHero && !state.atOrder);
-    const a = new IntersectionObserver(([e]) => {
-      state.pastHero = !e!.isIntersecting && e!.boundingClientRect.top < 0;
-      update();
-    });
-    const b = new IntersectionObserver(
-      ([e]) => {
-        state.atOrder = e!.isIntersecting;
-        update();
-      },
-      { rootMargin: '0px 0px -30% 0px' },
-    );
-    if (heroEl) a.observe(heroEl);
-    if (order) b.observe(order);
+    const onScroll = () => {
+      if (!order) return;
+      const r = order.getBoundingClientRect();
+      setShowBar(!(r.top < window.innerHeight * 0.85 && r.bottom > 0));
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
     return () => {
-      a.disconnect();
-      b.disconnect();
+      io?.disconnect();
+      window.removeEventListener('scroll', onScroll);
     };
   }, []);
 
-  useEffect(() => {
-    if (zoom) lightbox.current?.showModal();
-  }, [zoom]);
-
-  const set = (k: OrderField, v: string) => {
-    setValues((s) => ({ ...s, [k]: v }));
-    if (errors[k] && ORDER_RULES[k](v)) setErrors((e) => ({ ...e, [k]: undefined }));
-  };
+  /* ---------- prices (the API's once quoted) ---------- */
   const main = quote?.lines.find((l) => l.productId === product.id);
-  const linePrice = main?.lineSubtotal ?? price * packs;
-  const chosen = bundles.find((b) => b.quantity === packs) ?? null;
-  const chosenShow = chosen ? bundleDisplay(price, chosen) : null;
-  const saving = chosenShow
-    ? Math.max(0, (chosenShow.compareAt ?? price * packs) - linePrice)
-    : was
-      ? (was - price) * packs
-      : 0;
-  const zone = values.district ? (quote?.zone ?? null) : null;
-  const total = quote?.total ?? null;
+  const packPrice = main
+    ? main.lineSubtotal - main.lineDiscount
+    : bundles.length
+      ? chosen.price
+      : unit * pieces;
+  const wasEach = unitWas && unitWas > unit ? unitWas : null;
+  const packWas = bundles.length ? chosen.compareAt : wasEach ? wasEach * pieces : null;
+  const saving = packWas && packWas > packPrice ? packWas - packPrice : 0;
+  const savePercent = packWas && saving ? Math.round((saving / packWas) * 100) : 0;
+  const upsellPrice = addUpsell && page.upsell ? page.upsell.price : 0;
+  const subtotal = quote ? quote.subtotal - quote.bundleDiscount : packPrice + upsellPrice;
+  const otherDiscount = quote ? quote.discount - quote.bundleDiscount : 0;
+  const zone = district ? (quote?.zone ?? null) : null;
+  const shipping = zone ? (quote?.shipping ?? 0) : null;
+  const total = quote?.total ?? subtotal;
 
+  /* ---------- payment ---------- */
+  const wallets = WALLET_METHODS.filter((m) => payments?.manual[WALLETS[m].key]);
+  // Fraud & security: a risky number pays first (no cash on delivery)
+  const adv = quote?.advanceRequired ?? null;
+  const method: CheckoutPaymentMethod =
+    wallets.find((m) => m === pay) ?? (adv ? (wallets[0] ?? 'cod') : 'cod');
+  const wallet = method === 'bkash_manual' || method === 'nagad_manual' ? WALLETS[method] : null;
+  const account = wallet ? (payments?.manual[wallet.key] ?? null) : null;
+
+  const copy = async (what: string, text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      return;
+    }
+    setCopied(what);
+    window.setTimeout(() => setCopied(null), 1500);
+  };
+
+  /* ---------- district picker (Bangla or English typing) ---------- */
+  const q = norm(distText);
+  const picked = DISTRICTS.find((d) => d.key === district);
+  const distShown =
+    q && picked?.bn !== distText
+      ? DISTRICT_LIST.filter((d) => norm(d.bn).includes(q) || norm(d.name).includes(q))
+      : DISTRICT_LIST;
+  const chooseDistrict = (key: string) => {
+    const d = DISTRICTS.find((x) => x.key === key);
+    if (!d) return;
+    distByHand.current = true;
+    setDistrict(d.key);
+    setDistText(d.bn);
+    setDistOpen(false);
+    if (bad === 'district') setBad(null);
+    setError(null);
+  };
+
+  const set = (k: keyof typeof values, v: string) => {
+    setValues((s) => ({ ...s, [k]: k === 'phone' ? enDigits(v).replace(/[^0-9+]/g, '') : v }));
+    if (bad === k) setBad(null);
+    setError(null);
+  };
+  const onFocusForm = () => {
+    if (tracked.current) return;
+    tracked.current = true;
+    trackEvent('InitiateCheckout', {
+      value: packPrice,
+      contentIds: [product.id],
+      numItems: pieces,
+    });
+  };
+
+  const fail = (field: string, msg: string) => {
+    setBad(field);
+    setError(msg);
+    document.getElementById(`lpd-${field}`)?.focus();
+  };
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    const found = Object.fromEntries(
-      ORDER_FIELDS.filter((f) => !ORDER_RULES[f](values[f])).map((f) => [f, MESSAGES[f]]),
-    ) as Partial<Record<OrderField, string>>;
-    setErrors(found);
-    const first = ORDER_FIELDS.find((f) => found[f]);
-    if (first) {
-      document
-        .getElementById(`lp-${first}`)
-        ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      return;
-    }
-    if (product.options.length && !variantId) {
-      setAlert('একটি অপশন নির্বাচন করুন');
-      return;
-    }
-    setAlert(null);
+    if (!ORDER_RULES.name(values.name)) return fail('name', 'অনুগ্রহ করে আপনার নাম লিখুন');
+    if (!ORDER_RULES.phone(values.phone)) return fail('phone', 'সঠিক ১১ ডিজিটের মোবাইল নম্বর দিন');
+    if (!ORDER_RULES.address(values.address)) return fail('address', 'অনুগ্রহ করে সম্পূর্ণ ঠিকানা লিখুন');
+    if (!district) return fail('district', 'লিস্ট থেকে আপনার জেলা বেছে নিন');
+    if (hasOptions && !variantId) return setError('একটি অপশন বেছে নিন');
+    if (wallet && !TRX_ID_PATTERN.test(trx))
+      return fail('trx', 'পেমেন্টের পর পাওয়া ট্রানজেকশন আইডি (TrxID) লিখুন');
+    setError(null);
     startPlacing(async () => {
       const r = await placeOrder({
         mode: 'buy_now',
         items,
         customerName: values.name.trim(),
-        phone: normalizePhone(values.phone),
+        phone,
         address: values.address.trim(),
-        district: values.district,
+        district,
         couponCode: null,
         landingPageId: page.id,
         sessionKey: checkoutSessionKey() || null,
+        paymentMethod: method,
+        trxId: wallet ? trx : null,
       });
       if ('errors' in r) {
-        setAlert(r.errors[0] ?? 'Something went wrong. Please try again or call us.');
+        setError(r.errors[0] ?? 'অর্ডার করা যায়নি। আবার চেষ্টা করুন বা আমাদের কল করুন।');
         return;
       }
       resetCheckoutSession();
@@ -418,172 +496,176 @@ export function LandingTemplate({
     });
   };
 
-  const waText = `Hi, I want to know about this product: ${product.name}`;
-  const features: [string, string, string][] = [
-    ['💵', 'Cash on delivery', 'See the product first, then pay the delivery person.'],
-    [
-      '🚚',
-      'Delivery all over Bangladesh',
-      `Inside Dhaka ${tk(store.deliveryInsideDhaka)}, outside Dhaka ${tk(store.deliveryOutsideDhaka)}.`,
-    ],
-    ['🔍', 'Check before you pay', 'Open the parcel in front of the rider and check it.'],
-    ['📞', 'Order by phone', `Call ${store.phone} or message us on WhatsApp.`],
-  ];
+  const chips = page.highlights
+    .map((h) => splitHighlight(h)[0])
+    .filter((h) => h.length <= 24)
+    .slice(0, 3);
+  const cards = page.highlights.map((h, i) => {
+    const [title, text] = splitHighlight(h);
+    return { title, text, img: images[(i + 1) % Math.max(1, images.length)] ?? null };
+  });
+  const tel = `tel:${store.phone.replace(/[^\d+]/g, '')}`;
+  const wa = store.whatsapp.replace(/\D/g, '');
+  const waText = encodeURIComponent(`আসসালামু আলাইকুম, আমি ${product.name} অর্ডার করতে চাই।`);
+  const packCards = choices.length > 1;
+  const lineImg = chosen.img ?? hero;
 
   return (
-    <>
-      <div className="lp-announcement">
-        Cash on delivery all over Bangladesh · Check the product before you pay
+    <div ref={root} className="lpd">
+      <div className="strip">
+        {page.offerText ?? 'সারা বাংলাদেশে ক্যাশ অন ডেলিভারি — পণ্য দেখে টাকা দিন'}
       </div>
-      <header className="lp-header">
-        <div className="lp-container lp-header__inner">
-          <a href="/" className="lp-logo" aria-label={store.name}>
-            <img src={store.logo} alt={store.name} decoding="async" />
+      <header className="hd">
+        <div className="wrap">
+          <a className="logo" href="#top" aria-label={store.name}>
+            <img src={store.logo} alt={store.name} height="32" />
           </a>
-          <a href="#order" className="lp-header__btn">
-            {page.ctaText}
-          </a>
+          <div className="hd-r">
+            <a className="call" href={tel}>
+              <Icon d={PHONE_D} />
+              <span className="num">{store.phone}</span>
+            </a>
+            <a className="btn btn-red hd-cta" href="#order">
+              {page.ctaText}
+            </a>
+          </div>
         </div>
       </header>
 
-      <main>
-        <section className="lp-hero">
-          <div className="lp-container lp-hero__row">
-            <div className="lp-hero__content">
-              <h1 className="lp-hero__title">{page.headline}</h1>
-              {page.subheadline ? <p className="lp-hero__description">{page.subheadline}</p> : null}
-              {page.highlights.length ? (
-                <ul className="lp-checks">
-                  {page.highlights.map((h) => (
-                    <li key={h}>{h}</li>
-                  ))}
-                </ul>
+      <main id="top">
+        <section className="hero">
+          <div className="wrap hero-grid">
+            <div className="stage">
+              <div className="disc"></div>
+              {hero ? (
+                <img src={hero} alt={product.name} width="800" height="800" fetchPriority="high" />
               ) : null}
-              <div className="lp-price">
-                <span className="lp-price__now">{tk(price)}</span>
-                {was ? (
+              {savePercent ? (
+                <div className="tag50">
+                  <div>
+                    <b className="num">{savePercent}%</b>
+                    <small>ছাড়</small>
+                  </div>
+                </div>
+              ) : null}
+              {chips.map((c, i) => (
+                <span key={c} className={`chip c${i + 1}`}>
+                  <i>
+                    <Icon w={2.4} d={CHIP_ICONS[i]} />
+                  </i>
+                  {c}
+                </span>
+              ))}
+            </div>
+            <div className="copy">
+              <span className="kicker">
+                <span>অফার</span>
+                {product.name}
+              </span>
+              <h1>{page.headline}</h1>
+              {page.subheadline ? <p className="pname">{page.subheadline}</p> : null}
+              <div className="price">
+                <b className="num">{tk(packPrice)}</b>
+                {packWas && saving ? (
                   <>
-                    <s className="lp-price__was">{tk(was)}</s>
-                    <span className="lp-price__save">
-                      {Math.round((1 - price / was) * 100)}% ছাড়
-                    </span>
+                    <s className="num">{tk(packWas)}</s>
+                    <em>{tk(saving)} সাশ্রয়</em>
                   </>
                 ) : null}
               </div>
-              {product.ratingCount || product.soldCount ? (
-                <div className="lp-stats">
-                  {product.ratingCount ? (
-                    <div className="lp-stats__item">
-                      <span className="lp-stats__icon" aria-hidden="true">
-                        ⭐
-                      </span>
-                      <span className="lp-stats__info">
-                        <span className="lp-stats__value">
-                          {(product.ratingAverage ?? 0).toFixed(1)}
-                        </span>
-                        <span className="lp-stats__label">{product.ratingCount} reviews</span>
-                      </span>
-                    </div>
-                  ) : null}
-                  {product.soldCount ? (
-                    <div className="lp-stats__item">
-                      <span className="lp-stats__icon" aria-hidden="true">
-                        📦
-                      </span>
-                      <span className="lp-stats__info">
-                        <span className="lp-stats__value">{bn(product.soldCount)}+</span>
-                        <span className="lp-stats__label">পিস বিক্রি হয়েছে</span>
-                      </span>
-                    </div>
-                  ) : null}
-                </div>
+              {page.showCountdown ? <Countdown /> : null}
+              {packCards ? (
+                <>
+                  <p className="hp-lbl">প্যাকেজ বেছে নিন</p>
+                  <div className="hpacks">
+                    {choices.map((c) => (
+                      <button
+                        key={c.key}
+                        type="button"
+                        className={c.key === chosen.key ? 'hpack on' : 'hpack'}
+                        aria-pressed={c.key === chosen.key}
+                        disabled={c.soldOut}
+                        onClick={() => pick(c)}
+                      >
+                        {c.badge ? <span className="pop">{c.badge}</span> : null}
+                        {c.img ? <img src={c.img} alt="" /> : null}
+                        <span className="t">{c.title}</span>
+                        <span className="num">{c.soldOut ? 'স্টক শেষ' : tk(c.price)}</span>
+                      </button>
+                    ))}
+                  </div>
+                </>
               ) : null}
-              <div className="lp-hero__cta">
-                <a href="#order" className="lp-btn lp-btn--hero">
-                  {page.ctaText}
+              <div className="hero-cta">
+                <a className="btn btn-red satin" href="#order">
+                  {page.ctaText} <Icon w={2.4} d={<path d="M5 12h14M13 6l6 6-6 6" />} />
                 </a>
               </div>
-            </div>
-            {hero ? (
-              <div className="lp-hero__media">
-                <img src={hero} alt={product.name} fetchPriority="high" decoding="async" />
-                {page.offerText ? <span className="lp-hero__badge">{page.offerText}</span> : null}
+              <div className="assure">
+                {['ক্যাশ অন ডেলিভারি', 'দেখে নিয়ে টাকা দিন', 'সারা দেশে ডেলিভারি'].map((t) => (
+                  <span key={t}>
+                    <Icon w={2.4} d={CHECK_D} />
+                    {t}
+                  </span>
+                ))}
               </div>
-            ) : null}
+            </div>
           </div>
         </section>
 
-        <section className="lp-trust">
-          <div className="lp-container lp-trust__row">
-            {['Cash on delivery', 'Fast delivery', 'Check before you pay', 'Order by phone'].map(
-              (t) => (
-                <span key={t} className="lp-trust__item">
-                  <Check /> {t}
-                </span>
-              ),
-            )}
-          </div>
-        </section>
-
-        <section className="lp-section">
-          <div className="lp-container">
-            <div className="lp-heading">
-              <h2>Why customers love it</h2>
+        {cards.length ? (
+          <section className="sec">
+            <div className="wrap">
+              <span className="eyebrow">কেন এই পণ্য</span>
+              <div className="sec-h rv">
+                <h2>কেন সবাই এটা পছন্দ করছে</h2>
+              </div>
+              <div className="fcards">
+                {cards.map((c) => (
+                  <div key={c.title} className="fcard rv">
+                    {c.img ? (
+                      <div className="fph">
+                        <img src={c.img} alt={c.title} loading="lazy" width="800" height="800" />
+                      </div>
+                    ) : null}
+                    <div className="ftx">
+                      <h3>{c.title}</h3>
+                      {c.text ? <p>{c.text}</p> : null}
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
-            <div className="lp-features">
-              {features.map(([icon, title, text]) => (
-                <div key={title} className="lp-feature">
-                  <span className="lp-feature__icon">{icon}</span>
-                  <h3>{title}</h3>
-                  <p>{text}</p>
-                </div>
-              ))}
-            </div>
-            <div className="lp-center">
-              <a href="#order" className="lp-btn">
-                {page.ctaText}
-              </a>
-            </div>
-          </div>
-        </section>
+          </section>
+        ) : null}
 
         {page.bodyHtml ? (
-          <section className="lp-section lp-section--alt">
-            <div className="lp-container lp-narrow">
+          <section className="sec cream">
+            <div className="wrap">
               {/* sanitized by the API (same allowlist as product descriptions) */}
-              <div className="lp-richtext" dangerouslySetInnerHTML={{ __html: page.bodyHtml }} />
+              <div className="rich rv" dangerouslySetInnerHTML={{ __html: page.bodyHtml }} />
             </div>
           </section>
         ) : null}
 
         {page.videoUrl ? <Video url={page.videoUrl} /> : null}
 
-        {images.length ? <Carousel images={images} alt={product.name} onZoom={setZoom} /> : null}
-
-        {page.showCountdown ? <Countdown /> : null}
-
-        {page.reviews.length ? (
-          <section className="lp-section">
-            <div className="lp-container">
-              <div className="lp-heading">
-                <h2>What our customers say</h2>
+        {page.showReviews && page.reviews.length ? (
+          <section className="sec cream">
+            <div className="wrap">
+              <span className="eyebrow">রিভিউ</span>
+              <div className="sec-h rv">
+                <h2>গ্রাহকরা যা বলছেন</h2>
               </div>
-              <div className="lp-reviews">
-                {page.reviews.map((r, i) => (
-                  <figure key={i} className="lp-review">
-                    <span className="lp-stars" aria-label={`${r.rating} out of 5`}>
+              <div className="revs">
+                {page.reviews.slice(0, 6).map((r, i) => (
+                  <figure key={i} className="rev rv">
+                    <span className="stars" aria-label={`${r.rating} / 5`}>
                       {'★'.repeat(r.rating)}
-                      <span className="lp-stars__off" style={{ opacity: 0.25 }}>
-                        {'★'.repeat(5 - r.rating)}
-                      </span>
+                      <i>{'★'.repeat(Math.max(0, 5 - r.rating))}</i>
                     </span>
                     <blockquote>{r.body}</blockquote>
-                    <figcaption>
-                      <span className="lp-review__avatar">
-                        {r.name.trim().charAt(0).toUpperCase()}
-                      </span>{' '}
-                      {r.name}
-                    </figcaption>
+                    <figcaption>{r.name}</figcaption>
                   </figure>
                 ))}
               </div>
@@ -591,313 +673,527 @@ export function LandingTemplate({
           </section>
         ) : null}
 
-        <section className="lp-order-section" id="order">
-          <div className="lp-order-container">
-            <h2 className="lp-order-title">Order now – pay on delivery</h2>
-            <p className="lp-order-sub">
-              Fill in your name, number and address. We will call you to confirm.
-            </p>
-            <form
-              className="lp-order-form"
-              noValidate
-              onSubmit={submit}
-              onFocus={() => {
-                if (tracked.current) return;
-                tracked.current = true;
-                trackEvent('InitiateCheckout', {
-                  value: linePrice,
-                  contentIds: [product.id],
-                  numItems: packs,
-                });
-              }}
-            >
-              {alert ? <p className="lp-alert">{alert}</p> : null}
-              <div className="lp-order-wrapper">
-                <div className="lp-order-left">
-                  <fieldset className="lp-field">
-                    <legend className="lp-label">পরিমাণ নির্বাচন করুন *</legend>
-                    <div className="lp-variation-group">
-                      {bundles.length ? (
-                        bundles.map((b) => {
-                          const show = bundleDisplay(price, b);
-                          return (
-                            <label className="lp-variation" key={b.quantity}>
-                              <input
-                                type="radio"
-                                name="offer"
-                                className="lp-variation__radio"
-                                checked={packs === b.quantity}
-                                disabled={b.quantity > maxPacks}
-                                onChange={() => setPacks(b.quantity)}
-                              />
-                              <span className="lp-variation__btn">
-                                <span className="lp-variation__dot" aria-hidden="true"></span>
-                                <span className="lp-variation__name">
-                                  {b.title}
-                                  {b.badge ? ` · ${b.badge}` : ''}
-                                  {show.savePercent ? ` (${bn(show.savePercent)}% ছাড়)` : ''}
-                                </span>
-                                <span className="lp-variation__price">
-                                  {show.compareAt && show.compareAt > show.total ? (
-                                    <s>{tk(show.compareAt)}</s>
-                                  ) : null}
-                                  <span>{tk(show.total)}</span>
-                                </span>
-                              </span>
-                            </label>
-                          );
-                        })
-                      ) : (
-                        <label className="lp-variation">
-                          <input
-                            type="radio"
-                            name="offer"
-                            className="lp-variation__radio"
-                            checked
-                            readOnly
-                          />
-                          <span className="lp-variation__btn">
-                            <span className="lp-variation__dot" aria-hidden="true"></span>
-                            <span className="lp-variation__name">1 piece</span>
-                            <span className="lp-variation__price">
-                              {was ? <s>{tk(was)}</s> : null}
-                              <span>{tk(price)}</span>
+        <section className="order" id="order">
+          <div className="wrap">
+            <div className="sec-h">
+              <span className="co-pill">
+                <Icon
+                  w={2.2}
+                  d={
+                    <>
+                      <circle cx="9" cy="21" r="1" />
+                      <circle cx="20" cy="21" r="1" />
+                      <path d="M1 1h4l2.7 13.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L23 6H6" />
+                    </>
+                  }
+                />
+                চেকআউট
+              </span>
+              <h2>অর্ডার করতে ফর্মটি পূরণ করুন</h2>
+              <p>কোনো অগ্রিম টাকা লাগবে না — পণ্য হাতে পেয়ে পরিশোধ করুন</p>
+            </div>
+            <form className="o-grid" onSubmit={submit} onFocus={onFocusForm} noValidate>
+              <div className="card">
+                {packCards ? (
+                  <>
+                    <p className="lbl">প্যাকেজ বেছে নিন</p>
+                    <div className="packs">
+                      {choices.map((c) => (
+                        <button
+                          key={c.key}
+                          type="button"
+                          className={c.key === chosen.key ? 'pack on' : 'pack'}
+                          aria-pressed={c.key === chosen.key}
+                          disabled={c.soldOut}
+                          onClick={() => pick(c)}
+                        >
+                          {c.badge ? (
+                            <span className="ptag">
+                              {BOLT}
+                              {c.badge}
                             </span>
+                          ) : null}
+                          <span className="dot"></span>
+                          {c.img ? <img src={c.img} alt="" /> : null}
+                          <span className="t">
+                            <span className="nm">{c.title}</span>
+                            {c.soldOut ? (
+                              <span className="sub">স্টক শেষ</span>
+                            ) : c.sub ? (
+                              <span className="sub num">{c.sub}</span>
+                            ) : null}
                           </span>
-                        </label>
-                      )}
-                      {page.upsell ? (
-                        <label className="lp-variation">
-                          <input
-                            type="checkbox"
-                            className="lp-variation__radio"
-                            checked={addUpsell}
-                            onChange={(e) => setAddUpsell(e.target.checked)}
-                          />
-                          <span className="lp-variation__btn">
-                            <span className="lp-variation__dot" aria-hidden="true"></span>
-                            <span className="lp-variation__name">সাথে নিন: {page.upsell.name}</span>
-                            <span className="lp-variation__price">
-                              <span>+{tk(page.upsell.price)}</span>
-                            </span>
+                          <span className="p num">
+                            {c.compareAt && c.compareAt > c.price ? <s>{tk(c.compareAt)}</s> : null}
+                            <b>{tk(c.price)}</b>
                           </span>
-                        </label>
-                      ) : null}
+                        </button>
+                      ))}
                     </div>
-                  </fieldset>
-                  {product.options.length ? (
-                    <div className="lp-field">
-                      <label className="lp-label" htmlFor="lp-variant">
-                        {product.options.map((o) => o.name).join(' / ')} *
-                      </label>
-                      <select
-                        id="lp-variant"
-                        className="lp-input"
-                        value={variantId ?? ''}
-                        onChange={(e) => setVariantId(e.target.value || null)}
+                  </>
+                ) : null}
+                {hasOptions && bundles.length ? (
+                  <>
+                    <p className="lbl">{product.options.map((o) => o.name).join(' / ')}</p>
+                    <div className="vopts">
+                      {product.variants.map((v) => (
+                        <button
+                          key={v.id}
+                          type="button"
+                          className={v.id === variantId ? 'on' : undefined}
+                          aria-pressed={v.id === variantId}
+                          disabled={v.stock <= 0}
+                          onClick={() => setVariantId(v.id)}
+                        >
+                          {v.title}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                ) : null}
+                {!bundles.length ? (
+                  <>
+                    <p className="lbl">পরিমাণ</p>
+                    <div className="qty">
+                      <button
+                        type="button"
+                        aria-label="কমান"
+                        disabled={pieces <= 1}
+                        onClick={() => setQty(Math.max(1, pieces - 1))}
                       >
-                        {product.variants.map((v) => (
-                          <option key={v.id} value={v.id} disabled={v.stock <= 0}>
-                            {v.title}
-                            {v.stock <= 0 ? ' (স্টক নেই)' : ''}
-                          </option>
-                        ))}
-                      </select>
+                        −
+                      </button>
+                      <b className="num">{pieces}</b>
+                      <button
+                        type="button"
+                        aria-label="বাড়ান"
+                        disabled={pieces >= maxQty}
+                        onClick={() => setQty(Math.min(maxQty, pieces + 1))}
+                      >
+                        +
+                      </button>
                     </div>
-                  ) : null}
-                  <div className="lp-field">
-                    <label className="lp-label" htmlFor="lp-name">
-                      নাম *
-                    </label>
+                  </>
+                ) : null}
+                <p className="lbl">আপনার তথ্য দিন</p>
+                <div className="fields">
+                  <span className="inp">
+                    <Icon
+                      w={1.9}
+                      d={
+                        <>
+                          <circle cx="12" cy="8" r="4" />
+                          <path d="M4 21a8 8 0 0 1 16 0" />
+                        </>
+                      }
+                    />
                     <input
-                      id="lp-name"
-                      className="lp-input"
-                      required
-                      maxLength={100}
-                      autoComplete="name"
-                      placeholder="আপনার নাম লিখুন"
-                      aria-invalid={errors.name ? true : undefined}
+                      id="lpd-name"
+                      className={bad === 'name' ? 'bad' : undefined}
+                      autoComplete="shipping name"
+                      aria-label="আপনার নাম"
+                      placeholder="আপনার পূর্ণ নাম"
+                      maxLength={120}
                       value={values.name}
                       onChange={(e) => set('name', e.target.value)}
                     />
-                    {errors.name ? <p className="field-error">{errors.name}</p> : null}
-                  </div>
-                  <div className="lp-field">
-                    <label className="lp-label" htmlFor="lp-phone">
-                      মোবাইল নাম্বার *
-                    </label>
+                  </span>
+                  <span className="inp">
+                    <Icon w={1.9} d={PHONE_D} />
                     <input
-                      id="lp-phone"
-                      className="lp-input"
+                      id="lpd-phone"
+                      className={bad === 'phone' ? 'bad' : undefined}
                       type="tel"
-                      inputMode="tel"
-                      required
-                      autoComplete="tel"
-                      placeholder="01XXXXXXXXX"
-                      aria-invalid={errors.phone ? true : undefined}
+                      inputMode="numeric"
+                      autoComplete="shipping tel"
+                      maxLength={14}
+                      aria-label="মোবাইল নম্বর"
+                      placeholder="মোবাইল নম্বর (01XXXXXXXXX)"
                       value={values.phone}
                       onChange={(e) => set('phone', e.target.value)}
                     />
-                    {errors.phone ? <p className="field-error">{errors.phone}</p> : null}
-                  </div>
-                  <div className="lp-field">
-                    <label className="lp-label" htmlFor="lp-district">
-                      জেলা *
-                    </label>
-                    <select
-                      id="lp-district"
-                      className="lp-input"
-                      required
-                      aria-invalid={errors.district ? true : undefined}
-                      value={values.district}
-                      onChange={(e) => set('district', e.target.value)}
-                    >
-                      <option value="">আপনার জেলা নির্বাচন করুন</option>
-                      {SORTED.map((d) => (
-                        <option key={d.key} value={d.key}>
-                          {d.bn} ({d.name})
-                        </option>
-                      ))}
-                    </select>
-                    {errors.district ? <p className="field-error">{errors.district}</p> : null}
-                  </div>
-                  <div className="lp-field">
-                    <label className="lp-label" htmlFor="lp-address">
-                      ঠিকানা *
-                    </label>
+                  </span>
+                  <span className="inp">
+                    <Icon
+                      w={1.9}
+                      d={
+                        <>
+                          <path d="M3 10.5 12 3l9 7.5" />
+                          <path d="M5 9v12h14V9" />
+                          <path d="M10 21v-6h4v6" />
+                        </>
+                      }
+                    />
                     <input
-                      id="lp-address"
-                      className="lp-input"
-                      required
-                      maxLength={500}
-                      autoComplete="street-address"
-                      placeholder="বাসা, রোড, এলাকা, থানা"
-                      aria-invalid={errors.address ? true : undefined}
+                      id="lpd-address"
+                      className={bad === 'address' ? 'bad' : undefined}
+                      autoComplete="shipping street-address"
+                      aria-label="সম্পূর্ণ ঠিকানা"
+                      placeholder="সম্পূর্ণ ঠিকানা (বাসা, রোড, এলাকা, থানা)"
+                      maxLength={300}
                       value={values.address}
                       onChange={(e) => set('address', e.target.value)}
                     />
-                    {errors.address ? <p className="field-error">{errors.address}</p> : null}
-                  </div>
-                </div>
-
-                <div className="lp-order-right">
-                  <div className="lp-summary">
-                    <div className="lp-summary__head">
-                      <h3 className="lp-summary__title">পণ্যের বিবরণ</h3>
-                      {stock > 0 && stock <= 10 ? (
-                        <span className="lp-blink-alert">🚨 মাত্র {bn(stock)}টি বাকি!</span>
-                      ) : null}
-                    </div>
-                    <div className="lp-summary__item">
-                      <span className="lp-summary__thumb">
-                        {variant?.imageUrl || images[0] ? (
-                          <img
-                            src={variant?.imageUrl ?? images[0]}
-                            alt={product.name}
-                            loading="lazy"
-                          />
+                  </span>
+                  <div className={distOpen ? 'cb open' : 'cb'}>
+                    <span className="inp">
+                      <Icon
+                        w={1.9}
+                        d={
+                          <>
+                            <path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z" />
+                            <circle cx="12" cy="9" r="2.5" />
+                          </>
+                        }
+                      />
+                      <input
+                        id="lpd-district"
+                        className={bad === 'district' ? 'bad chip-on' : 'chip-on'}
+                        role="combobox"
+                        aria-label="জেলা"
+                        aria-expanded={distOpen}
+                        aria-controls="lpd-dist-list"
+                        aria-autocomplete="list"
+                        autoComplete="shipping address-level2"
+                        placeholder="জেলা"
+                        value={distText}
+                        onFocus={(e) => {
+                          e.target.select();
+                          setDistOpen(true);
+                          setDistAt(0);
+                        }}
+                        onChange={(e) => {
+                          setDistText(e.target.value);
+                          setDistrict('');
+                          setDistOpen(true);
+                          setDistAt(0);
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'ArrowDown') {
+                            e.preventDefault();
+                            setDistOpen(true);
+                            setDistAt((i) => Math.min(i + 1, distShown.length - 1));
+                          } else if (e.key === 'ArrowUp') {
+                            e.preventDefault();
+                            setDistAt((i) => Math.max(i - 1, 0));
+                          } else if (e.key === 'Enter' && distOpen) {
+                            const d = distShown[distAt];
+                            if (d) {
+                              e.preventDefault();
+                              chooseDistrict(d.key);
+                            }
+                          } else if (e.key === 'Escape') setDistOpen(false);
+                        }}
+                        onBlur={() => {
+                          window.setTimeout(() => setDistOpen(false), 120);
+                          const n = norm(distText);
+                          const hit = n
+                            ? DISTRICTS.find((d) => norm(d.bn) === n || norm(d.name) === n)
+                            : undefined;
+                          if (hit && hit.key !== district) chooseDistrict(hit.key);
+                        }}
+                      />
+                      <span className={district ? 'dchip' : 'dchip wait'} aria-live="polite">
+                        {!district ? (
+                          'চার্জ অটো বসবে'
+                        ) : zone && shipping !== null ? (
+                          <>
+                            <Icon w={2.6} d={CHECK_D} />
+                            {zone === 'inside_dhaka' ? 'ঢাকার ভিতরে' : 'ঢাকার বাইরে'} ·{' '}
+                            <b className="num">{shipping ? tk(shipping) : 'ফ্রি'}</b>
+                          </>
                         ) : null}
                       </span>
-                      <div className="lp-summary__details">
-                        <span className="lp-summary__name">{product.name}</span>
-                        <span className="lp-summary__package">
-                          {variant ? `${variant.title} · ` : ''}
-                          {chosen ? chosen.title : packs > 1 ? `1 piece × ${bn(packs)}` : '1 piece'}
-                        </span>
-                        {chosen ? null : (
-                          <div className="lp-summary__qty">
-                            <span className="lp-summary__qty-label">পরিমাণ</span>
-                            <div className="lp-qty">
-                              <button
-                                type="button"
-                                className="lp-qty__btn lp-qty__btn--minus"
-                                aria-label="কমান"
-                                disabled={packs <= 1}
-                                onClick={() => setPacks((p) => Math.max(1, p - 1))}
-                              >
-                                −
-                              </button>
-                              <span className="lp-qty__value" aria-live="polite">
-                                {bn(packs)}
-                              </span>
-                              <button
-                                type="button"
-                                className="lp-qty__btn lp-qty__btn--plus"
-                                aria-label="বাড়ান"
-                                disabled={packs >= maxPacks}
-                                onClick={() => setPacks((p) => Math.min(maxPacks, p + 1))}
-                              >
-                                +
-                              </button>
-                            </div>
-                          </div>
+                      <Icon className="chev" w={2.2} d={CHEV_D} />
+                    </span>
+                    {distOpen ? (
+                      <ul className="cb-list" id="lpd-dist-list" role="listbox">
+                        {distShown.length ? (
+                          distShown.map((d, i) => (
+                            <li
+                              key={d.key}
+                              role="option"
+                              aria-selected={d.key === district}
+                              className={i === distAt ? 'act' : undefined}
+                              onMouseDown={(e) => {
+                                e.preventDefault();
+                                chooseDistrict(d.key);
+                              }}
+                            >
+                              <span>{d.bn}</span>
+                              <small>{d.name}</small>
+                            </li>
+                          ))
+                        ) : (
+                          <li className="none">কিছু পাওয়া যায়নি — বানান চেক করুন</li>
                         )}
-                      </div>
-                      <span className="lp-summary__line-total">{tk(linePrice)}</span>
-                    </div>
-                    <dl className="lp-summary__rows">
-                      <div className="lp-summary__row">
-                        <dt>পণ্যের দাম</dt>
-                        <dd>{quote ? tk(quote.subtotal) : '—'}</dd>
-                      </div>
-                      {saving > 0 ? (
-                        <div className="lp-summary__row lp-summary__row--save">
-                          <dt>আপনার সাশ্রয়</dt>
-                          <dd>{tk(saving)}</dd>
-                        </div>
-                      ) : null}
-                      <div className="lp-summary__row">
-                        <dt>ডেলিভারি খরচ</dt>
-                        <dd>
-                          {!values.district
-                            ? 'জেলা নির্বাচন করুন'
-                            : quote?.freeShipping
-                              ? 'ফ্রি'
-                              : quote && zone
-                                ? tk(quote.shipping)
-                                : '—'}
-                        </dd>
-                      </div>
-                      <div className="lp-summary__row lp-summary__row--total">
-                        <dt>সর্বমোট</dt>
-                        <dd>{total === null ? '—' : tk(total)}</dd>
-                      </div>
-                    </dl>
-                    <div className="lp-payment">
-                      <h4 className="lp-payment__title">পেমেন্ট পদ্ধতি</h4>
-                      <label className="lp-payment__option">
-                        <input type="radio" checked disabled readOnly />
-                        <span>Cash On Delivery</span>
-                      </label>
-                      <p className="lp-payment__note">ডেলিভারির সময় নগদ অর্থ প্রদান করুন।</p>
-                    </div>
-                    <button type="submit" className="lp-submit" disabled={placing || stock <= 0}>
+                      </ul>
+                    ) : null}
+                  </div>
+                  {!zone ? (
+                    <p className="c-hint">
                       <span>
-                        {stock <= 0 ? 'Sold out' : placing ? 'অর্ডার করা হচ্ছে…' : 'Confirm order'}
+                        ঢাকার ভিতরে <b className="num">{tk(store.deliveryInsideDhaka)}</b> · ঢাকার
+                        বাইরে <b className="num">{tk(store.deliveryOutsideDhaka)}</b> — জেলা দিলে
+                        চার্জ অটো বসবে
                       </span>
-                      <span className="lp-submit__total">
-                        {!placing && total !== null && stock > 0
-                          ? Math.round(total).toLocaleString('en-US')
-                          : ''}
-                      </span>
+                    </p>
+                  ) : null}
+                </div>
+                {wallets.length ? (
+                  <>
+                    <div className="sep"></div>
+                    <p className="lbl">পেমেন্ট মেথড</p>
+                    <div className="pays">
+                      {!adv ? (
+                        <label className={method === 'cod' ? 'pay full on' : 'pay full'}>
+                          <input
+                            type="radio"
+                            name="pay"
+                            value="cod"
+                            checked={method === 'cod'}
+                            onChange={() => setPay('cod')}
+                          />
+                          <span className="dot"></span>
+                          <span className="pn">
+                            <b>ক্যাশ অন ডেলিভারি</b>
+                            <small>পণ্য হাতে পেয়ে টাকা দিন</small>
+                          </span>
+                        </label>
+                      ) : null}
+                      {wallets.map((m) => (
+                        <label key={m} className={method === m ? 'pay on' : 'pay'}>
+                          <input
+                            type="radio"
+                            name="pay"
+                            value={m}
+                            checked={method === m}
+                            onChange={() => setPay(m)}
+                          />
+                          <span className="dot"></span>
+                          <span className="pn">
+                            <b>{WALLETS[m].name}</b>
+                          </span>
+                          <span className={`pm-logo ${WALLETS[m].cls}`}>{WALLETS[m].bn}</span>
+                        </label>
+                      ))}
+                    </div>
+                    {adv ? (
+                      <p className="c-hint">
+                        <span>এই নম্বরে অর্ডারের জন্য আগে পেমেন্ট করতে হবে।</span>
+                      </p>
+                    ) : null}
+                    {wallet && account ? (
+                      <div className={wallet.cls === 'ng' ? 'wal ng' : 'wal'}>
+                        <div className="wal-h">
+                          <span className={`pm-logo ${wallet.cls}`}>{wallet.bn}</span>
+                          <span>
+                            <b>{wallet.bn}-এ পেমেন্ট করুন</b>
+                            <small>
+                              {MANUAL_ACCOUNT_KINDS[account.kind].action} করুন, তারপর ট্রানজেকশন আইডি
+                              দিন
+                            </small>
+                          </span>
+                        </div>
+                        <div className="wal-r">
+                          <span>পরিমাণ</span>
+                          <b className={zone ? 'num' : 'num pend'}>
+                            {zone ? tk(total) : 'আগে জেলা বেছে নিন'}
+                          </b>
+                          <button
+                            type="button"
+                            className={copied === 'amt' ? 'cp done' : 'cp'}
+                            disabled={!zone}
+                            onClick={() => void copy('amt', String(Math.round(total)))}
+                          >
+                            <Icon d={COPY_D} />
+                            <span>{copied === 'amt' ? 'কপি ✓' : 'কপি'}</span>
+                          </button>
+                        </div>
+                        <div className="wal-r">
+                          <span>
+                            {wallet.bn} নম্বর ({MANUAL_ACCOUNT_KINDS[account.kind].bn})
+                          </span>
+                          <b className="num">{account.number}</b>
+                          <button
+                            type="button"
+                            className={copied === 'num' ? 'cp done' : 'cp'}
+                            onClick={() => void copy('num', account.number)}
+                          >
+                            <Icon d={COPY_D} />
+                            <span>{copied === 'num' ? 'কপি ✓' : 'কপি'}</span>
+                          </button>
+                        </div>
+                        <label className="wal-tx">
+                          <span>ট্রানজেকশন আইডি (TrxID)</span>
+                          <input
+                            id="lpd-trx"
+                            className={bad === 'trx' ? 'bad' : undefined}
+                            autoComplete="off"
+                            autoCapitalize="characters"
+                            maxLength={20}
+                            placeholder="যেমন: 9BX7K2M4QA"
+                            value={trx}
+                            onChange={(e) => {
+                              setTrx(e.target.value.replace(/[^a-z0-9]/gi, '').toUpperCase());
+                              if (bad === 'trx') setBad(null);
+                              setError(null);
+                            }}
+                          />
+                        </label>
+                      </div>
+                    ) : null}
+                  </>
+                ) : null}
+              </div>
+
+              <div className="card sum">
+                <p className="lbl">আপনার অর্ডার</p>
+                <div className="items">
+                  <div className="it">
+                    <span className="th">
+                      {lineImg ? <img src={lineImg} alt="" /> : null}
+                      <span className="q">{pieces}</span>
+                    </span>
+                    <span className="nm">
+                      {product.name}
+                      <small>
+                        {[bundles.length ? chosen.title : null, variant?.title]
+                          .filter(Boolean)
+                          .join(' · ') || `${pieces} পিস`}
+                      </small>
+                    </span>
+                    <span className="pr num">{tk(packPrice)}</span>
+                    <button type="button" className="rm ghost" tabIndex={-1} aria-hidden="true">
+                      <Icon w={2.6} d={X_D} />
                     </button>
                   </div>
+                  {addUpsell && page.upsell ? (
+                    <div className="it">
+                      <span className="th">
+                        {page.upsell.image ? <img src={page.upsell.image} alt="" /> : null}
+                        <span className="q">1</span>
+                      </span>
+                      <span className="nm">
+                        {page.upsell.name}
+                        <small>স্পেশাল অফার</small>
+                      </span>
+                      <span className="pr num">{tk(page.upsell.price)}</span>
+                      <button
+                        type="button"
+                        className="rm"
+                        aria-label="অফারটা সরান"
+                        onClick={() => setAddUpsell(false)}
+                      >
+                        <Icon w={2.6} d={X_D} />
+                      </button>
+                    </div>
+                  ) : null}
                 </div>
+                <div className="rows">
+                  <div className="row">
+                    <span>Subtotal</span>
+                    <span className="num">{tk(subtotal)}</span>
+                  </div>
+                  {otherDiscount > 0 ? (
+                    <div className="row">
+                      <span>Discount</span>
+                      <span className="num">−{tk(otherDiscount)}</span>
+                    </div>
+                  ) : null}
+                  <div className="row">
+                    <span>Delivery charge</span>
+                    {shipping === null ? (
+                      <span className="pend">Select district</span>
+                    ) : (
+                      <span className="num">{shipping ? tk(shipping) : 'Free'}</span>
+                    )}
+                  </div>
+                  <div className="row tot">
+                    <span>
+                      Total
+                      {shipping === null ? <small>Excluding delivery charge</small> : null}
+                    </span>
+                    <span className="num">{tk(total)}</span>
+                  </div>
+                </div>
+                {page.upsell ? (
+                  <div className={addUpsell ? 'bump on' : 'bump'}>
+                    <svg className="ants" aria-hidden="true">
+                      <rect x="1" y="1" rx="13" ry="13" />
+                    </svg>
+                    <div className="bump-body">
+                      {page.upsell.image ? (
+                        <div className="bump-img">
+                          <img src={page.upsell.image} alt={page.upsell.name} />
+                        </div>
+                      ) : null}
+                      <div>
+                        <b>{page.upsell.name}</b>
+                        <div className="bp num">
+                          <strong>{tk(page.upsell.price)}</strong>
+                        </div>
+                        <small>একই পার্সেলে যাবে — আলাদা ডেলিভারি চার্জ নেই</small>
+                      </div>
+                    </div>
+                    <div className="bump-act">
+                      {addUpsell ? (
+                        <div className="bump-done fade">
+                          <span>
+                            <Icon w={3} d={CHECK_D} />
+                            অ্যাড হয়ে গেছে
+                          </span>
+                          <button
+                            type="button"
+                            className="bump-rm"
+                            aria-label="নিব না, রিমুভ করুন"
+                            onClick={() => setAddUpsell(false)}
+                          >
+                            <Icon w={2.4} d={X_D} />
+                            রিমুভ
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          className="bump-yes"
+                          onClick={() => setAddUpsell(true)}
+                        >
+                          <span className="box"></span>হ্যাঁ, আমি এটাও নিতে চাই
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ) : null}
+                {error ? (
+                  <div className="err" role="alert">
+                    {error}
+                  </div>
+                ) : null}
+                <button type="submit" className="btn btn-red submit satin" disabled={placing}>
+                  {BOLT}
+                  {placing ? 'অর্ডার হচ্ছে…' : `অর্ডার কনফার্ম করুন · ${tk(total)}`}
+                </button>
+                <p className="note">অর্ডারের পর আমাদের প্রতিনিধি কল করে কনফার্ম করবেন</p>
               </div>
             </form>
           </div>
         </section>
 
         {page.faqs.length ? (
-          <section className="lp-section lp-section--alt">
-            <div className="lp-container lp-narrow">
-              <div className="lp-heading">
-                <h2>Frequently asked questions</h2>
+          <section className="sec cream">
+            <div className="wrap">
+              <span className="eyebrow">প্রশ্ন ও উত্তর</span>
+              <div className="sec-h rv">
+                <h2>সাধারণ জিজ্ঞাসা</h2>
               </div>
-              <div className="lp-faq">
-                {page.faqs.map((f, i) => (
-                  <details key={f.question} open={i === 0}>
-                    <summary>{f.question}</summary>
+              <div className="faq rv">
+                {page.faqs.map((f) => (
+                  <details key={f.question}>
+                    <summary>
+                      {f.question}
+                      <Icon w={2.2} d={CHEV_D} />
+                    </summary>
                     <p>{f.answer}</p>
                   </details>
                 ))}
@@ -905,68 +1201,60 @@ export function LandingTemplate({
             </div>
           </section>
         ) : null}
+
+        <section className="help">
+          <div className="wrap">
+            <div className="hbar">
+              <span className="hb-ic">
+                <Icon d={PHONE_D} />
+              </span>
+              <span className="hb-tx">
+                <b>অর্ডার করতে সমস্যা হচ্ছে?</b>
+                <small>আমাদের সাথে যোগাযোগ করুন, আমরা সাহায্য করতে প্রস্তুত</small>
+              </span>
+              <span className="hb-acts">
+                {page.showWhatsapp && wa ? (
+                  <a
+                    className="hb-wa"
+                    href={`https://wa.me/${wa}?text=${waText}`}
+                    target="_blank"
+                    rel="noopener"
+                  >
+                    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                      <path d={WA_PATH} />
+                    </svg>
+                    WhatsApp করুন
+                  </a>
+                ) : null}
+                <a
+                  className="hb-call"
+                  href={tel}
+                  aria-label={`কল করুন ${store.phone}`}
+                  title={`কল করুন ${store.phone}`}
+                >
+                  <Icon d={PHONE_D} />
+                </a>
+              </span>
+            </div>
+          </div>
+        </section>
       </main>
 
-      <footer className="lp-footer">
-        <div className="lp-container lp-footer__inner">
-          <nav className="lp-footer__links" aria-label="Footer">
-            <a href="/policies/privacy-policy">প্রাইভেসি পলিসি</a>
-            <a href="/contact">যোগাযোগ</a>
-            <a href="/">
-              © {new Date().getFullYear()} {store.name}
-            </a>
-            <a href={`tel:${store.phone}`}>{store.phone}</a>
-          </nav>
+      <footer className="ft">
+        <div className="wrap">
+          <small>© {store.name} — All Rights Reserved.</small>
         </div>
       </footer>
 
-      <div className="lp-float">
-        {page.showWhatsapp ? (
-          <a
-            href={`https://wa.me/${store.whatsapp}?text=${encodeURIComponent(waText)}`}
-            className="lp-float__btn lp-float__btn--wa"
-            target="_blank"
-            rel="noopener"
-            aria-label="Chat on WhatsApp"
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path fill="currentColor" d={WA_PATH} />
-            </svg>
-          </a>
-        ) : null}
-        <a
-          href={`tel:${store.phone}`}
-          className="lp-float__btn lp-float__btn--call"
-          aria-label="Call us"
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path fill="currentColor" d={CALL_PATH} />
-          </svg>
-        </a>
-      </div>
-
-      <div className={sticky ? 'lp-sticky is-visible' : 'lp-sticky'}>
-        <div>
-          <span className="lp-sticky__price">{tk(price)}</span> {was ? <s>{tk(was)}</s> : null}
+      <div className={showBar ? 'mbar show' : 'mbar'}>
+        <div className="pr num">
+          <b>{tk(packPrice)}</b>
+          {packWas && saving ? <s>{tk(packWas)}</s> : null}
         </div>
-        <a href="#order" className="lp-btn">
+        <a className="btn btn-red satin" href="#order">
           {page.ctaText}
         </a>
       </div>
-
-      <dialog
-        className="lp-lightbox"
-        ref={lightbox}
-        onClose={() => setZoom(null)}
-        onClick={(e) => e.target === e.currentTarget && lightbox.current?.close()}
-      >
-        <form method="dialog">
-          <button className="lp-lightbox__close" aria-label="Close">
-            ×
-          </button>
-        </form>
-        {zoom ? <img src={zoom} alt={product.name} /> : null}
-      </dialog>
-    </>
+    </div>
   );
 }

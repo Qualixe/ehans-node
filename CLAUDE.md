@@ -311,7 +311,11 @@ eCommerce **modular monolith** in a pnpm workspace:
 - **Landing pages** (`/admin/landing-pages`, section `marketing`; `modules/landing`, `LandingService`; public
   `GET /landing/:slug`, storefront `/lp/<slug>`): one product per page with headline, subheadline, optional hero image
   (`uploads/landing`), highlights, sanitized body HTML (`common/html-sanitizer.ts`, shared with products), FAQs, order
-  button text. **Bundle & Save switch** (`landing_pages.show_bundles`): on = the product's own bundle offers (bundle
+  button text. The built-in page (`landing-template.tsx`) is the client's landing design (Anti-Lost Belt file):
+  `styles/landing.css` = that file's CSS scoped under `.lpd` (keyframes `lpd-*`, self-hosted Figtree/Hind Siliguri;
+  extras for countdown/video/reviews/options at the end); hero packages and order-card packs = bundles, else
+  variants; highlights = hero chips + feature cards; COD + bKash/Nagad Send Money; upsell = the order bump.
+  **Bundle & Save switch** (`landing_pages.show_bundles`): on = the product's own bundle offers (bundle
   prices, the template's quantity choices; the offer price is not used, `LandingService.offer` returns no price), off =
   the one offer price (bundles hidden). The editor shows the bundles in the phone preview and the delivery offers that
   target the page. The page reuses the product's gallery/offer box and Buy now popup (`ProductProvider landingPageId`);
