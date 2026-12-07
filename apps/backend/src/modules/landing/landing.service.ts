@@ -14,6 +14,7 @@ import type {
   ProductDetail,
   PublicLandingPage,
 } from '@ehans/shared';
+import { LANDING_CHECKOUT_SHORTCODE } from '@ehans/shared';
 import { sanitizeHtml } from '../../common/html-sanitizer.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
@@ -108,6 +109,7 @@ export class LandingService {
       showReviews: page.showReviews,
       showWhatsapp: page.showWhatsapp,
       upsell: await this.upsellOf(page.upsellProductId, page.productId),
+      customHtml: page.customHtml,
       reviews: page.showReviews ? await this.catalog.approvedReviews(page.productId) : [],
       // Bundle & Save on: the product as it is (its bundle prices); else the page's one price
       product: page.showBundles ? product : withOffer(product, page.offerPrice, page.regularPrice),
@@ -251,6 +253,7 @@ export class LandingService {
         showReviews: src.showReviews,
         showWhatsapp: src.showWhatsapp,
         showBundles: src.showBundles,
+        customHtml: src.customHtml,
       },
       include,
     });
@@ -291,6 +294,11 @@ export class LandingService {
   }
 
   private async checkProducts(input: LandingPageDto): Promise<void> {
+    if (input.customHtml && !input.customHtml.includes(LANDING_CHECKOUT_SHORTCODE)) {
+      throw new BadRequestException([
+        `Put ${LANDING_CHECKOUT_SHORTCODE} in your HTML where the order form should go.`,
+      ]);
+    }
     const ids = new Set((await this.catalog.productChoices()).map((p) => p.id));
     if (!ids.has(input.productId)) throw new BadRequestException(['Choose the product to sell.']);
     if (input.upsellProductId && !ids.has(input.upsellProductId)) {
@@ -324,6 +332,7 @@ export class LandingService {
       showReviews: input.showReviews,
       showWhatsapp: input.showWhatsapp,
       showBundles: input.showBundles,
+      customHtml: input.customHtml ?? null,
     };
   }
 }
@@ -352,6 +361,7 @@ function toAdmin(r: Row): AdminLandingPage {
     showReviews: r.showReviews,
     showWhatsapp: r.showWhatsapp,
     showBundles: r.showBundles,
+    customHtml: r.customHtml,
     visits: r.visits,
     heroImage: r.heroImage,
     product: r.product

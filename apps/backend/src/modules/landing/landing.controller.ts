@@ -21,6 +21,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import type { AdminLandingPage, AdminUser, PublicLandingPage } from '@ehans/shared';
+import { LANDING_LIMITS } from '@ehans/shared';
 import { AdminOnly, CurrentAdmin } from '../auth/admin.guard.js';
 import { MAX_PRODUCT_IMAGE_BYTES, type UploadedImage } from '../uploads/uploads.service.js';
 import {
@@ -33,7 +34,12 @@ import { LandingService } from './landing.service.js';
 
 // a little over the limit so the uploader answers with its own message
 const heroUpload = FileInterceptor('heroImage', {
-  limits: { fileSize: MAX_PRODUCT_IMAGE_BYTES + 1, files: 1 },
+  // fieldSize: the Custom HTML page travels as a text field (multer's default is 1 MB)
+  limits: {
+    fileSize: MAX_PRODUCT_IMAGE_BYTES + 1,
+    files: 1,
+    fieldSize: LANDING_LIMITS.customHtml * 4,
+  },
 });
 
 @ApiTags('landing pages')

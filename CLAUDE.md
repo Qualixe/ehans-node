@@ -316,7 +316,13 @@ eCommerce **modular monolith** in a pnpm workspace:
   the one offer price (bundles hidden). The editor shows the bundles in the phone preview and the delivery offers that
   target the page. The page reuses the product's gallery/offer box and Buy now popup (`ProductProvider landingPageId`);
   checkout tags orders `source = "Landing page"` + `orders.landing_page_id` (only for a live page,
-  `LandingService.liveId`). Per-page order counts: `GET /admin/landing-stats` (orders module).
+  `LandingService.liveId`). Per-page order counts: `GET /admin/landing-stats` (orders module). **Custom HTML** (`landing_pages.custom_html`, editor
+  toggle "Use my own HTML page"): the admin's whole page, stored raw and shown at `/lp/<slug>` in a full-window
+  sandboxed iframe (`landing-html.tsx`; no allow-same-origin, so its scripts can't reach the shop); the first
+  `[checkout]` (`LANDING_CHECKOUT_SHORTCODE`, required) becomes a vanilla-JS order form (`checkout-embed.ts`)
+  that asks the parent by postMessage for quotes, district guesses, drafts and to place the order; the parent
+  allows only the page's product, variants, bundle sizes and upsell. `EhansCheckout.selectPack(n)` /
+  `selectVariant()` / `scrollTo()` for the page's own buttons; colours from the page's `--brand`.
 - **Next (agreed order):** Growth (delayed purchase events, content, …). Finance needs "cost per item" on
   products for real profit (missing costs are counted and flagged).
 

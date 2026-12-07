@@ -4,6 +4,7 @@ import {
   type AdminLandingPage,
   bundleDisplay,
   type DeliveryOfferDto,
+  LANDING_CHECKOUT_SHORTCODE,
   LANDING_LIMITS,
   type LandingProductChoice,
   type LandingStats,
@@ -282,6 +283,9 @@ interface Draft {
   showReviews: boolean;
   showWhatsapp: boolean;
   showBundles: boolean;
+  /** Custom HTML: the admin's own page, its [checkout] shortcode = the order form */
+  useHtml: boolean;
+  customHtml: string;
   status: LandingStatus;
   subheadline: string;
   ctaText: string;
@@ -333,6 +337,8 @@ function LandingEditor({
     showReviews: page?.showReviews ?? true,
     showWhatsapp: page?.showWhatsapp ?? true,
     showBundles: page?.showBundles ?? false,
+    useHtml: !!page?.customHtml,
+    customHtml: page?.customHtml ?? '',
     status: page?.status ?? 'draft',
     subheadline: page?.subheadline ?? '',
     ctaText: page?.ctaText ?? 'অর্ডার কনফার্ম করুন',
@@ -349,6 +355,9 @@ function LandingEditor({
 
   const save = () => {
     if (!d.headline.trim()) return toast('Write a headline');
+    if (d.useHtml && !d.customHtml.includes(LANDING_CHECKOUT_SHORTCODE)) {
+      return toast(`Put ${LANDING_CHECKOUT_SHORTCODE} in your HTML where the order form goes`);
+    }
     const faqs = d.faq
       .split('\n')
       .filter((l) => l.includes('|'))
@@ -383,6 +392,7 @@ function LandingEditor({
       showReviews: d.showReviews ? '1' : '0',
       showWhatsapp: d.showWhatsapp ? '1' : '0',
       showBundles: d.showBundles ? '1' : '0',
+      customHtml: d.useHtml ? d.customHtml : '',
     };
     for (const [k, v] of Object.entries(fields)) form.set(k, v);
     if (hero) form.set('heroImage', hero);
@@ -446,6 +456,62 @@ function LandingEditor({
                 onChange={(e) => set('headline', e.target.value)}
               />
             </label>
+            <label className="tg">
+              <input
+                type="checkbox"
+                checked={d.useHtml}
+                onChange={(e) => set('useHtml', e.target.checked)}
+              />
+              <span></span>
+              Use my own HTML page (with the {LANDING_CHECKOUT_SHORTCODE} shortcode)
+            </label>
+            {d.useHtml ? (
+              <div className="panel" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <p className="small muted" style={{ margin: 0 }}>
+                  Paste the whole HTML page. Write <b>{LANDING_CHECKOUT_SHORTCODE}</b> where the
+                  order form should be: it becomes the real checkout (the product below, its
+                  bundles, delivery charge, cash on delivery) and orders land in the order panel
+                  tagged with this page. Your page runs in a safe frame, so its own scripts
+                  can&apos;t reach the shop. Remove your page&apos;s old demo order form and its
+                  script. Your buttons can pick a bundle with{' '}
+                  <code>EhansCheckout.selectPack(2)</code>; the form uses your <code>--brand</code>{' '}
+                  colour and font.
+                </p>
+                <textarea
+                  className="inp"
+                  rows={10}
+                  spellCheck={false}
+                  style={{ fontFamily: 'ui-monospace, monospace', fontSize: 12 }}
+                  placeholder={`<!doctype html>
+<html>…
+  <section id="order">${LANDING_CHECKOUT_SHORTCODE}</section>
+</html>`}
+                  value={d.customHtml}
+                  onChange={(e) => set('customHtml', e.target.value)}
+                />
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                  <label className="btn sm" style={{ cursor: 'pointer' }}>
+                    Load .html file
+                    <input
+                      type="file"
+                      accept=".html,.htm,text/html"
+                      hidden
+                      onChange={async (e) => {
+                        const f = e.target.files?.[0];
+                        e.target.value = '';
+                        if (f) set('customHtml', await f.text());
+                      }}
+                    />
+                  </label>
+                  <span className="small muted">
+                    {(new Blob([d.customHtml]).size / 1024 / 1024).toFixed(2)} MB ·{' '}
+                    {d.customHtml.includes(LANDING_CHECKOUT_SHORTCODE)
+                      ? `${LANDING_CHECKOUT_SHORTCODE} found`
+                      : `${LANDING_CHECKOUT_SHORTCODE} missing`}
+                  </span>
+                </div>
+              </div>
+            ) : null}
             <div className="grid2">
               <label className="fl">
                 Product

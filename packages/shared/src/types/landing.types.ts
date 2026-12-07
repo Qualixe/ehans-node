@@ -17,7 +17,15 @@ export const LANDING_LIMITS = {
   faqs: 12,
   question: 200,
   answer: 1000,
+  /** the admin's own HTML page (pictures pasted as base64 make it big) */
+  customHtml: 5_000_000,
 } as const;
+
+/**
+ * Written in the admin's own HTML page (Custom HTML), it becomes the real order form: product
+ * choice, delivery details, totals from the API and "Order now".
+ */
+export const LANDING_CHECKOUT_SHORTCODE = '[checkout]';
 
 /** Live = public and taking orders; draft = not published yet; paused = taken down. */
 export const LANDING_STATUSES = ['live', 'draft', 'paused'] as const;
@@ -55,6 +63,11 @@ export interface LandingPageInput {
   showWhatsapp: boolean;
   /** the product's Bundle & Save offers instead of one price (the offer price is not used) */
   showBundles: boolean;
+  /**
+   * The admin's own HTML page instead of the template (null = template). Shown in a sandboxed
+   * frame; LANDING_CHECKOUT_SHORTCODE inside it is the order form.
+   */
+  customHtml: string | null;
 }
 
 export interface AdminLandingPage extends LandingPageInput {
@@ -113,6 +126,8 @@ export interface PublicLandingPage {
   showReviews: boolean;
   showWhatsapp: boolean;
   upsell: LandingUpsell | null;
+  /** the admin's own HTML page (with its [checkout] shortcode), null = the template */
+  customHtml: string | null;
   /** approved reviews of the product, newest first (empty when the section is off) */
   reviews: { name: string; rating: number; body: string; createdAt: string }[];
   /** with the offer price applied (price, variants; Bundle & Save off) */

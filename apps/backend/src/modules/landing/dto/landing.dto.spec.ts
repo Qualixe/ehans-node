@@ -73,4 +73,12 @@ describe('LandingPageDto (multipart form)', () => {
     expect(messages).toContain('Choose Live, Draft or Paused.');
     expect(messages.join(' ')).toContain('https://');
   });
+
+  it('keeps the Custom HTML page as written (blank = the template)', async () => {
+    const html =
+      '<!doctype html><html><head><script>x()</script></head><body>[checkout]</body></html>';
+    expect((await check(form({ customHtml: html }))).dto.customHtml).toBe(html);
+    expect((await check(form({ customHtml: '  ' }))).dto.customHtml).toBeNull();
+    expect((await check(form())).dto.customHtml).toBeNull();
+  });
 });

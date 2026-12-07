@@ -823,6 +823,9 @@ model LandingPage {
   showWhatsapp    Boolean  @default(true) @map("show_whatsapp")
   /// Show the product's own Bundle & Save offers (their prices) instead of the one offer price.
   showBundles     Boolean  @default(false) @map("show_bundles")
+  /// The admin's own HTML page (raw, shown in a sandboxed frame); its [checkout] shortcode is the
+  /// real order form. Null = the built-in template.
+  customHtml      String?  @map("custom_html")
   /// Page views (counted once per browser session).
   visits          Int      @default(0)
   createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)

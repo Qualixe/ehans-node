@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { connection } from 'next/server';
 import { Suspense } from 'react';
+import { LandingHtml } from '@/components/landing/landing-html';
 import { LandingTemplate } from '@/components/landing/landing-template';
 import { getLandingPage } from '@/lib/catalog';
 import { getStoreSettings } from '@/lib/store-settings';
@@ -27,6 +28,8 @@ async function Landing({ params }: { params: PageProps<'/lp/[slug]'>['params'] }
   await connection();
   const [page, store] = await Promise.all([getLandingPage(slug), getStoreSettings()]);
   if (!page) notFound();
+  // Custom HTML: the admin's own page, its [checkout] shortcode = the order form
+  if (page.customHtml) return <LandingHtml page={page} />;
   return <LandingTemplate page={page} store={store} />;
 }
 

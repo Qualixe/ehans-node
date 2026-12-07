@@ -208,6 +208,17 @@ export class LandingPageDto {
   @IsBoolean()
   showBundles: boolean = false;
 
+  @ApiPropertyOptional({
+    nullable: true,
+    description:
+      "The admin's own HTML page (raw; shown in a sandboxed frame). Must contain [checkout].",
+  })
+  @IsOptional()
+  @Transform(blankToNull)
+  @IsString()
+  @MaxLength(LANDING_LIMITS.customHtml, { message: 'The HTML page is too big (5 MB at most).' })
+  customHtml: string | null = null;
+
   @ApiPropertyOptional({ description: '1 = remove the hero image (use the product photo)' })
   @IsOptional()
   @Transform(flag)

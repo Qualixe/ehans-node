@@ -37,16 +37,29 @@ export class LandingMediaUsage implements OnModuleInit {
           data: { bodyHtml: replaceInHtml(p.bodyHtml!, from, to.path) },
         });
       }
+      for (const p of await tx.landingPage.findMany({
+        where: { customHtml: { contains: from } },
+        select: { id: true, customHtml: true },
+      })) {
+        await tx.landingPage.update({
+          where: { id: p.id },
+          data: { customHtml: replaceInHtml(p.customHtml!, from, to.path) },
+        });
+      }
     });
   }
 
   private async find(): Promise<{ path: string; use: MediaUse }[]> {
     const pages = await this.prisma.landingPage.findMany({
-      select: { title: true, heroImage: true, bodyHtml: true },
+      select: { title: true, heroImage: true, bodyHtml: true, customHtml: true },
     });
     return pages.flatMap((p) => {
       const use = { label: `Landing page: ${p.title}`, href: '/admin/landing-pages' };
-      return [...(p.heroImage ? [p.heroImage] : []), ...uploadsInHtml(p.bodyHtml)].map((path) => ({
+      return [
+        ...(p.heroImage ? [p.heroImage] : []),
+        ...uploadsInHtml(p.bodyHtml),
+        ...uploadsInHtml(p.customHtml),
+      ].map((path) => ({
         path,
         use,
       }));
