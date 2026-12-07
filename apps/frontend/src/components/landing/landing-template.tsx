@@ -715,7 +715,7 @@ export function LandingTemplate({
                         >
                           {c.badge ? (
                             <span className="ptag">
-                              {BOLT}
+                              {/^[\p{L}\p{N}]/u.test(c.badge) ? BOLT : null}
                               {c.badge}
                             </span>
                           ) : null}

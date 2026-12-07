@@ -26,7 +26,7 @@ async function Landing({ params }: { params: PageProps<'/lp/[slug]'>['params'] }
   const [page, store] = await Promise.all([getLandingPage(slug), getStoreSettings()]);
   if (!page) notFound();
   // Custom HTML: the admin's own page, its [checkout] shortcode = the order form
-  if (page.customHtml) return <LandingHtml page={page} />;
+  if (page.customHtml) return <LandingHtml page={page} store={store} />;
   return <LandingTemplate page={page} store={store} />;
 }
 

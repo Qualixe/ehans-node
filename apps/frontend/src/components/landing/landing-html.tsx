@@ -4,8 +4,11 @@ import {
   bundleDisplay,
   DISTRICTS,
   guessDistrict,
+  MANUAL_ACCOUNT_KINDS,
   MAX_QUANTITY_PER_ITEM,
   type PublicLandingPage,
+  type PublicStoreSettings,
+  TRX_ID_PATTERN,
 } from '@ehans/shared';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef } from 'react';
@@ -16,14 +19,29 @@ import {
 } from '@/components/store/checkout/incomplete';
 import { confirmationUrl } from '@/components/store/checkout/order-form';
 import { placeOrder } from '@/lib/checkout-actions';
-import { quoteCheckout } from '@/lib/checkout-quote';
+import { paymentOptions, quoteCheckout } from '@/lib/checkout-quote';
 import { countLandingView } from '@/lib/landing-actions';
 import { trackEvent } from '@/lib/tracking';
 import { buildLandingDocument, type EmbedConfig } from './checkout-embed';
 
+// Dhaka first, then Bangla order (as the design's district list)
 const DISTRICT_CHOICES = [...DISTRICTS]
-  .sort((a, b) => a.name.localeCompare(b.name))
-  .map((d) => ({ key: d.key, label: `${d.bn} (${d.name})` }));
+  .sort((a, b) =>
+    a.name === 'Dhaka' ? -1 : b.name === 'Dhaka' ? 1 : a.bn.localeCompare(b.bn, 'bn'),
+  )
+  .map((d) => ({ key: d.key, bn: d.bn, name: d.name }));
+const tk = (n: number) => `৳${Math.round(n).toLocaleString('en-US')}`;
+/** pieces in a variant like "3 Pcs" / "৩ পিস" (1 when the title says none) */
+const piecesIn = (title: string) => {
+  const m = /(\d+)\s*(?:pcs?|pieces?|পিস)/i.exec(
+    title.replace(/[০-৯]/g, (d) => String('০১২৩৪৫৬৭৮৯'.indexOf(d))),
+  );
+  return m ? Math.max(1, Number(m[1])) : 1;
+};
+const WALLETS = [
+  { m: 'bkash_manual', key: 'bkash', cls: 'bk', name: 'bKash', bn: 'বিকাশ' },
+  { m: 'nagad_manual', key: 'nagad', cls: 'ng', name: 'Nagad', bn: 'নগদ' },
+] as const;
 const DISTRICT_KEYS = new Set(DISTRICTS.map((d) => d.key));
 
 type Selection = { variantId: string | null; qty: number; upsell: boolean };
@@ -35,7 +53,13 @@ type FrameMessage = { t: string; id?: number; [k: string]: unknown };
  * [checkout] form asks this page for quotes and to place the order. Everything the frame sends
  * is checked here: only this page's product, its variants, bundle sizes and upsell.
  */
-export function LandingHtml({ page }: { page: PublicLandingPage }) {
+export function LandingHtml({
+  page,
+  store,
+}: {
+  page: PublicLandingPage;
+  store: PublicStoreSettings;
+}) {
   const router = useRouter();
   const frame = useRef<HTMLIFrameElement>(null);
   const product = page.product;
@@ -53,27 +77,76 @@ export function LandingHtml({ page }: { page: PublicLandingPage }) {
   const srcDoc = useMemo(() => {
     const firstVariant = variants.find((v) => v.stock > 0) ?? null;
     const unit = firstVariant?.price ?? product.price;
+    const images = product.images.map((i) => i.url).filter(Boolean);
+    const packs: EmbedConfig['packs'] = bundles.length
+      ? bundles.map((b, i) => {
+          const show = bundleDisplay(unit, b);
+          return {
+            key: `b${b.quantity}`,
+            qty: b.quantity,
+            variantId: null,
+            title: b.title,
+            sub: b.perPieceText ?? `${tk(show.total / b.quantity)}/PCS`,
+            badge: b.badge,
+            price: show.total,
+            compareAt: show.compareAt,
+            img: firstVariant?.imageUrl ?? images[i % Math.max(1, images.length)] ?? null,
+            soldOut: false,
+          };
+        })
+      : variants.length
+        ? variants.map((v) => ({
+            key: v.id,
+            qty: 1,
+            variantId: v.id,
+            title: v.title,
+            sub: `${tk(v.price / piecesIn(v.title))}/PCS`,
+            badge: null,
+            price: v.price,
+            compareAt: v.compareAtPrice && v.compareAtPrice > v.price ? v.compareAtPrice : null,
+            img: v.imageUrl ?? images[0] ?? null,
+            soldOut: v.stock <= 0,
+          }))
+        : [
+            {
+              key: 'one',
+              qty: 1,
+              variantId: null,
+              title: product.name,
+              sub: `${tk(product.price)}/PCS`,
+              badge: null,
+              price: product.price,
+              compareAt:
+                product.compareAtPrice && product.compareAtPrice > product.price
+                  ? product.compareAtPrice
+                  : null,
+              img: images[0] ?? null,
+              soldOut: false,
+            },
+          ];
     const config: EmbedConfig = {
       cta: page.ctaText,
+      productName: product.name,
+      packs,
+      packKey: bundles.length
+        ? `b${(bundles.find((b) => b.isDefault) ?? bundles[0])!.quantity}`
+        : (firstVariant?.id ?? 'one'),
       variants: variants.map((v) => ({ id: v.id, title: v.title, stock: v.stock })),
       variantId: firstVariant?.id ?? null,
-      packs: bundles.map((b) => {
-        const show = bundleDisplay(unit, b);
-        return {
-          qty: b.quantity,
-          title: b.title,
-          sub: b.perPieceText,
-          badge: b.badge,
-          price: show.total,
-          compareAt: show.compareAt,
-        };
-      }),
-      qty: (bundles.find((b) => b.isDefault) ?? bundles[0])?.quantity ?? 1,
+      bundles: bundles.length > 0,
+      qtyBox: !bundles.length && !variants.length,
       maxQty,
       upsell: page.upsell
-        ? { name: page.upsell.name, price: page.upsell.price, image: page.upsell.image }
+        ? {
+            name: page.upsell.name,
+            price: page.upsell.price,
+            compareAt: page.upsell.compareAtPrice,
+            image: page.upsell.image,
+          }
         : null,
       districts: DISTRICT_CHOICES,
+      charges: { inside: store.deliveryInsideDhaka, outside: store.deliveryOutsideDhaka },
+      heading: true,
     };
     return buildLandingDocument(page.customHtml ?? '', config);
     // the page data is fixed for this render
@@ -120,6 +193,23 @@ export function LandingHtml({ page }: { page: PublicLandingPage }) {
           : []),
       ];
     };
+    const wallets = (p: Awaited<ReturnType<typeof paymentOptions>>) =>
+      WALLETS.flatMap((w) => {
+        const a = p?.manual[w.key];
+        return a
+          ? [
+              {
+                m: w.m,
+                cls: w.cls,
+                name: w.name,
+                bn: w.bn,
+                number: a.number,
+                kind: MANUAL_ACCOUNT_KINDS[a.kind].bn,
+                action: MANUAL_ACCOUNT_KINDS[a.kind].action,
+              },
+            ]
+          : [];
+      });
     const district = (v: unknown) => (typeof v === 'string' && DISTRICT_KEYS.has(v) ? v : null);
     const text = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : '');
 
@@ -131,10 +221,15 @@ export function LandingHtml({ page }: { page: PublicLandingPage }) {
       const reply = (data: Record<string, unknown>) =>
         win.postMessage({ t: 'ehc:reply', id: m.id, ...data }, '*');
 
+      if (m.t === 'ehc:pay') {
+        const p = await paymentOptions();
+        return reply({ wallets: wallets(p) });
+      }
       if (m.t === 'ehc:quote') {
         const list = items(m.sel);
         if (!list) return reply({ error: 'এই প্যাকেজটি এখন পাওয়া যাচ্ছে না' });
-        const r = await quoteCheckout(list, district(m.district), null, null, page.id);
+        const ph = typeof m.phone === 'string' && /^01[3-9]\d{8}$/.test(m.phone) ? m.phone : null;
+        const r = await quoteCheckout(list, district(m.district), null, ph, page.id);
         return reply('quote' in r ? { quote: r.quote } : { error: r.error });
       }
       if (m.t === 'ehc:guess') {
@@ -168,6 +263,13 @@ export function LandingHtml({ page }: { page: PublicLandingPage }) {
         const f = (m.form ?? {}) as Record<string, unknown>;
         const d = district(f.district);
         if (!list || !d) return reply({ ok: false, error: 'আপনার জেলা ও প্যাকেজ আবার বেছে নিন' });
+        // cash on delivery, or a Send Money wallet that is switched on (with its TrxID)
+        const on = wallets(await paymentOptions()).map((w) => w.m as string);
+        const pay = f.pay === 'cod' || on.includes(String(f.pay)) ? String(f.pay) : null;
+        const trx = typeof f.trx === 'string' ? f.trx : '';
+        if (!pay || (pay !== 'cod' && !TRX_ID_PATTERN.test(trx))) {
+          return reply({ ok: false, error: 'পেমেন্ট মেথড আবার বেছে নিন' });
+        }
         const r = await placeOrder({
           mode: 'buy_now',
           items: list,
@@ -178,6 +280,8 @@ export function LandingHtml({ page }: { page: PublicLandingPage }) {
           couponCode: null,
           landingPageId: page.id,
           sessionKey: checkoutSessionKey() || null,
+          paymentMethod: pay as 'cod' | 'bkash_manual' | 'nagad_manual',
+          trxId: pay === 'cod' ? null : trx,
         });
         if ('errors' in r) {
           return reply({
