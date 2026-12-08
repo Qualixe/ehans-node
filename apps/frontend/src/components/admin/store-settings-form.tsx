@@ -166,6 +166,40 @@ export function StoreSettingsForm({
             </section>
 
             <section className="admin-card space-y-4 p-6">
+              <div>
+                <h2 className="font-bold text-fg">Buy it now</h2>
+                <p className="text-xs text-slate-400">The button under Add to cart on product pages.</p>
+              </div>
+              <label className="flex cursor-pointer items-start gap-3">
+                <input
+                  type="checkbox"
+                  name="buyNowButton"
+                  defaultChecked={settings.buyNowButton}
+                  className="mt-1 size-4 accent-blue-600"
+                />
+                <span className="text-sm">
+                  <strong className="block text-fg">Show the Buy it now button</strong>
+                  <span className="text-slate-400">Off: product pages show Add to cart only.</span>
+                </span>
+              </label>
+              <label className="flex cursor-pointer items-start gap-3">
+                <input
+                  type="checkbox"
+                  name="quickBuy"
+                  defaultChecked={settings.quickBuy}
+                  className="mt-1 size-4 accent-blue-600"
+                />
+                <span className="text-sm">
+                  <strong className="block text-fg">Quick checkout popup</strong>
+                  <span className="text-slate-400">
+                    On: Buy it now opens the one-step order popup. Off: it adds the product to the
+                    cart and opens the checkout page. Landing pages always use the popup.
+                  </span>
+                </span>
+              </label>
+            </section>
+
+            <section className="admin-card space-y-4 p-6">
               <h2 className="font-bold text-fg">Dashboard</h2>
               <Field
                 id="aovTarget"

@@ -89,6 +89,14 @@ export class StoreSettingsDto implements Omit<StoreSettings, 'logo' | 'favicon'>
   @Min(0, { message: 'The order value target can’t be negative.' })
   @Max(10_000_000)
   aovTarget: number;
+
+  @ApiProperty({ description: 'Buy it now opens the quick checkout popup (false: goes to /checkout)' })
+  @IsBoolean()
+  quickBuy: boolean;
+
+  @ApiProperty({ description: 'Show the Buy it now button on product pages' })
+  @IsBoolean()
+  buyNowButton: boolean;
 }
 
 const flag = ({ value }: { value: unknown }) => value === true || value === '1' || value === 'true';

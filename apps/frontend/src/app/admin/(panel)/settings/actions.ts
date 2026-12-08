@@ -33,6 +33,8 @@ export async function saveStoreSettings(
     deliveryInsideDhaka: int(form, 'deliveryInsideDhaka'),
     deliveryOutsideDhaka: int(form, 'deliveryOutsideDhaka'),
     aovTarget: int(form, 'aovTarget'),
+    quickBuy: form.get('quickBuy') === 'on',
+    buyNowButton: form.get('buyNowButton') === 'on',
   };
   try {
     await adminApi<StoreSettings>('/settings/store', { method: 'PUT', body: JSON.stringify(body) });

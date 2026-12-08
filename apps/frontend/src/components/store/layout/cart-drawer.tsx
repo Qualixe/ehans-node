@@ -1,11 +1,17 @@
 'use client';
 
+import type { CheckoutItemInput } from '@ehans/shared';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { useState } from 'react';
 import { formatPrice } from '@/lib/format';
-import { packLabel, useCart } from '../providers/cart-store';
+import { QuickCheckout } from '../checkout/quick-checkout';
+import { packLabel, piecesOf, useCart } from '../providers/cart-store';
+import { useStoreSettings } from '../providers/store-settings';
 import { useStoreUi } from '../providers/store-ui';
 import { CloseIcon } from '../icons';
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** "Name (Variant)" lines from the quick add / product page → title + the demo's grey meta line. */
 function splitTitle(title: string): { name: string; meta: string } {
@@ -31,99 +37,121 @@ function splitTitle(title: string): { name: string; meta: string } {
 export function CartDrawer() {
   const { panel, closePanel } = useStoreUi();
   const router = useRouter();
-  const { items, count, total, setQty, remove } = useCart();
+  const { items, count, total, setQty, remove, clear } = useCart();
+  const store = useStoreSettings();
   const open = panel === 'cart';
+  // Store settings → Quick checkout: Checkout opens the quick checkout popup for the whole cart
+  const [quickOpen, setQuickOpen] = useState(false);
+  const orderItems: CheckoutItemInput[] = items.map((i) => ({
+    productId: i.productId ?? '',
+    variantId: i.variantId ?? null,
+    quantity: piecesOf(i),
+  }));
+  // lines from older carts without usable ids are repaired on the checkout page
+  const quickReady = store.quickBuy && items.every((i) => i.productId && UUID.test(i.productId));
 
   return (
-    <div className={`cart-drawer ehans-cd${open ? ' active' : ''}`}>
-      <span className="cart-drawer-close-window-btn" onClick={closePanel}></span>
-      <div
-        className={`cart-drawer-inner${open ? ' active' : ''}`}
-        role="dialog"
-        aria-label="Cart"
-        aria-hidden={!open}
-      >
-        <div className="cd-head">
-          <h3>
-            Cart{' '}
-            <span>
-              ({count} item{count === 1 ? '' : 's'})
-            </span>
-          </h3>
-          <button type="button" className="cd-close" aria-label="Close cart" onClick={closePanel}>
-            <CloseIcon />
-          </button>
-        </div>
-        <div className="cd-body">
-          {items.length ? (
-            items.map((item) => {
-              const split = splitTitle(item.title);
-              const name = split.name;
-              const meta = [split.meta, packLabel(item)].filter(Boolean).join(' · ');
-              return (
-                <div key={item.id} className="cd-item">
-                  <Link href={item.url} onClick={closePanel}>
-                    {item.img ? <img src={item.img} alt="" /> : <span className="cd-noimg" />}
-                  </Link>
-                  <div>
-                    <Link className="t" href={item.url} onClick={closePanel}>
-                      {name}
-                    </Link>
-                    {meta ? <div className="meta">{meta}</div> : null}
-                    <div className="p">{formatPrice(item.price * item.qty)}</div>
-                    <div className="qty">
-                      <button
-                        type="button"
-                        aria-label="Decrease"
-                        onClick={() => setQty(item.id, item.qty - 1)}
-                      >
-                        −
-                      </button>
-                      <span>{item.qty}</span>
-                      <button
-                        type="button"
-                        aria-label="Increase"
-                        onClick={() => setQty(item.id, item.qty + 1)}
-                      >
-                        +
-                      </button>
-                    </div>
-                  </div>
-                  <button type="button" className="rm" onClick={() => remove(item.id)}>
-                    Remove
-                  </button>
-                </div>
-              );
-            })
-          ) : (
-            <div className="cd-empty">
-              <strong>Your Cart Is Empty</strong>
-              <Link href="/collections" className="cd-btn" onClick={closePanel}>
-                Shop Now
-              </Link>
-            </div>
-          )}
-        </div>
-        {items.length ? (
-          <div className="cd-foot">
-            <div className="cd-total">
-              <span>Total</span>
-              <span>{formatPrice(total)}</span>
-            </div>
-            <button
-              type="button"
-              className="cd-btn cd-checkout"
-              onClick={() => {
-                closePanel();
-                router.push('/checkout');
-              }}
-            >
-              Checkout
+    <>
+      <div className={`cart-drawer ehans-cd${open ? ' active' : ''}`}>
+        <span className="cart-drawer-close-window-btn" onClick={closePanel}></span>
+        <div
+          className={`cart-drawer-inner${open ? ' active' : ''}`}
+          role="dialog"
+          aria-label="Cart"
+          aria-hidden={!open}
+        >
+          <div className="cd-head">
+            <h3>
+              Cart{' '}
+              <span>
+                ({count} item{count === 1 ? '' : 's'})
+              </span>
+            </h3>
+            <button type="button" className="cd-close" aria-label="Close cart" onClick={closePanel}>
+              <CloseIcon />
             </button>
-            <small>🔒 Secure checkout · Cash on Delivery</small>
           </div>
-        ) : null}
+          <div className="cd-body">
+            {items.length ? (
+              items.map((item) => {
+                const split = splitTitle(item.title);
+                const name = split.name;
+                const meta = [split.meta, packLabel(item)].filter(Boolean).join(' · ');
+                return (
+                  <div key={item.id} className="cd-item">
+                    <Link href={item.url} onClick={closePanel}>
+                      {item.img ? <img src={item.img} alt="" /> : <span className="cd-noimg" />}
+                    </Link>
+                    <div>
+                      <Link className="t" href={item.url} onClick={closePanel}>
+                        {name}
+                      </Link>
+                      {meta ? <div className="meta">{meta}</div> : null}
+                      <div className="p">{formatPrice(item.price * item.qty)}</div>
+                      <div className="qty">
+                        <button
+                          type="button"
+                          aria-label="Decrease"
+                          onClick={() => setQty(item.id, item.qty - 1)}
+                        >
+                          −
+                        </button>
+                        <span>{item.qty}</span>
+                        <button
+                          type="button"
+                          aria-label="Increase"
+                          onClick={() => setQty(item.id, item.qty + 1)}
+                        >
+                          +
+                        </button>
+                      </div>
+                    </div>
+                    <button type="button" className="rm" onClick={() => remove(item.id)}>
+                      Remove
+                    </button>
+                  </div>
+                );
+              })
+            ) : (
+              <div className="cd-empty">
+                <strong>Your Cart Is Empty</strong>
+                <Link href="/collections" className="cd-btn" onClick={closePanel}>
+                  Shop Now
+                </Link>
+              </div>
+            )}
+          </div>
+          {items.length ? (
+            <div className="cd-foot">
+              <div className="cd-total">
+                <span>Total</span>
+                <span>{formatPrice(total)}</span>
+              </div>
+              <button
+                type="button"
+                className="cd-btn cd-checkout"
+                onClick={() => {
+                  closePanel();
+                  if (quickReady) setQuickOpen(true);
+                  else router.push('/checkout');
+                }}
+              >
+                Checkout
+              </button>
+              <small>🔒 Secure checkout · Cash on Delivery</small>
+            </div>
+          ) : null}
+        </div>
       </div>
-    </div>
+      {store.quickBuy ? (
+        <QuickCheckout
+          open={quickOpen}
+          onClose={() => setQuickOpen(false)}
+          mode="cart"
+          items={orderItems}
+          onPlaced={clear}
+        />
+      ) : null}
+    </>
   );
 }

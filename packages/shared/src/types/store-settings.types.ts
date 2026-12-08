@@ -24,6 +24,10 @@ export interface StoreSettings {
   logo: string;
   /** Browser-tab icon, served through /brand/icon. */
   favicon: string;
+  /** Product page "Buy it now": true = the quick checkout popup, false = add to cart and open /checkout. */
+  quickBuy: boolean;
+  /** Show the "Buy it now" button on product pages. */
+  buyNowButton: boolean;
 }
 
 /** Branding defaults: the files the shop launched with (bundled in the frontend). */
@@ -45,6 +49,8 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   aovTarget: 1500,
   logo: DEFAULT_LOGO,
   favicon: DEFAULT_FAVICON,
+  quickBuy: true,
+  buyNowButton: true,
 };
 
 export const publicStoreSettings = ({ aovTarget, ...rest }: StoreSettings): PublicStoreSettings => {

@@ -290,6 +290,9 @@ export function LandingTemplate({
   const [bad, setBad] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [addUpsell, setAddUpsell] = useState(false);
+  // no hand-picked add-on: the checkout page's recommended product (the API's order bump)
+  const autoBump = !page.upsell;
+  const [bumpOn, setBumpOn] = useState(false);
   const [quote, setQuote] = useState<CheckoutQuote | null>(null);
   const [payments, setPayments] = useState<PublicPaymentOptions | null>(null);
   const [pay, setPay] = useState<'cod' | WalletMethod>('cod');
@@ -337,16 +340,21 @@ export function LandingTemplate({
         null,
         quotePhone,
         page.id,
+        false,
+        autoBump ? { addBump: bumpOn } : null,
       );
       if (cancelled) return;
-      if ('quote' in r) setQuote(r.quote);
-      else setError(r.error);
+      if ('quote' in r) {
+        setQuote(r.quote);
+        // the offer went away (sold out, other package): it is no longer in the order
+        if (!r.quote.bump) setBumpOn(false);
+      } else setError(r.error);
     }, 200);
     return () => {
       cancelled = true;
       window.clearTimeout(t);
     };
-  }, [itemsKey, district, quotePhone, page.id]);
+  }, [itemsKey, district, quotePhone, page.id, autoBump, bumpOn]);
 
   // the order panel's "Incomplete orders" once a valid phone is typed
   useEffect(() => {
@@ -411,6 +419,26 @@ export function LandingTemplate({
   const saving = packWas && packWas > packPrice ? packWas - packPrice : 0;
   const savePercent = packWas && saving ? Math.round((saving / packWas) * 100) : 0;
   const upsellPrice = addUpsell && page.upsell ? page.upsell.price : 0;
+  const bump = autoBump ? (quote?.bump ?? null) : null;
+  const offer = page.upsell
+    ? {
+        name: page.upsell.name,
+        image: page.upsell.image,
+        price: page.upsell.price,
+        compareAt: page.upsell.compareAtPrice,
+        on: addUpsell,
+        set: setAddUpsell,
+      }
+    : bump
+      ? {
+          name: bump.variantTitle ? `${bump.name} (${bump.variantTitle})` : bump.name,
+          image: bump.image,
+          price: bump.price,
+          compareAt: bump.compareAt > bump.price ? bump.compareAt : null,
+          on: bumpOn,
+          set: setBumpOn,
+        }
+      : null;
   const subtotal = quote ? quote.subtotal - quote.bundleDiscount : packPrice + upsellPrice;
   const otherDiscount = quote ? quote.discount - quote.bundleDiscount : 0;
   const zone = district ? (quote?.zone ?? null) : null;
@@ -508,6 +536,7 @@ export function LandingTemplate({
         sessionKey: checkoutSessionKey() || null,
         paymentMethod: method,
         trxId: wallet ? trx : null,
+        addBump: bumpOn && Boolean(bump),
       });
       if ('errors' in r) {
         setError(r.errors[0] ?? 'অর্ডার করা যায়নি। আবার চেষ্টা করুন বা আমাদের কল করুন।');
@@ -1137,22 +1166,22 @@ export function LandingTemplate({
                       <Icon w={2.6} d={X_D} />
                     </button>
                   </div>
-                  {addUpsell && page.upsell ? (
+                  {offer?.on ? (
                     <div className="it">
                       <span className="th">
-                        {page.upsell.image ? <img src={page.upsell.image} alt="" /> : null}
+                        {offer.image ? <img src={offer.image} alt="" /> : null}
                         <span className="q">1</span>
                       </span>
                       <span className="nm">
-                        {page.upsell.name}
+                        {offer.name}
                         <small>স্পেশাল অফার</small>
                       </span>
-                      <span className="pr num">{tk(page.upsell.price)}</span>
+                      <span className="pr num">{tk(offer.price)}</span>
                       <button
                         type="button"
                         className="rm"
                         aria-label="অফারটা সরান"
-                        onClick={() => setAddUpsell(false)}
+                        onClick={() => offer.set(false)}
                       >
                         <Icon w={2.6} d={X_D} />
                       </button>
@@ -1186,30 +1215,28 @@ export function LandingTemplate({
                     <span className="num">{tk(total)}</span>
                   </div>
                 </div>
-                {page.upsell ? (
-                  <div className={addUpsell ? 'bump on' : 'bump'}>
+                {offer ? (
+                  <div className={offer.on ? 'bump on' : 'bump'}>
                     <svg className="ants" aria-hidden="true">
                       <rect x="1" y="1" rx="13" ry="13" />
                     </svg>
                     <div className="bump-body">
-                      {page.upsell.image ? (
+                      {offer.image ? (
                         <div className="bump-img">
-                          <img src={page.upsell.image} alt={page.upsell.name} />
+                          <img src={offer.image} alt={offer.name} />
                         </div>
                       ) : null}
                       <div>
-                        <b>{page.upsell.name}</b>
+                        <b>{offer.name}</b>
                         <div className="bp num">
-                          {page.upsell.compareAtPrice ? (
-                            <s>{tk(page.upsell.compareAtPrice)}</s>
-                          ) : null}
-                          <strong>{tk(page.upsell.price)}</strong>
+                          {offer.compareAt ? <s>{tk(offer.compareAt)}</s> : null}
+                          <strong>{tk(offer.price)}</strong>
                         </div>
                         <small>একই পার্সেলে যাবে — আলাদা ডেলিভারি চার্জ নেই</small>
                       </div>
                     </div>
                     <div className="bump-act">
-                      {addUpsell ? (
+                      {offer.on ? (
                         <div className="bump-done fade">
                           <span>
                             <Icon w={3} d={CHECK_D} />
@@ -1219,7 +1246,7 @@ export function LandingTemplate({
                             type="button"
                             className="bump-rm"
                             aria-label="নিব না, রিমুভ করুন"
-                            onClick={() => setAddUpsell(false)}
+                            onClick={() => offer.set(false)}
                           >
                             <Icon w={2.4} d={X_D} />
                             রিমুভ
@@ -1229,7 +1256,7 @@ export function LandingTemplate({
                         <button
                           type="button"
                           className="bump-yes"
-                          onClick={() => setAddUpsell(true)}
+                          onClick={() => offer.set(true)}
                         >
                           <span className="box"></span>হ্যাঁ, আমি এটাও নিতে চাই
                         </button>

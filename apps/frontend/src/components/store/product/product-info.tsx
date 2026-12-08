@@ -7,6 +7,7 @@ import {
   type PublicFaq,
 } from '@ehans/shared';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { formatPrice } from '@/lib/format';
 import { whatsappUrl } from '@/lib/whatsapp';
@@ -41,8 +42,18 @@ const MARQUEE = Array.from({ length: 6 });
  * "Custom", else the Products topic of Content → FAQs (defaultProductFaqs()).
  */
 export function ProductInfo({ storeFaqs = [] }: { storeFaqs?: PublicFaq[] }) {
-  const { product, variant, setVariantId, unit, bundleQty, setBundleQty, cartLine, setBuyNowOpen } =
-    useProduct();
+  const {
+    product,
+    variant,
+    setVariantId,
+    unit,
+    bundleQty,
+    setBundleQty,
+    cartLine,
+    setBuyNowOpen,
+    landingPageId,
+  } = useProduct();
+  const router = useRouter();
   const { state, add } = useAddToCart();
   const store = useStoreSettings();
   const [tab, setTab] = useState<'description' | 'faq'>('description');
@@ -67,6 +78,15 @@ export function ProductInfo({ storeFaqs = [] }: { storeFaqs?: PublicFaq[] }) {
       flyFrom: photo ?? e.currentTarget,
       fromImage: Boolean(photo),
     });
+  };
+
+  // Store settings → Buy it now: the quick checkout popup, or the cart + checkout page
+  // (landing pages always use the popup: their orders are tagged with the page)
+  const buyNow = () => {
+    if (!unit.inStock) return;
+    if (store.quickBuy || landingPageId) return setBuyNowOpen(true);
+    add([cartLine(bundleQty)]);
+    router.push('/checkout');
   };
 
   return (
@@ -223,15 +243,18 @@ export function ProductInfo({ storeFaqs = [] }: { storeFaqs?: PublicFaq[] }) {
         >
           {btn.children}
         </button>{' '}
-        {/* theme "buy it now" (shakes now and then, like ehans.qualixe.com); opens the Buy now popup */}
-        <button
-          type="button"
-          className="btn product-buy-now-btn cod-animate-shake"
-          disabled={!unit.inStock}
-          onClick={() => setBuyNowOpen(true)}
-        >
-          buy it now
-        </button>
+        {/* theme "buy it now" (shakes now and then, like ehans.qualixe.com); Store settings decide
+            whether it shows and whether it opens the Buy now popup or the checkout page */}
+        {store.buyNowButton ? (
+          <button
+            type="button"
+            className="btn product-buy-now-btn cod-animate-shake"
+            disabled={!unit.inStock}
+            onClick={buyNow}
+          >
+            buy it now
+          </button>
+        ) : null}
         <div className="product-contact-btn-wrap">
           <a href={`tel:${store.phone}`} className="btn product-call-btn">
             <svg

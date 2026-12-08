@@ -80,6 +80,8 @@ export class SettingsController {
       deliveryInsideDhaka: body.deliveryInsideDhaka,
       deliveryOutsideDhaka: body.deliveryOutsideDhaka,
       aovTarget: body.aovTarget,
+      quickBuy: body.quickBuy,
+      buyNowButton: body.buyNowButton,
     });
     this.logger.log('store settings saved', { staffId: admin.id, status: saved.status });
     return saved;

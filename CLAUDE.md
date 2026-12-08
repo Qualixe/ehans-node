@@ -206,7 +206,13 @@ eCommerce **modular monolith** in a pnpm workspace:
   Used coupons can't be deleted, only switched off.
 - **Settings → Store settings** (`/admin/settings`, section `settings`; `SettingsService.store()`, app_settings key
   `store`; public `GET /store/settings`): name, phone, WhatsApp, email, address, online ordering live/paused (checkout
-  refuses orders when paused), delivery charges per zone, dashboard AOV target.
+  refuses orders when paused), delivery charges per zone, dashboard AOV target, and the product page's Buy it now:
+  `buyNowButton` (show it) and `quickBuy` (on = the Buy now popup, off = add to cart + `/checkout`; landing pages
+  always use the popup). With `quickBuy` on, the cart drawer's Checkout opens the same popup for the whole cart
+  (`mode: 'cart'`, cart emptied after the order; carts with old non-UUID lines still go to `/checkout`). The popup is
+  `components/store/checkout/quick-checkout.tsx` in the landing checkout design (`.qx` rules in `ehans-additions.css`,
+  copied from `landing.css`): details, district list, COD / Send Money / online gateways, coupon, recommended product
+  (the order bump, now also on landing pages: the built-in landing page shows it when it has no hand-picked add-on).
 - **Settings → Staff & permissions** (`/admin/staff`, owner only: `@OwnerOnly()`, `StaffService`): add staff (email +
   password + per-section view/manage), edit, reset password (signs them out), sign out everywhere, remove. **My account**
   (`/admin/account`, any admin): own name/email, password change (needs the current one; other devices signed out).

@@ -191,11 +191,11 @@ export class CheckoutService {
       await this.catalog.resolve(input.items, { checkStock: !input.stockReport }),
       landingOffer,
     );
-    // cart checkout order bump (never on a landing page's own offer)
-    const bump =
-      input.withBump && !landingOffer
-        ? await this.catalog.bumpOffer(resolved.map((l) => l.productId))
-        : null;
+    // order bump ("recommended product"): checkout page, quick checkout and landing pages; it is
+    // added after the landing offer, so the page's own price never applies to it
+    const bump = input.withBump
+      ? await this.catalog.bumpOffer(resolved.map((l) => l.productId))
+      : null;
     const lines = input.addBump && bump ? [...resolved, this.catalog.bumpLine(bump)] : resolved;
     let coupon: AppliedCoupon | null = null;
     let couponError: string | null = null;
@@ -325,9 +325,9 @@ export class CheckoutService {
     const offer = await this.landing.offer(input.landingPageId);
     const landingPageId = offer?.id ?? null;
     const base = applyOffer(await this.catalog.resolve(input.items), offer);
-    // cart checkout order bump: priced again here, never taken from the browser
+    // order bump: priced again here, never taken from the browser
     let lines = base;
-    if (input.addBump && !offer) {
+    if (input.addBump) {
       const bump = await this.catalog.bumpOffer(base.map((l) => l.productId));
       if (!bump) {
         throw new BadRequestException([
