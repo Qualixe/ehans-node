@@ -821,8 +821,9 @@ html.quick-checkout-open { overflow: hidden; }
   .dh-mega-promo { display: none; }
 }
 @media (max-width: 640px) {
-  .dh-top { gap: 4px; height: 58px; }
-  .dh-menu-toggle { margin-left: -6px; }
+  .dh-top { display: flex; align-items: center; gap: 10px; height: 58px; }
+  /* hamburger: a soft pink square, flush with the container padding */
+  .dh-icon.dh-menu-toggle, .dh-icon.dh-menu-toggle:hover, .dh-icon.dh-menu-toggle:active, .dh-icon.dh-menu-toggle:focus { width: 36px; height: 36px; margin: 0; border-radius: 8px; background: #ffecede8; }
   .dh-logo img { height: 28px; }
   .dh-top .dh-search, .dh-nav, .dh-icons .dh-account { display: none; }
   .dh-menu-toggle, .dh-search-toggle, .dh-hotline-m { display: grid; }
@@ -1510,4 +1511,17 @@ body:has(.ehans-sb.show) .wa-float { bottom: 90px; }
 @media (max-width: 992px) {
   .footer-list, .footer-contact { padding: 10px; }
   .footer-item-title { padding-top: 10px; padding-bottom: 10px; }
+}
+
+/* Product page on phones: 12 px around, as the home page and the header */
+@media (max-width: 575px) {
+  .product-section { padding-top: 12px; }
+  .product-section > .container { padding-left: 12px; padding-right: 12px; }
+}
+
+/* Home "Show more" on phones: close to the products and the footer */
+@media (max-width: 575px) {
+  .product-card-grid { padding-bottom: 8px; }
+  .product-card-grid__more { margin-top: 12px; }
+  .product-card-grid__more-btn { min-height: 40px; padding: 8px 16px; }
 }
