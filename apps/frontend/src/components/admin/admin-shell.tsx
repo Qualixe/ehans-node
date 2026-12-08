@@ -53,13 +53,25 @@ function AccountMenu({ user }: { user: AdminUser }) {
   const [open, setOpen] = useState(false);
   const [at, setAt] = useState({ left: 0, bottom: 0 });
   const ref = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  const pathname = usePathname();
+  const [menuPath, setMenuPath] = useState(pathname);
+  if (menuPath !== pathname) {
+    // a link in the menu (My account) moved to another page: close it
+    setMenuPath(pathname);
+    setOpen(false);
+  }
   useEffect(() => {
     if (!open) return;
+    // Clicks inside the menu must not close it: closing removes the Sign out form before the
+    // browser submits it, so signing out did nothing.
     const close = (e: MouseEvent | KeyboardEvent) => {
-      if (
-        e instanceof KeyboardEvent ? e.key === 'Escape' : !ref.current?.contains(e.target as Node)
-      )
-        setOpen(false);
+      if (e instanceof KeyboardEvent) {
+        if (e.key === 'Escape') setOpen(false);
+        return;
+      }
+      const target = e.target as Node;
+      if (!ref.current?.contains(target) && !menu.current?.contains(target)) setOpen(false);
     };
     document.addEventListener('click', close);
     document.addEventListener('keydown', close);
@@ -90,7 +102,7 @@ function AccountMenu({ user }: { user: AdminUser }) {
         </div>
       </button>
       {open ? (
-        <div className="pop" role="menu" style={{ left: at.left, bottom: at.bottom }}>
+        <div ref={menu} className="pop" role="menu" style={{ left: at.left, bottom: at.bottom }}>
           <Link href="/admin/account" role="menuitem" className="pop-link">
             <Icon name="gear" />
             My account
