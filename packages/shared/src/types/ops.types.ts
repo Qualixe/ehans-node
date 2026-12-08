@@ -21,7 +21,20 @@ export interface SecuritySettings {
   otp: boolean;
   /** Staff must use two-step login (authenticator app). */
   twoFactorStaff: boolean;
+  /** Wrong passwords in a row for one email (staff) or mobile number (customers) before it is locked. */
+  loginMaxAttempts: number;
+  /** How long a locked sign-in waits, in minutes (also the window the wrong tries are counted in). */
+  loginLockMinutes: number;
+  /** Wrong passwords from one network, across all accounts, before that network is locked (0 = off). */
+  loginIpMax: number;
 }
+
+/** Bounds of the sign-in limits (the form and the API use the same). */
+export const LOGIN_LIMIT_BOUNDS = {
+  maxAttempts: { min: 3, max: 20 },
+  lockMinutes: { min: 1, max: 1440 },
+  ipMax: { min: 0, max: 500 },
+} as const;
 
 export const DEFAULT_SECURITY: SecuritySettings = {
   autoHoldBelow: 0,
@@ -32,6 +45,9 @@ export const DEFAULT_SECURITY: SecuritySettings = {
   advanceAmount: 0,
   otp: false,
   twoFactorStaff: false,
+  loginMaxAttempts: 5,
+  loginLockMinutes: 15,
+  loginIpMax: 30,
 };
 
 export interface LoginEventDto {

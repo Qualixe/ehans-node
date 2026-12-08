@@ -45,6 +45,7 @@ export class SettingsService implements OnModuleInit {
         issuer: store.name,
         requiredForStaff: security.twoFactorStaff,
       });
+      this.auth.configureLoginLimits(security);
     } catch (error) {
       this.logger.warn('could not load the two-step login rule, retrying', {
         error: error instanceof Error ? error.message : String(error),
@@ -83,6 +84,7 @@ export class SettingsService implements OnModuleInit {
   async setSecurity(value: SecuritySettings): Promise<SecuritySettings> {
     const saved = await this.set('security', value);
     this.auth.configureTwoFactor({ requiredForStaff: saved.twoFactorStaff });
+    this.auth.configureLoginLimits(saved);
     return saved;
   }
 

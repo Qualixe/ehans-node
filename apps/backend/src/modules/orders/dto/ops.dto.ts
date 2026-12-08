@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  LOGIN_LIMIT_BOUNDS,
   RANKING_PERIODS,
   type RankingPeriod,
   type SecuritySettings,
@@ -82,6 +83,27 @@ export class SecuritySettingsDto implements SecuritySettings {
   @ApiProperty({ description: 'Staff must use two-step login' })
   @IsBoolean()
   twoFactorStaff: boolean;
+
+  @ApiProperty({ minimum: 3, maximum: 20, description: 'Wrong passwords per account before lock' })
+  @Type(() => Number)
+  @IsInt()
+  @Min(LOGIN_LIMIT_BOUNDS.maxAttempts.min)
+  @Max(LOGIN_LIMIT_BOUNDS.maxAttempts.max)
+  loginMaxAttempts: number;
+
+  @ApiProperty({ minimum: 1, maximum: 1440, description: 'Lock length in minutes' })
+  @Type(() => Number)
+  @IsInt()
+  @Min(LOGIN_LIMIT_BOUNDS.lockMinutes.min)
+  @Max(LOGIN_LIMIT_BOUNDS.lockMinutes.max)
+  loginLockMinutes: number;
+
+  @ApiProperty({ minimum: 0, maximum: 500, description: 'Wrong passwords per network (0 = off)' })
+  @Type(() => Number)
+  @IsInt()
+  @Min(LOGIN_LIMIT_BOUNDS.ipMax.min)
+  @Max(LOGIN_LIMIT_BOUNDS.ipMax.max)
+  loginIpMax: number;
 }
 
 export class TeamQueryDto {

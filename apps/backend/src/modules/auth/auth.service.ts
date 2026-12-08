@@ -1,12 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import {
-  BadRequestException,
-  HttpException,
-  HttpStatus,
-  Injectable,
-  Logger,
-  UnauthorizedException,
-} from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import type {
   AdminLoginChallenge,
   AdminLoginResponse,
@@ -14,7 +7,7 @@ import type {
   TwoFactorSetup,
 } from '@ehans/shared';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import { LoginThrottle } from './login-throttle.js';
+import { type LoginLimits, LoginLimiter } from './login-limiter.js';
 import { DUMMY_PASSWORD_HASH, verifyPassword } from './password.js';
 import { toAdminUser, type UserAccessRow } from './permissions.js';
 import { newTotpSecret, otpauthUrl, verifyTotp } from './totp.js';
@@ -53,7 +46,6 @@ export interface LoginInput {
 @Injectable()
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
-  private readonly throttle = new LoginThrottle();
   /** password checked, waiting for the authenticator code (ticket -> who) */
   private readonly tickets = new Map<
     string,
@@ -64,7 +56,15 @@ export class AuthService {
   /** name shown in the authenticator app (the store name) */
   private issuer = 'Store admin';
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly limiter: LoginLimiter,
+  ) {}
+
+  /** Fraud & security sign-in limits, pushed by SettingsService (staff and customers). */
+  configureLoginLimits(input: Partial<LoginLimits>): void {
+    this.limiter.configure(input);
+  }
 
   /** Pushed by SettingsService at start and after each save (settings depends on auth). */
   configureTwoFactor(input: { requiredForStaff?: boolean; issuer?: string }): void {
@@ -74,13 +74,7 @@ export class AuthService {
 
   async login(input: LoginInput): Promise<AdminLoginResponse | AdminLoginChallenge> {
     const email = input.email.trim().toLowerCase();
-    const wait = this.throttle.retryAfter(email);
-    if (wait > 0) {
-      throw new HttpException(
-        `Too many login attempts. Please try again in ${wait} seconds.`,
-        HttpStatus.TOO_MANY_REQUESTS,
-      );
-    }
+    this.limiter.assertAllowed('admin', email, input.ipAddress);
 
     const user = await this.prisma.user.findUnique({
       where: { email },
@@ -89,12 +83,12 @@ export class AuthService {
     // always run the hash so unknown emails take as long as wrong passwords
     const valid = await verifyPassword(input.password, user?.passwordHash ?? DUMMY_PASSWORD_HASH);
     if (!user || !valid || !user.isAdmin || !user.role) {
-      this.throttle.hit(email);
+      this.limiter.fail('admin', email, input.ipAddress);
       await this.recordLogin(email, user?.id ?? null, false, input);
       this.logger.warn('admin login failed', { reason: user ? 'credentials' : 'unknown-email' });
       throw new UnauthorizedException('These credentials do not match our records.');
     }
-    this.throttle.clear(email);
+    this.limiter.succeed('admin', email);
     if (user.accessPaused) {
       await this.recordLogin(email, user.id, false, input);
       this.logger.warn('admin login refused', { reason: 'paused', userId: user.id });
@@ -138,7 +132,7 @@ export class AuthService {
       t.tries += 1;
       if (t.tries >= TICKET_TRIES) {
         this.tickets.delete(ticket);
-        this.throttle.hit(t.email);
+        this.limiter.fail('admin', t.email, input.ipAddress);
       }
       await this.recordLogin(t.email, user.id, false, attempt);
       this.logger.warn('admin two-step code wrong', { userId: user.id, tries: t.tries });

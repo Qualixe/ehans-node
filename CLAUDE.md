@@ -106,6 +106,11 @@ eCommerce **modular monolith** in a pnpm workspace:
     4/h per phone, 10/h per network), `POST /checkout/otp`, quote `otpRequired` (only when the SMS gateway is ready),
     `place` checks `otpCode`; the number stays confirmed 30 min. SMS kind `otp`, logged with the code hidden.
   - **Bangladesh numbers only**: always on (shown as a fixed switch).
+  - **Sign-in limits** (`loginMaxAttempts` 5, `loginLockMinutes` 15, `loginIpMax` 30 / 0 = off; bounds
+    `LOGIN_LIMIT_BOUNDS`): `LoginLimiter` (auth module, in memory) locks a staff email / customer mobile after N wrong
+    passwords within the lock window, and a network after M wrong passwords across accounts; a right password clears
+    only the account. Used by `AuthService.login` (and too many wrong two-step codes) and `CustomerAuthService.login`;
+    pushed by `SettingsService` via `AuthService.configureLoginLimits`. Customer register keeps its own `LoginThrottle`.
   - **Two-step login for staff** (`twoFactorStaff`): TOTP (`auth/totp.ts`, RFC 6238, Node crypto only) in
     `users.totp_secret` / `totp_enabled_at`. Login returns `{ twoFactor, ticket }` → `POST admin/auth/login/two-step`.
     Setup in My account (`admin/account/two-step/setup|confirm|disable`); owner resets on Staff

@@ -493,6 +493,9 @@ export class OpsService {
       advanceAmount: input.advanceAmount,
       otp: input.otp,
       twoFactorStaff: input.twoFactorStaff,
+      loginMaxAttempts: input.loginMaxAttempts,
+      loginLockMinutes: input.loginLockMinutes,
+      loginIpMax: input.loginIpMax,
     });
   }
 

@@ -4,6 +4,7 @@ import { AccountController } from './account.controller.js';
 import { AdminGuard } from './admin.guard.js';
 import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
+import { LoginLimiter } from './login-limiter.js';
 import { CustomerAuthService } from './customer-auth.service.js';
 import { CustomerGuard } from './customer.guard.js';
 import {
@@ -26,7 +27,14 @@ import { StaffService } from './staff.service.js';
     StaffRolesController,
     AdminAccountController,
   ],
-  providers: [AuthService, AdminGuard, CustomerAuthService, CustomerGuard, StaffService],
+  providers: [
+    AuthService,
+    LoginLimiter,
+    AdminGuard,
+    CustomerAuthService,
+    CustomerGuard,
+    StaffService,
+  ],
   exports: [AuthService, AdminGuard, CustomerAuthService, CustomerGuard],
 })
 export class AuthModule {}

@@ -10,7 +10,10 @@ const make = (value: unknown) => {
     .mockResolvedValue(value === undefined ? null : { key: 'security', value });
   const upsert = vi.fn().mockResolvedValue({});
   const prisma = { appSetting: { findUnique, upsert } } as unknown as PrismaService;
-  const auth = { configureTwoFactor: vi.fn() } as unknown as AuthService;
+  const auth = {
+    configureTwoFactor: vi.fn(),
+    configureLoginLimits: vi.fn(),
+  } as unknown as AuthService;
   return { service: new SettingsService(prisma, auth), findUnique, upsert };
 };
 

@@ -22,6 +22,7 @@ import {
 import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { hashToken } from './auth.service.js';
+import { LoginLimiter } from './login-limiter.js';
 import { LoginThrottle } from './login-throttle.js';
 import { DUMMY_PASSWORD_HASH, hashPassword, verifyPassword } from './password.js';
 
@@ -69,12 +70,14 @@ export interface SessionMeta {
 @Injectable()
 export class CustomerAuthService {
   private readonly logger = new Logger(CustomerAuthService.name);
-  /** glowy: throttle:10,1 on login (per phone here, like LoginRequest's per-email limit) */
-  private readonly loginThrottle = new LoginThrottle(5, 60_000);
   /** glowy: throttle:5,1 on register, per IP */
   private readonly registerThrottle = new LoginThrottle(5, 60_000);
 
-  constructor(private readonly prisma: PrismaService) {}
+  /** sign-in lockout per mobile number and per network: Fraud & security's sign-in limits */
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly limiter: LoginLimiter,
+  ) {}
 
   async register(input: CustomerRegisterRequest, meta: SessionMeta): Promise<CustomerSession> {
     const ipKey = meta.ipAddress ?? 'unknown';
@@ -111,8 +114,7 @@ export class CustomerAuthService {
 
   async login(input: CustomerLoginRequest, meta: SessionMeta): Promise<CustomerSession> {
     const phone = normalizePhone(input.phone);
-    const wait = this.loginThrottle.retryAfter(phone);
-    if (wait > 0) throw tooMany(wait);
+    this.limiter.assertAllowed('customer', phone, meta.ipAddress);
 
     const user = await this.prisma.user.findUnique({
       where: { phone },
@@ -121,10 +123,10 @@ export class CustomerAuthService {
     // always hash, so unknown numbers take as long as wrong passwords
     const valid = await verifyPassword(input.password, user?.passwordHash ?? DUMMY_PASSWORD_HASH);
     if (!user || !valid || user.isAdmin) {
-      this.loginThrottle.hit(phone);
+      this.limiter.fail('customer', phone, meta.ipAddress);
       throw new UnauthorizedException(['The mobile number or password is incorrect.']);
     }
-    this.loginThrottle.clear(phone);
+    this.limiter.succeed('customer', phone);
     return this.startSession(user, input.remember ?? true, meta);
   }
 

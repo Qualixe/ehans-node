@@ -7,6 +7,7 @@ import {
   type FraudCheckerPage,
   type FraudLookup,
   fraudRisk,
+  LOGIN_LIMIT_BOUNDS,
   ORDER_STATUS_LABELS,
   parseBlockValue,
   type SecurityOverview,
@@ -948,6 +949,14 @@ function FraudSummaryWithHead({ result }: { result: FraudLookup }) {
 
 // ---------------------------------------------------------------- Fraud & security
 
+const within = (v: number, b: { min: number; max: number }) => Math.min(b.max, Math.max(b.min, v));
+/** Sign-in limits kept inside what the API accepts. */
+const loginBounds = (s: SecuritySettings) => ({
+  loginMaxAttempts: within(s.loginMaxAttempts, LOGIN_LIMIT_BOUNDS.maxAttempts),
+  loginLockMinutes: within(s.loginLockMinutes, LOGIN_LIMIT_BOUNDS.lockMinutes),
+  loginIpMax: within(s.loginIpMax, LOGIN_LIMIT_BOUNDS.ipMax),
+});
+
 export function SecurityScreen({ data, manage }: { data: SecurityOverview; manage: boolean }) {
   return (
     <ToastProvider>
@@ -995,7 +1004,14 @@ function Security({ data, manage }: { data: SecurityOverview; manage: boolean })
     </label>
   );
   const numberRule = (
-    k: 'autoHoldBelow' | 'maxPerDay' | 'dupWindowHours' | 'advanceAmount',
+    k:
+      | 'autoHoldBelow'
+      | 'maxPerDay'
+      | 'dupWindowHours'
+      | 'advanceAmount'
+      | 'loginMaxAttempts'
+      | 'loginLockMinutes'
+      | 'loginIpMax',
     label: string,
     hint: string,
     suffix: string,
@@ -1013,7 +1029,13 @@ function Security({ data, manage }: { data: SecurityOverview; manage: boolean })
           disabled={!manage}
           value={s[k]}
           onChange={(e) => setS({ ...s, [k]: num(e.target.value) })}
-          onBlur={() => s[k] !== data.settings[k] && save(s)}
+          onBlur={() => {
+            if (s[k] === data.settings[k]) return;
+            // sign-in limits: kept inside the bounds the API accepts
+            const next = { ...s, ...loginBounds(s) };
+            setS(next);
+            save(next);
+          }}
         />
         <span className="small muted">{suffix}</span>
       </span>
@@ -1149,6 +1171,36 @@ function Security({ data, manage }: { data: SecurityOverview; manage: boolean })
           </div>
           <p className="small muted" style={{ margin: '8px 0 0' }}>
             Your own two-step login is in <Link href="/admin/account">My account</Link>.
+          </p>
+          <h3
+            className="small muted"
+            style={{ margin: '14px 0 6px', textTransform: 'uppercase', letterSpacing: '.08em' }}
+          >
+            Sign-in limits
+          </h3>
+          <div className="tg-list">
+            {numberRule(
+              'loginMaxAttempts',
+              'Wrong passwords before lock',
+              `Per staff email or customer mobile number (${LOGIN_LIMIT_BOUNDS.maxAttempts.min}–${LOGIN_LIMIT_BOUNDS.maxAttempts.max})`,
+              'tries',
+            )}
+            {numberRule(
+              'loginLockMinutes',
+              'Lock for',
+              `The account waits this long before it can try again (${LOGIN_LIMIT_BOUNDS.lockMinutes.min}–${LOGIN_LIMIT_BOUNDS.lockMinutes.max})`,
+              'min',
+            )}
+            {numberRule(
+              'loginIpMax',
+              'Wrong passwords per network',
+              'One IP guessing many accounts is locked too (0 = off)',
+              'tries',
+            )}
+          </div>
+          <p className="small muted" style={{ margin: '8px 0 0' }}>
+            Applies to the admin sign-in and the shop&apos;s customer sign-in. A right password
+            clears that account&apos;s count.
           </p>
           <h3
             className="small muted"
