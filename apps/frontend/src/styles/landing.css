@@ -532,3 +532,5 @@ html{scroll-behavior:auto}
 .lpd .qty button:disabled{opacity:.4;cursor:not-allowed}
 .lpd .qty b{min-width:46px;text-align:center;font-size:17px}
 .lpd .hpack:disabled,.lpd .pack:disabled{opacity:.5;cursor:not-allowed}
+.lpd .pm-logo img{display:block;height:26px;width:auto;max-width:72px;object-fit:contain;border-radius:5px}
+.lpd .wal-h .pm-logo img{height:34px;max-width:84px}

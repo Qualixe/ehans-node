@@ -1751,3 +1751,29 @@ body:has(.ty-page) .dh,
 body:has(.ty-page) footer.footer,
 body:has(.ty-page) .ehans-side-cart { display: none !important; }
 body:has(.ty-page) { padding-top: 0 !important; }
+
+/* bKash / Nagad logos on the Send Money and gateway choices (quick checkout, checkout page) */
+.qx .pm-logo img { display: block; height: 26px; width: auto; max-width: 72px; object-fit: contain; border-radius: 5px; }
+.qx .wal-h .pm-logo img { height: 34px; max-width: 84px; }
+.qx .pay .pm-img { width: auto; max-width: 72px; }
+.qx .pay .pm-img img { width: auto; max-width: 72px; }
+.qx .pay .pm-img svg { width: 26px; }
+
+/* /checkout: the quick checkout form in the page, laid out like the landing page's order section */
+.qx-checkout { min-height: 60vh; padding: 28px 0 48px; background: #faf7f3; border-top: 1px solid #efe9e2; }
+.qx-wrap { max-width: 1160px; margin: 0 auto; padding: 0 14px; }
+.qx-title { text-align: center; max-width: 660px; margin: 0 auto 20px; font-family: "Figtree", "Hind Siliguri", system-ui, sans-serif; }
+.qx-title h1 { font-size: 24px; line-height: 1.3; margin: 0 0 6px; color: #1c1f24; font-weight: 700; }
+.qx-title p { margin: 0; color: #5d636d; font-size: 15px; }
+.qx .add-note { justify-self: start; border: 0; background: none; padding: 0; font: inherit; font-size: 14px; font-weight: 600; color: var(--brand-d); cursor: pointer; }
+.qx .sum .it .nm small.stock-bad { color: #b42318; font-weight: 600; }
+@media (min-width: 900px) {
+    .qx-checkout { padding: 48px 0 72px; }
+    .qx-wrap { padding: 0 32px; }
+    .qx-title { margin-bottom: 32px; }
+    .qx-title h1 { font-size: 32px; }
+    .qx.qx-page { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+    .qx.qx-page .card { padding: 26px; }
+    .qx.qx-page .sep { margin: 22px -26px; }
+    .qx.qx-page .sum { position: sticky; top: 94px; }
+}

@@ -28,6 +28,7 @@ import {
   confirmationUrl,
   normalizePhone,
 } from '@/components/store/checkout/order-form';
+import { WalletLogo } from '@/components/store/checkout/payment-choice';
 import { placeOrder } from '@/lib/checkout-actions';
 import { paymentOptions, quoteCheckout } from '@/lib/checkout-quote';
 import { countLandingView } from '@/lib/landing-actions';
@@ -1075,7 +1076,9 @@ export function LandingTemplate({
                       <span className="pn">
                         <b>{WALLETS[m].name}</b>
                       </span>
-                      <span className={`pm-logo ${WALLETS[m].cls}`}>{WALLETS[m].bn}</span>
+                      <span className={`pm-logo ${WALLETS[m].cls}`}>
+                        <WalletLogo wallet={WALLETS[m].key} alt={WALLETS[m].bn} />
+                      </span>
                     </label>
                   ))}
                 </div>
@@ -1087,7 +1090,9 @@ export function LandingTemplate({
                 {wallet && account ? (
                   <div className={wallet.cls === 'ng' ? 'wal ng' : 'wal'}>
                     <div className="wal-h">
-                      <span className={`pm-logo ${wallet.cls}`}>{wallet.bn}</span>
+                      <span className={`pm-logo ${wallet.cls}`}>
+                        <WalletLogo wallet={wallet.key} alt={wallet.bn} />
+                      </span>
                       <span>
                         <b>{wallet.bn}ে পেমেন্ট করুন</b>
                         <small>
@@ -1253,11 +1258,7 @@ export function LandingTemplate({
                           </button>
                         </div>
                       ) : (
-                        <button
-                          type="button"
-                          className="bump-yes"
-                          onClick={() => offer.set(true)}
-                        >
+                        <button type="button" className="bump-yes" onClick={() => offer.set(true)}>
                           <span className="box"></span>হ্যাঁ, আমি এটাও নিতে চাই
                         </button>
                       )}

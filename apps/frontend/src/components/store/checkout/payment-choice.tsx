@@ -28,6 +28,11 @@ const LOGO: Record<OnlineMethod, string> = {
   sslcommerz: '/assets/payments/sslcommerz.png',
 };
 
+/** bKash / Nagad logo for the Send Money choice (same files as the gateways). */
+export function WalletLogo({ wallet, alt = '' }: { wallet: 'bkash' | 'nagad'; alt?: string }) {
+  return <img className="wallet-logo" src={LOGO[wallet]} alt={alt} />;
+}
+
 /**
  * Small icon for a gateway: its logo file when the shop has added one, else our own plain
  * drawing (an "N" for Nagad, a card for SSLCommerz).

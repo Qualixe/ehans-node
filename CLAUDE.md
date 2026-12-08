@@ -30,14 +30,13 @@ eCommerce **modular monolith** in a pnpm workspace:
   default ৳80 inside Dhaka / ৳130 outside) are computed by the API (`POST /checkout/quote`), never the browser.
   Stock is reserved in the order transaction (`CatalogCheckoutService`). Confirmation: `/orders/<number>?t=<token>`
   (secret link, 30 days).
-  The `/checkout` page is the client's demo checkout (`checkout-view.tsx`, styles `.dco` in `ehans-additions.css`):
-  "Delivery information" (name, mobile, address with area suggestions while typing (`suggestAreas()` /
-  `applyAreaSuggestion()`, "Mirpur, Dhaka", `.dco-sug`; picking one sets the district), district filled from the address by `guessDistrict()` and picked from a search list like the landing page (Bangla/English typing, charge chip, `.dco-dist`), note behind
-  "+ Add a note"; the last order's details are refilled from localStorage `ehans-mart-customer`, else the signed-in
-  profile, with "মুছে দিন"), "Payment method" (cash on delivery, or bKash / Nagad **Send Money**), "Your order" (lines
-  with ×, totals, order bump, "অর্ডার কনফার্ম করুন · ৳total"). No email, thana, coupon, billing address or terms box
-  there (Buy now still has the coupon and also picks the district from the address, address field first; the API still
-  accepts billing). The page quotes with `stockReport: true` to
+  The `/checkout` page is the landing page's checkout design: `checkout-view.tsx` renders `QuickCheckout` with
+  `inline` (the popup's `.qx` form in the page, two columns on desktop, `.qx-checkout` / `.qx-page` styles): details
+  with area suggestions and the district list, payment (COD, Send Money, online gateways with plans), your order with
+  × per line, coupon, the recommended product (order bump), "+ নোট যোগ করুন". Details are refilled from localStorage
+  `ehans-qc-customer` / `ehans-mart-customer`, else the signed-in profile. bKash / Nagad show their logos
+  (`public/assets/payments/bkash.png` / `nagad.png`, `WalletLogo`) in the popup, the checkout page and landing pages
+  (custom HTML too). The page quotes with `stockReport: true` to
   warn per product above stock or its limit (`quantityLimit()`: the product's max per order, else 10 raised to its
   biggest bundle; bundles up to `MAX_BUNDLE_PIECES` 100 pieces, never above max per order); ordering still checks stock.
   **Send Money** (`MANUAL_METHODS` `bkash_manual` / `nagad_manual`; numbers + account kind in Settings → Payments,
