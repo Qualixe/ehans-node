@@ -44,7 +44,12 @@ export function SideCart() {
     last.current = count;
   }, [count]);
 
-  const hidden = panel === 'cart' || pathname === '/cart' || pathname.startsWith('/checkout');
+  const hidden =
+    panel === 'cart' ||
+    pathname === '/cart' ||
+    pathname.startsWith('/checkout') ||
+    // the thank-you page (/orders/<number>) has no store chrome
+    pathname.startsWith('/orders/');
   return (
     <button
       ref={ref}

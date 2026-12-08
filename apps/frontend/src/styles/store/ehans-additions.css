@@ -1744,3 +1744,10 @@ body:has(.ehans-sb.show) .wa-float { bottom: 90px; }
     .qx .card { padding: 14px; }
     .qx .sep { margin: 14px -14px; }
 }
+
+/* Thank-you page (/orders/<number>, .ty-page): no store header, footer or floating cart tab.
+   :has() applies it from the first paint (the header script's body padding is reset too). */
+body:has(.ty-page) .dh,
+body:has(.ty-page) footer.footer,
+body:has(.ty-page) .ehans-side-cart { display: none !important; }
+body:has(.ty-page) { padding-top: 0 !important; }

@@ -89,6 +89,19 @@ export function ProductInfo({ storeFaqs = [] }: { storeFaqs?: PublicFaq[] }) {
     router.push('/checkout');
   };
 
+  // the price follows the chosen Bundle & Save card (its total, like the cards and sticky bar)
+  const chosenBundle = product.bundles.find((b) => b.quantity === bundleQty) ?? null;
+  const bundleShown = chosenBundle ? bundleDisplay(unit.price, chosenBundle) : null;
+  const unitWas =
+    unit.compareAtPrice && unit.compareAtPrice > unit.price ? unit.compareAtPrice : null;
+  const shownPrice = bundleShown ? bundleShown.total : unit.price;
+  const shownWas = bundleShown ? bundleShown.compareAt : unitWas;
+  const shownSave = bundleShown
+    ? bundleShown.savePercent
+    : unitWas
+      ? Math.floor(((unitWas - unit.price) / unitWas) * 100)
+      : 0;
+
   return (
     <div className="product-content-area">
       <div className="product-offer-marquee">
@@ -103,15 +116,9 @@ export function ProductInfo({ storeFaqs = [] }: { storeFaqs?: PublicFaq[] }) {
       <LiveViewers seed={product.soldCount + product.name.length} />
       <h1 className="product-title">{product.name}</h1>
       <div className="product-price-wrap">
-        {unit.compareAtPrice && unit.compareAtPrice > unit.price ? (
-          <p className="previous-price">{formatPrice(unit.compareAtPrice)}</p>
-        ) : null}
-        <p className="latest-price">{formatPrice(unit.price)}</p>
-        {unit.compareAtPrice && unit.compareAtPrice > unit.price ? (
-          <p className="product-price-save">
-            Save {Math.floor(((unit.compareAtPrice - unit.price) / unit.compareAtPrice) * 100)}%
-          </p>
-        ) : null}
+        {shownWas ? <p className="previous-price">{formatPrice(shownWas)}</p> : null}
+        <p className="latest-price">{formatPrice(shownPrice)}</p>
+        {shownSave ? <p className="product-price-save">Save {shownSave}%</p> : null}
       </div>
       {variant && product.variantPickerEnabled ? (
         // client demo: one row of option buttons per option (ehans-additions.css .ehans-pdp-opts)

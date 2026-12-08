@@ -1128,7 +1128,10 @@ function Row({
           </button>
         </div>
         <div className="addr">
-          <Icon name="pin" /> {o.address}, {o.district}
+          <Icon name="pin" />
+          <span>
+            {o.address}, {o.district}
+          </span>
         </div>
       </td>
 
@@ -1236,7 +1239,8 @@ function Row({
             <span>Not handled yet</span>
           </div>
         )}
-        {o.assignedTo ? (
+        {/* the photo + name above already say who has it; the team only when nobody handled it yet */}
+        {o.assignedTo && !o.handledBy ? (
           <div className="small muted" style={{ marginTop: 4 }}>
             Team: {o.assignedTo.name}
           </div>

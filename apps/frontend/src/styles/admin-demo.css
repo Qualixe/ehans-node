@@ -318,6 +318,8 @@
 :where(.ehd) td.c-cust{min-width:270px}
 :where(.ehd) td.c-amt{min-width:120px;white-space:nowrap}
 :where(.ehd) .addr{color:var(--muted);font-size:12.5px;margin-top:4px;max-width:250px}
+:where(.ehd) .addr{display:flex;align-items:flex-start;gap:5px}
+:where(.ehd) .addr>svg{flex:none;width:13px;height:13px;margin-top:2px}
 :where(.ehd) .ip{font-size:11px;color:var(--muted);margin-top:4px;display:flex;align-items:center;gap:4px}
 :where(.ehd) .items{display:flex;flex-direction:column;gap:6px}
 :where(.ehd) .it{display:flex;gap:8px;align-items:center}
