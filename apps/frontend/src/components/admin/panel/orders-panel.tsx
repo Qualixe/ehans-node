@@ -336,7 +336,11 @@ function Panel({
         ? `${r.data.updated} orders deleted`
         : action === 'assign'
           ? `${r.data.updated} orders assigned`
-          : `${r.data.updated} orders confirmed${r.data.skipped.length ? ` · ${r.data.skipped.length} skipped` : ''}`,
+          : `${r.data.updated} orders ${
+              extra.status === 'confirmed'
+                ? 'confirmed'
+                : `moved to ${ORDER_STATUS_LABELS[extra.status!]}`
+            }${r.data.skipped.length ? ` · ${r.data.skipped.length} skipped` : ''}`,
     );
     setSelected(new Set());
     refresh();
@@ -568,6 +572,24 @@ function Panel({
           >
             <Icon name="check" />
             Confirm
+          </button>
+          <button
+            type="button"
+            className="btn sm"
+            onClick={(e) =>
+              setMenu({
+                anchor: e.currentTarget,
+                items: ORDER_STATUSES.map((s) => ({
+                  label: ORDER_STATUS_LABELS[s],
+                  icon: STATUS_ICON[s],
+                  danger: s === 'cancelled' || s === 'fake',
+                  onSelect: () => void bulk('status', { status: s }),
+                })),
+              })
+            }
+          >
+            <Icon name="hist" />
+            Change status
           </button>
           <button
             type="button"

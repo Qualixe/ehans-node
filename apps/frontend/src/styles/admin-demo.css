@@ -133,9 +133,10 @@
 :where(.ehd) .search-x[hidden]{display:none}
 :where(.ehd) .search-x svg.i{width:14px;height:14px;position:static;transform:none}
 :where(.ehd) .prev-sec{border-top:1px solid var(--line);padding-top:12px;margin-top:4px;display:flex;flex-direction:column;gap:2px}
-:where(.ehd) .prev-row{display:grid;grid-template-columns:72px 52px 1fr 170px 70px 110px;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+:where(.ehd) .prev-row{display:grid;grid-template-columns:max-content 48px minmax(0,1fr) minmax(0,130px) max-content max-content;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
 :where(.ehd) .prev-row:last-child{border-bottom:0}
-:where(.ehd) .prev-items{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:where(.ehd) .prev-items{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:where(.ehd) .prev-row .clogo{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 :where(.ehd) .dup-card{border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
 :where(.ehd) .dup-card.cur{border-color:color-mix(in srgb,var(--brand) 40%,transparent);background:var(--surface-2)}
 :where(.ehd) .dup-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
