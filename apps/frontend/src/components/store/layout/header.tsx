@@ -44,6 +44,29 @@ export function Header({
   const { count } = useCart();
   const headerRef = useRef<HTMLElement>(null);
   const [mobileSearch, setMobileSearch] = useState(false);
+  // a new page closes the phone search
+  const [searchPath, setSearchPath] = useState(pathname);
+  if (searchPath !== pathname) {
+    setSearchPath(pathname);
+    setMobileSearch(false);
+  }
+  // a tap outside it (or Escape) closes it too, so the next tap on the icon opens it again
+  useEffect(() => {
+    if (!mobileSearch) return;
+    const onDown = (e: PointerEvent) => {
+      const t = e.target as Element | null;
+      if (!t?.closest('.dh-mobile-search, .dh-search-toggle')) setMobileSearch(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileSearch(false);
+    };
+    document.addEventListener('pointerdown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [mobileSearch]);
   const tel = `tel:${store.phone.replace(/[\s-]/g, '')}`;
   const hotline = hotlineText(store.phone);
 

@@ -760,6 +760,7 @@ html.quick-checkout-open { overflow: hidden; }
 .dh-search input::placeholder { color: rgb(33 25 19 / .5); }
 .dh-search input::-webkit-search-cancel-button { -webkit-appearance: none; }
 .dh-search input:focus { border-color: var(--dh-brand); }
+.dh-search input:focus-visible { outline: none; } /* the red border is the focus mark; no second ring */
 .dh-search-ic { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); width: 17px; height: 17px; display: inline-flex; pointer-events: none; }
 .dh-suggest { position: absolute; top: calc(100% + 6px); left: 0; right: 0; background: #fff; border: 1px solid var(--dh-line); border-radius: 10px; box-shadow: 0 14px 30px rgb(33 25 19 / .12); display: none; max-height: 420px; overflow: auto; z-index: 60; }
 .dh-suggest.show { display: block; }
@@ -827,13 +828,14 @@ html.quick-checkout-open { overflow: hidden; }
   .dh-logo img { height: 28px; }
   .dh-top .dh-search, .dh-nav, .dh-icons .dh-account { display: none; }
   .dh-menu-toggle, .dh-search-toggle, .dh-hotline-m { display: grid; }
-  .dh-icons { gap: 0; margin-left: auto; margin-right: -6px; }
+  .dh-icons { gap: 0; margin-left: auto; margin-right: 0; }
   .dh-icon { width: 32px; height: 32px; -webkit-tap-highlight-color: transparent; }
   .dh-icon:hover, .dh-icon:active, .dh-icon:focus { background: none; }
-  .dh-mobile-search { display: block; padding: 0 0 10px; }
+  /* floats under the fixed header: opening it doesn't change the header height, so the page doesn't jump */
+  .dh-mobile-search { display: block; position: absolute; top: 100%; left: 0; right: 0; z-index: 5; padding: 10px; background: #fff; border-bottom: 1px solid var(--dh-line); box-shadow: 0 10px 20px rgb(33 25 19 / .08); animation: ehans-fadein .2s ease; }
   .dh-mobile-search .dh-search { max-width: none; }
 }
-@media (max-width: 575px) { .dh-container { padding: 0 12px; } }
+@media (max-width: 575px) { .dh-container { padding: 0 10px; } }
 
 /* Product card "View cart" once the product is in the cart (client's demo): soft pink, bag icon,
    pieces of this product in the cart (product-card.tsx). */
@@ -1513,10 +1515,10 @@ body:has(.ehans-sb.show) .wa-float { bottom: 90px; }
   .footer-item-title { padding-top: 10px; padding-bottom: 10px; }
 }
 
-/* Product page on phones: 12 px around, as the home page and the header */
+/* Product page on phones: 10 px around, as the home page and the header */
 @media (max-width: 575px) {
-  .product-section { padding-top: 12px; }
-  .product-section > .container { padding-left: 12px; padding-right: 12px; }
+  .product-section { padding-top: 10px; }
+  .product-section > .container { padding-left: 10px; padding-right: 10px; }
 }
 
 /* Home "Show more" on phones: close to the products and the footer */
