@@ -1777,3 +1777,7 @@ body:has(.ty-page) { padding-top: 0 !important; }
     .qx.qx-page .sep { margin: 22px -26px; }
     .qx.qx-page .sum { position: sticky; top: 94px; }
 }
+
+/* The header is fixed: Next's scroll-to-top on navigation (and #anchors) must keep the page's top below it,
+   else a new page can open with its top hidden under the header. --header-h is set by StoreChrome / Header. */
+html { scroll-padding-top: var(--header-h, 0px); }
