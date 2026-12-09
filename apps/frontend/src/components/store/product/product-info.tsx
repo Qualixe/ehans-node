@@ -11,7 +11,10 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { formatPrice } from '@/lib/format';
 import { whatsappUrl } from '@/lib/whatsapp';
+import { BagIcon } from '../layout/side-cart';
+import { piecesOf, useCart } from '../providers/cart-store';
 import { useStoreSettings } from '../providers/store-settings';
+import { useStoreUi } from '../providers/store-ui';
 import { addButtonProps, useAddToCart } from '../providers/use-add-to-cart';
 import { LiveViewers } from './live-viewers';
 import { ProductVideoCards } from './product-video-cards';
@@ -56,6 +59,11 @@ export function ProductInfo({ storeFaqs = [] }: { storeFaqs?: PublicFaq[] }) {
   const router = useRouter();
   const { state, add } = useAddToCart();
   const store = useStoreSettings();
+  const { items } = useCart();
+  const { openCart } = useStoreUi();
+  // once the product is in the cart: "View cart" (after the "Added ✓" flash) and "Order now"
+  const pieces = items.reduce((n, i) => (i.productId === product.id ? n + piecesOf(i) : n), 0);
+  const showViewCart = pieces > 0 && state !== 'added';
   const [tab, setTab] = useState<'description' | 'faq'>('description');
   // product form → FAQ: "Custom" = its own questions, "Default" = Content → FAQs (Products)
   const custom = product.faqSource === 'custom';
@@ -85,7 +93,8 @@ export function ProductInfo({ storeFaqs = [] }: { storeFaqs?: PublicFaq[] }) {
   const buyNow = () => {
     if (!unit.inStock) return;
     if (store.quickBuy || landingPageId) return setBuyNowOpen(true);
-    add([cartLine(bundleQty)]);
+    // already in the cart: order what is there (not one more)
+    if (!pieces) add([cartLine(bundleQty)]);
     router.push('/checkout');
   };
 
@@ -241,15 +250,31 @@ export function ProductInfo({ storeFaqs = [] }: { storeFaqs?: PublicFaq[] }) {
       ) : null}
 
       <div className="product-btn-wrap">
-        <button
-          className={btn.className}
-          type="button"
-          aria-busy={btn['aria-busy']}
-          disabled={!unit.inStock}
-          onClick={addMain}
-        >
-          {btn.children}
-        </button>{' '}
+        {showViewCart ? (
+          <button
+            className="btn product-view-cart-btn"
+            type="button"
+            aria-label={`View cart, ${pieces} in the cart`}
+            onClick={openCart}
+          >
+            <BagIcon />
+            view cart
+            {/* keyed by the count so the number bumps when it changes */}
+            <span key={pieces} className="n">
+              {pieces}
+            </span>
+          </button>
+        ) : (
+          <button
+            className={btn.className}
+            type="button"
+            aria-busy={btn['aria-busy']}
+            disabled={!unit.inStock}
+            onClick={addMain}
+          >
+            {btn.children}
+          </button>
+        )}{' '}
         {/* theme "buy it now" (shakes now and then, like ehans.qualixe.com); Store settings decide
             whether it shows and whether it opens the Buy now popup or the checkout page */}
         {store.buyNowButton ? (
@@ -259,7 +284,24 @@ export function ProductInfo({ storeFaqs = [] }: { storeFaqs?: PublicFaq[] }) {
             disabled={!unit.inStock}
             onClick={buyNow}
           >
-            buy it now
+            {pieces ? (
+              <>
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M13 2 3 14h8l-1 8 10-12h-8l1-8z" />
+                </svg>
+                order now
+              </>
+            ) : (
+              'buy it now'
+            )}
           </button>
         ) : null}
         <div className="product-contact-btn-wrap">

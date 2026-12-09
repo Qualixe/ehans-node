@@ -101,6 +101,20 @@ export interface AdminOrderDetail extends Omit<AdminOrderRow, 'items' | 'quantit
   customerOrderCount: number;
   /** Orders from the same IP address (this one included). */
   sameIpOrderCount: number;
+  /** The parcel booked through Couriers (Steadfast / Pathao / CarryBee); null = not booked. */
+  shipment: {
+    service: string;
+    name: string;
+    consignmentId: string | null;
+    trackingCode: string | null;
+    /** the courier's own status slug, saved by the webhook or a refresh ("in_review", "delivered") */
+    status: string | null;
+    /** what the courier charged, once known */
+    fee: number | null;
+    trackingUrl: string | null;
+  } | null;
+  /** What happened to the order, newest first (status changes, courier updates, edits). */
+  history: { at: string; by: string | null; kind: string; text: string }[];
 }
 
 /** The fulfilment form on the order page (glowy UpdateOrderRequest). */

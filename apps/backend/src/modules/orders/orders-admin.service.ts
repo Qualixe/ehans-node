@@ -12,8 +12,9 @@ import {
 import { OrderChannel, OrderStatus, type Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { CatalogCheckoutService } from '../catalog/catalog-checkout.service.js';
+import { CourierService } from '../couriers/courier.service.js';
 import { FraudService } from '../fraud/fraud.service.js';
-import { OrderPanelService } from './order-panel.service.js';
+import { COURIER_NAMES, OrderPanelService } from './order-panel.service.js';
 import { addDays, startOfDay, startOfMonth } from './dhaka-time.js';
 
 const toDb = (s: OrderStatusName) => s.toUpperCase() as OrderStatus;
@@ -91,11 +92,17 @@ export class OrdersAdminService {
       include: { items: { orderBy: { createdAt: 'asc' } } },
     });
     if (!o) throw new NotFoundException('Order not found');
-    const [images, customerOrderCount, sameIpOrderCount, fraudCheck] = await Promise.all([
+    const [images, customerOrderCount, sameIpOrderCount, fraudCheck, events] = await Promise.all([
       this.catalog.mainImages(o.items.map((i) => i.productId).filter((id): id is string => !!id)),
       this.prisma.order.count({ where: { phone: o.phone } }),
       o.ipAddress ? this.prisma.order.count({ where: { ipAddress: o.ipAddress } }) : 0,
       this.fraud.savedOne(o.phone),
+      this.prisma.orderEvent.findMany({
+        where: { orderId: o.id },
+        orderBy: { createdAt: 'desc' },
+        take: 100,
+        select: { createdAt: true, actorName: true, kind: true, text: true },
+      }),
     ]);
     return {
       ...this.base(o),
@@ -129,6 +136,28 @@ export class OrdersAdminService {
       sameIpOrderCount,
       fraudCheck,
       fraudEnabled: this.fraud.enabled,
+      shipment: o.courierService
+        ? {
+            service: o.courierService,
+            name: COURIER_NAMES[o.courierService] ?? o.courier ?? o.courierService,
+            consignmentId: o.consignmentId,
+            trackingCode: o.trackingNumber,
+            status: o.courierStatus,
+            fee: o.courierFee,
+            trackingUrl: CourierService.trackingUrl(
+              o.courierService,
+              o.consignmentId,
+              o.trackingNumber,
+              o.phone,
+            ),
+          }
+        : null,
+      history: events.map((e) => ({
+        at: e.createdAt.toISOString(),
+        by: e.actorName,
+        kind: e.kind,
+        text: e.text,
+      })),
     };
   }
 

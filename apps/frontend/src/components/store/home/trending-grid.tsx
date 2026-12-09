@@ -5,8 +5,7 @@ import type {
   ProductCard as ProductCardData,
   ProductListResponse,
 } from '@ehans/shared';
-import { useRouter } from 'next/navigation';
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { apiFetch } from '@/lib/api-client';
 import { ProductCard } from '../product-card';
 
@@ -27,22 +26,23 @@ function SkeletonItem() {
 
 /**
  * Live home "Trending Items" section (`.product-card-grid`): the first page is server
- * rendered; "Show more" appends the next page with skeleton cards while it loads.
+ * rendered; the next page is appended as the shopper scrolls near the end (infinite scroll), with
+ * skeleton cards while it loads. If a page can't be loaded, a link to the collection is shown.
  */
 export function TrendingGrid({ grid }: { grid: HomeProductGrid }) {
-  const router = useRouter();
   const gridId = `ProductCardGrid-${useId().replace(/:/g, '')}`;
   const [items, setItems] = useState<ProductCardData[]>(grid.items);
   const [firstNew, setFirstNew] = useState(grid.items.length);
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(false);
   const [total, setTotal] = useState(grid.total);
+  const [failed, setFailed] = useState(false);
+  const sentinel = useRef<HTMLDivElement>(null);
 
   const remaining = Math.max(0, total - items.length);
 
-  async function showMore(e: React.MouseEvent<HTMLAnchorElement>) {
-    e.preventDefault();
-    if (loading) return;
+  async function showMore() {
+    if (loading || failed) return;
     setLoading(true);
     try {
       const params = new URLSearchParams({
@@ -58,12 +58,31 @@ export function TrendingGrid({ grid }: { grid: HomeProductGrid }) {
       setTotal(next.total);
       setPage(next.page);
     } catch {
-      // same fallback as the live script: navigate to the collection
-      router.push(`/collections/${grid.category.slug}`);
+      // stop loading by itself; the collection link below takes over
+      setFailed(true);
     } finally {
       setLoading(false);
     }
   }
+
+  // load the next page once the end of the grid comes within ~600 px of the screen
+  const more = remaining > 0 && !loading && !failed;
+  const showMoreRef = useRef(showMore);
+  useEffect(() => {
+    showMoreRef.current = showMore;
+  });
+  useEffect(() => {
+    const el = sentinel.current;
+    if (!more || !el) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) void showMoreRef.current();
+      },
+      { rootMargin: '0px 0px 600px 0px' },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [more, items.length]);
 
   if (!items.length) return null;
 
@@ -108,24 +127,17 @@ export function TrendingGrid({ grid }: { grid: HomeProductGrid }) {
           <div className="product-card-grid__progress" aria-hidden="true">
             <span className="product-card-grid__progress-bar"></span>
           </div>
+          {/* infinite scroll: reaching this loads the next page */}
           {remaining > 0 ? (
+            <div ref={sentinel} aria-hidden="true" style={{ height: 1 }}></div>
+          ) : null}
+          {failed && remaining > 0 ? (
             <a
               href={`/collections/${grid.category.slug}`}
               className="product-card-grid__more-btn"
               aria-controls={gridId}
-              aria-busy={loading ? 'true' : undefined}
-              onClick={showMore}
             >
-              <span className="product-card-grid__more-label">Show more</span>{' '}
-              <span className="product-card-grid__more-icon" aria-hidden="true">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-                  <path
-                    d="M5 9.01266L6.0219 8L12 13.9747L17.9781 8L19 9.01266L12 16L5 9.01266Z"
-                    fill="currentColor"
-                  ></path>
-                </svg>
-              </span>{' '}
-              <span className="product-card-grid__more-spinner" aria-hidden="true"></span>
+              <span className="product-card-grid__more-label">See all products</span>
             </a>
           ) : null}
         </div>

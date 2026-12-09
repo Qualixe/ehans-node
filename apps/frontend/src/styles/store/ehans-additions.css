@@ -1781,3 +1781,10 @@ body:has(.ty-page) { padding-top: 0 !important; }
 /* The header is fixed: Next's scroll-to-top on navigation (and #anchors) must keep the page's top below it,
    else a new page can open with its top hidden under the header. --header-h is set by StoreChrome / Header. */
 html { scroll-padding-top: var(--header-h, 0px); }
+
+/* Product page after Add to cart: "View cart" with the pieces in the cart, and Buy it now = "Order now" */
+.product-section .product-btn-wrap .product-view-cart-btn { border: 1px solid #ff5554; background: #fff4f3; color: #e04443; font-weight: 600; animation: ehans-fadein .25s ease; }
+.product-section .product-btn-wrap .product-view-cart-btn:hover { background: #ffe8e6; color: #e04443; }
+.product-section .product-btn-wrap .product-view-cart-btn .n { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: #ff5554; color: #fff; font-family: var(--paragraph-font); font-size: 11px; font-weight: 700; letter-spacing: 0; font-variant-numeric: tabular-nums; animation: ehans-nbump .35s ease; }
+.product-section .product-btn-wrap .product-buy-now-btn { font-weight: 600; box-shadow: 0 6px 16px rgb(255 85 84 / .25); }
+@media (prefers-reduced-motion: reduce) { .product-section .product-btn-wrap .product-view-cart-btn, .product-section .product-btn-wrap .product-view-cart-btn .n { animation: none; } }

@@ -164,6 +164,30 @@ function Panel({
     startNav(() => router.refresh());
   };
 
+  // courier webhooks, new orders and other staff change rows while the list is open: re-read it
+  // quietly every 20 s (not while a popup or menu is open, something is typed in, or the tab is hidden)
+  const busy = useRef(false);
+  useEffect(() => {
+    busy.current = Boolean(modal || menu);
+  }, [modal, menu]);
+  useEffect(() => {
+    const tick = () => {
+      if (document.hidden || busy.current) return;
+      const el = document.activeElement;
+      if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) return;
+      router.refresh();
+    };
+    const t = window.setInterval(tick, 20_000);
+    const onVisible = () => {
+      if (!document.hidden) tick();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.clearInterval(t);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [router]);
+
   // search as you type
   const typed = useRef(false);
   useEffect(() => {

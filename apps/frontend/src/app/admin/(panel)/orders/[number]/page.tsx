@@ -16,6 +16,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ReadOnlyNotice } from '@/components/admin/feedback';
+import { CourierBox, OrderHistory } from '@/components/admin/courier-box';
 import { FraudCheck } from '@/components/admin/fraud-check';
 import { OrderPresence } from '@/components/admin/panel/order-presence';
 import { PaymentBox } from '@/components/admin/payment-box';
@@ -187,6 +188,12 @@ export default async function OrderPage({
         </div>
 
         <div className="space-y-6 xl:col-span-4">
+          {order.shipment ? (
+            <section className="admin-card p-6">
+              <h2 className="mb-3 font-bold text-fg">Courier</h2>
+              <CourierBox number={order.number} shipment={order.shipment} />
+            </section>
+          ) : null}
           <form action={updateOrder.bind(null, order.number)} className="admin-card space-y-4 p-6">
             <h2 className="font-bold text-fg">Fulfilment</h2>
             <fieldset disabled={!manage} className="space-y-4">
@@ -287,6 +294,11 @@ export default async function OrderPage({
           <section className="admin-card p-6">
             <h2 className="mb-3 font-bold text-fg">SMS</h2>
             <SmsBox number={order.number} phone={order.phone} manage={manage} />
+          </section>
+
+          <section className="admin-card p-6">
+            <h2 className="mb-3 font-bold text-fg">History</h2>
+            <OrderHistory history={order.history} />
           </section>
 
           <section className="admin-card p-6">
