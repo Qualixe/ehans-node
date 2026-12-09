@@ -22,6 +22,7 @@ export function CollectionCategorySection({
   categories,
   className = 'category-section collection-category',
 }: {
+  /** null = the slider only (collection pages show it under the Filter / Sort bar) */
   heading: ReactNode;
   categories: CategorySummary[];
   className?: string;
@@ -29,7 +30,7 @@ export function CollectionCategorySection({
   return (
     <section className={className}>
       <div className="container">
-        <div className="category-section-heading">{heading}</div>
+        {heading ? <div className="category-section-heading">{heading}</div> : null}
         {categories.length ? (
           <div className="category-wrapper">
             <div className="category-slider-wrapper">

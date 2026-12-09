@@ -36,6 +36,22 @@ export function packLabel(item: Pick<CartItem, 'pack' | 'packTitle'>): string | 
   return title ? `${title} · ${item.pack} pcs` : `Pack of ${item.pack}`;
 }
 
+/**
+ * Checkout "Your order" text per product + variant ("Buy 3", "Buy 3 × 2"), from the cart's bundle
+ * lines; keyed `productId:variantId` like the quote's lines.
+ */
+export function bundleLabels(items: CartItem[]): Record<string, string> {
+  const out: Record<string, string[]> = {};
+  for (const i of items) {
+    if (!i.pack || !i.productId) continue;
+    const name = i.packTitle?.trim() || `${i.pack} pcs`;
+    (out[`${i.productId}:${i.variantId ?? ''}`] ??= []).push(
+      i.qty > 1 ? `${name} × ${i.qty}` : name,
+    );
+  }
+  return Object.fromEntries(Object.entries(out).map(([k, v]) => [k, v.join(', ')]));
+}
+
 /** Line id: same product + variant + price (+ pack size) = same line. */
 export function cartLineId(
   productId: string,

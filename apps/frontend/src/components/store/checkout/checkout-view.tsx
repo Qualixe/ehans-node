@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { getPublicEnv } from '@/lib/env';
 import { useIsClient } from '../hooks';
-import { piecesOf, useCart } from '../providers/cart-store';
+import { bundleLabels, piecesOf, useCart } from '../providers/cart-store';
 import { QuickCheckout } from './quick-checkout';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -92,6 +92,7 @@ export function CheckoutView() {
       onClose={() => undefined}
       mode="cart"
       items={orderItems}
+      lineLabels={bundleLabels(items)}
       onPlaced={() => {
         setPlaced(true);
         clear();

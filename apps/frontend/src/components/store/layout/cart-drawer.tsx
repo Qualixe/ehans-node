@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { formatPrice } from '@/lib/format';
 import { QuickCheckout } from '../checkout/quick-checkout';
-import { packLabel, piecesOf, useCart } from '../providers/cart-store';
+import { bundleLabels, packLabel, piecesOf, useCart } from '../providers/cart-store';
 import { useStoreSettings } from '../providers/store-settings';
 import { useStoreUi } from '../providers/store-ui';
 import { CloseIcon } from '../icons';
@@ -149,6 +149,7 @@ export function CartDrawer() {
           onClose={() => setQuickOpen(false)}
           mode="cart"
           items={orderItems}
+          lineLabels={bundleLabels(items)}
           onPlaced={clear}
         />
       ) : null}

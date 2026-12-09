@@ -158,6 +158,7 @@ export function QuickCheckout({
   onRemoveLine,
   blocked = null,
   initialError = null,
+  lineLabels = {},
 }: {
   open: boolean;
   onClose: () => void;
@@ -175,6 +176,8 @@ export function QuickCheckout({
   blocked?: string | null;
   /** shown until something else happens (e.g. back from a gateway without paying) */
   initialError?: string | null;
+  /** the chosen bundle per `productId:variantId` ("Buy 3"), shown under the line's name */
+  lineLabels?: Record<string, string>;
 }) {
   const router = useRouter();
   const store = useStoreSettings();
@@ -840,7 +843,13 @@ export function QuickCheckout({
                   </span>
                   <span className="nm">
                     {l.name}
-                    {l.variantTitle ? <small>{l.variantTitle}</small> : null}
+                    {l.variantTitle || lineLabels[`${l.productId}:${l.variantId ?? ''}`] ? (
+                      <small>
+                        {[l.variantTitle, lineLabels[`${l.productId}:${l.variantId ?? ''}`]]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </small>
+                    ) : null}
                     {problemOf(l) ? <small className="stock-bad">{problemOf(l)}</small> : null}
                   </span>
                   <span className="pr num">{tk(l.lineSubtotal - l.lineDiscount)}</span>

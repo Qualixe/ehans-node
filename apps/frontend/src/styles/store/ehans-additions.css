@@ -1788,3 +1788,39 @@ html { scroll-padding-top: var(--header-h, 0px); }
 .product-section .product-btn-wrap .product-view-cart-btn .n { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: #ff5554; color: #fff; font-family: var(--paragraph-font); font-size: 11px; font-weight: 700; letter-spacing: 0; font-variant-numeric: tabular-nums; animation: ehans-nbump .35s ease; }
 .product-section .product-btn-wrap .product-buy-now-btn { font-weight: 600; box-shadow: 0 6px 16px rgb(255 85 84 / .25); }
 @media (prefers-reduced-motion: reduce) { .product-section .product-btn-wrap .product-view-cart-btn, .product-section .product-btn-wrap .product-view-cart-btn .n { animation: none; } }
+
+/* Bangla text everywhere on the storefront in Hind Siliguri: the theme's Latin fonts (Figtree, DM Sans)
+   have no Bangla letters, so these faces give those names Hind Siliguri for the Bangla range only;
+   Latin letters and digits keep the theme's own font. */
+@font-face { font-family: "Figtree"; src: url('/assets/fonts/HindSiliguri-Light.ttf') format("truetype"); font-weight: 300; font-display: swap; unicode-range: U+0964-0965, U+0980-09FE, U+200C-200D, U+25CC; }
+@font-face { font-family: "Figtree"; src: url('/assets/fonts/HindSiliguri-Regular.ttf') format("truetype"); font-weight: 400; font-display: swap; unicode-range: U+0964-0965, U+0980-09FE, U+200C-200D, U+25CC; }
+@font-face { font-family: "Figtree"; src: url('/assets/fonts/HindSiliguri-Medium.ttf') format("truetype"); font-weight: 500; font-display: swap; unicode-range: U+0964-0965, U+0980-09FE, U+200C-200D, U+25CC; }
+@font-face { font-family: "Figtree"; src: url('/assets/fonts/HindSiliguri-SemiBold.ttf') format("truetype"); font-weight: 600; font-display: swap; unicode-range: U+0964-0965, U+0980-09FE, U+200C-200D, U+25CC; }
+@font-face { font-family: "Figtree"; src: url('/assets/fonts/HindSiliguri-Bold.ttf') format("truetype"); font-weight: 700; font-display: swap; unicode-range: U+0964-0965, U+0980-09FE, U+200C-200D, U+25CC; }
+@font-face { font-family: "Figtree"; src: url('/assets/fonts/HindSiliguri-Bold.ttf') format("truetype"); font-weight: 800; font-display: swap; unicode-range: U+0964-0965, U+0980-09FE, U+200C-200D, U+25CC; }
+@font-face { font-family: "Figtree"; src: url('/assets/fonts/HindSiliguri-Bold.ttf') format("truetype"); font-weight: 900; font-display: swap; unicode-range: U+0964-0965, U+0980-09FE, U+200C-200D, U+25CC; }
+@font-face { font-family: "DM Sans"; src: url('/assets/fonts/HindSiliguri-Light.ttf') format("truetype"); font-weight: 300; font-display: swap; unicode-range: U+0964-0965, U+0980-09FE, U+200C-200D, U+25CC; }
+@font-face { font-family: "DM Sans"; src: url('/assets/fonts/HindSiliguri-Regular.ttf') format("truetype"); font-weight: 400; font-display: swap; unicode-range: U+0964-0965, U+0980-09FE, U+200C-200D, U+25CC; }
+@font-face { font-family: "DM Sans"; src: url('/assets/fonts/HindSiliguri-Medium.ttf') format("truetype"); font-weight: 500; font-display: swap; unicode-range: U+0964-0965, U+0980-09FE, U+200C-200D, U+25CC; }
+@font-face { font-family: "DM Sans"; src: url('/assets/fonts/HindSiliguri-SemiBold.ttf') format("truetype"); font-weight: 600; font-display: swap; unicode-range: U+0964-0965, U+0980-09FE, U+200C-200D, U+25CC; }
+@font-face { font-family: "DM Sans"; src: url('/assets/fonts/HindSiliguri-Bold.ttf') format("truetype"); font-weight: 700; font-display: swap; unicode-range: U+0964-0965, U+0980-09FE, U+200C-200D, U+25CC; }
+@font-face { font-family: "DM Sans"; src: url('/assets/fonts/HindSiliguri-Bold.ttf') format("truetype"); font-weight: 800; font-display: swap; unicode-range: U+0964-0965, U+0980-09FE, U+200C-200D, U+25CC; }
+@font-face { font-family: "DM Sans"; src: url('/assets/fonts/HindSiliguri-Bold.ttf') format("truetype"); font-weight: 900; font-display: swap; unicode-range: U+0964-0965, U+0980-09FE, U+200C-200D, U+25CC; }
+
+/* The same, by name: "Hind Siliguri Bangla" (Bangla letters only) is listed first in the store's fonts,
+   so every Bangla text shows Hind Siliguri (also in DevTools) and Latin text falls through to Figtree / DM Sans. */
+@font-face { font-family: "Hind Siliguri Bangla"; src: url('/assets/fonts/HindSiliguri-Light.ttf') format("truetype"); font-weight: 300; font-display: swap; unicode-range: U+0964-0965, U+0980-09FE, U+200C-200D, U+25CC; }
+@font-face { font-family: "Hind Siliguri Bangla"; src: url('/assets/fonts/HindSiliguri-Regular.ttf') format("truetype"); font-weight: 400; font-display: swap; unicode-range: U+0964-0965, U+0980-09FE, U+200C-200D, U+25CC; }
+@font-face { font-family: "Hind Siliguri Bangla"; src: url('/assets/fonts/HindSiliguri-Medium.ttf') format("truetype"); font-weight: 500; font-display: swap; unicode-range: U+0964-0965, U+0980-09FE, U+200C-200D, U+25CC; }
+@font-face { font-family: "Hind Siliguri Bangla"; src: url('/assets/fonts/HindSiliguri-SemiBold.ttf') format("truetype"); font-weight: 600; font-display: swap; unicode-range: U+0964-0965, U+0980-09FE, U+200C-200D, U+25CC; }
+@font-face { font-family: "Hind Siliguri Bangla"; src: url('/assets/fonts/HindSiliguri-Bold.ttf') format("truetype"); font-weight: 700; font-display: swap; unicode-range: U+0964-0965, U+0980-09FE, U+200C-200D, U+25CC; }
+@font-face { font-family: "Hind Siliguri Bangla"; src: url('/assets/fonts/HindSiliguri-Bold.ttf') format("truetype"); font-weight: 800; font-display: swap; unicode-range: U+0964-0965, U+0980-09FE, U+200C-200D, U+25CC; }
+@font-face { font-family: "Hind Siliguri Bangla"; src: url('/assets/fonts/HindSiliguri-Bold.ttf') format("truetype"); font-weight: 900; font-display: swap; unicode-range: U+0964-0965, U+0980-09FE, U+200C-200D, U+25CC; }
+:root { --heading-font: "Hind Siliguri Bangla", "Figtree", sans-serif; --paragraph-font: "Hind Siliguri Bangla", "DM Sans", sans-serif; }
+.qx, .qx-modal .qc-title, .qx-title, .ehans-bundles { font-family: "Hind Siliguri Bangla", "Figtree", system-ui, sans-serif; }
+.dh { font-family: "Hind Siliguri Bangla", "DM Sans", sans-serif; }
+
+/* Collection pages: the sub-category tiles sit under the Filter / Sort bar; 5 products per row on PC, 2 on phones */
+.collection-category--inline { padding: 0; margin: 4px 0 20px; background: none; }
+.collection-category--inline > .container { max-width: none; padding: 0; }
+@media only screen and (min-width: 993px) { .product-items { grid-template-columns: repeat(5, minmax(0, 1fr)); } }

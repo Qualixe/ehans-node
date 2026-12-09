@@ -57,9 +57,18 @@ export async function CollectionPage({ slug, q }: { slug?: string; q?: string })
             </span>
           </>
         }
-        categories={resolved.sliderCategories}
+        categories={[]}
       />
       <CollectionView
+        categories={
+          resolved.sliderCategories.length ? (
+            <CollectionCategorySection
+              heading={null}
+              categories={resolved.sliderCategories}
+              className="category-section collection-category collection-category--inline"
+            />
+          ) : null
+        }
         products={list.items}
         categoryOptions={categoryOptions}
         promo={resolved.parent ?? tree[0] ?? null}
