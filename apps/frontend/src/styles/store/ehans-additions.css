@@ -1854,6 +1854,21 @@ html { scroll-padding-top: var(--header-h, 0px); }
 .about-hero-title span { color: var(--brand-color); text-shadow: none; }
 .about-hero-text, .about-breadcrumb { color: var(--muted); }
 .about-breadcrumb a { color: var(--black); }
+/* About features: 2 × 2 on phones too (the theme drops to one column), with compact cards. */
+@media (max-width: 575px) {
+  .about-feature-items { grid-template-columns: repeat(2, 1fr); gap: 12px; }
+  .about-feature-item { padding: 18px 14px; }
+  .about-feature-icon { width: 42px; height: 42px; border-radius: 10px; }
+  .about-feature-icon svg { width: 22px; height: 22px; }
+  .about-feature-title { margin-top: 14px; font-size: 15px; }
+  .about-feature-text { margin-top: 6px; font-size: 12.5px; line-height: 1.5; }
+  /* How it works: the same 2 × 2 */
+  .about-process-items { grid-template-columns: repeat(2, 1fr); gap: 12px; }
+  .about-process-item { padding: 18px 14px; }
+  .about-process-step { width: 38px; height: 38px; font-size: 14px; }
+  .about-process-title { margin-top: 14px; font-size: 15px; }
+  .about-process-text { margin-top: 6px; font-size: 12.5px; line-height: 1.5; }
+}
 .faq-search .faq-search-input, .blog-search .blog-search-input { border-color: var(--border-color2); box-shadow: 0 10px 30px rgb(var(--color-brand-rgb, 237 32 36) / .1); }
 
 .about-cta-inner, .contact-side-dark, .policy-nav-help {
