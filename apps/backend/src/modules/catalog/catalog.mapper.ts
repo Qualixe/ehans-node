@@ -8,6 +8,7 @@ import type {
   ProductImageDto,
   ProductSpecification,
 } from '@ehans/shared';
+import { quantityLimit } from '@ehans/shared';
 import { Prisma } from '../../generated/prisma/client.js';
 import { PRODUCT_VIDEO_PATH, PRODUCT_VIDEO_POSTER_PATH } from '../uploads/uploads.service.js';
 
@@ -234,6 +235,10 @@ export function toProductDetail(p: ProductDetailRecord, related: ProductCard[]):
       .filter((c): c is NonNullable<typeof c> => Boolean(c))
       .map(toCategorySummary),
     preorder: p.allowPreorder,
+    orderLimit: quantityLimit(
+      p.maxPerOrder,
+      bundles.map((b) => b.quantity),
+    ),
     faqSource: p.faqSource === 'custom' ? 'custom' : 'default',
     faqs: faqsOf(p.faqs),
     videos: videosOf(p.videos),

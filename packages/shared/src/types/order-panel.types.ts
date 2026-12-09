@@ -12,13 +12,37 @@ export const ORDER_SOURCES = [
   'Google',
   'Instagram',
   'TikTok',
-  'WhatsApp',
+  'WP SMS',
+  'WP Call',
   'Phone call',
+  'IP call',
+  'Night shift',
+  // older orders (no longer offered on Manual orders)
+  'WhatsApp',
   'POS',
 ] as const;
 export type OrderSource = (typeof ORDER_SOURCES)[number];
 /** Sources a staff member types in by hand ("Manual · Call"). */
-export const MANUAL_SOURCES: readonly OrderSource[] = ['Phone call', 'WhatsApp', 'POS'];
+export const MANUAL_SOURCES: readonly OrderSource[] = [
+  'WP SMS',
+  'WP Call',
+  'Phone call',
+  'IP call',
+  'Night shift',
+  'WhatsApp',
+  'POS',
+];
+/** Manual orders → "Order from" tiles, in the client's order (counted per month on the dashboard). */
+export const ORDER_FROM_SOURCES: readonly OrderSource[] = [
+  'WP SMS',
+  'WP Call',
+  'Facebook',
+  'Instagram',
+  'TikTok',
+  'Phone call',
+  'IP call',
+  'Night shift',
+];
 
 export const ORDER_PAYMENTS = [
   'Cash on delivery',

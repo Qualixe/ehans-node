@@ -3,10 +3,10 @@
 import type { CheckoutItemInput } from '@ehans/shared';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { formatPrice } from '@/lib/format';
 import { QuickCheckout } from '../checkout/quick-checkout';
-import { bundleLabels, packLabel, piecesOf, useCart } from '../providers/cart-store';
+import { bundleLabels, cartActions, packLabel, piecesOf, useCart } from '../providers/cart-store';
 import { useStoreSettings } from '../providers/store-settings';
 import { useStoreUi } from '../providers/store-ui';
 import { CloseIcon } from '../icons';
@@ -40,6 +40,10 @@ export function CartDrawer() {
   const { items, count, total, setQty, remove, clear } = useCart();
   const store = useStoreSettings();
   const open = panel === 'cart';
+  // lines saved above the product's limit (older carts) come down to it, with the pop-up
+  useEffect(() => {
+    if (open) cartActions.fitLimits();
+  }, [open]);
   // Store settings → Quick checkout: Checkout opens the quick checkout popup for the whole cart
   const [quickOpen, setQuickOpen] = useState(false);
   const orderItems: CheckoutItemInput[] = items.map((i) => ({

@@ -112,6 +112,7 @@ export function QuickView() {
       title: hasOptions && selected ? `${product.name} (${selected.title})` : product.name,
       img: image,
       url: productUrl(product.slug),
+      limit: detail.orderLimit,
     };
     if (bundle && pieces > 1) {
       // a bundle: one pack at the bundle's price (the checkout orders its pieces)

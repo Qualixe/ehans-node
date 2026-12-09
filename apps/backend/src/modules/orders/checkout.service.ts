@@ -188,7 +188,10 @@ export class CheckoutService {
     const landingOffer = await this.landing.offer(input.landingPageId);
     const resolved = applyOffer(
       // stockReport: lines above the stock are priced too (each carries `stock`); ordering checks
-      await this.catalog.resolve(input.items, { checkStock: !input.stockReport }),
+      await this.catalog.resolve(input.items, {
+        checkStock: !input.stockReport,
+        checkLimit: !input.stockReport,
+      }),
       landingOffer,
     );
     // order bump ("recommended product"): checkout page, quick checkout and landing pages; it is

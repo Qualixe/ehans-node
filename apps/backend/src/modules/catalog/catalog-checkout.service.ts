@@ -117,11 +117,14 @@ export class CatalogCheckoutService {
       bundles = true,
       maxQuantity = MAX_BUNDLE_PIECES,
       checkStock = true,
+      checkLimit = true,
     }: {
       bundles?: boolean;
       maxQuantity?: number;
       /** false: staff editing an order (its own units go back first; reserve() checks later) */
       checkStock?: boolean;
+      /** false: the checkout page's stock report prices lines above the limit (`limit` on the line) */
+      checkLimit?: boolean;
     } = {},
   ): Promise<ResolvedLine[]> {
     if (!items.length) throw new BadRequestException(['Your bag is empty.']);
@@ -188,7 +191,7 @@ export class CatalogCheckoutService {
             product.bundlesEnabled ? product.bundles.map((b) => b.quantity) : [],
           )
         : maxQuantity;
-      if (item.quantity > limit) {
+      if (checkLimit && item.quantity > limit) {
         throw new BadRequestException([
           `You can order at most ${limit} of “${product.name}” at a time.`,
         ]);

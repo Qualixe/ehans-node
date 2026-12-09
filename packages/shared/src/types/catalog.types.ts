@@ -149,6 +149,8 @@ export interface ProductDetail extends ProductCard {
   breadcrumbs: CategorySummary[];
   /** sold even when out of stock */
   preorder: boolean;
+  /** Most pieces of this product one order may hold (quantityLimit()); the cart stops there. */
+  orderLimit: number;
   /** FAQ tab: "default" = Content → FAQs (Products topic), "custom" = `faqs` */
   faqSource: ProductFaqSource;
   /** the product's own questions (FAQ tab when faqSource is "custom") */

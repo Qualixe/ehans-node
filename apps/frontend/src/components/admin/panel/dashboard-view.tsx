@@ -163,7 +163,11 @@ const SOURCE_ICON: Record<string, [DemoIconName, string]> = {
   Instagram: ['insta', '#C13584'],
   TikTok: ['tiktok', '#25252B'],
   WhatsApp: ['wa', '#1F9D55'],
+  'WP SMS': ['wa', '#1F9D55'],
+  'WP Call': ['wa', '#1F9D55'],
   'Phone call': ['phone', '#5E6470'],
+  'IP call': ['ipcall', '#2F6DB0'],
+  'Night shift': ['moon', '#5B4FB5'],
   POS: ['pos', '#5E6470'],
 };
 

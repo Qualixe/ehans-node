@@ -175,11 +175,7 @@ export function AboutContent({ store }: { store: PublicStoreSettings }) {
               <span className="about-category-name">Baby Care</span>
             </Link>{' '}
             <Link href="/collections/kitchen-dining" className="about-category-item">
-              <img
-                src="/assets/about/home-kitchen.webp"
-                alt="Home & Kitchen"
-                loading="lazy"
-              />{' '}
+              <img src="/assets/about/home-kitchen.webp" alt="Home & Kitchen" loading="lazy" />{' '}
               <span className="about-category-name">Home & Kitchen</span>
             </Link>{' '}
             <Link href="/collections/women-s-essentials" className="about-category-item">
@@ -191,11 +187,7 @@ export function AboutContent({ store }: { store: PublicStoreSettings }) {
               <span className="about-category-name">Women’s Essentials</span>
             </Link>{' '}
             <Link href="/collections/man-s-essentials" className="about-category-item">
-              <img
-                src="/assets/about/mens-essentials.webp"
-                alt="Man’s Essentials"
-                loading="lazy"
-              />{' '}
+              <img src="/assets/about/mens-essentials.webp" alt="Man’s Essentials" loading="lazy" />{' '}
               <span className="about-category-name">Man’s Essentials</span>
             </Link>
           </div>

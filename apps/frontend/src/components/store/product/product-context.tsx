@@ -152,6 +152,7 @@ export function ProductProvider({
           title: variant ? `${product.name} (${variant.title})` : product.name,
           img: unit.image ?? '',
           url: productUrl(product.slug),
+          limit: product.orderLimit,
         };
         // a bundle goes in as one pack at the bundle's price; the order takes its pieces
         const bundle =

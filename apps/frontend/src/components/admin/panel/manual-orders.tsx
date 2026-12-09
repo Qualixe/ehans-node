@@ -3,7 +3,7 @@
 import {
   type CustomerHint,
   DISTRICTS,
-  ORDER_SOURCES,
+  ORDER_FROM_SOURCES,
   type PanelStaff,
   type PosCatalog,
   type PosProduct,
@@ -16,10 +16,7 @@ import { useStoreSettings } from '@/components/store/providers/store-settings';
 import { Icon } from '../demo-icon';
 import { CustomerHintLine, feeFor } from './order-form-modal';
 import { SRC } from './orders-panel';
-import { Avatar, tk, ToastProvider, useToast } from './panel-ui';
-
-/** Where a manual order can come from (the storefront ones are set by the site itself). */
-const MANUAL_SOURCES = ORDER_SOURCES.filter((s) => s !== 'Website' && s !== 'Landing page');
+import { Avatar, Modal, tk, ToastProvider, useToast } from './panel-ui';
 
 interface Line {
   productId: string;
@@ -88,6 +85,8 @@ function Screen({
   });
   const [hint, setHint] = useState<CustomerHint | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // "Place order" opens the review first; the order is saved from its Confirm button
+  const [reviewing, setReviewing] = useState(false);
   const [pending, start] = useTransition();
   const byId = useMemo(() => new Map(catalog.products.map((p) => [p.id, p])), [catalog]);
 
@@ -148,10 +147,15 @@ function Screen({
       }),
     );
 
-  const place = () => {
+  const review = () => {
     if (!f.name.trim() || !phoneOk || !f.address.trim())
       return toast("Add the customer's name, an 11-digit mobile number and address");
     if (hint?.blocked) return toast('This number is on the block list. Unblock it first.');
+    setError(null);
+    setReviewing(true);
+  };
+
+  const place = () => {
     setError(null);
     start(async () => {
       const r = await savePanelOrder(null, {
@@ -173,6 +177,7 @@ function Screen({
         note: f.note || null,
       });
       if (!r.ok) return setError(r.error);
+      setReviewing(false);
       toast(`Order #${r.data.number} placed and confirmed`);
       setCart([]);
       setF((s) => ({ ...s, phone: '', name: '', address: '', discount: 0, advance: 0, note: '' }));
@@ -186,7 +191,7 @@ function Screen({
       <div className="row" style={{ justifyContent: 'space-between', marginBottom: 8 }}>
         <h2 className="section-title">Manual orders</h2>
         <span className="small muted">
-          Orders added by the team from calls, Facebook, WhatsApp and POS
+          Orders added by the team from WhatsApp, calls, Facebook, Instagram and TikTok
         </span>
       </div>
       <div className="msum">
@@ -479,7 +484,7 @@ function Screen({
                 </div>
                 <div className="pw-l">Order from</div>
                 <div className="src-tiles">
-                  {MANUAL_SOURCES.map((x) => {
+                  {ORDER_FROM_SOURCES.map((x) => {
                     const c = SRC[x] ?? { c: '#5E6470', i: 'globe' as const };
                     return (
                       <button
@@ -582,7 +587,7 @@ function Screen({
                 className="btn primary"
                 style={{ width: '100%', justifyContent: 'center', padding: 11 }}
                 disabled={!cart.length || pending}
-                onClick={place}
+                onClick={review}
               >
                 <Icon name="check" />
                 {pending ? 'Placing…' : `Place order · ${tk(total)}`}
@@ -595,6 +600,210 @@ function Screen({
           </div>
         </div>
       </div>
+      {reviewing ? (
+        <ReviewOrder
+          staff={staff.find((s) => s.id === f.team) ?? null}
+          source={f.source}
+          customer={{
+            name: f.name.trim(),
+            phone: f.phone,
+            address: f.address.trim(),
+            district: DISTRICTS.find((d) => d.key === f.district)?.name ?? f.district,
+          }}
+          zoneIn={zoneIn}
+          lines={cart.flatMap((l) => {
+            const p = byId.get(l.productId);
+            if (!p) return [];
+            const v = p.variants.find((x) => x.id === l.variantId);
+            return [
+              {
+                key: `${l.productId}:${l.variantId ?? ''}`,
+                name: p.name,
+                variant: v?.title ?? null,
+                image: p.image,
+                quantity: l.quantity,
+                price: unitOf(p, l.variantId).price,
+              },
+            ];
+          })}
+          totals={{ sub, delivery, discount: f.discount, total, advance: f.advance, due }}
+          error={error}
+          pending={pending}
+          onEdit={() => {
+            setReviewing(false);
+            setError(null);
+          }}
+          onConfirm={place}
+        />
+      ) : null}
     </>
+  );
+}
+
+/** "Review order": everything about the manual order, checked before it is placed. */
+function ReviewOrder({
+  staff,
+  source,
+  customer,
+  zoneIn,
+  lines,
+  totals,
+  error,
+  pending,
+  onEdit,
+  onConfirm,
+}: {
+  staff: PanelStaff | null;
+  source: string;
+  customer: { name: string; phone: string; address: string; district: string };
+  zoneIn: boolean;
+  lines: {
+    key: string;
+    name: string;
+    variant: string | null;
+    image: string | null;
+    quantity: number;
+    price: number;
+  }[];
+  totals: {
+    sub: number;
+    delivery: number;
+    discount: number;
+    total: number;
+    advance: number;
+    due: number;
+  };
+  error: string | null;
+  pending: boolean;
+  onEdit: () => void;
+  onConfirm: () => void;
+}) {
+  const src = SRC[source] ?? { c: '#5E6470', i: 'globe' as const };
+  const zone = zoneIn ? 'Inside Dhaka' : 'Outside Dhaka';
+  return (
+    <Modal
+      title="Review order"
+      subtitle="Check everything before you place it"
+      onClose={() => !pending && onEdit()}
+      footer={
+        <>
+          <button type="button" className="btn" disabled={pending} onClick={onEdit}>
+            <Icon name="edit" />
+            Edit
+          </button>
+          <button
+            type="button"
+            className="btn primary"
+            style={{ marginLeft: 'auto' }}
+            disabled={pending}
+            onClick={onConfirm}
+          >
+            <Icon name="check" />
+            {pending ? 'Placing…' : 'Confirm & place order'}
+          </button>
+        </>
+      }
+    >
+      <div className="ro-who">
+        <div>
+          <div className="ro-k">Team member</div>
+          {staff ? (
+            <div className="ro-v">
+              <Avatar name={staff.name} src={staff.avatar} size={24} />
+              {staff.name}
+            </div>
+          ) : (
+            <div className="ro-v">Nobody</div>
+          )}
+          <div className="ro-s">Took this order</div>
+        </div>
+        <div>
+          <div className="ro-k">Order from</div>
+          <div className="ro-v">
+            <span className="ro-src" style={{ color: src.c }}>
+              <Icon name={src.i} />
+            </span>
+            {source}
+          </div>
+          <div className="ro-s">Manual order</div>
+        </div>
+      </div>
+      <div className="ro-cust">
+        <div className="ro-cust-h">
+          <div>
+            <div className="ro-name">{customer.name}</div>
+            <div className="small muted num">{customer.phone}</div>
+          </div>
+          <span className={`ro-zone${zoneIn ? '' : ' out'}`}>{zone}</span>
+        </div>
+        <div className="ro-addr">
+          <Icon name="pin" />
+          <div>
+            <div className="ro-a1">{customer.address}</div>
+            <div className="small muted">
+              {customer.district} · {zone}
+            </div>
+          </div>
+        </div>
+      </div>
+      <div className="ro-items">
+        <div className="ro-row ro-head">
+          <span>Product</span>
+          <span>Qty</span>
+          <span>Price</span>
+          <span>Total</span>
+        </div>
+        {lines.map((l) => (
+          <div key={l.key} className="ro-row">
+            <div className="ro-prod">
+              <span className="thumb">{l.image ? <img src={l.image} alt="" /> : null}</span>
+              <span>
+                {l.name}
+                {l.variant ? <small>{l.variant}</small> : null}
+              </span>
+            </div>
+            <span className="num">{l.quantity}</span>
+            <span className="num">{tk(l.price)}</span>
+            <b className="num">{tk(l.price * l.quantity)}</b>
+          </div>
+        ))}
+      </div>
+      <div className="ro-sum">
+        <div>
+          <span>Product price</span>
+          <b className="num">{tk(totals.sub)}</b>
+        </div>
+        <div>
+          <span>Delivery charge · {zone}</span>
+          <b className="num">{totals.delivery ? `+${tk(totals.delivery)}` : 'Free'}</b>
+        </div>
+        <div>
+          <span>Discount</span>
+          <b className="num">{totals.discount ? `−${tk(totals.discount)}` : '–'}</b>
+        </div>
+        <div className="ro-tot">
+          <span>Total amount</span>
+          <b className="num">{tk(totals.total)}</b>
+        </div>
+        <div>
+          <span>Advance paid</span>
+          <b className="num">{totals.advance ? `−${tk(totals.advance)}` : '–'}</b>
+        </div>
+        <div className="ro-cod">
+          <span>COD · cash to collect</span>
+          <b className="num">{tk(totals.due)}</b>
+        </div>
+      </div>
+      {error ? (
+        <div
+          className="cust-hint"
+          style={{ background: 'var(--bad-soft)', color: 'var(--bad)', marginTop: 12 }}
+          role="alert"
+        >
+          <Icon name="alert" />
+          <span>{error}</span>
+        </div>
+      ) : null}
+    </Modal>
   );
 }

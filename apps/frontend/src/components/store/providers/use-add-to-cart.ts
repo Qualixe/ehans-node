@@ -28,8 +28,10 @@ export function useAddToCart() {
   const add = useCallback(
     (lines: { item: Omit<CartItem, 'qty'>; qty?: number }[], options: AddOptions = {}) => {
       if (state === 'loading' || !lines.length) return;
+      // the cart stops at the product's limit (and shows why): nothing added = no "Added ✓"
+      const added = lines.reduce((n, { item, qty }) => n + cartActions.add(item, qty ?? 1), 0);
+      if (!added) return;
       flyToCart(options.flyFrom, lines[0]!.item.img, { fromImage: options.fromImage });
-      lines.forEach(({ item, qty }) => cartActions.add(item, qty ?? 1));
       trackEvent('AddToCart', {
         value: lines.reduce((n, { item, qty }) => n + item.price * (qty ?? 1), 0),
         contentIds: lines.map(({ item }) => item.productId ?? item.id),

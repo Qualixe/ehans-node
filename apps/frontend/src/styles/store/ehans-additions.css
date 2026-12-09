@@ -1955,3 +1955,13 @@ html { scroll-padding-top: var(--header-h, 0px); }
 @media (prefers-reduced-motion: reduce) {
   .product-section .product-btn-wrap .product-buy-now-btn::after { animation: none; display: none; }
 }
+
+/* Checkout: "max per order" error as a pop-up at the top right (like the store's other alerts) */
+.ehans-toast { position: fixed; top: 18px; right: 18px; z-index: 100000; display: flex; align-items: flex-start; gap: 12px; width: min(380px, calc(100vw - 24px)); padding: 16px 14px 16px 18px; border-radius: 6px; background: #d93025; box-shadow: 0 12px 32px rgb(0 0 0 / .22); color: #fff; font-family: var(--bangla-font, inherit); font-size: 15px; line-height: 1.5; white-space: pre-line; animation: ehans-toast-in .3s ease-out; }
+.ehans-toast svg { flex-shrink: 0; width: 26px; height: 26px; margin-top: 1px; color: #fff; }
+.ehans-toast span { flex: 1; min-width: 0; }
+.ehans-toast button { flex-shrink: 0; margin: -6px -4px 0 0; padding: 0 6px; border: 0; background: none; color: rgb(255 255 255 / .85); font-size: 22px; line-height: 1; cursor: pointer; }
+.ehans-toast button:hover { color: #fff; }
+@keyframes ehans-toast-in { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
+@media (max-width: 575px) { .ehans-toast { top: 12px; right: 12px; left: 12px; width: auto; font-size: 14px; } }
+@media (prefers-reduced-motion: reduce) { .ehans-toast { animation: none; } }

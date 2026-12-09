@@ -1,6 +1,8 @@
 'use client';
 
+import { MAX_BUNDLE_PIECES } from '@ehans/shared';
 import { useSyncExternalStore } from 'react';
+import { limitMessage, showStoreToast } from '../store-toast';
 
 /**
  * Browser cart, persisted in localStorage under the template's key so it is the
@@ -22,6 +24,8 @@ export interface CartItem {
   pack?: number;
   /** Bundle line: the bundle's name, e.g. "Buy 3". */
   packTitle?: string;
+  /** Most pieces of this product + variant one order may hold (the product's `orderLimit`). */
+  limit?: number;
 }
 
 /** Pieces a line orders (packs × pieces per pack). */
@@ -94,7 +98,8 @@ function isCartItem(value: unknown): value is CartItem {
     typeof v.title === 'string' &&
     typeof v.price === 'number' &&
     typeof v.qty === 'number' &&
-    (v.pack === undefined || (Number.isInteger(v.pack) && v.pack > 1))
+    (v.pack === undefined || (Number.isInteger(v.pack) && v.pack > 1)) &&
+    (v.limit === undefined || (Number.isInteger(v.limit) && v.limit > 0))
   );
 }
 
@@ -120,20 +125,70 @@ function subscribe(listener: () => void): () => void {
   };
 }
 
+/** Same product + variant (every line of it counts towards the product's limit). */
+const sameItem = (a: CartItem, b: Pick<CartItem, 'id' | 'productId' | 'variantId'>) =>
+  a.productId && b.productId
+    ? a.productId === b.productId && (a.variantId ?? '') === (b.variantId ?? '')
+    : a.id === b.id;
+
+/**
+ * Most packs (or pieces) `line` may hold next to the cart's other lines of the same product:
+ * the product's limit, else the checkout's cap of 100 pieces per item.
+ */
+function packsAllowed(items: CartItem[], line: Omit<CartItem, 'qty'>): number {
+  const limit = Math.min(line.limit ?? MAX_BUNDLE_PIECES, MAX_BUNDLE_PIECES);
+  const others = items
+    .filter((i) => i.id !== line.id && sameItem(i, line))
+    .reduce((n, i) => n + piecesOf(i), 0);
+  return Math.min(MAX_QTY, Math.floor((limit - others) / (line.pack ?? 1)));
+}
+
+/** The red pop-up when a line would go past the product's limit. */
+function overLimit(line: Omit<CartItem, 'qty'>): void {
+  const name = line.title.replace(/ \(.*\)$/, '');
+  showStoreToast(limitMessage(name, Math.min(line.limit ?? MAX_BUNDLE_PIECES, MAX_BUNDLE_PIECES)));
+}
+
 export const cartActions = {
-  add(item: Omit<CartItem, 'qty'>, qty = 1): void {
+  /** Adds up to the product's limit (pop-up when it stops there); returns the packs added. */
+  add(item: Omit<CartItem, 'qty'>, qty = 1): number {
     const items = read().map((i) => ({ ...i }));
     const existing = items.find((i) => i.id === item.id);
-    if (existing) existing.qty = Math.min(MAX_QTY, existing.qty + qty);
-    else items.push({ ...item, qty: Math.min(MAX_QTY, qty) });
+    const line = { ...item, limit: item.limit ?? existing?.limit };
+    const have = existing?.qty ?? 0;
+    const wanted = have + qty;
+    const next = Math.min(wanted, Math.max(have, packsAllowed(items, line)));
+    if (next < wanted) overLimit(line);
+    if (next === have) return 0;
+    if (existing) Object.assign(existing, line, { qty: next });
+    else items.push({ ...line, qty: next });
     write(items);
+    return next - have;
   },
   setQty(id: string, qty: number): void {
-    write(
-      read().map((i) =>
-        i.id === id ? { ...i, qty: Math.min(MAX_QTY, Math.max(1, Math.floor(qty) || 1)) } : i,
-      ),
-    );
+    const items = read();
+    const line = items.find((i) => i.id === id);
+    if (!line) return;
+    const wanted = Math.max(1, Math.floor(qty) || 1);
+    // fewer is always fine; more stops at the product's limit
+    const next =
+      wanted <= line.qty ? wanted : Math.min(wanted, Math.max(line.qty, packsAllowed(items, line)));
+    if (next < wanted) overLimit(line);
+    if (next !== line.qty) write(items.map((i) => (i.id === id ? { ...i, qty: next } : i)));
+  },
+  /** Brings lines saved above their product's limit (older carts) down to it, with the pop-up. */
+  fitLimits(): void {
+    let items = read();
+    let over: CartItem | null = null;
+    for (const line of items) {
+      const allowed = Math.max(1, packsAllowed(items, line));
+      if (line.qty <= allowed) continue;
+      over = line;
+      items = items.map((i) => (i.id === line.id ? { ...i, qty: allowed } : i));
+    }
+    if (!over) return;
+    overLimit(over);
+    write(items);
   },
   /** Puts the database ids on an old line (kept in place; merged into a matching line). */
   repair(id: string, ids: { productId: string; variantId?: string }): void {

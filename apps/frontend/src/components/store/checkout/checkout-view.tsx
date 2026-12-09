@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { getPublicEnv } from '@/lib/env';
 import { useIsClient } from '../hooks';
-import { bundleLabels, piecesOf, useCart } from '../providers/cart-store';
+import { bundleLabels, cartActions, piecesOf, useCart } from '../providers/cart-store';
 import { QuickCheckout } from './quick-checkout';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -19,6 +19,10 @@ const noSubscribe = () => () => undefined;
 export function CheckoutView() {
   const { items, clear, remove, repair } = useCart();
   const ready = useIsClient();
+  // lines saved above the product's limit (older carts) come down to it, with the pop-up
+  useEffect(() => {
+    if (ready) cartActions.fitLimits();
+  }, [ready]);
   // placed: the cart is emptied while the confirmation page loads (not "Your cart is empty")
   const [placed, setPlaced] = useState(false);
 

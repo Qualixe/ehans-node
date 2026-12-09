@@ -25,6 +25,7 @@ import { placeOrder } from '@/lib/checkout-actions';
 import { quoteCheckout } from '@/lib/checkout-quote';
 import { trackEvent } from '@/lib/tracking';
 import { useStoreSettings } from '../providers/store-settings';
+import { limitMessage, showStoreToast } from '../store-toast';
 import { AdvanceNote, OtpBox } from './checkout-guards';
 import { CouponBox } from './coupon-box';
 import { checkoutSessionKey, resetCheckoutSession, saveDraft } from './incomplete';
@@ -193,6 +194,8 @@ export function QuickCheckout({
   const [addrAt, setAddrAt] = useState(0);
   const [bad, setBad] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(initialError);
+  // "max per order" errors show as a pop-up at the top of the screen, not in the order box
+  const toastShown = useRef('');
   const [note, setNote] = useState('');
   const [noteOpen, setNoteOpen] = useState(false);
   const active = open || inline;
@@ -322,17 +325,27 @@ export function QuickCheckout({
   const isBumpLine = (l: CheckoutQuote['lines'][number]) =>
     bumpOn && bump !== null && l.productId === bump.productId && l.variantId === bump.variantId;
   const lines = quote?.lines.filter((l) => !isBumpLine(l)) ?? [];
-  // the checkout page asks the quote for stock: more than in stock, or above the product's limit
+  // the checkout page asks the quote for stock: more than in stock (shown on the line) or above
+  // the product's limit (shown as a pop-up)
   const problemOf = (l: CheckoutQuote['lines'][number]) =>
     l.stock !== undefined && l.quantity > l.stock
       ? l.stock <= 0
         ? 'স্টকে নেই — এটা সরিয়ে দিন'
         : `স্টকে আছে মাত্র ${l.stock}টি — কম নিন`
-      : l.limit !== undefined && l.quantity > l.limit
-        ? `একবারে সর্বোচ্চ ${l.limit}টি অর্ডার করা যায়`
-        : null;
+      : null;
+  const overLimit = lines.filter(
+    (l) => !problemOf(l) && l.limit !== undefined && l.quantity > l.limit,
+  );
+  const limitText = overLimit.length
+    ? overLimit.map((l) => limitMessage(l.name, l.limit!)).join('\n')
+    : null;
   const problem =
     blocked ?? (lines.some((l) => problemOf(l)) ? 'কিছু পণ্যের পরিমাণ ঠিক করুন (নিচে দেখুন)' : null);
+  // pop up once each time a new over-the-limit quantity is quoted
+  useEffect(() => {
+    if (limitText && limitText !== toastShown.current) showStoreToast(limitText);
+    toastShown.current = limitText ?? '';
+  }, [limitText]);
   const district = values.district;
   const zone = district ? (quote?.zone ?? null) : null;
   const shipping = zone && quote ? (quote.freeShipping ? 0 : quote.shipping) : null;
@@ -413,6 +426,10 @@ export function QuickCheckout({
     }
     if (problem) {
       setError(problem);
+      return;
+    }
+    if (limitText) {
+      showStoreToast(limitText);
       return;
     }
     setError(null);
