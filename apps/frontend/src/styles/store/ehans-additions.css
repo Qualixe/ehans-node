@@ -1820,7 +1820,19 @@ html { scroll-padding-top: var(--header-h, 0px); }
 .qx, .qx-modal .qc-title, .qx-title, .ehans-bundles { font-family: "Hind Siliguri Bangla", "Figtree", system-ui, sans-serif; }
 .dh { font-family: "Hind Siliguri Bangla", "DM Sans", sans-serif; }
 
-/* Collection pages: the sub-category tiles sit under the Filter / Sort bar; 5 products per row on PC, 2 on phones */
-.collection-category--inline { padding: 0; margin: 4px 0 20px; background: none; }
+/* Collection pages: the sub-category tiles sit under the product grid; 5 products per row on PC, 2 on phones */
+.collection-category--inline { padding: 0; margin: 32px 0 0; background: none; }
 .collection-category--inline > .container { max-width: none; padding: 0; }
 @media only screen and (min-width: 993px) { .product-items { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+
+/* Payment choices: the bKash / Nagad icon before the name ("[icon] bKash") */
+.qx .pay .pm-ic { width: 30px; height: 30px; flex: none; border-radius: 7px; overflow: hidden; display: grid; place-items: center; }
+.qx .pay .pm-ic img, .qx .pay .pm-ic svg { display: block; width: 100%; height: 100%; object-fit: contain; }
+.qx .pay .pm-brand { flex: 1; display: flex; align-items: center; gap: 10px; min-width: 0; }
+.qx .pay .pm-brand b { font-size: 15px; font-weight: 600; }
+.qx .pay .pm-wide { display: block; height: 30px; width: auto; max-width: 100%; object-fit: contain; }
+.qx .pay:has(.pm-brand){justify-content:center;padding-left:40px;padding-right:40px}
+.qx .pay:has(.pm-brand) .dot{position:absolute;left:12px;top:50%;margin-top:-10px}
+.qx .pay .pm-brand{flex:0 1 auto;justify-content:center}
+.qx .pay.full .pn{display:flex;align-items:center;justify-content:space-between;gap:6px 10px;flex-wrap:wrap}
+.qx .pay.full .pn small{display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;background:#e9f7ee;color:#15803d;font-size:12.5px;font-weight:600;line-height:1.3;white-space:nowrap}

@@ -30,7 +30,7 @@ import { CouponBox } from './coupon-box';
 import { checkoutSessionKey, resetCheckoutSession, saveDraft } from './incomplete';
 import { ORDER_RULES, confirmationUrl, normalizePhone } from './order-form';
 import { gatewayReturnUrl, goToGateway, usePaymentOptions } from './payment';
-import { availableGateways, GatewayIcon, PlanPicker, WalletLogo } from './payment-choice';
+import { availableGateways, PayBrand, PlanPicker, WalletLogo } from './payment-choice';
 
 /** "৳1,150" */
 const tk = (n: number) => `৳${Math.round(n).toLocaleString('en-US')}`;
@@ -734,13 +734,7 @@ export function QuickCheckout({
                 onChange={() => setPay(m)}
               />
               <span className="dot"></span>
-              <span className="pn">
-                <b>{MANUAL_WALLETS[m].label}</b>
-                <small>সেন্ড মানি</small>
-              </span>
-              <span className={`pm-logo ${WALLET_CLS[m]}`}>
-                <WalletLogo wallet={MANUAL_WALLETS[m].key} alt={MANUAL_WALLETS[m].bn} />
-              </span>
+              <PayBrand brand={MANUAL_WALLETS[m].key} name={MANUAL_WALLETS[m].label} />
             </label>
           ))}
           {gateways.map((g) => (
@@ -753,13 +747,7 @@ export function QuickCheckout({
                 onChange={() => setPay(g.key)}
               />
               <span className="dot"></span>
-              <span className="pn">
-                <b>{g.short}</b>
-                <small>অনলাইন পেমেন্ট</small>
-              </span>
-              <span className="pm-img">
-                <GatewayIcon method={g.key} />
-              </span>
+              <PayBrand brand={g.key} name={g.short} />
             </label>
           ))}
         </div>

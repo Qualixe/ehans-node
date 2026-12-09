@@ -24,9 +24,36 @@ export const availableGateways = (options: PublicPaymentOptions) =>
 /** The gateway's own logo file in public/assets/payments (added by the shop owner). */
 const LOGO: Record<OnlineMethod, string> = {
   bkash: '/assets/payments/bkash.png',
-  nagad: '/assets/payments/nagad.png',
+  // the square emblem (nagad.png is the wide logo with the name)
+  nagad: '/assets/payments/nagad-icon.png',
   sslcommerz: '/assets/payments/sslcommerz.png',
 };
+
+/**
+ * How bKash and Nagad look on a payment choice: bKash = its icon + "bKash"; Nagad = only its
+ * wide logo (the name is part of it). Other gateways: their icon + their name.
+ */
+export function PayBrand({ brand, name }: { brand: string; name: string }) {
+  if (brand === 'nagad') {
+    return (
+      <span className="pm-brand">
+        <img className="pm-wide" src="/assets/payments/nagad.png" alt="Nagad" />
+      </span>
+    );
+  }
+  return (
+    <span className="pm-brand">
+      <span className="pm-ic">
+        {brand === 'bkash' ? (
+          <img src={LOGO.bkash} alt="" />
+        ) : (
+          <GatewayIcon method={brand as OnlineMethod} />
+        )}
+      </span>
+      <b>{brand === 'bkash' ? 'bKash' : name}</b>
+    </span>
+  );
+}
 
 /** bKash / Nagad logo for the Send Money choice (same files as the gateways). */
 export function WalletLogo({ wallet, alt = '' }: { wallet: 'bkash' | 'nagad'; alt?: string }) {

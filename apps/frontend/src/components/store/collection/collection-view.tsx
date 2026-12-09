@@ -73,7 +73,7 @@ export function CollectionView({
   categories = null,
 }: {
   products: ProductCardData[];
-  /** the sub-category slider, shown between the Filter / Sort bar and the products */
+  /** the sub-category slider, shown under the products */
   categories?: React.ReactNode;
   /** Sub-categories (or top categories) offered in the Category filter. */
   categoryOptions: (CategorySummary & { memberIds: string[] })[];
@@ -375,7 +375,6 @@ export function CollectionView({
                 </span>
               </div>
             </div>
-            {categories}
             <div className="product-items">
               {sorted.map((p) => (
                 <div
@@ -391,6 +390,7 @@ export function CollectionView({
                 <p className="collection-empty">No products match these filters.</p>
               ) : null}
             </div>
+            {categories}
           </div>
         </div>
       </div>

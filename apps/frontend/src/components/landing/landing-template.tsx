@@ -28,7 +28,7 @@ import {
   confirmationUrl,
   normalizePhone,
 } from '@/components/store/checkout/order-form';
-import { WalletLogo } from '@/components/store/checkout/payment-choice';
+import { PayBrand, WalletLogo } from '@/components/store/checkout/payment-choice';
 import { placeOrder } from '@/lib/checkout-actions';
 import { paymentOptions, quoteCheckout } from '@/lib/checkout-quote';
 import { countLandingView } from '@/lib/landing-actions';
@@ -1073,12 +1073,7 @@ export function LandingTemplate({
                         onChange={() => setPay(m)}
                       />
                       <span className="dot"></span>
-                      <span className="pn">
-                        <b>{WALLETS[m].name}</b>
-                      </span>
-                      <span className={`pm-logo ${WALLETS[m].cls}`}>
-                        <WalletLogo wallet={WALLETS[m].key} alt={WALLETS[m].bn} />
-                      </span>
+                      <PayBrand brand={WALLETS[m].key} name={WALLETS[m].name} />
                     </label>
                   ))}
                 </div>

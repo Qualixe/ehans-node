@@ -534,3 +534,13 @@ html{scroll-behavior:auto}
 .lpd .hpack:disabled,.lpd .pack:disabled{opacity:.5;cursor:not-allowed}
 .lpd .pm-logo img{display:block;height:26px;width:auto;max-width:72px;object-fit:contain;border-radius:5px}
 .lpd .wal-h .pm-logo img{height:34px;max-width:84px}
+.lpd .pay .pm-ic{width:30px;height:30px;flex:none;border-radius:7px;overflow:hidden;display:grid;place-items:center}
+.lpd .pay .pm-ic img{display:block;width:100%;height:100%;object-fit:contain}
+.lpd .pay .pm-brand{flex:1;display:flex;align-items:center;gap:10px;min-width:0}
+.lpd .pay .pm-brand b{font-size:15px;font-weight:600}
+.lpd .pay .pm-wide{display:block;height:30px;width:auto;max-width:100%;object-fit:contain}
+.lpd .pay:has(.pm-brand){justify-content:center;padding-left:40px;padding-right:40px}
+.lpd .pay:has(.pm-brand) .dot{position:absolute;left:12px;top:50%;margin-top:-10px}
+.lpd .pay .pm-brand{flex:0 1 auto;justify-content:center}
+.lpd .pay.full .pn{display:flex;align-items:center;justify-content:space-between;gap:6px 10px;flex-wrap:wrap}
+.lpd .pay.full .pn small{display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;background:#e9f7ee;color:#15803d;font-size:12.5px;font-weight:600;line-height:1.3;white-space:nowrap}
