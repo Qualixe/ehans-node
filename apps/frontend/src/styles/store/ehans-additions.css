@@ -326,7 +326,9 @@ html.quick-checkout-open { overflow: hidden; }
 .policy-item th { background: var(--section-bg-start, #fff6f5); font-weight: 700; color: var(--black); }
 
 /* Blog comments under an article (Content → Comments; the template has none) */
-.blog-comments { margin-top: 40px; padding-top: 32px; border-top: 1px solid var(--border-color2, #e6e6e6); }
+.blog-comments { margin: 0 48px; padding: 32px 0 48px; border-top: 1px solid var(--border-color2, #e6e6e6); }
+@media only screen and (max-width: 992px) { .blog-comments { margin: 0 32px; padding-bottom: 36px; } }
+@media only screen and (max-width: 575px) { .blog-comments { margin: 0 18px; padding: 24px 0 28px; } }
 .blog-comments-title { font-family: var(--heading-font); font-size: 24px; font-weight: 700; color: var(--black); }
 .blog-comments-title span { color: var(--muted, #888); font-weight: 500; }
 .blog-comments-list { display: grid; gap: 18px; margin: 20px 0 0; padding: 0; list-style: none; }
@@ -338,7 +340,10 @@ html.quick-checkout-open { overflow: hidden; }
 .blog-comments-empty { margin-top: 12px; color: var(--muted, #888); }
 .blog-comment-form { display: grid; gap: 14px; margin-top: 28px; padding: 22px; border-radius: 12px; background: var(--section-bg-start, #fff6f5); }
 .blog-comment-form-title { font-family: var(--heading-font); font-size: 18px; font-weight: 700; color: var(--black); }
-.blog-comment-form .btn { justify-self: start; }
+.blog-comment-form .btn { justify-self: start; display: flex; align-items: center; justify-content: center; width: auto; min-width: 200px; min-height: 50px; padding: 12px 28px; border: 1px solid var(--brand-color); border-radius: 4px; background: var(--brand-color); font-family: var(--heading-font); font-size: 15px; font-weight: 600; letter-spacing: .5px; text-transform: uppercase; color: var(--white); }
+.blog-comment-form .btn:hover { border-color: transparent; background: color-mix(in srgb, var(--brand-color) 82%, var(--black)); color: var(--white); }
+.blog-comment-form .btn:disabled { opacity: .7; cursor: wait; }
+@media only screen and (max-width: 575px) { .blog-comment-form .btn { width: 100%; justify-self: stretch; } }
 .blog-comment-note { font-size: 13px; color: var(--muted, #888); }
 .blog-comment-sent { margin-top: 28px; padding: 20px 22px; border-radius: 12px; background: #f2faf5; color: var(--black); }
 .blog-comment-again { margin-top: 8px; font-size: 14px; font-weight: 600; color: var(--brand-color); text-decoration: underline; }
@@ -1836,3 +1841,117 @@ html { scroll-padding-top: var(--header-h, 0px); }
 .qx .pay .pm-brand{flex:0 1 auto;justify-content:center}
 .qx .pay.full .pn{display:flex;align-items:center;justify-content:space-between;gap:6px 10px;flex-wrap:wrap}
 .qx .pay.full .pn small{display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;background:#e9f7ee;color:#15803d;font-size:12.5px;font-weight:600;line-height:1.3;white-space:nowrap}
+
+/* Inner pages (About, Blog, Blog post, Contact, FAQ, Policies, 404): the home / collection look, light pink
+   instead of the theme's dark black-red panels. Overrides only; the copied theme CSS stays as shipped. */
+.about-hero-section {
+  background:
+    radial-gradient(60% 90% at 50% 120%, var(--section-bg-glow), transparent 70%),
+    linear-gradient(180deg, var(--section-bg-start), var(--section-bg-end));
+}
+.about-hero-section::before { border-top-color: var(--section-bg-line); box-shadow: 0 -10px 40px var(--section-bg-glow); }
+.about-hero-title { color: var(--black); }
+.about-hero-title span { color: var(--brand-color); text-shadow: none; }
+.about-hero-text, .about-breadcrumb { color: var(--muted); }
+.about-breadcrumb a { color: var(--black); }
+.faq-search .faq-search-input, .blog-search .blog-search-input { border-color: var(--border-color2); box-shadow: 0 10px 30px rgb(var(--color-brand-rgb, 237 32 36) / .1); }
+
+.about-cta-inner, .contact-side-dark, .policy-nav-help {
+  border: 1px solid var(--section-bg-line);
+  background:
+    radial-gradient(70% 90% at 100% 100%, var(--section-bg-glow), transparent 70%),
+    linear-gradient(135deg, var(--section-bg-start), var(--section-bg-end));
+}
+.about-cta-title, .about-cta-contact strong, .contact-side-dark .contact-side-title, .policy-nav-help strong { color: var(--black); }
+.about-cta-title span, .policy-nav-help span, .contact-side-phone { color: var(--brand-color); }
+.about-cta-contact, .about-cta-contact a { color: var(--muted); }
+.about-cta-inner .about-pill, .about-hero-section .about-pill {
+  border-color: color-mix(in srgb, var(--brand-color) 35%, transparent);
+  background: var(--white);
+  font-weight: 700;
+  color: color-mix(in srgb, var(--brand-color) 78%, var(--black));
+}
+/* buttons on the light panels: bolder text, the outline one on white so it reads clearly */
+.about-hero-section .btn.about-btn-primary, .about-cta-inner .btn.about-btn-primary,
+.about-hero-section .btn.about-btn-outline, .about-cta-inner .btn.about-btn-outline { font-weight: 700; }
+.about-hero-section .btn.about-btn-primary:hover, .about-cta-inner .btn.about-btn-primary:hover { border-color: transparent; background: color-mix(in srgb, var(--brand-color) 82%, var(--black)); color: var(--white); }
+.about-hero-section .btn.about-btn-outline, .about-cta-inner .btn.about-btn-outline { border: 1.5px solid color-mix(in srgb, var(--brand-color) 78%, var(--black)); background: var(--white); color: color-mix(in srgb, var(--brand-color) 78%, var(--black)); }
+.about-hero-section .btn.about-btn-outline:hover, .about-cta-inner .btn.about-btn-outline:hover { background: var(--brand-color); color: var(--white); }
+.contact-hours li { border-bottom-color: var(--section-bg-line); color: var(--muted); }
+.contact-hours li strong, .contact-side-phone:hover { color: var(--black); }
+
+/* 404 */
+.notfound-code { color: var(--black); text-shadow: 0 10px 30px var(--section-bg-glow); }
+.notfound-search { box-shadow: 0 10px 30px rgb(var(--color-brand-rgb, 237 32 36) / .1); }
+.notfound-tags { color: var(--muted); }
+.notfound-tags button { border-color: var(--section-bg-line); background: var(--white); color: var(--black); }
+.notfound-tags button:hover { border-color: var(--brand-color); color: var(--brand-color); }
+
+/* buttons that turned black on hover: a darker brand red instead */
+.btn.blog-featured-btn:hover, .btn.blog-more-btn:hover, .btn.blog-newsletter-btn:hover, .btn.blog-details-product-btn:hover,
+.contact-form .contact-submit-btn:hover, .contact-success .contact-again-btn:hover, .btn.faq-empty-btn:hover,
+.btn.notfound-search-btn:hover { background: color-mix(in srgb, var(--brand-color) 82%, var(--black)); border-color: transparent; color: var(--white); }
+
+/* Contact page: less empty space (shorter header, cards under it with the icon beside the text, smaller gap to the form) */
+.contact-hero-section.about-hero-compact { padding: 36px 0 40px; }
+.contact-hero-section .about-hero-title { font-size: 44px; }
+.contact-info-section { margin-top: 0; padding-top: 32px; }
+.contact-info-items { gap: 16px; }
+.contact-info-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 14px;
+  align-items: start;
+  padding: 18px 20px;
+}
+.contact-info-icon { grid-row: 1 / span 3; width: 46px; height: 46px; box-shadow: 0 6px 16px rgb(237 32 36 / .25); }
+.contact-info-icon svg { width: 22px; height: 22px; }
+.contact-info-title { margin-top: 0; font-size: 17px; line-height: 1.3; }
+.contact-info-text { margin-top: 2px; font-size: 13px; }
+.contact-info-link { margin-top: 0; padding-top: 6px; font-size: 12px; }
+.contact-section { padding: 40px 0 64px; }
+@media only screen and (max-width: 575px) {
+  .contact-hero-section.about-hero-compact { padding: 28px 0 32px; }
+  .contact-hero-section .about-hero-title { font-size: 30px; }
+  .contact-info-section { margin-top: 0; padding-top: 20px; }
+  .contact-info-items { gap: 10px; }
+  .contact-info-item { grid-template-columns: 1fr; padding: 14px; }
+  .contact-info-icon { grid-row: auto; width: 38px; height: 38px; margin-bottom: 10px; }
+  .contact-section { padding: 28px 0 44px; }
+}
+
+/* About page: the shop's own bright photos (home page banners + collection images) instead of the dark template ones */
+.about-story-img img.ehans-about-photo { object-position: 100% center; }
+.about-category-item::after { display: none; }
+.about-category-name {
+  right: auto;
+  padding: 8px 16px;
+  border-radius: 50px;
+  background: rgb(255 255 255 / .92);
+  box-shadow: 0 6px 18px rgb(237 32 36 / .12);
+  font-size: 17px;
+  color: var(--black);
+}
+.about-category-item:hover .about-category-name { color: var(--brand-color); }
+@media only screen and (max-width: 575px) {
+  .about-category-name { right: auto; padding: 6px 12px; font-size: 13px; }
+}
+
+/* Product page Buy it now: the checkout's satin shine (same sweep as .qx .satin on the order button) */
+.product-section .product-btn-wrap .product-buy-now-btn { position: relative; overflow: hidden; isolation: isolate; }
+.product-section .product-btn-wrap .product-buy-now-btn:not(.loading):not(:disabled)::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -45%;
+  z-index: 2;
+  width: 35%;
+  background: linear-gradient(100deg, transparent, rgb(255 255 255 / .4), transparent);
+  transform: skewX(-18deg);
+  animation: qx-satin 3.4s ease-in-out infinite;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .product-section .product-btn-wrap .product-buy-now-btn::after { animation: none; display: none; }
+}

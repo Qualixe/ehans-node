@@ -277,6 +277,7 @@ export function buildMenu(counts: AdminNavigation['counts']): MenuItem[] {
         { label: 'Store settings', can: 'settings', href: '/admin/settings' },
         { label: 'Branding', can: 'settings', href: '/admin/settings/branding' },
         { label: 'SMS', can: 'settings', href: '/admin/settings/sms' },
+        { label: 'Email', can: 'settings', href: '/admin/settings/email' },
         { label: 'Payments', can: 'settings', href: '/admin/settings/payments' },
         { label: 'Couriers', can: 'settings', href: '/admin/settings/couriers' },
         { label: 'Fraud checker', can: 'settings', href: '/admin/settings/fraud' },

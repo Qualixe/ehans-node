@@ -127,7 +127,7 @@ eCommerce **modular monolith** in a pnpm workspace:
     the store name (authenticator label) are pushed into `AuthService.configureTwoFactor` by `SettingsService`
     (settings depends on auth, not the reverse).
 - **Content → Messages** (`/admin/messages`, section `content`; `modules/content`, `MessagesService`): the contact page form
-  posts to `POST /contact` (5 per 10 min per network) through `lib/contact-actions.ts`; staff mark read/unread, archive,
+  posts to `POST /contact` (5 per 10 min per network) through `lib/contact-actions.ts` (also emailed: Settings → Email); staff mark read/unread, archive,
   delete; unread count = the Content badge. **Content → FAQs** (`/admin/faqs`, `FaqsService`, public `GET /faqs`): questions
   per tab (`FAQ_CATEGORIES`), reorder, hide; plain-text answers with `{phone}` `{email}` `{delivery_inside}`
   `{delivery_outside}` filled from Store settings. The FAQ page reads them via `lib/content.ts` (tag `catalog`); the
@@ -239,6 +239,13 @@ eCommerce **modular monolith** in a pnpm workspace:
   is saved, courier booking = shipped), each on/off with editable text (`{name}` `{order}` `{total}` `{courier}` `{tracking}`
   `{store_name}` `{phone}`). Sent in the background (`void sms.orderEvent(...)`), never blocks or fails the order. Manual SMS
   from the order page and the orders list menu (section `orders`). Every attempt is a `sms_messages` row (ok / error).
+- **Settings → Email** (`/admin/settings/email`, section `settings`; `modules/email`, `EmailService`): the store's own
+  mailbox over SMTP (`smtp-client.ts`, Node net/tls only: SSL/TLS 465 or STARTTLS 587, certificates verified, never
+  signs in unencrypted, AUTH PLAIN else LOGIN, plain-text UTF-8). Saved in app_settings key `email` (password only as
+  `••••last4`); up to `EMAIL_MAX_RECIPIENTS` recipients; "Send test email". Every new contact page message is emailed
+  to them (`MessagesService.receive` → `void email.contactMessage(...)`, Reply-To = the visitor's email), in the
+  background: a failed send never fails the form (the message is always in Content → Messages); the last result
+  shows on the screen until the settings change.
 - **Settings → Payments** (`/admin/settings/payments`, section `settings`; `modules/payments`: `BkashService` +
   `bkash-client.ts`, bKash Tokenized Checkout v1.2.0-beta, glowy's `Bkash` port): username/password/app key/secret,
   sandbox/live, on/off, Test (token grant only). Saved in app_settings key `payments` (secrets never sent back, only

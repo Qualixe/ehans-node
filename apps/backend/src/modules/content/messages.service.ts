@@ -11,6 +11,7 @@ import type {
 import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { LoginThrottle } from '../auth/login-throttle.js';
+import { EmailService } from '../email/email.service.js';
 
 const PAGE_SIZE = 20;
 
@@ -37,7 +38,10 @@ export class MessagesService {
   /** 5 messages per 10 minutes from one network (stops form spam without bothering people). */
   private readonly throttle = new LoginThrottle(5, 10 * 60_000);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly email: EmailService,
+  ) {}
 
   async receive(input: ContactMessageInput, ip: string | undefined): Promise<void> {
     const key = ip ?? 'unknown';
@@ -58,9 +62,11 @@ export class MessagesService {
         message: input.message,
         ipAddress: ip?.slice(0, 45) ?? null,
       },
-      select: { id: true },
+      select: { id: true, createdAt: true },
     });
     this.logger.log('contact message received', { messageId: row.id });
+    // Settings → Email: a copy to the team's inbox, in the background (never fails the form)
+    void this.email.contactMessage(input, row.createdAt);
   }
 
   async list(filter: MessageFilter, q: string | undefined, page: number): Promise<MessagesPage> {

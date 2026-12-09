@@ -273,7 +273,8 @@ function blog(): Cleanup {
   const cleanups: Cleanup[] = [];
   const cards = [...document.querySelectorAll<HTMLElement>('.blog-card')];
   const moreBtn = document.querySelector<HTMLButtonElement>('.blog-more-btn');
-  if (cards.length && moreBtn) {
+  // wired even with no cards in the grid (one article = only the featured one), so the tabs always answer
+  if (moreBtn) {
     const tabs = [...document.querySelectorAll<HTMLElement>('.blog-tab')];
     const input = document.querySelector<HTMLInputElement>('.blog-search-input');
     const empty = document.querySelector<HTMLElement>('.blog-empty');
@@ -283,14 +284,18 @@ function blog(): Cleanup {
     let showCount = pageSize;
     const render = () => {
       const word = (input?.value ?? '').trim().toLowerCase();
+      const filtering = activeTab !== 'all' || Boolean(word);
       const matched = cards.filter(
         (c) =>
+          // unfiltered, the featured article stays out of the grid: it is shown above it
+          (filtering || c.dataset.blogFeatured === undefined) &&
           (activeTab === 'all' || c.dataset.blogCat === activeTab) &&
           (!word || (c.textContent ?? '').toLowerCase().includes(word)),
       );
       cards.forEach((c) => (c.hidden = true));
       matched.slice(0, showCount).forEach((c) => (c.hidden = false));
-      if (empty) empty.hidden = matched.length > 0;
+      // "No articles found" only for a search or category with no match (or a blog without articles)
+      if (empty) empty.hidden = filtering ? matched.length > 0 : cards.length > 0;
       if (more) more.hidden = matched.length <= showCount;
     };
     tabs.forEach((tab) =>

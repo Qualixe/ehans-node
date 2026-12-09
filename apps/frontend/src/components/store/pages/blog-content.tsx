@@ -24,7 +24,6 @@ const postUrl = (slug: string) => `/blog/${slug}`;
 /** The blog page: featured article, category tabs (client-side filter), article cards. */
 export function BlogContent({ posts, storeName }: { posts: BlogCard[]; storeName: string }) {
   const featured = posts.find((p) => p.isFeatured) ?? posts[0] ?? null;
-  const rest = posts.filter((p) => p !== featured);
   return (
     <>
       <section className="about-hero-section about-hero-compact blog-hero-section">
@@ -116,8 +115,15 @@ export function BlogContent({ posts, storeName }: { posts: BlogCard[]; storeName
             </div>
           </div>
           <div className="blog-items">
-            {rest.map((p) => (
-              <article key={p.slug} className="blog-card" data-blog-cat={p.category}>
+            {/* every article; the featured one (already shown above) only appears when filtering */}
+            {posts.map((p) => (
+              <article
+                key={p.slug}
+                className="blog-card"
+                data-blog-cat={p.category}
+                data-blog-featured={p === featured ? '' : undefined}
+                hidden={p === featured}
+              >
                 <Link href={postUrl(p.slug)} className="blog-card-img">
                   {p.coverImage ? <img src={p.coverImage} alt={p.title} loading="lazy" /> : null}{' '}
                   <span className="blog-card-tag">{BLOG_CATEGORIES[p.category]}</span>
@@ -138,7 +144,7 @@ export function BlogContent({ posts, storeName }: { posts: BlogCard[]; storeName
               </article>
             ))}
           </div>
-          <div className="blog-empty" hidden={rest.length > 0}>
+          <div className="blog-empty" hidden={posts.length > 0}>
             <p className="blog-empty-title">
               {posts.length ? 'No articles found' : 'No articles yet'}
             </p>

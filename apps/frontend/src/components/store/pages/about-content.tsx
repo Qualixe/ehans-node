@@ -19,8 +19,9 @@ export function AboutContent({ store }: { store: PublicStoreSettings }) {
           <div className="about-story-wrapper">
             <div className="about-story-img">
               <img
-                src="/assets/images/category-home-kitchen.jpg"
-                alt="Ehans Mart home and kitchen products"
+                src="/assets/live/banners/banner-1.webp"
+                alt="Cooking at home with Ehans Mart kitchen products"
+                className="ehans-about-photo"
                 loading="lazy"
               />
               <div className="about-story-badge">
@@ -169,29 +170,29 @@ export function AboutContent({ store }: { store: PublicStoreSettings }) {
             </Link>
           </div>
           <div className="about-category-items">
-            <Link href="/collections" className="about-category-item">
-              <img src="/assets/images/category-baby-care.jpg" alt="Baby Care" loading="lazy" />{' '}
+            <Link href="/collections/baby-mother" className="about-category-item">
+              <img src="/assets/about/baby-care.webp" alt="Baby Care" loading="lazy" />{' '}
               <span className="about-category-name">Baby Care</span>
             </Link>{' '}
-            <Link href="/collections" className="about-category-item">
+            <Link href="/collections/kitchen-dining" className="about-category-item">
               <img
-                src="/assets/images/category-home-kitchen.jpg"
+                src="/assets/about/home-kitchen.webp"
                 alt="Home & Kitchen"
                 loading="lazy"
               />{' '}
               <span className="about-category-name">Home & Kitchen</span>
             </Link>{' '}
-            <Link href="/collections" className="about-category-item">
+            <Link href="/collections/women-s-essentials" className="about-category-item">
               <img
-                src="/assets/images/category-womens-essentials.jpg"
+                src="/assets/about/womens-essentials.webp"
                 alt="Women’s Essentials"
                 loading="lazy"
               />{' '}
               <span className="about-category-name">Women’s Essentials</span>
             </Link>{' '}
-            <Link href="/collections" className="about-category-item">
+            <Link href="/collections/man-s-essentials" className="about-category-item">
               <img
-                src="/assets/images/category-mens-essentials.jpg"
+                src="/assets/about/mens-essentials.webp"
                 alt="Man’s Essentials"
                 loading="lazy"
               />{' '}
@@ -224,8 +225,8 @@ export function AboutContent({ store }: { store: PublicStoreSettings }) {
             </div>
             <div className="about-mission-img">
               <img
-                src="/assets/images/category-womens-essentials.jpg"
-                alt="Ehans Mart customer"
+                src="/assets/about/mission.webp"
+                alt="A happy Ehans Mart customer opening her order"
                 loading="lazy"
               />
             </div>
