@@ -113,20 +113,30 @@ export class CustomerAuthService {
   }
 
   async login(input: CustomerLoginRequest, meta: SessionMeta): Promise<CustomerSession> {
-    const phone = normalizePhone(input.phone);
-    this.limiter.assertAllowed('customer', phone, meta.ipAddress);
+    // the mobile number, or the account's email (the app's "phone or email" sign-in)
+    const byPhone = !!input.phone || !input.email;
+    const login = byPhone
+      ? normalizePhone(input.phone ?? '')
+      : (input.email ?? '').trim().toLowerCase();
+    this.limiter.assertAllowed('customer', login, meta.ipAddress);
 
-    const user = await this.prisma.user.findUnique({
-      where: { phone },
-      select: { ...profileSelect, isAdmin: true, passwordHash: true },
-    });
+    const user = login
+      ? await this.prisma.user.findUnique({
+          where: byPhone ? { phone: login } : { email: login },
+          select: { ...profileSelect, isAdmin: true, passwordHash: true },
+        })
+      : null;
     // always hash, so unknown numbers take as long as wrong passwords
     const valid = await verifyPassword(input.password, user?.passwordHash ?? DUMMY_PASSWORD_HASH);
     if (!user || !valid || user.isAdmin) {
-      this.limiter.fail('customer', phone, meta.ipAddress);
-      throw new UnauthorizedException(['The mobile number or password is incorrect.']);
+      this.limiter.fail('customer', login, meta.ipAddress);
+      throw new UnauthorizedException([
+        byPhone
+          ? 'The mobile number or password is incorrect.'
+          : 'The email or password is incorrect.',
+      ]);
     }
-    this.limiter.succeed('customer', phone);
+    this.limiter.succeed('customer', login);
     return this.startSession(user, input.remember ?? true, meta);
   }
 

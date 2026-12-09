@@ -16,6 +16,7 @@ import {
   Matches,
   MaxLength,
   MinLength,
+  ValidateIf,
 } from 'class-validator';
 
 const phone = ({ value }: { value: unknown }) =>
@@ -26,12 +27,24 @@ const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? val
 const PHONE_MESSAGE = 'Please enter a valid mobile number (01XXXXXXXXX).';
 const PASSWORD_MESSAGE = `Password must be at least ${CUSTOMER_PASSWORD_MIN} characters.`;
 
+const lowerTrim = ({ value }: { value: unknown }) =>
+  typeof value === 'string' ? value.trim().toLowerCase() : value;
+
 export class CustomerLoginDto implements CustomerLoginRequest {
-  @ApiProperty({ example: '01712345678' })
+  @ApiPropertyOptional({ example: '01712345678', description: 'Mobile number (or send email)' })
+  // checked unless an email is given instead (so leaving both out asks for the number)
+  @ValidateIf((o: CustomerLoginDto) => o.phone !== undefined || o.email === undefined)
   @Transform(phone)
   @IsString({ message: PHONE_MESSAGE })
   @Matches(BD_MOBILE, { message: PHONE_MESSAGE })
-  phone: string;
+  phone?: string;
+
+  @ApiPropertyOptional({ example: 'me@example.com', description: 'Email instead of the number' })
+  @ValidateIf((o: CustomerLoginDto) => o.email !== undefined)
+  @Transform(lowerTrim)
+  @IsEmail({}, { message: 'Please enter a valid email address.' })
+  @MaxLength(120)
+  email?: string;
 
   @ApiProperty()
   @IsString({ message: 'Please enter your password.' })

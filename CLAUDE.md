@@ -64,6 +64,15 @@ eCommerce **modular monolith** in a pnpm workspace:
   password). Customers are `users` with `isAdmin=false`; the API refuses customer tokens on admin routes and vice
   versa (`CustomerGuard` / `AdminGuard`). Session token in the httpOnly cookie `ehans_customer` (path `/`); checkout
   links orders to the signed-in customer and prefills from the profile. Staff reset passwords on the admin customer page.
+  `POST /account/login` takes `phone` **or** `email` (the account's email, case-insensitive; phone wins if both);
+  `CustomerGuard` reads `Authorization: Bearer <token>` (the storefront sends the cookie's token that way, the app its own).
+- **Mobile app** (Flutter, separate folder `C:\Users\hrido\Desktop\ehans_shop`, not in this repo): uses only the public
+  API (`api.ehans.io`, images from `ehans.io`): catalog, `/checkout/quote` + `POST /orders` (COD and Send Money; no
+  online gateways), `/account/*` with a Bearer token. API changes must keep those request/response shapes working.
+  Android id `com.qualixe.ehans_shop`. **Admin app** (Flutter, `C:\Users\hrido\Desktop\ehans_admin`,
+  `com.qualixe.ehans_admin`, staff accounts only, Bearer token): `admin/auth/*` (two-step too),
+  `admin/reports/dashboard`, `admin/order-panel/orders[/:n[/status|/notes]]`, `admin/order-payments/:n/manual`,
+  `admin/inventory`, `admin/customers`, `admin/navigation`; its tabs follow the account's permissions.
 - **Admin (`/admin`), ported from the glowy Laravel app** (`C:\Users\hrido\Desktop\glowy`, reference only),
   slice by slice, matching glowy's screens and behaviour:
   - Slice 1 (done): sign-in + staff section permissions, glowy shell (sidebar, topbar, light/dark,

@@ -90,7 +90,9 @@ export class StoreSettingsDto implements Omit<StoreSettings, 'logo' | 'favicon'>
   @Max(10_000_000)
   aovTarget: number;
 
-  @ApiProperty({ description: 'Buy it now opens the quick checkout popup (false: goes to /checkout)' })
+  @ApiProperty({
+    description: 'Buy it now opens the quick checkout popup (false: goes to /checkout)',
+  })
   @IsBoolean()
   quickBuy: boolean;
 

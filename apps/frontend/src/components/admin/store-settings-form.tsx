@@ -168,7 +168,9 @@ export function StoreSettingsForm({
             <section className="admin-card space-y-4 p-6">
               <div>
                 <h2 className="font-bold text-fg">Buy it now</h2>
-                <p className="text-xs text-slate-400">The button under Add to cart on product pages.</p>
+                <p className="text-xs text-slate-400">
+                  The button under Add to cart on product pages.
+                </p>
               </div>
               <label className="flex cursor-pointer items-start gap-3">
                 <input

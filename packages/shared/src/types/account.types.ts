@@ -19,8 +19,10 @@ export interface CustomerSession {
   customer: CustomerProfile;
 }
 
+/** Sign in with the mobile number, or with the account's email instead (phone wins if both). */
 export interface CustomerLoginRequest {
-  phone: string;
+  phone?: string;
+  email?: string;
   password: string;
   remember?: boolean;
 }
