@@ -25,6 +25,7 @@ import {
   isManualMethod,
   MANUAL_METHODS,
   MANUAL_WALLETS,
+  OPEN_STATUSES,
 } from '@ehans/shared';
 import { OrderChannel, OrderStatus } from '../../generated/prisma/client.js';
 import { ConfigService } from '@nestjs/config';
@@ -157,6 +158,25 @@ export class CheckoutService {
   ) {}
 
   /**
+   * Fraud & security "Ask for OTP above ৳…": products total of the number's open orders (not yet
+   * shipped, delivered, cancelled, returned or fake), after their discounts. 0 without a valid
+   * number (the quote is asked before the number is typed).
+   */
+  private async openValue(phone: string | null | undefined): Promise<number> {
+    if (!phone || !/^01[3-9]\d{8}$/.test(phone)) return 0;
+    const rules = await this.settings.security();
+    if (rules.otp || rules.otpAbove <= 0) return 0;
+    const sum = await this.prisma.order.aggregate({
+      where: {
+        phone,
+        status: { in: OPEN_STATUSES.map((s) => s.toUpperCase() as OrderStatus) },
+      },
+      _sum: { subtotal: true, discount: true },
+    });
+    return Math.max(0, (sum._sum.subtotal ?? 0) - (sum._sum.discount ?? 0));
+  }
+
+  /**
    * Fraud & security "Ask advance from risky customers": the taka a number must pay online
    * before ordering, or null. Risky = courier success below the hold %, from the saved BD
    * Courier check (fetched once if missing). Off when no online payment is switched on, or the
@@ -225,7 +245,11 @@ export class CheckoutService {
       ...totals,
       coupon,
       couponError,
-      otpRequired: await this.otp.required(),
+      // the products total (bundle discounts in, coupon and delivery out), the same as place()
+      otpRequired: await this.otp.required(
+        totals.subtotal - totals.bundleDiscount,
+        await this.openValue(input.phone),
+      ),
       // the advance needs the delivery charge, so only once a district is chosen
       advanceRequired: totals.zone
         ? await this.riskAdvance(input.phone, totals.shipping, totals.total)
@@ -274,8 +298,6 @@ export class CheckoutService {
     }
     const district = districtByKey(input.district);
     if (!district) throw new BadRequestException(['Please choose your district.']);
-    // Fraud & security: the phone confirmed by an SMS code
-    if (await this.otp.required()) this.otp.assertVerified(input.phone, input.otpCode);
     // Settings → Payments: pay online (bKash, Nagad, SSLCommerz), else cash on delivery
     const method = input.paymentMethod ?? 'cod';
     // Send Money: the shopper already sent the total from their app and typed the TrxID
@@ -347,6 +369,15 @@ export class CheckoutService {
       offers: deliveryOffers,
       landingPageId,
     });
+    // Fraud & security: the phone confirmed by an SMS code (every order, or above the amount)
+    if (
+      await this.otp.required(
+        preview.subtotal - preview.bundleDiscount,
+        await this.openValue(input.phone),
+      )
+    ) {
+      this.otp.assertVerified(input.phone, input.otpCode);
+    }
     const advance = await this.riskAdvance(input.phone, preview.shipping, preview.total);
     if (advance && !paysOnline && !manual) {
       throw new BadRequestException([

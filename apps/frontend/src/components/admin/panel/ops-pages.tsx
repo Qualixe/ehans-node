@@ -1009,6 +1009,7 @@ function Security({ data, manage }: { data: SecurityOverview; manage: boolean })
       | 'maxPerDay'
       | 'dupWindowHours'
       | 'advanceAmount'
+      | 'otpAbove'
       | 'loginMaxAttempts'
       | 'loginLockMinutes'
       | 'loginIpMax',
@@ -1145,6 +1146,16 @@ function Security({ data, manage }: { data: SecurityOverview; manage: boolean })
               data.smsReady
                 ? 'Customer verifies the phone number by SMS code (1 SMS per order)'
                 : 'Needs the SMS gateway connected (Marketing → SMS gateway)',
+            )}
+            {numberRule(
+              'otpAbove',
+              'OTP for big orders',
+              !data.smsReady
+                ? 'Needs the SMS gateway connected (Marketing → SMS gateway)'
+                : s.otp
+                  ? 'Every order is verified now (OTP check is on above)'
+                  : 'Ask for the SMS code when this order plus the number’s open orders reach (0 = off)',
+              '৳',
             )}
             <label className="tg-row">
               <div>

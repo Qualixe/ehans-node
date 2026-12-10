@@ -20,7 +20,7 @@ import {
   saveDraft,
 } from '@/components/store/checkout/incomplete';
 import { confirmationUrl } from '@/components/store/checkout/order-form';
-import { placeOrder } from '@/lib/checkout-actions';
+import { placeOrder, sendCheckoutOtp } from '@/lib/checkout-actions';
 import { paymentOptions, quoteCheckout } from '@/lib/checkout-quote';
 import { countLandingView } from '@/lib/landing-actions';
 import { trackEvent } from '@/lib/tracking';
@@ -234,6 +234,12 @@ export function LandingHtml({
         const r = await quoteCheckout(list, district(m.district), null, ph, page.id);
         return reply('quote' in r ? { quote: r.quote } : { error: r.error });
       }
+      if (m.t === 'ehc:otp') {
+        // Fraud & security: text the code (the API checks the rule and rate-limits)
+        const ph = typeof m.phone === 'string' && /^01[3-9]\d{8}$/.test(m.phone) ? m.phone : null;
+        if (!ph) return reply({ error: 'সঠিক ১১ ডিজিটের মোবাইল নম্বর দিন' });
+        return reply(await sendCheckoutOtp(ph));
+      }
       if (m.t === 'ehc:guess') {
         return reply({ district: guessDistrict(text(m.address, 300))?.district.key ?? null });
       }
@@ -302,6 +308,7 @@ export function LandingHtml({
           sessionKey: checkoutSessionKey() || null,
           paymentMethod: pay as 'cod' | 'bkash_manual' | 'nagad_manual',
           trxId: pay === 'cod' ? null : trx,
+          otpCode: typeof f.otp === 'string' && /^\d{6}$/.test(f.otp) ? f.otp : null,
         });
         if ('errors' in r) {
           return reply({

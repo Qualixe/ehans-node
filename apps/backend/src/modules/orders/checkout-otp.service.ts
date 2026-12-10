@@ -1,6 +1,6 @@
 import { createHash, randomInt, timingSafeEqual } from 'node:crypto';
 import { BadRequestException, HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
-import type { CheckoutOtpSent } from '@ehans/shared';
+import { type CheckoutOtpSent, otpByAmount } from '@ehans/shared';
 import { SettingsService } from '../settings/settings.service.js';
 import { SmsService } from '../sms/sms.service.js';
 
@@ -31,14 +31,25 @@ export class CheckoutOtpService {
     private readonly sms: SmsService,
   ) {}
 
-  /** Whether checkout must ask for a code (the rule is on and SMS can actually be sent). */
-  async required(): Promise<boolean> {
+  /**
+   * Whether this order must be confirmed with a code: "OTP check on checkout" is on for every
+   * order, or the amount rule is reached (this order's products total + the number's open
+   * orders, `otpByAmount()`). Never when SMS can't actually be sent.
+   */
+  async required(orderValue: number, openValue: number): Promise<boolean> {
     const rules = await this.settings.security();
-    return rules.otp && (await this.sms.ready());
+    if (!rules.otp && !otpByAmount(rules.otpAbove, orderValue, openValue)) return false;
+    return this.sms.ready();
+  }
+
+  /** Either OTP rule is switched on and SMS can be sent (a code may be asked for). */
+  private async enabled(): Promise<boolean> {
+    const rules = await this.settings.security();
+    return (rules.otp || rules.otpAbove > 0) && (await this.sms.ready());
   }
 
   async send(phone: string, ip: string | undefined): Promise<CheckoutOtpSent> {
-    if (!(await this.required())) {
+    if (!(await this.enabled())) {
       throw new BadRequestException(['No code is needed. Please place the order.']);
     }
     this.sweep();

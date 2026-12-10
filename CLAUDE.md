@@ -113,6 +113,10 @@ eCommerce **modular monolith** in a pnpm workspace:
   - **OTP check on checkout** (`otp`): `CheckoutOtpService` (in memory, hashed codes, 10 min, 5 tries, 60 s resend,
     4/h per phone, 10/h per network), `POST /checkout/otp`, quote `otpRequired` (only when the SMS gateway is ready),
     `place` checks `otpCode`; the number stays confirmed 30 min. SMS kind `otp`, logged with the code hidden.
+    **OTP for big orders** (`otpAbove`, default ৳10,000, 0 = off; used while `otp` is off): the code is asked
+    when this order's products total (bundle discounts in, coupon and delivery out) plus the number's open
+    orders (`OPEN_STATUSES`, subtotal − discount) reach it (`otpByAmount()`, `CheckoutService.openValue`).
+    Custom HTML landing forms ask for it too (`ehc:otp` → `sendCheckoutOtp`, `otp` sent with `ehc:order`).
   - **Bangladesh numbers only**: always on (shown as a fixed switch).
   - **Sign-in limits** (`loginMaxAttempts` 5, `loginLockMinutes` 15, `loginIpMax` 30 / 0 = off; bounds
     `LOGIN_LIMIT_BOUNDS`): `LoginLimiter` (auth module, in memory) locks a staff email / customer mobile after N wrong

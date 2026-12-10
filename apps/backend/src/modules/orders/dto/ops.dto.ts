@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   LOGIN_LIMIT_BOUNDS,
+  OTP_ABOVE_MAX,
   RANKING_PERIODS,
   type RankingPeriod,
   type SecuritySettings,
@@ -79,6 +80,17 @@ export class SecuritySettingsDto implements SecuritySettings {
   @ApiProperty({ description: 'Checkout asks for an SMS code' })
   @IsBoolean()
   otp: boolean;
+
+  @ApiProperty({
+    minimum: 0,
+    maximum: OTP_ABOVE_MAX,
+    description: 'Ask for the SMS code when products total + open orders reach this (0 = off)',
+  })
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(OTP_ABOVE_MAX)
+  otpAbove: number;
 
   @ApiProperty({ description: 'Staff must use two-step login' })
   @IsBoolean()

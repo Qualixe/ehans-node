@@ -492,6 +492,7 @@ export class OpsService {
       advanceRisky: input.advanceRisky,
       advanceAmount: input.advanceAmount,
       otp: input.otp,
+      otpAbove: input.otpAbove,
       twoFactorStaff: input.twoFactorStaff,
       loginMaxAttempts: input.loginMaxAttempts,
       loginLockMinutes: input.loginLockMinutes,

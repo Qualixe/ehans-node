@@ -16,7 +16,7 @@ const said = (fn: () => void): string => {
   return 'no error';
 };
 
-const make = (otp = true, ready = true) => {
+const make = (otp = true, ready = true, otpAbove = 0) => {
   let sentCode = '';
   const sendOtp = vi.fn().mockImplementation((_phone: string, code: string) => {
     sentCode = code;
@@ -24,16 +24,38 @@ const make = (otp = true, ready = true) => {
   });
   const sms = { ready: vi.fn().mockResolvedValue(ready), sendOtp } as unknown as SmsService;
   const settings = {
-    security: vi.fn().mockResolvedValue({ ...DEFAULT_SECURITY, otp }),
+    security: vi.fn().mockResolvedValue({ ...DEFAULT_SECURITY, otp, otpAbove }),
   } as unknown as SettingsService;
   return { service: new CheckoutOtpService(settings, sms), code: () => sentCode, sendOtp };
 };
 
 describe('CheckoutOtpService', () => {
   it('is only required when the rule is on and SMS can be sent', async () => {
-    await expect(make(true, true).service.required()).resolves.toBe(true);
-    await expect(make(false, true).service.required()).resolves.toBe(false);
-    await expect(make(true, false).service.required()).resolves.toBe(false);
+    await expect(make(true, true).service.required(500, 0)).resolves.toBe(true);
+    await expect(make(false, true).service.required(500, 0)).resolves.toBe(false);
+    await expect(make(true, false).service.required(500, 0)).resolves.toBe(false);
+  });
+
+  it("asks above the amount: this order plus the number's open orders", async () => {
+    const { service } = make(false, true, 10_000);
+    await expect(service.required(9_999, 0)).resolves.toBe(false);
+    await expect(service.required(10_000, 0)).resolves.toBe(true);
+    // several smaller orders add up
+    await expect(service.required(3_000, 7_000)).resolves.toBe(true);
+    await expect(service.required(3_000, 6_000)).resolves.toBe(false);
+    // never when SMS can't be sent
+    await expect(make(false, false, 10_000).service.required(50_000, 0)).resolves.toBe(false);
+  });
+
+  it('sends codes when only the amount rule is on', async () => {
+    const { service, code } = make(false, true, 10_000);
+    await service.send('01712345678', '1.1.1.1');
+    expect(code()).toMatch(/^\d{6}$/);
+  });
+
+  it('refuses to send when both rules are off', async () => {
+    const { service } = make(false, true, 0);
+    await expect(service.send('01712345678', '1.1.1.1')).rejects.toThrow();
   });
 
   it('accepts the code texted to the phone, once, then remembers the number', async () => {

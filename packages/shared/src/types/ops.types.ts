@@ -19,6 +19,12 @@ export interface SecuritySettings {
   advanceAmount: number;
   /** Checkout asks for a code sent by SMS to the phone number. */
   otp: boolean;
+  /**
+   * With `otp` off: ask for the code only when the order's products total (after bundle discounts,
+   * before coupon and delivery), plus the same number's open orders, reaches this many taka
+   * (0 = off). See `otpByAmount()`.
+   */
+  otpAbove: number;
   /** Staff must use two-step login (authenticator app). */
   twoFactorStaff: boolean;
   /** Wrong passwords in a row for one email (staff) or mobile number (customers) before it is locked. */
@@ -27,6 +33,17 @@ export interface SecuritySettings {
   loginLockMinutes: number;
   /** Wrong passwords from one network, across all accounts, before that network is locked (0 = off). */
   loginIpMax: number;
+}
+
+/** Highest "OTP above" amount the form and the API accept. */
+export const OTP_ABOVE_MAX = 10_000_000;
+
+/**
+ * The amount rule of the checkout OTP: this order's products total plus the number's open orders
+ * reaches the "OTP above" amount (always false when the rule is 0).
+ */
+export function otpByAmount(otpAbove: number, orderValue: number, openValue: number): boolean {
+  return otpAbove > 0 && orderValue + openValue >= otpAbove;
 }
 
 /** Bounds of the sign-in limits (the form and the API use the same). */
@@ -44,6 +61,7 @@ export const DEFAULT_SECURITY: SecuritySettings = {
   advanceRisky: false,
   advanceAmount: 0,
   otp: false,
+  otpAbove: 10_000,
   twoFactorStaff: false,
   loginMaxAttempts: 5,
   loginLockMinutes: 15,
