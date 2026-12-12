@@ -80,7 +80,7 @@ const deliverTo = (o: OrderConfirmation) =>
 /**
  * Thank-you page (client's storefront demo pageThanks): the order, a one-time offer at
  * the percent set in Marketing → Discounts → Thank-you offer, for the same parcel (variant and
- * pack to choose) (with a confirm pop-up and an undo),
+ * pack to choose), added in one tap (with an undo),
  * and confetti on the first visit.
  */
 export function ThankYouView({
@@ -96,7 +96,6 @@ export function ThankYouView({
   const [order, setOrder] = useState(initial);
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const [confirming, setConfirming] = useState(false);
   const [leaving, setLeaving] = useState(false);
   // first view: the offer's space stays closed for a second, then opens and the card zooms in
   const [phase, setPhase] = useState<'wait' | 'open' | 'in'>(initial.postOffer ? 'wait' : 'in');
@@ -257,7 +256,7 @@ export function ThankYouView({
                   type="button"
                   className="dco-btn pu-yes"
                   disabled={pending}
-                  onClick={() => setConfirming(true)}
+                  onClick={() => act('add')}
                 >
                   {CHECK}অর্ডারে যোগ করুন
                 </button>
@@ -353,93 +352,6 @@ export function ThankYouView({
           </Link>
         </p>
         {children}
-      </div>
-
-      {confirming && offer && pick ? (
-        <ConfirmAdd
-          order={order}
-          pick={pick}
-          onClose={() => setConfirming(false)}
-          onYes={() => {
-            setConfirming(false);
-            act('add');
-          }}
-        />
-      ) : null}
-    </div>
-  );
-}
-
-/** Step 2 of adding the offer: what it does to the total, so nobody adds it by accident. */
-function ConfirmAdd({
-  order,
-  pick,
-  onClose,
-  onYes,
-}: {
-  order: OrderConfirmation;
-  pick: OfferPick;
-  onClose: () => void;
-  onYes: () => void;
-}) {
-  const offer = order.postOffer!;
-  const noRef = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    noRef.current?.focus();
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    document.addEventListener('keydown', esc);
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.removeEventListener('keydown', esc);
-      document.body.style.overflow = '';
-    };
-  }, [onClose]);
-
-  return (
-    <div
-      className="dco-modal"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="pu-m-title"
-      onClick={(e) => e.target === e.currentTarget && onClose()}
-    >
-      <div className="pu-modal bn">
-        <div className="pu-m-img">
-          {pick.image ? <img src={pick.image} alt={offer.name} /> : null}
-        </div>
-        <h3 id="pu-m-title">আপনি এটা অর্ডারে যোগ করতে যাচ্ছেন</h3>
-        <p className="pu-m-name">
-          {offer.name}
-          {pick.title ? ` (${pick.title})` : ''}
-          {pick.quantity > 1 ? ` × ${pick.quantity}` : ''}
-        </p>
-        <div className="pu-price pu-m-price">
-          <s>{tk(pick.compareAt)}</s>
-          <strong>{tk(pick.total)}</strong>
-        </div>
-        <div className="pu-cmp">
-          <div className="r">
-            <span>এখন আপনার মোট (ক্যাশ অন ডেলিভারি)</span>
-            <b>{tk(order.total)}</b>
-          </div>
-          <div className="r add">
-            <span>+ এই পণ্য</span>
-            <b>+{tk(pick.total)}</b>
-          </div>
-          <div className="r new">
-            <span>নতুন মোট — পণ্য হাতে পেয়ে দিবেন</span>
-            <b>{tk(order.total + pick.total)}</b>
-          </div>
-        </div>
-        <div className="pu-decide">
-          <button type="button" className="dco-btn pu-sure" onClick={onYes}>
-            {CHECK} হ্যাঁ, যোগ করুন
-          </button>
-          <button type="button" className="pu-no2" ref={noRef} onClick={onClose}>
-            না, যোগ করব না
-          </button>
-        </div>
       </div>
     </div>
   );
