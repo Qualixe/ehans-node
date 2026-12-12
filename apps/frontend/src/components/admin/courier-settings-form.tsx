@@ -3,13 +3,17 @@
 import type { CourierName, CourierSettingsView } from '@ehans/shared';
 import { useRouter } from 'next/navigation';
 import { type ReactNode, useState, useTransition } from 'react';
+import Link from 'next/link';
 import {
   removeCourierKeys,
   savePathao,
   saveSteadfast,
+  setCourierWebhook,
   testCourier,
 } from '@/app/admin/(panel)/settings/couriers/actions';
+import { getPublicEnv } from '@/lib/env';
 import { FormErrors } from './feedback';
+import { ago } from './panel/panel-ui';
 
 type Result<T> = { ok: true; data: T } | { ok: false; errors: string[] };
 
@@ -43,7 +47,153 @@ function Field({
   );
 }
 
-/** One courier's card: badge, fields, Save / Test / Remove. */
+/** Where to paste the webhook in each courier's merchant panel (same as Couriers → Setup). */
+const WEBHOOK_HELP: Record<CourierName, string> = {
+  steadfast:
+    'Steadfast merchant panel → API → Webhook: paste the URL, and the secret as the Bearer token.',
+  pathao:
+    'Pathao merchant panel → Developers API → Webhook Integration: paste the URL and the secret.',
+  carrybee: 'CarryBee merchant panel → API Integration → Webhook: paste the URL and the secret.',
+};
+
+/**
+ * The courier's status webhook: the URL to paste in its merchant panel and the secret it must
+ * send. Delivered / returned / partial then update the orders by themselves.
+ */
+function WebhookBox({
+  courier,
+  view,
+  readOnly,
+  onSaved,
+}: {
+  courier: CourierName;
+  view: CourierSettingsView;
+  readOnly: boolean;
+  onSaved: (v: CourierSettingsView) => void;
+}) {
+  const [pending, start] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState<string | null>(null);
+  const hook = view.webhooks[courier];
+  const url = `${getPublicEnv().NEXT_PUBLIC_API_URL.replace(/\/+$/, '')}/webhooks/couriers/${courier}`;
+  const copy = (text: string, what: string) =>
+    void navigator.clipboard.writeText(text).then(() => {
+      setCopied(what);
+      window.setTimeout(() => setCopied(null), 1500);
+    });
+  const set = (on: boolean) =>
+    start(async () => {
+      setError(null);
+      const r = await setCourierWebhook(courier, on);
+      if (!r.ok) return setError(r.errors.join(' '));
+      onSaved(r.data);
+    });
+  return (
+    <div className="space-y-3 border-t border-ink-600 pt-5">
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="text-sm font-bold text-fg">Status webhook</h3>
+        <span
+          className={`rounded-full px-2 py-0.5 text-[10px] font-bold ring-1 ${
+            hook.secret
+              ? 'bg-emerald-500/10 text-emerald-400 ring-emerald-500/30'
+              : 'bg-ink-700 text-slate-400 ring-ink-600'
+          }`}
+        >
+          {hook.secret
+            ? hook.lastAt
+              ? `On · last update ${ago(hook.lastAt)}`
+              : 'On · waiting for the first update'
+            : 'Off'}
+        </span>
+      </div>
+      <p className="text-sm text-slate-400">
+        Delivered, returned and partial deliveries update the order by themselves.{' '}
+        {WEBHOOK_HELP[courier]}
+      </p>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <span className="admin-label">Webhook URL</span>
+          <div className="flex gap-2">
+            <input
+              className="admin-input font-mono"
+              readOnly
+              value={url}
+              aria-label="Webhook URL"
+            />
+            <button type="button" className="admin-btn-secondary" onClick={() => copy(url, 'url')}>
+              {copied === 'url' ? 'Copied' : 'Copy'}
+            </button>
+          </div>
+        </div>
+        <div>
+          <span className="admin-label">Webhook secret</span>
+          {hook.secret ? (
+            <div className="flex gap-2">
+              <input
+                className="admin-input font-mono"
+                readOnly
+                value={hook.secret}
+                aria-label="Webhook secret"
+              />
+              <button
+                type="button"
+                className="admin-btn-secondary"
+                onClick={() => copy(hook.secret!, 'secret')}
+              >
+                {copied === 'secret' ? 'Copied' : 'Copy'}
+              </button>
+            </div>
+          ) : (
+            <p className="py-2 text-sm text-slate-400">No secret yet: the webhook is off.</p>
+          )}
+        </div>
+      </div>
+      {!readOnly ? (
+        <div className="flex flex-wrap items-center gap-3">
+          {hook.secret ? (
+            <>
+              <button
+                type="button"
+                className="admin-btn-secondary"
+                disabled={pending}
+                onClick={() => {
+                  if (
+                    confirm(
+                      'Make a new secret? The old one stops working until you paste the new one.',
+                    )
+                  )
+                    set(true);
+                }}
+              >
+                New secret
+              </button>
+              <button
+                type="button"
+                className="admin-link text-sm"
+                disabled={pending}
+                onClick={() => set(false)}
+              >
+                Turn webhook off
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              className="admin-btn-secondary"
+              disabled={pending}
+              onClick={() => set(true)}
+            >
+              Turn on webhook
+            </button>
+          )}
+          {error ? <span className="text-sm text-red-400">{error}</span> : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** One courier's card: badge, fields, Save / Test / Remove, status webhook. */
 function CourierCard({
   courier,
   title,
@@ -53,8 +203,10 @@ function CourierCard({
   readOnly,
   onSave,
   onSaved,
+  view,
   children,
 }: {
+  view: CourierSettingsView;
   courier: CourierName;
   title: string;
   intro: string;
@@ -160,6 +312,7 @@ function CourierCard({
           ) : null}
         </div>
       ) : null}
+      <WebhookBox courier={courier} view={view} readOnly={readOnly} onSaved={onSaved} />
     </section>
   );
 }
@@ -210,6 +363,7 @@ export function CourierSettingsForm({
           return r;
         }}
         onSaved={setView}
+        view={view}
       >
         <Field id="sf-api" label="API key" hint={view.steadfast.apiKeyHint}>
           <input
@@ -252,6 +406,7 @@ export function CourierSettingsForm({
           return r;
         }}
         onSaved={setView}
+        view={view}
       >
         <Field id="pa-client" label="Client ID">
           <input
@@ -312,6 +467,13 @@ export function CourierSettingsForm({
           <span className="text-sm text-slate-200">Sandbox (test bookings, not real parcels)</span>
         </label>
       </CourierCard>
+      <p className="text-sm text-slate-400">
+        CarryBee, the default courier, auto-send and booking defaults are in{' '}
+        <Link className="admin-link" href="/admin/shipments">
+          Couriers → Setup
+        </Link>
+        .
+      </p>
     </div>
   );
 }
