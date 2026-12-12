@@ -79,6 +79,10 @@ export default async function AccountsDashboard() {
           </div>
           {manage ? (
             <div className="row">
+              <Link className="btn" href="/admin/accounts/profit-loss">
+                <Icon name="pulse" />
+                Profit & loss
+              </Link>
               <Link className="btn" href="/admin/accounts/new?type=income">
                 <Icon name="plus" />
                 Income
@@ -125,7 +129,7 @@ export default async function AccountsDashboard() {
               <Link
                 key={a.id}
                 className="card acc-mini"
-                href={`/admin/accounts/bank?account=${a.id}`}
+                href={`/admin/accounts/cash-book?account=${a.id}`}
               >
                 <i className="acc-ic" style={{ '--k': KIND_COLOUR[a.kind] } as React.CSSProperties}>
                   <Icon name={KIND_ICON[a.kind]} />

@@ -68,12 +68,14 @@ function Screen({
   const toast = useToast();
   const [pending, start] = useTransition();
   const [q, setQ] = useState('');
-  const [newType, setNewType] = useState<'expense' | 'income'>('expense');
+  const [newType, setNewType] = useState<'expense' | 'income'>(
+    filters.type === 'income' ? 'income' : 'expense',
+  );
   const active = accounts.filter((a) => a.isActive);
   const [entry, setEntry] = useState({
     amount: '',
     date: dhakaDay(),
-    category: 'ads',
+    category: filters.type === 'income' ? 'cod_payout' : 'ads',
     accountId: active[0]?.id ?? '',
     note: '',
   });
@@ -82,10 +84,15 @@ function Screen({
   const go = (change: Partial<LedgerFilters>) => {
     const next = { ...filters, page: 1, ...change };
     const p = new URLSearchParams();
-    if (next.type) p.set('type', next.type);
     if (next.category) p.set('category', next.category);
     if (next.page > 1) p.set('page', String(next.page));
-    start(() => router.push(`/admin/accounts/transactions${p.size ? `?${p}` : ''}`));
+    const base =
+      next.type === 'income'
+        ? '/admin/accounts/income'
+        : next.type === 'expense'
+          ? '/admin/accounts/expenses'
+          : '/admin/accounts/transactions';
+    start(() => router.push(`${base}${p.size ? `?${p}` : ''}`));
   };
   const rows = list.items.filter(
     (t) =>

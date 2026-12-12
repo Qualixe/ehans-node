@@ -17,7 +17,7 @@ export default async function ProfitCashFlowPage({
   const d = await adminApi<CashFlowPage>(`/accounts/cash-flow?days=${days}`);
   return (
     <>
-      <FinTabs on="pl" />
+      <FinTabs on={null} />
       <ProfitCashFlow d={d} />
     </>
   );

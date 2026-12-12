@@ -181,8 +181,10 @@ eCommerce **modular monolith** in a pnpm workspace:
   - **Product extras** (migration `product_extras`): draft/hidden status, low-stock alert level, max per order,
     pre-order (sells past zero stock; `reserve` may go negative), FAQs (storefront FAQ tab), focus
     keyword checks, image alt. Products list tabs `PRODUCT_STATUS_FILTERS` (active/draft/hidden/low/out).
-  - **Accounts hub** (`/admin/accounts` = dashboard; tabs Bank & cash `/accounts/bank`, Suppliers, Salary & bills,
-    Transactions, Profit & loss; `FinTabs`): suppliers with purchases (add stock + set cost per item) and payments
+  - **Accounts hub** (tabs as the client's Accounts demo, `FinTabs`: Overview `/admin/accounts`, Cash book
+    `/accounts/cash-book` (old `/accounts/bank` redirects), Income `/accounts/income`, Expenses `/accounts/expenses`,
+    Suppliers, Salary; all entries stay at `/accounts/transactions` (old `?type=` links redirect), Profit & loss at
+    `/accounts/profit-loss` linked from Overview; `ledger-view.tsx` serves the three ledger routes): suppliers with purchases (add stock + set cost per item) and payments
     (dues), employees with salary/advances, monthly bills (`SuppliersService`, `PayrollService`). Each money movement
     is also an `account_transactions` row; linked entries can't be deleted from Transactions.
   - **Couriers** (`/admin/shipments`, tabs Setup / Parcels): default courier + auto-send on confirm
