@@ -3,6 +3,7 @@
 import type {
   IncompleteCapture,
   OrderConfirmation,
+  PostOfferChoice,
   PlacedOrder,
   PlaceOrderRequest,
 } from '@ehans/shared';
@@ -91,6 +92,8 @@ export async function postOfferAction(
   number: string,
   token: string,
   action: 'add' | 'undo' | 'decline',
+  /** add: the variant and pieces picked on the offer card */
+  choice?: PostOfferChoice,
 ): Promise<{ order: OrderConfirmation } | { error: string }> {
   const base = `/orders/${encodeURIComponent(number)}/post-offer`;
   const path = action === 'decline' ? `${base}/decline` : base;
@@ -98,6 +101,7 @@ export async function postOfferAction(
     const order = await apiFetch<OrderConfirmation>(`${path}?t=${encodeURIComponent(token)}`, {
       method: action === 'undo' ? 'DELETE' : 'POST',
       cache: 'no-store',
+      ...(action === 'add' && choice ? { body: JSON.stringify(choice) } : {}),
     });
     return { order };
   } catch (error) {

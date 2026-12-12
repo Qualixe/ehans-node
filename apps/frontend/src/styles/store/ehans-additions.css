@@ -1231,6 +1231,14 @@ html.quick-checkout-open { overflow: hidden; }
 .dco .pu-price s { color: var(--muted); font-size: 13px; }
 .dco .pu-price strong { color: #c93a39; font-size: 20px; }
 .dco .pu-desc { font-size: 13px; color: var(--muted); line-height: 1.55; margin-bottom: 8px; }
+/* thank-you offer: variant and pack choice (Marketing → Discounts → Thank-you offer) */
+.dco .pu-price small { font-size: 12px; font-weight: 600; color: var(--muted); }
+.dco .pu-opts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.dco .pu-opts button { display: inline-flex; flex-direction: column; align-items: center; gap: 1px; min-height: 36px; padding: 6px 14px; border: 1.5px solid #e6dede; border-radius: 10px; background: #fff; font: 600 13px/1.25 var(--bn-font, inherit); color: var(--black); cursor: pointer; }
+.dco .pu-opts button small { font-size: 12px; font-weight: 700; color: #c93a39; }
+.dco .pu-opts button.on { border-color: #c93a39; background: #fff1f0; box-shadow: 0 0 0 1px #c93a39; }
+.dco .pu-opts button:disabled { opacity: .45; cursor: not-allowed; }
+.dco .pu-opts.pu-packs button { min-width: 84px; }
 .dco .pu-decide { display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px; margin-top: 16px; }
 .dco .pu-decide.yes-first { grid-template-columns: 1.4fr 1fr; }
 .dco .pu-decide .dco-btn { height: 46px; font-size: 14px; text-transform: none; letter-spacing: 0; font-family: var(--bn-font); }

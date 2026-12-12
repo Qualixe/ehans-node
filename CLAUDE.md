@@ -58,7 +58,12 @@ eCommerce **modular monolith** in a pnpm workspace:
   `postOfferOpen` (pending + cash on delivery + nothing paid). `POST /orders/:n/post-offer?t=` adds one piece to the same
   order (stock reserved, subtotal/total up, `order_items.post_purchase`, order event "Added from the thank-you offer"),
   `DELETE` takes it back out, `POST …/decline` hides it; `orders.post_offer` (`added` / `declined`) makes it one answer
-  per order (undo = declined, as the demo).
+  per order (undo = declined, as the demo). **Settings** (Marketing → Discounts → Thank-you offer, `/admin/coupons/thank-you`, app_settings
+  `post_offer`, `GET/PUT admin/post-offer`, `PostOfferSettings`): on/off, percent (`POST_OFFER_PERCENT_BOUNDS` 5–90),
+  a fixed product (skipped when ordered/hidden/out of stock → automatic pick) and packs on/off. The card lets the shopper
+  pick an in-stock variant and a Bundle & Save pack (`PostOffer.variants` / `packs`, `CatalogCheckoutService.postOfferDetails`);
+  `POST …/post-offer` takes optional `{ variantId, quantity }` (no body = the default pick, 1 piece) and
+  `postOfferLine` prices it with `postOfferPackPrice()` (bundle price less the percent, whole taka per piece).
 - **Customer accounts (glowy "customer" guard):** `/account/login`, `/account/register` (mobile + password),
   `/account` (my orders = orders placed while signed in), `/account/orders/<n>`, `/account/profile` (default address,
   password). Customers are `users` with `isAdmin=false`; the API refuses customer tokens on admin routes and vice

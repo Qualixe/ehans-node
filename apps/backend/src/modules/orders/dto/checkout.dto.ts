@@ -343,6 +343,22 @@ export class OrderTokenQueryDto {
   t: string;
 }
 
+/** POST /orders/:number/post-offer: the variant and pieces picked (both optional). */
+export class PostOfferChoiceDto {
+  @ApiPropertyOptional({ description: 'Variant of the offered product (default: the offer’s)' })
+  @IsOptional()
+  @IsUUID()
+  variantId?: string;
+
+  @ApiPropertyOptional({ description: '1, or the pieces of one of its packs', minimum: 1 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(MAX_BUNDLE_PIECES)
+  quantity?: number;
+}
+
 /** POST /checkout/otp: text a 6-digit code to this number. */
 export class CheckoutOtpDto {
   @ApiProperty({ example: '01712345678' })

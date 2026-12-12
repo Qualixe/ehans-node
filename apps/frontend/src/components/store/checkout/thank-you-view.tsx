@@ -3,7 +3,8 @@
 import {
   type OrderConfirmation,
   PAYMENT_METHOD_LABELS,
-  POST_PURCHASE_DISCOUNT_PERCENT,
+  type PostOffer,
+  postOfferPackPrice,
 } from '@ehans/shared';
 import Link from 'next/link';
 import { type ReactNode, useEffect, useRef, useState, useTransition } from 'react';
@@ -42,6 +43,34 @@ function firstVisit(number: string): boolean {
   }
 }
 
+/** What the shopper picked on the offer card, priced as the API will price it. */
+interface OfferPick {
+  variantId: string | null;
+  quantity: number;
+  title: string | null;
+  image: string | null;
+  total: number;
+  compareAt: number;
+}
+
+function pickOf(offer: PostOffer, variantId: string | null, quantity: number): OfferPick {
+  const variant = offer.variants.find((v) => v.id === variantId);
+  const pack = offer.packs.find((p) => p.quantity === quantity) ?? null;
+  const { total, compareAt } = postOfferPackPrice(
+    variant?.price ?? offer.compareAt,
+    pack,
+    offer.percent,
+  );
+  return {
+    variantId: variant?.id ?? offer.variantId,
+    quantity: pack ? pack.quantity : 1,
+    title: variant?.title ?? offer.variantTitle,
+    image: variant?.image ?? offer.image,
+    total,
+    compareAt,
+  };
+}
+
 /** "Deliver to": the address, plus the district unless the customer already wrote it. */
 const deliverTo = (o: OrderConfirmation) =>
   o.city && !o.address.toLowerCase().includes(o.city.toLowerCase())
@@ -50,7 +79,8 @@ const deliverTo = (o: OrderConfirmation) =>
 
 /**
  * Thank-you page (client's storefront demo pageThanks): the order, a one-time offer at
- * POST_PURCHASE_DISCOUNT_PERCENT off for the same parcel (with a confirm pop-up and an undo),
+ * the percent set in Marketing → Discounts → Thank-you offer, for the same parcel (variant and
+ * pack to choose) (with a confirm pop-up and an undo),
  * and confetti on the first visit.
  */
 export function ThankYouView({
@@ -95,15 +125,30 @@ export function ThankYouView({
     return () => window.clearTimeout(done);
   }, [phase]);
 
+  const offer = order.postOffer;
+  const [variantId, setVariantId] = useState<string | null>(initial.postOffer?.variantId ?? null);
+  const [quantity, setQuantity] = useState(1);
+  const pick = offer ? pickOf(offer, variantId, quantity) : null;
+  // a pack bigger than the chosen variant's stock can't be taken
+  const shelf = offer?.variants.length
+    ? (offer.variants.find((v) => v.id === pick?.variantId)?.stock ?? 0)
+    : (offer?.stock ?? 0);
+
   const act = (action: 'add' | 'undo' | 'decline') =>
     start(async () => {
       setError(null);
-      const r = await postOfferAction(order.number, token, action);
+      const r = await postOfferAction(
+        order.number,
+        token,
+        action,
+        action === 'add' && pick
+          ? { variantId: pick.variantId, quantity: pick.quantity }
+          : undefined,
+      );
       if ('error' in r) return setError(r.error);
       setOrder(r.order);
     });
 
-  const offer = order.postOffer;
   const added = order.items.find((i) => i.postPurchase);
   const first = order.customerName.trim().split(/\s+/)[0] ?? order.customerName;
   const payment = PAYMENT_METHOD_LABELS[order.paymentMethod] ?? order.paymentMethod;
@@ -150,21 +195,63 @@ export function ThankYouView({
               <span className="pu-ptag">শুধু আপনার জন্য</span>
               <div className="pu-body">
                 <div className="pu-img">
-                  {offer.image ? <img src={offer.image} alt={offer.name} /> : null}
+                  {pick?.image ? <img src={pick.image} alt={offer.name} /> : null}
                 </div>
                 <div className="pu-info">
-                  <span className="pu-tag">আপনার জন্য {POST_PURCHASE_DISCOUNT_PERCENT}% ছাড়ে</span>
+                  <span className="pu-tag">আপনার জন্য {offer.percent}% ছাড়ে</span>
                   <b>
                     {offer.name}
-                    {offer.variantTitle ? ` (${offer.variantTitle})` : ''}
+                    {pick?.title ? ` (${pick.title})` : ''}
                   </b>
                   <div className="pu-price">
-                    <s>{tk(offer.compareAt)}</s>
-                    <strong>{tk(offer.price)}</strong>
+                    <s>{tk(pick!.compareAt)}</s>
+                    <strong>{tk(pick!.total)}</strong>
+                    {pick!.quantity > 1 ? <small>{pick!.quantity} পিস</small> : null}
                   </div>
                   {offer.blurb ? <p className="pu-desc">{offer.blurb}</p> : null}
                 </div>
               </div>
+              {offer.variants.length > 1 ? (
+                <div className="pu-opts" role="radiogroup" aria-label="Option">
+                  {offer.variants.map((v) => (
+                    <button
+                      key={v.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={pick?.variantId === v.id}
+                      className={pick?.variantId === v.id ? 'on' : undefined}
+                      disabled={pending}
+                      onClick={() => {
+                        setVariantId(v.id);
+                        if (quantity > v.stock) setQuantity(1);
+                      }}
+                    >
+                      {v.title}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+              {offer.packs.length ? (
+                <div className="pu-opts pu-packs" role="radiogroup" aria-label="Pack">
+                  {[{ quantity: 1, title: '১ পিস' }, ...offer.packs].map((p) => {
+                    const price = pickOf(offer, pick?.variantId ?? null, p.quantity).total;
+                    return (
+                      <button
+                        key={p.quantity}
+                        type="button"
+                        role="radio"
+                        aria-checked={pick?.quantity === p.quantity}
+                        className={pick?.quantity === p.quantity ? 'on' : undefined}
+                        disabled={pending || p.quantity > shelf}
+                        onClick={() => setQuantity(p.quantity)}
+                      >
+                        {p.title || `${p.quantity} পিস`}
+                        <small>{tk(price)}</small>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : null}
               <div className="pu-decide yes-first">
                 <button
                   type="button"
@@ -268,9 +355,10 @@ export function ThankYouView({
         {children}
       </div>
 
-      {confirming && offer ? (
+      {confirming && offer && pick ? (
         <ConfirmAdd
           order={order}
+          pick={pick}
           onClose={() => setConfirming(false)}
           onYes={() => {
             setConfirming(false);
@@ -285,10 +373,12 @@ export function ThankYouView({
 /** Step 2 of adding the offer: what it does to the total, so nobody adds it by accident. */
 function ConfirmAdd({
   order,
+  pick,
   onClose,
   onYes,
 }: {
   order: OrderConfirmation;
+  pick: OfferPick;
   onClose: () => void;
   onYes: () => void;
 }) {
@@ -316,13 +406,17 @@ function ConfirmAdd({
     >
       <div className="pu-modal bn">
         <div className="pu-m-img">
-          {offer.image ? <img src={offer.image} alt={offer.name} /> : null}
+          {pick.image ? <img src={pick.image} alt={offer.name} /> : null}
         </div>
         <h3 id="pu-m-title">আপনি এটা অর্ডারে যোগ করতে যাচ্ছেন</h3>
-        <p className="pu-m-name">{offer.name}</p>
+        <p className="pu-m-name">
+          {offer.name}
+          {pick.title ? ` (${pick.title})` : ''}
+          {pick.quantity > 1 ? ` × ${pick.quantity}` : ''}
+        </p>
         <div className="pu-price pu-m-price">
-          <s>{tk(offer.compareAt)}</s>
-          <strong>{tk(offer.price)}</strong>
+          <s>{tk(pick.compareAt)}</s>
+          <strong>{tk(pick.total)}</strong>
         </div>
         <div className="pu-cmp">
           <div className="r">
@@ -331,11 +425,11 @@ function ConfirmAdd({
           </div>
           <div className="r add">
             <span>+ এই পণ্য</span>
-            <b>+{tk(offer.price)}</b>
+            <b>+{tk(pick.total)}</b>
           </div>
           <div className="r new">
             <span>নতুন মোট — পণ্য হাতে পেয়ে দিবেন</span>
-            <b>{tk(order.total + offer.price)}</b>
+            <b>{tk(order.total + pick.total)}</b>
           </div>
         </div>
         <div className="pu-decide">

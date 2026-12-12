@@ -26,6 +26,7 @@ import {
   OrderNumberParamDto,
   OrderTokenQueryDto,
   PlaceOrderDto,
+  PostOfferChoiceDto,
 } from './dto/checkout.dto.js';
 
 @ApiTags('checkout')
@@ -98,8 +99,12 @@ export class CheckoutController {
   addPostOffer(
     @Param() { number }: OrderNumberParamDto,
     @Query() { t }: OrderTokenQueryDto,
+    @Body() choice: PostOfferChoiceDto,
   ): Promise<OrderConfirmation> {
-    return this.checkout.addPostOffer(number, t);
+    return this.checkout.addPostOffer(number, t, {
+      variantId: choice?.variantId ?? null,
+      quantity: choice?.quantity,
+    });
   }
 
   @Delete('orders/:number/post-offer')

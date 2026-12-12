@@ -58,3 +58,62 @@ describe('CatalogCheckoutService.bumpOffer (product form → Checkout offer)', (
     );
   });
 });
+
+describe('CatalogCheckoutService thank-you offer choices', () => {
+  const product = {
+    id: 'p',
+    name: 'Socket cover',
+    price: 400,
+    stock: 0,
+    bundlesEnabled: true,
+    images: [{ path: '/uploads/products/p.webp' }],
+    options: [{ id: 'o' }],
+    variants: [
+      { id: 'red', title: 'Red', price: 400, stock: 5, image: null },
+      { id: 'blue', title: 'Blue', price: 500, stock: 2, image: null },
+      { id: 'gone', title: 'Green', price: 400, stock: 0, image: null },
+    ],
+    bundles: [
+      { quantity: 2, title: 'Buy 2', discountPercent: 0, price: 700 },
+      { quantity: 3, title: 'Buy 3', discountPercent: 0, price: 999 },
+    ],
+  };
+  const offer = {
+    productId: 'p',
+    variantId: 'red',
+    name: 'Socket cover',
+    variantTitle: 'Red',
+    image: null,
+    compareAt: 400,
+    price: 200,
+  };
+  const svc = () =>
+    new CatalogCheckoutService({
+      product: { findFirst: vi.fn().mockResolvedValue(product) },
+    } as unknown as PrismaService);
+
+  it('lists in-stock variants and the packs the shelf can fill', async () => {
+    const details = await svc().postOfferDetails(offer, 50, true);
+    expect(details.variants.map((v) => v.id)).toEqual(['red', 'blue']);
+    expect(details.packs.map((p) => p.quantity)).toEqual([2, 3]);
+    expect(details.percent).toBe(50);
+    expect((await svc().postOfferDetails(offer, 50, false)).packs).toEqual([]);
+  });
+
+  it('prices the chosen variant and pack at the percent off', async () => {
+    const one = await svc().postOfferLine(offer, { variantId: 'blue' }, 50, true);
+    expect([one.variantId, one.quantity, one.lineSubtotal]).toEqual(['blue', 1, 250]);
+    // Buy 3 for ৳999, 50% off → ৳167 a piece
+    const pack = await svc().postOfferLine(offer, { quantity: 3 }, 50, true);
+    expect([pack.unitPrice, pack.quantity, pack.lineSubtotal]).toEqual([167, 3, 501]);
+  });
+
+  it('refuses packs that are off, not offered or bigger than the stock', async () => {
+    await expect(svc().postOfferLine(offer, { quantity: 3 }, 50, false)).rejects.toThrow();
+    await expect(svc().postOfferLine(offer, { quantity: 4 }, 50, true)).rejects.toThrow();
+    await expect(
+      svc().postOfferLine(offer, { variantId: 'blue', quantity: 3 }, 50, true),
+    ).rejects.toThrow();
+    await expect(svc().postOfferLine(offer, { variantId: 'other' }, 50, true)).rejects.toThrow();
+  });
+});

@@ -1,4 +1,5 @@
 import type { ShippingZone } from '../delivery.js';
+import type { ProductBundleDto } from './catalog.types.js';
 import type { OrderStatusName } from './admin.types.js';
 import type { AppliedCoupon } from './coupons.types.js';
 import type { CheckoutPaymentMethod } from './payments.types.js';
@@ -11,13 +12,74 @@ export const bumpPrice = (price: number): number => {
   return p > 0 && p < price ? p : price;
 };
 
-/** Thank-you page offer: one related product added to the same (still pending) order at this much off. */
+/**
+ * Thank-you page offer: one related product added to the same (still pending) order at this much
+ * off by default (Marketing → Discounts → Thank-you offer changes it).
+ */
 export const POST_PURCHASE_DISCOUNT_PERCENT = 50;
-/** The thank-you offer price: the discount, rounded to the nearest 10 taka (never free, never above). */
-export const postPurchasePrice = (price: number): number => {
-  const p = Math.round((price * (1 - POST_PURCHASE_DISCOUNT_PERCENT / 100)) / 10) * 10;
+export const POST_OFFER_PERCENT_BOUNDS = { min: 5, max: 90 } as const;
+/** The thank-you offer price: `percent` off, rounded to the nearest 10 taka (never free, never above). */
+export const postPurchasePrice = (
+  price: number,
+  percent: number = POST_PURCHASE_DISCOUNT_PERCENT,
+): number => {
+  const p = Math.round((price * (1 - percent / 100)) / 10) * 10;
   return p > 0 && p < price ? p : price;
 };
+
+/** Marketing → Discounts → Thank-you offer (app_settings key `post_offer`). */
+export interface PostOfferSettings {
+  /** show the offer on the thank-you page */
+  enabled: boolean;
+  /** percent off (POST_OFFER_PERCENT_BOUNDS) */
+  percent: number;
+  /** always offer this product; null = automatic (the ordered products' checkout offer, …) */
+  productId: string | null;
+  /** let the shopper take one of the product's Bundle & Save packs too */
+  packs: boolean;
+}
+
+export const DEFAULT_POST_OFFER_SETTINGS: PostOfferSettings = {
+  enabled: true,
+  percent: POST_PURCHASE_DISCOUNT_PERCENT,
+  productId: null,
+  packs: true,
+};
+
+/** A variant the shopper can pick on the thank-you offer (in stock only). */
+export interface PostOfferVariant {
+  id: string;
+  title: string;
+  image: string | null;
+  /** catalog price of one piece */
+  price: number;
+  /** pieces on the shelf (capped), for packs bigger than the stock */
+  stock: number;
+}
+
+/** A Bundle & Save pack offered on the thank-you page (priced with postOfferPackPrice). */
+export type PostOfferPack = Pick<
+  ProductBundleDto,
+  'quantity' | 'title' | 'discountPercent' | 'price'
+>;
+
+/** The thank-you offer: the default pick plus what the shopper may change. */
+export interface PostOffer extends OrderBumpOffer {
+  /** percent off, from the settings */
+  percent: number;
+  /** pieces on the shelf of a product without options (capped) */
+  stock: number;
+  /** in-stock variants of a product with options (empty without options) */
+  variants: PostOfferVariant[];
+  /** packs of 2+ pieces (empty when packs are off or the product has none) */
+  packs: PostOfferPack[];
+}
+
+/** "Add to my order": the variant and the pieces chosen (default = the offer's own, 1 piece). */
+export interface PostOfferChoice {
+  variantId?: string | null;
+  quantity?: number;
+}
 
 /** The checkout's order bump offer (picked and priced by the API from the cart's cross-sells). */
 export interface OrderBumpOffer {
@@ -205,8 +267,8 @@ export interface OrderConfirmation {
   discount: number;
   shippingFee: number;
   total: number;
-  /** Thank-you page: the product offered at POST_PURCHASE_DISCOUNT_PERCENT off (null = none to show). */
-  postOffer: OrderBumpOffer | null;
+  /** Thank-you page: the product offered at the settings' percent off (null = none to show). */
+  postOffer: PostOffer | null;
   /** The order can still take or drop the offer (pending, cash on delivery). */
   postOfferOpen: boolean;
 }

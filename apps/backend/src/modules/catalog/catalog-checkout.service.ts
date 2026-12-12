@@ -6,6 +6,9 @@ import {
   type OrderBumpOffer,
   type CheckoutLine,
   MAX_BUNDLE_PIECES,
+  postOfferPackPrice,
+  type PostOffer,
+  type PostOfferChoice,
   quantityLimit,
   type PosCatalog,
   type ProductEconomics,
@@ -328,6 +331,133 @@ export class CatalogCheckoutService {
       select: { id: true },
     });
     return rows.map((r) => r.id);
+  }
+
+  /** What the thank-you offer's product can be taken as: its in-stock variants and its packs. */
+  private async postOfferProduct(productId: string) {
+    return this.prisma.product.findFirst({
+      where: { id: productId, isActive: true },
+      select: {
+        id: true,
+        name: true,
+        price: true,
+        stock: true,
+        bundlesEnabled: true,
+        images: { orderBy: { position: 'asc' }, take: 1, select: { path: true } },
+        options: { select: { id: true }, take: 1 },
+        variants: {
+          orderBy: { position: 'asc' },
+          select: {
+            id: true,
+            title: true,
+            price: true,
+            stock: true,
+            image: { select: { path: true } },
+          },
+        },
+        bundles: {
+          orderBy: { quantity: 'asc' },
+          select: { quantity: true, title: true, discountPercent: true, price: true },
+        },
+      },
+    });
+  }
+
+  /**
+   * The thank-you offer with its choices: the in-stock variants (a product with options) and,
+   * when `packs` is on, its Bundle & Save packs of 2+ pieces that the shelf can fill.
+   */
+  async postOfferDetails(
+    offer: OrderBumpOffer,
+    percent: number,
+    packs: boolean,
+  ): Promise<PostOffer> {
+    const p = await this.postOfferProduct(offer.productId);
+    const hasOptions = (p?.options.length ?? 0) > 0;
+    const variants = hasOptions
+      ? (p?.variants ?? [])
+          .filter((v) => v.stock > 0)
+          .map((v) => ({
+            id: v.id,
+            title: v.title,
+            image: v.image?.path ?? null,
+            price: v.price ?? p!.price,
+            stock: Math.min(v.stock, MAX_BUNDLE_PIECES),
+          }))
+      : [];
+    const single = !hasOptions && p?.variants.length === 1 ? p.variants[0] : undefined;
+    const stock = Math.min(single ? single.stock : (p?.stock ?? 0), MAX_BUNDLE_PIECES);
+    const most = hasOptions ? Math.max(0, ...variants.map((v) => v.stock)) : stock;
+    return {
+      ...offer,
+      percent,
+      stock,
+      variants,
+      packs:
+        packs && p?.bundlesEnabled
+          ? p.bundles
+              .filter((b) => b.quantity > 1 && b.quantity <= most)
+              .map((b) => ({
+                quantity: b.quantity,
+                title: b.title,
+                discountPercent: b.discountPercent,
+                price: b.price,
+              }))
+          : [],
+    };
+  }
+
+  /**
+   * The shopper's pick on the thank-you offer as an order line: the variant (default = the
+   * offer's) and 1 piece or one of the product's packs, priced by postOfferPackPrice().
+   * Checked again here: on sale, the variant belongs to the product and the shelf has the pieces.
+   */
+  async postOfferLine(
+    offer: OrderBumpOffer,
+    choice: PostOfferChoice,
+    percent: number,
+    packs: boolean,
+  ): Promise<ResolvedLine> {
+    const p = await this.postOfferProduct(offer.productId);
+    if (!p) throw new BadRequestException(['This offer is no longer available.']);
+    const hasOptions = p.options.length > 0;
+    const variantId = choice.variantId ?? offer.variantId;
+    let variant = variantId ? p.variants.find((v) => v.id === variantId) : undefined;
+    if (variantId && !variant) {
+      throw new BadRequestException(['That option is no longer available.']);
+    }
+    if (hasOptions && !variant) throw new BadRequestException(['Please choose an option.']);
+    if (!hasOptions && !variant && p.variants.length === 1) variant = p.variants[0];
+
+    const quantity = choice.quantity ?? 1;
+    const pack =
+      quantity > 1
+        ? packs && p.bundlesEnabled
+          ? p.bundles.find((b) => b.quantity === quantity)
+          : undefined
+        : null;
+    if (pack === undefined) throw new BadRequestException(['That pack is not on offer.']);
+    const stock = variant ? variant.stock : p.stock;
+    if (stock < quantity) {
+      throw new BadRequestException([
+        stock > 0 ? `Only ${stock} left in stock.` : 'Sorry, this is out of stock now.',
+      ]);
+    }
+    const unit = variant?.price ?? p.price;
+    const { perPiece, total } = postOfferPackPrice(unit, pack, percent);
+    return {
+      productId: p.id,
+      variantId: variant?.id ?? null,
+      name: p.name,
+      variantTitle: hasOptions && variant ? variant.title : null,
+      image: variant?.image?.path ?? p.images[0]?.path ?? null,
+      unitPrice: perPiece,
+      quantity,
+      discountPercent: 0,
+      lineSubtotal: total,
+      lineDiscount: 0,
+      freeDelivery: false,
+    };
   }
 
   /** The order bump as an order line: one piece at the bump price, no bundle discount. */

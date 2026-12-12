@@ -34,6 +34,7 @@ import { PosAdminController } from './pos-admin.controller.js';
 import { PosAdminService } from './pos-admin.service.js';
 import { LandingStatsController } from './landing-stats.controller.js';
 import { CashFlowController, ProfitLossController } from './profit-loss.controller.js';
+import { PostOfferSettingsController } from './post-offer-settings.controller.js';
 import { ReportsController } from './reports.controller.js';
 import { ReportsService } from './reports.service.js';
 import { PaymentsModule } from '../payments/payments.module.js';
@@ -73,6 +74,7 @@ import { OrderPaymentsService } from './order-payments.service.js';
     ProfitLossController,
     CashFlowController,
     LandingStatsController,
+    PostOfferSettingsController,
   ],
   providers: [
     OrderAudienceService,

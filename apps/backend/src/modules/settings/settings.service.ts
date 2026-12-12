@@ -8,6 +8,9 @@ import {
   DEFAULT_STORE_SETTINGS,
   DEFAULT_TRACKING,
   META_PURCHASE_TRIGGERS,
+  DEFAULT_POST_OFFER_SETTINGS,
+  POST_OFFER_PERCENT_BOUNDS,
+  type PostOfferSettings,
   type FooterContent,
   type HomeContent,
   type MetaPurchaseTrigger,
@@ -152,6 +155,27 @@ export class SettingsService implements OnModuleInit {
 
   setMetaCapi(value: MetaCapiSettings) {
     return this.set('meta_capi', value);
+  }
+
+  /** Marketing → Discounts → Thank-you offer (defaults: on, 50 %, automatic product, packs). */
+  async postOffer(): Promise<PostOfferSettings> {
+    const saved = await this.get<Partial<PostOfferSettings>>('post_offer', {});
+    const percent = Number(saved.percent);
+    return {
+      enabled: saved.enabled ?? DEFAULT_POST_OFFER_SETTINGS.enabled,
+      percent:
+        Number.isInteger(percent) &&
+        percent >= POST_OFFER_PERCENT_BOUNDS.min &&
+        percent <= POST_OFFER_PERCENT_BOUNDS.max
+          ? percent
+          : DEFAULT_POST_OFFER_SETTINGS.percent,
+      productId: typeof saved.productId === 'string' ? saved.productId : null,
+      packs: saved.packs ?? DEFAULT_POST_OFFER_SETTINGS.packs,
+    };
+  }
+
+  setPostOffer(value: PostOfferSettings) {
+    return this.set('post_offer', value);
   }
 
   /** Content → Home banners / Featured collections. */

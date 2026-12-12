@@ -102,6 +102,29 @@ export function bundleDiscount(unitPrice: number, quantity: number, bundle: Bund
   return Math.min(full, Math.round((offPerBundle * quantity) / bundle.quantity));
 }
 
+/**
+ * Thank-you offer for a pack (one of the product's Bundle & Save offers) or one piece: the
+ * regular price of those pieces (the bundle's price for a pack) at `percent` off. A pack is
+ * priced per piece in whole taka, so the order line is pieces × price exactly.
+ */
+export function postOfferPackPrice(
+  unitPrice: number,
+  pack: BundlePricing | null,
+  percent: number,
+): { perPiece: number; total: number; compareAt: number } {
+  const quantity = pack && pack.quantity > 1 ? pack.quantity : 1;
+  const full = unitPrice * quantity;
+  if (quantity === 1) {
+    // as postPurchasePrice(): rounded to 10 taka, never free, never above
+    const p = Math.round((unitPrice * (1 - percent / 100)) / 10) * 10;
+    const one = p > 0 && p < unitPrice ? p : unitPrice;
+    return { perPiece: one, total: one, compareAt: unitPrice };
+  }
+  const regular = full - bundleDiscount(unitPrice, quantity, pack!);
+  const perPiece = Math.max(1, Math.round((regular * (1 - percent / 100)) / quantity));
+  return { perPiece, total: perPiece * quantity, compareAt: full };
+}
+
 /** What a bundle card shows: the total for its pieces, the crossed-out price and "Save N%". */
 export function bundleDisplay(
   unitPrice: number,

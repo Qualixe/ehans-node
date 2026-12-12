@@ -26,6 +26,10 @@ import {
   MANUAL_METHODS,
   MANUAL_WALLETS,
   OPEN_STATUSES,
+  type OrderBumpOffer,
+  type PostOffer,
+  type PostOfferChoice,
+  type PostOfferSettings,
 } from '@ehans/shared';
 import { OrderChannel, OrderStatus } from '../../generated/prisma/client.js';
 import { ConfigService } from '@nestjs/config';
@@ -545,11 +549,39 @@ export class CheckoutService {
    * stock. The fallback pick looks random but is fixed per order (seeded by the order number),
    * so the product shown is the one that gets added.
    */
-  private async postOfferFor(order: { number: string; items: { productId: string | null }[] }) {
+  private async postOfferFor(order: {
+    number: string;
+    items: { productId: string | null }[];
+  }): Promise<{ offer: PostOffer; settings: PostOfferSettings } | null> {
+    const settings = await this.settings.postOffer();
+    if (!settings.enabled) return null;
+    const offer = await this.pickPostOffer(order, settings.productId, (price) =>
+      postPurchasePrice(price, settings.percent),
+    );
+    if (!offer) return null;
+    return {
+      offer: await this.catalog.postOfferDetails(offer, settings.percent, settings.packs),
+      settings,
+    };
+  }
+
+  /**
+   * Which product: the one chosen in Marketing → Discounts → Thank-you offer (unless it was
+   * ordered, is hidden or out of stock), else the automatic pick below.
+   */
+  private async pickPostOffer(
+    order: { number: string; items: { productId: string | null }[] },
+    productId: string | null,
+    priceOf: (price: number) => number,
+  ): Promise<OrderBumpOffer | null> {
     const ordered = order.items.map((i) => i.productId).filter((id): id is string => id !== null);
+    if (productId) {
+      const chosen = await this.catalog.offerFromProducts([productId], ordered, priceOf);
+      if (chosen) return chosen;
+    }
     const related =
-      (await this.catalog.bumpOffer(ordered, postPurchasePrice)) ??
-      (await this.catalog.crossSellOffer(ordered, postPurchasePrice));
+      (await this.catalog.bumpOffer(ordered, priceOf)) ??
+      (await this.catalog.crossSellOffer(ordered, priceOf));
     if (related) return related;
     const best = await this.prisma.orderItem.groupBy({
       by: ['productId'],
@@ -568,13 +600,13 @@ export class CheckoutService {
     const fromBest = await this.catalog.offerFromProducts(
       seededShuffle(top, order.number),
       ordered,
-      postPurchasePrice,
+      priceOf,
     );
     if (fromBest) return fromBest;
     return this.catalog.offerFromProducts(
       seededShuffle(await this.catalog.inStockProductIds(), order.number),
       ordered,
-      postPurchasePrice,
+      priceOf,
     );
   }
 
@@ -584,7 +616,7 @@ export class CheckoutService {
     // offered until the shopper answers; once added the line shows in the items instead
     const postOffer =
       open && order.postOffer === null && !order.items.some((i) => i.postPurchase)
-        ? await this.postOfferFor(order)
+        ? ((await this.postOfferFor(order))?.offer ?? null)
         : null;
     const images = await this.catalog.mainImages(
       order.items.map((i) => i.productId).filter((id): id is string => id !== null),
@@ -627,7 +659,11 @@ export class CheckoutService {
    * Thank-you page "অর্ডারে যোগ করুন": one piece of the offered product goes into the same
    * parcel at the thank-you price. Stock is reserved; delivery stays the same.
    */
-  async addPostOffer(number: string, token: string): Promise<OrderConfirmation> {
+  async addPostOffer(
+    number: string,
+    token: string,
+    choice: PostOfferChoice = {},
+  ): Promise<OrderConfirmation> {
     const order = await this.linkedOrder(number, token);
     if (!CheckoutService.postOfferOpen(order)) {
       throw new BadRequestException([
@@ -635,9 +671,14 @@ export class CheckoutService {
       ]);
     }
     if (order.postOffer === 'added') return this.confirmation(number, token);
-    const offer = await this.postOfferFor(order);
-    if (!offer) throw new BadRequestException(['This offer is no longer available.']);
-    const line = this.catalog.bumpLine(offer);
+    const picked = await this.postOfferFor(order);
+    if (!picked) throw new BadRequestException(['This offer is no longer available.']);
+    const line = await this.catalog.postOfferLine(
+      picked.offer,
+      choice,
+      picked.settings.percent,
+      picked.settings.packs,
+    );
     await this.prisma.$transaction(async (tx) => {
       // one answer per order, and only while it is still pending (two taps can't add it twice)
       const claimed = await tx.order.updateMany({
@@ -664,7 +705,7 @@ export class CheckoutService {
           productName: line.name,
           variantTitle: line.variantTitle,
           unitPrice: line.unitPrice,
-          quantity: 1,
+          quantity: line.quantity,
           lineTotal: line.lineSubtotal,
           postPurchase: true,
         },
@@ -674,11 +715,15 @@ export class CheckoutService {
           orderId: order.id,
           kind: 'edited',
           actorName: 'Customer',
-          text: `Added from the thank-you offer: ${line.name}${line.variantTitle ? ` (${line.variantTitle})` : ''} at ৳${line.unitPrice}`,
+          text: `Added from the thank-you offer: ${line.name}${line.variantTitle ? ` (${line.variantTitle})` : ''}${line.quantity > 1 ? ` × ${line.quantity}` : ''} at ৳${line.lineSubtotal}`,
         },
       });
     });
-    this.logger.log('thank-you offer added', { orderId: order.id, price: line.unitPrice });
+    this.logger.log('thank-you offer added', {
+      orderId: order.id,
+      price: line.lineSubtotal,
+      quantity: line.quantity,
+    });
     return this.confirmation(number, token);
   }
 
