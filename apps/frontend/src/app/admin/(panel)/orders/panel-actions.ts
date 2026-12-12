@@ -227,3 +227,14 @@ export async function orderLeft(number: string): Promise<void> {
 export async function ordersViewing(): Promise<OrdersBeingViewed> {
   return adminApi<OrdersBeingViewed>('/order-panel/viewing').catch(() => ({}));
 }
+
+/** Orders table: send (or send again) this order's Purchase to Facebook (Conversions API). */
+export async function sendMetaPurchase(number: string) {
+  return run(
+    () =>
+      adminApi<{ sentAt: string }>(`/order-panel/orders/${number}/meta-purchase`, {
+        method: 'POST',
+      }),
+    'The purchase could not be sent to Facebook.',
+  );
+}

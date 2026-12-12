@@ -206,6 +206,9 @@ eCommerce **modular monolith** in a pnpm workspace:
     when Meta refuses): at checkout / when paid for "placed", else from `OrderPanelService.notify()` when the status
     reaches `META_PURCHASE_STATUSES`. Delayed + CAPI on → `GET /store/tracking` `metaPurchaseDelayed` and the browser
     pixel skips Meta's Purchase (Google / TikTok unchanged). Event id = `order-<number>` on both sides.
+    Orders table: while the Conversions API is on (`PanelOrdersPage.metaPurchase`), each row shows "Sent … / Not sent"
+    (`metaPurchaseSentAt`, `meta-purchase-line.tsx`) with "Send now" / "Send again" (`POST admin/order-panel/orders/:n/meta-purchase`,
+    `MetaPurchaseEvents.sendByHand`: refuses cancelled/returned/fake, logs a `tracking` order event).
   - **Roles & access** (`/admin/staff/roles`, owner only; `staff_roles` table, `users.staff_role_id`,
     `users.access_paused`; `admin/staff-roles`, `PUT admin/staff/:id/role|access`): roles are named section-permission
     sets (`DEFAULT_STAFF_ROLES` created on first open); giving a member a role copies its permissions, editing a role

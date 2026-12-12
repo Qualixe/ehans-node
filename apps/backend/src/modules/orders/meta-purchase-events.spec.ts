@@ -82,3 +82,67 @@ describe('MetaPurchaseEvents', () => {
     });
   });
 });
+
+describe('MetaPurchaseEvents.sendByHand (orders table button)', () => {
+  const actor = { id: 'staff-1', name: 'Rakib' };
+  function handSetup(o: { ready?: boolean; status?: string; sentBefore?: boolean; fail?: boolean }) {
+    const update = vi.fn().mockReturnValue('update');
+    const create = vi.fn().mockReturnValue('event');
+    const prisma = {
+      order: {
+        update,
+        findUnique: vi.fn().mockResolvedValue({
+          id: 'o1',
+          status: o.status ?? 'CONFIRMED',
+          total: 900,
+          phone: '01712345678',
+          email: null,
+          ipAddress: null,
+          metaPurchaseSentAt: o.sentBefore ? new Date() : null,
+        }),
+      },
+      orderEvent: { create },
+      $transaction: vi.fn().mockResolvedValue([]),
+    } as unknown as PrismaService;
+    const capi = {
+      readyTrigger: vi.fn().mockResolvedValue(o.ready === false ? null : 'confirmed'),
+      sendPurchase: o.fail
+        ? vi.fn().mockRejectedValue(new Error('Invalid token'))
+        : vi.fn().mockResolvedValue(undefined),
+    } as unknown as MetaCapiService;
+    return { events: new MetaPurchaseEvents(prisma, capi), create, capi };
+  }
+
+  it('sends and logs who sent it', async () => {
+    const { events, create } = handSetup({});
+    const r = await events.sendByHand('EM-1001', actor);
+    expect(r.sentAt).toMatch(/^\d{4}-/);
+    expect(create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ kind: 'tracking', text: 'Purchase sent to Facebook by Rakib' }),
+    });
+  });
+
+  it('says "sent again" for a resend', async () => {
+    const { events, create } = handSetup({ sentBefore: true });
+    await events.sendByHand('EM-1001', actor);
+    expect(create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ text: 'Purchase sent again to Facebook by Rakib' }),
+    });
+  });
+
+  it('refuses while the Conversions API is off', async () => {
+    const { events } = handSetup({ ready: false });
+    await expect(events.sendByHand('EM-1001', actor)).rejects.toThrow(/Conversions API/);
+  });
+
+  it('refuses cancelled, returned and fake orders', async () => {
+    const { events } = handSetup({ status: 'FAKE' });
+    await expect(events.sendByHand('EM-1001', actor)).rejects.toThrow(/not sales/);
+  });
+
+  it('shows Meta’s reason when it refuses', async () => {
+    const { events, create } = handSetup({ fail: true });
+    await expect(events.sendByHand('EM-1001', actor)).rejects.toThrow(/Invalid token/);
+    expect(create).not.toHaveBeenCalled();
+  });
+});

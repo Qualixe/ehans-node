@@ -1,3 +1,4 @@
+import type { MetaPurchaseTrigger } from './tracking.types.js';
 import type { CourierChoice } from './couriers.types.js';
 import type { AdminPage, OrderStatusName } from './admin.types.js';
 import type { FraudCheckDto } from './admin-orders.types.js';
@@ -156,6 +157,8 @@ export interface PanelOrderRow {
   /** Other open orders with the same phone or IP within the duplicate window. */
   duplicates: string[];
   blocked: boolean;
+  /** When Purchase went to Facebook (Conversions API); null = not sent */
+  metaPurchaseSentAt: string | null;
 }
 
 export interface PanelKpis {
@@ -185,6 +188,8 @@ export interface PanelOrdersPage extends AdminPage<PanelOrderRow> {
   couriers: CourierChoice[];
   fraudChecks: Record<string, FraudCheckDto>;
   fraudEnabled: boolean;
+  /** Marketing → Tracking "Send Purchase to Meta" timing; null = Conversions API off (no Facebook column) */
+  metaPurchase: MetaPurchaseTrigger | null;
 }
 
 /** The edit / new order form (also used by "Make order" from an incomplete checkout). */

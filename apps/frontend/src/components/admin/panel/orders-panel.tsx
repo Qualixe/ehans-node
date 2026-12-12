@@ -12,6 +12,7 @@ import {
   type PanelFilters,
   type PanelOrderDetail,
   type PanelOrderRow,
+  type MetaPurchaseTrigger,
   type PanelOrdersPage,
   type PanelSettings,
   type PanelTab,
@@ -22,6 +23,7 @@ import { useEffect, useRef, useState, useTransition } from 'react';
 import {
   getPanelOrder,
   panelBulk,
+  sendMetaPurchase,
   setPanelStatus,
   syncCourier,
 } from '@/app/admin/(panel)/orders/panel-actions';
@@ -38,6 +40,7 @@ import {
   NotesModal,
 } from './order-modals';
 import { SmsModal } from './sms-modal';
+import { MetaPurchaseLine } from './meta-purchase-line';
 import { PaymentLine } from './payment-line';
 import {
   ago,
@@ -755,6 +758,12 @@ function Panel({
                     onFraudQuick={() => void fraudQuick([o.number])}
                     onNote={() => setModal({ kind: 'notes', order: o })}
                     onDups={() => setModal({ kind: 'dups', order: o })}
+                    metaPurchase={data.metaPurchase}
+                    onMetaPurchase={async () => {
+                      const r = await sendMetaPurchase(o.number);
+                      toast(r.ok ? `Purchase for #${o.number} sent to Facebook` : r.error);
+                      if (r.ok) refresh();
+                    }}
                     copy={copy}
                   />
                 ))
@@ -971,6 +980,8 @@ function Row({
   onFraudQuick,
   onNote,
   onDups,
+  metaPurchase,
+  onMetaPurchase,
   copy,
 }: {
   o: PanelOrderRow;
@@ -991,6 +1002,8 @@ function Row({
   onFraudQuick: () => void;
   onNote: () => void;
   onDups: () => void;
+  metaPurchase: MetaPurchaseTrigger | null;
+  onMetaPurchase: () => Promise<void>;
   copy: (t: string, done?: string) => void;
 }) {
   const wa = encodeURIComponent(
@@ -1276,6 +1289,9 @@ function Row({
           <div className="small muted" style={{ marginTop: 4 }}>
             Team: {o.assignedTo.name}
           </div>
+        ) : null}
+        {metaPurchase ? (
+          <MetaPurchaseLine o={o} trigger={metaPurchase} manage={manage} onSend={onMetaPurchase} />
         ) : null}
       </td>
 

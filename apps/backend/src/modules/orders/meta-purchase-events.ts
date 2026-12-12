@@ -1,5 +1,10 @@
-import { Injectable, Logger } from '@nestjs/common';
-import { META_PURCHASE_STATUSES, type OrderStatusName } from '@ehans/shared';
+import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  META_PURCHASE_STATUSES,
+  type MetaPurchaseTrigger,
+  NOT_SALE_STATUSES,
+  type OrderStatusName,
+} from '@ehans/shared';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { MetaCapiService } from '../settings/meta-capi.service.js';
 
@@ -19,6 +24,71 @@ export class MetaPurchaseEvents {
     private readonly prisma: PrismaService,
     private readonly capi: MetaCapiService,
   ) {}
+
+  /** The timing in Marketing → Tracking, or null when the Conversions API can't send. */
+  ready(): Promise<MetaPurchaseTrigger | null> {
+    return this.capi.readyTrigger();
+  }
+
+  /**
+   * Orders table "Send to Facebook" / "Send again": staff send (or resend) one order's Purchase
+   * by hand, whatever the timing. Meta keeps one event per id, so a resend never doubles a sale.
+   */
+  async sendByHand(
+    number: string,
+    actor: { id: string; name: string },
+  ): Promise<{ sentAt: string }> {
+    if (!(await this.capi.readyTrigger())) {
+      throw new BadRequestException(
+        'Turn on the Conversions API in Marketing → Tracking & pixels first.',
+      );
+    }
+    const order = await this.prisma.order.findUnique({
+      where: { number },
+      select: {
+        id: true,
+        status: true,
+        total: true,
+        phone: true,
+        email: true,
+        ipAddress: true,
+        metaPurchaseSentAt: true,
+      },
+    });
+    if (!order) throw new NotFoundException('Order not found.');
+    if (NOT_SALE_STATUSES.includes(order.status.toLowerCase() as OrderStatusName)) {
+      throw new BadRequestException('Cancelled, returned and fake orders are not sales.');
+    }
+    try {
+      await this.capi.sendPurchase({
+        number,
+        total: order.total,
+        phone: order.phone,
+        email: order.email || null,
+        ip: order.ipAddress ?? null,
+        sourceUrl: null,
+      });
+    } catch (error) {
+      throw new BadRequestException(
+        `Facebook did not take it: ${error instanceof Error ? error.message : 'failed'}`,
+      );
+    }
+    const sentAt = new Date();
+    await this.prisma.$transaction([
+      this.prisma.order.update({ where: { id: order.id }, data: { metaPurchaseSentAt: sentAt } }),
+      this.prisma.orderEvent.create({
+        data: {
+          orderId: order.id,
+          kind: 'tracking',
+          actorId: actor.id,
+          actorName: actor.name,
+          text: `Purchase ${order.metaPurchaseSentAt ? 'sent again' : 'sent'} to Facebook by ${actor.name}`,
+        },
+      }),
+    ]);
+    this.logger.log('meta purchase sent by hand', { number, staffId: actor.id });
+    return { sentAt: sentAt.toISOString() };
+  }
 
   /** A storefront order was placed (cash on delivery) or its online payment completed. */
   placed(

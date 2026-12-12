@@ -49,6 +49,7 @@ import {
   PathaoIdParamDto,
 } from './dto/order-panel.dto.js';
 import { OrderCourierService } from './order-courier.service.js';
+import { MetaPurchaseEvents } from './meta-purchase-events.js';
 import { OrderPanelService } from './order-panel.service.js';
 import { OrderPresenceService } from './order-presence.service.js';
 
@@ -62,6 +63,7 @@ export class OrderPanelController {
     private readonly couriers: CourierService,
     private readonly booking: OrderCourierService,
     private readonly presence: OrderPresenceService,
+    private readonly metaEvents: MetaPurchaseEvents,
   ) {}
 
   @Get('orders')
@@ -250,6 +252,16 @@ export class OrderPanelController {
   @ApiOperation({ summary: "Pull the courier's status (delivered / returned move the order)" })
   courierSync(@Param() { number }: PanelOrderNumberDto, @CurrentAdmin() admin: AdminUser) {
     return this.booking.sync(number, admin);
+  }
+
+  @Post('orders/:number/meta-purchase')
+  @ApiOperation({ summary: 'Send (or send again) the Purchase of an order to Facebook by hand' })
+  @ApiOkResponse({ description: '{ sentAt }' })
+  metaPurchase(
+    @Param() { number }: PanelOrderNumberDto,
+    @CurrentAdmin() admin: AdminUser,
+  ): Promise<{ sentAt: string }> {
+    return this.metaEvents.sendByHand(number, admin);
   }
 
   @Post('orders/:number/notes')

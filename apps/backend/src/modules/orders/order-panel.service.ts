@@ -216,6 +216,7 @@ export class OrderPanelService {
       couriers,
       fraudChecks,
       fraudEnabled: this.fraud.enabled,
+      metaPurchase: await this.metaEvents.ready(),
     };
   }
 
@@ -455,6 +456,7 @@ export class OrderPanelService {
       },
       duplicates,
       blocked: blocked.phones.has(o.phone) || (!!o.ipAddress && blocked.ips.has(o.ipAddress)),
+      metaPurchaseSentAt: o.metaPurchaseSentAt?.toISOString() ?? null,
     };
   }
 
