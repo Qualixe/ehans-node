@@ -1,6 +1,11 @@
 'use client';
 
-import type { AdminProductOption, AdminVariantInput } from '@ehans/shared';
+import {
+  type AdminProductOption,
+  type AdminVariantInput,
+  PRODUCT_OPTION_DISPLAY_LABELS,
+  PRODUCT_OPTION_DISPLAYS,
+} from '@ehans/shared';
 import { useState } from 'react';
 import { AdminIcon } from './icon';
 
@@ -139,6 +144,12 @@ export function VariantsEditor({
     // an option without values yet has no combinations: keep the current rows until it has
     onChange(next, generated.length ? generated : variants);
   };
+  // how the values look on the product page: no change to the variants
+  const setLook = (index: number, patch: Partial<AdminProductOption>) =>
+    onChange(
+      options.map((o, i) => (i === index ? { ...o, ...patch } : o)),
+      variants,
+    );
   const hasCombinations = combinations(options).length > 0;
   const setVariant = (index: number, patch: Partial<AdminVariantInput>) =>
     onChange(
@@ -184,6 +195,54 @@ export function VariantsEditor({
                 }
               />
             </div>
+            <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+              <span className="text-slate-400">Show on the product page as</span>
+              <div className="inline-flex rounded-lg bg-ink-800 p-0.5" role="radiogroup">
+                {PRODUCT_OPTION_DISPLAYS.map((d) => {
+                  const on = (option.display ?? 'buttons') === d;
+                  return (
+                    <button
+                      key={d}
+                      type="button"
+                      role="radio"
+                      aria-checked={on}
+                      disabled={disabled}
+                      className={`rounded-md px-3 py-1 text-xs font-medium ${on ? 'bg-ink-600 text-fg shadow' : 'text-slate-400 hover:text-fg'}`}
+                      onClick={() => setLook(index, { display: d })}
+                    >
+                      {PRODUCT_OPTION_DISPLAY_LABELS[d]}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            {option.display === 'color' && option.values.length ? (
+              <div className="mt-2 flex flex-wrap gap-2">
+                {option.values.map((value) => (
+                  <label
+                    key={value}
+                    className="inline-flex items-center gap-2 rounded-lg border border-ink-600 px-2 py-1 text-sm"
+                  >
+                    <input
+                      type="color"
+                      className="size-6 cursor-pointer rounded border-0 bg-transparent p-0"
+                      value={option.colors?.[value] ?? '#cccccc'}
+                      disabled={disabled}
+                      aria-label={`Colour of ${value}`}
+                      onChange={(e) =>
+                        setLook(index, { colors: { ...option.colors, [value]: e.target.value } })
+                      }
+                    />
+                    {value}
+                  </label>
+                ))}
+              </div>
+            ) : null}
+            {option.display === 'image' ? (
+              <p className="mt-2 text-xs text-slate-400">
+                Each value shows the image picked for its variants in the table below.
+              </p>
+            ) : null}
           </div>
         ))}
         {options.length < MAX_OPTIONS ? (

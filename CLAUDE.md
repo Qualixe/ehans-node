@@ -350,7 +350,9 @@ eCommerce **modular monolith** in a pnpm workspace:
   `.sticky-bar` as `.ehans-sb`: photo, name, variant · bundle, price, Add to cart, no quantity box): Bundle & Save shows the panel demo's bundle cards (`.ehans-bundles`);
   tabs are Description + FAQ (no Specification; FAQ header switch `products.faq_source`, `PRODUCT_FAQ_SOURCES`: "Custom" = the product's own questions,
   "Default" = Content → FAQs Products topic via `defaultProductFaqs()` + "More questions"; the `product_faq_defaults`
-  migration put the demo's six Bangla PDP_FAQ questions first in that topic; the old YouTube "video link" field is gone); options are buttons (`.ehans-pdp-opts`), no dropdown; "Buy it with" / upsell lists are not shown (the thank-you offer still
+  migration put the demo's six Bangla PDP_FAQ questions first in that topic; the old YouTube "video link" field is gone); options are buttons (`.ehans-pdp-opts`), no dropdown, or per option (product form "Show on the product page as",
+  `product_options.display` `PRODUCT_OPTION_DISPLAYS`) colour swatches (`swatches`: value → "#rrggbb") or the image of a
+  variant with that value; "Buy it with" / upsell lists are not shown (the thank-you offer still
   falls back to them after the checkout offer); uploaded videos (`products.videos`, max 2, MP4/WebM ≤ 40 MB via
   `POST admin/products/videos`, files in `uploads/product-videos`) show as "ভিডিওতে দেখুন" cards under the tabs.
   Videos are `{ src, poster }` (older plain paths read as no cover); the form's video grid (`product-videos.tsx`, like

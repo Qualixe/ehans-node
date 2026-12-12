@@ -130,11 +130,17 @@ export function ProductInfo({ storeFaqs = [] }: { storeFaqs?: PublicFaq[] }) {
         {shownSave ? <p className="product-price-save">Save {shownSave}%</p> : null}
       </div>
       {variant && product.variantPickerEnabled ? (
-        // client demo: one row of option buttons per option (ehans-additions.css .ehans-pdp-opts)
+        // client demo: one row per option (ehans-additions.css .ehans-pdp-opts), shown as
+        // buttons, colour swatches or variant images (product form "Show on the product page as")
         <div className="ehans-pdp-opts">
           {product.options.map((option, i) => (
-            <div key={option.name} className="opt-line">
-              <span className="opt-name">{option.name}:</span>
+            <div key={option.name} className={`opt-line opt-${option.display ?? 'buttons'}`}>
+              <span className="opt-name">
+                {option.name}:
+                {option.display === 'color' || option.display === 'image' ? (
+                  <b className="opt-picked"> {variant.options[i]}</b>
+                ) : null}
+              </span>
               <div className="chips" role="radiogroup" aria-label={option.name}>
                 {option.values.map((value) => {
                   const on = variant.options[i] === value;
@@ -144,14 +150,25 @@ export function ProductInfo({ storeFaqs = [] }: { storeFaqs?: PublicFaq[] }) {
                     v.options.every((x, k) => x === values[k]),
                   );
                   const inStock = (exact?.stock ?? 0) > 0 || product.preorder;
+                  const colour =
+                    option.display === 'color' ? (option.swatches?.[value] ?? null) : null;
+                  const image =
+                    option.display === 'image'
+                      ? (product.variants.find((v) => v.options[i] === value && v.imageUrl)
+                          ?.imageUrl ?? null)
+                      : null;
+                  const look = colour ? ' chip-color' : image ? ' chip-image' : '';
                   return (
                     <button
                       key={value}
                       type="button"
                       role="radio"
                       aria-checked={on}
-                      className={`chip-opt${on ? ' on' : ''}${inStock ? '' : ' out'}`}
-                      title={inStock ? undefined : 'Sold out'}
+                      aria-label={colour || image ? value : undefined}
+                      className={`chip-opt${look}${on ? ' on' : ''}${inStock ? '' : ' out'}`}
+                      title={
+                        inStock ? (colour || image ? value : undefined) : `${value} · Sold out`
+                      }
                       onClick={() => {
                         // that combination, else the first variant with this value
                         const next =
@@ -163,7 +180,13 @@ export function ProductInfo({ storeFaqs = [] }: { storeFaqs?: PublicFaq[] }) {
                         if (next) setVariantId(next.id);
                       }}
                     >
-                      {value}
+                      {colour ? (
+                        <span className="sw" style={{ background: colour }}></span>
+                      ) : image ? (
+                        <img src={image} alt="" loading="lazy" />
+                      ) : (
+                        value
+                      )}
                     </button>
                   );
                 })}

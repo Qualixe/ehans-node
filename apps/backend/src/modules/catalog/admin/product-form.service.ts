@@ -1,8 +1,14 @@
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
-import type { AdminProductDetail, AdminProductSuggestions, ProductFaq } from '@ehans/shared';
+import {
+  type AdminProductDetail,
+  type AdminProductSuggestions,
+  PRODUCT_OPTION_DISPLAYS,
+  type ProductFaq,
+  type ProductOptionDisplay,
+} from '@ehans/shared';
 import { plainToInstance } from 'class-transformer';
 import { validate, type ValidationError } from 'class-validator';
-import type { Prisma } from '../../../generated/prisma/client.js';
+import { Prisma } from '../../../generated/prisma/client.js';
 import { PrismaService } from '../../../prisma/prisma.service.js';
 import {
   MAX_PRODUCT_IMAGE_BYTES,
@@ -68,6 +74,22 @@ function flatten(errors: ValidationError[]): string[] {
 }
 
 /** Add/edit product (glowy ProductController store/update + ProductVariants::sync). */
+const COLOR = /^#[0-9a-f]{6}$/i;
+const optionDisplay = (d: string | undefined | null): ProductOptionDisplay =>
+  (PRODUCT_OPTION_DISPLAYS as readonly string[]).includes(d ?? '')
+    ? (d as ProductOptionDisplay)
+    : 'buttons';
+/** Only "#rrggbb" colours for the option's own values. */
+function optionColors(value: unknown, values: string[]): Record<string, string> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  return Object.fromEntries(
+    Object.entries(value as Record<string, unknown>).filter(
+      (e): e is [string, string] =>
+        values.includes(e[0]) && typeof e[1] === 'string' && COLOR.test(e[1]),
+    ),
+  );
+}
+
 @Injectable()
 export class ProductFormService {
   private readonly logger = new Logger(ProductFormService.name);
@@ -206,7 +228,12 @@ export class ProductFormService {
       soldCount: p.soldCount,
       stock: p.stock,
       images: p.images,
-      options: p.options.map((o) => ({ name: o.name, values: o.values })),
+      options: p.options.map((o) => ({
+        name: o.name,
+        values: o.values,
+        display: optionDisplay(o.display),
+        colors: optionColors(o.swatches, o.values),
+      })),
       variants: p.variants.length
         ? p.variants.map((v) => ({
             id: v.id,
@@ -429,10 +456,16 @@ export class ProductFormService {
 
   /** glowy option/variant rules: distinct names and values, one variant per valid combination. */
   private validatedVariants(input: ProductInputDto) {
-    const options = input.options.map((o) => ({
-      name: o.name.trim(),
-      values: o.values.map((v) => v.trim()),
-    }));
+    const options = input.options.map((o) => {
+      const values = o.values.map((v) => v.trim());
+      const display = optionDisplay(o.display);
+      return {
+        name: o.name.trim(),
+        values,
+        display,
+        colors: display === 'color' ? optionColors(o.colors ?? null, values) : {},
+      };
+    });
     const errors: string[] = [];
     const lower = (s: string) => s.toLocaleLowerCase();
     if (new Set(options.map((o) => lower(o.name))).size !== options.length) {
@@ -531,7 +564,12 @@ export class ProductFormService {
   private async syncVariants(
     tx: Prisma.TransactionClient,
     productId: string,
-    options: { name: string; values: string[] }[],
+    options: {
+      name: string;
+      values: string[];
+      display: ProductOptionDisplay;
+      colors: Record<string, string>;
+    }[],
     variants: ProductInputDto['variants'],
   ): Promise<void> {
     await tx.productOption.deleteMany({ where: { productId } });
@@ -542,6 +580,8 @@ export class ProductFormService {
           name: o.name,
           values: o.values,
           position: i + 1,
+          display: o.display,
+          swatches: Object.keys(o.colors).length ? o.colors : Prisma.DbNull,
         })),
       });
     }

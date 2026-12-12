@@ -2013,3 +2013,17 @@ html { scroll-padding-top: var(--header-h, 0px); }
   .blog-details-content .ehans-blog-product img { width: 72px; height: 72px; }
   .ehans-blog-product .btn.blog-details-product-btn { width: 100%; }
 }
+
+/* Product page options shown as colour swatches or variant images (product form "Show as") */
+.ehans-pdp-opts .opt-picked { font-weight: 400; color: rgb(33 25 19 / .7); }
+.ehans-pdp-opts .chip-opt.chip-color { width: 38px; height: 38px; padding: 3px; border-radius: 50%; background: #fff; }
+.ehans-pdp-opts .chip-color .sw { display: block; width: 100%; height: 100%; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(33 25 19 / .12); }
+.ehans-pdp-opts .chip-opt.chip-color.on { background: #fff; border: 2px solid var(--black); padding: 2px; }
+.ehans-pdp-opts .chip-opt.chip-image { width: 60px; height: 60px; padding: 2px; overflow: hidden; }
+.ehans-pdp-opts .chip-image img { width: 100%; height: 100%; object-fit: cover; border-radius: 4px; display: block; }
+.ehans-pdp-opts .chip-opt.chip-image.on { background: #fff; border: 2px solid var(--black); padding: 1px; }
+.ehans-pdp-opts .chip-color.out:not(.on), .ehans-pdp-opts .chip-image.out:not(.on) { opacity: .4; }
+@media (max-width: 640px) {
+  .ehans-pdp-opts .chip-opt.chip-color { width: 34px; height: 34px; padding: 3px; }
+  .ehans-pdp-opts .chip-opt.chip-image { width: 54px; height: 54px; }
+}

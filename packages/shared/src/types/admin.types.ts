@@ -1,4 +1,4 @@
-import type { ProductFaqSource, ProductVideo } from './catalog.types.js';
+import type { ProductFaqSource, ProductOptionDisplay, ProductVideo } from './catalog.types.js';
 /**
  * Admin (back office) contracts shared by the API and the /admin frontend.
  * Ported from glowy: App\Enums\Permission, User::accessLevel(), DashboardMetrics.
@@ -372,6 +372,10 @@ export interface AdminVariantInput {
 export interface AdminProductOption {
   name: string;
   values: string[];
+  /** left out = "buttons" */
+  display?: ProductOptionDisplay;
+  /** value → "#rrggbb" for the "color" display */
+  colors?: Record<string, string>;
 }
 
 /** Everything the product form edits (sent as JSON next to the uploaded images). */

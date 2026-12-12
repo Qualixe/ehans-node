@@ -55,10 +55,24 @@ export interface CrossSellCard extends ProductCard {
   variants: CrossSellVariant[];
 }
 
+/**
+ * How the product page shows an option's values: plain buttons (default), round colour swatches
+ * (`swatches`: value → "#rrggbb") or the photo of a variant with that value.
+ */
+export const PRODUCT_OPTION_DISPLAYS = ['buttons', 'color', 'image'] as const;
+export type ProductOptionDisplay = (typeof PRODUCT_OPTION_DISPLAYS)[number];
+export const PRODUCT_OPTION_DISPLAY_LABELS: Record<ProductOptionDisplay, string> = {
+  buttons: 'Buttons',
+  color: 'Color',
+  image: 'Image',
+};
+
 export interface ProductOptionDto {
   name: string;
   values: string[];
+  /** value → colour ("#rrggbb"), used when `display` is "color" */
   swatches: Record<string, string> | null;
+  display: ProductOptionDisplay;
 }
 
 export interface ProductVariantDto {

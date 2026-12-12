@@ -8,7 +8,7 @@ import type {
   ProductImageDto,
   ProductSpecification,
 } from '@ehans/shared';
-import { quantityLimit } from '@ehans/shared';
+import { PRODUCT_OPTION_DISPLAYS, type ProductOptionDisplay, quantityLimit } from '@ehans/shared';
 import { Prisma } from '../../generated/prisma/client.js';
 import { PRODUCT_VIDEO_PATH, PRODUCT_VIDEO_POSTER_PATH } from '../uploads/uploads.service.js';
 
@@ -214,6 +214,9 @@ export function toProductDetail(p: ProductDetailRecord, related: ProductCard[]):
       name: o.name,
       values: o.values,
       swatches: swatches(o.swatches),
+      display: (PRODUCT_OPTION_DISPLAYS as readonly string[]).includes(o.display)
+        ? (o.display as ProductOptionDisplay)
+        : 'buttons',
     })),
     variants: p.variants.map((v) => ({
       id: v.id,

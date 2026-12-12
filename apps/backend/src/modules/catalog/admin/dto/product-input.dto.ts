@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   type AdminBundleInput,
   type AdminProductInput,
@@ -7,6 +7,8 @@ import {
   MAX_BUNDLE_PIECES,
   MAX_BUNDLES,
   PRODUCT_FAQ_SOURCES,
+  PRODUCT_OPTION_DISPLAYS,
+  type ProductOptionDisplay,
   type ProductFaqSource,
   type ProductFaq,
 } from '@ehans/shared';
@@ -18,6 +20,7 @@ import {
   IsBoolean,
   IsIn,
   IsInt,
+  IsObject,
   IsOptional,
   IsString,
   IsUUID,
@@ -55,6 +58,16 @@ export class ProductOptionDto implements AdminProductOption {
   @MinLength(1, { each: true, message: 'Option values cannot be empty.' })
   @MaxLength(100, { each: true })
   values: string[];
+
+  @ApiPropertyOptional({ enum: PRODUCT_OPTION_DISPLAYS, default: 'buttons' })
+  @IsOptional()
+  @IsIn(PRODUCT_OPTION_DISPLAYS, { message: 'Pick how the option is shown.' })
+  display?: ProductOptionDisplay;
+
+  @ApiPropertyOptional({ example: { Red: '#e5484d' }, description: 'value → "#rrggbb"' })
+  @IsOptional()
+  @IsObject()
+  colors?: Record<string, string>;
 }
 
 export class ProductVariantDto implements AdminVariantInput {
