@@ -37,6 +37,7 @@ import { BlogService } from './blog.service.js';
 import {
   BlogCommentDto,
   BlogIdParamDto,
+  BlogImageUrlDto,
   BlogPostDto,
   BlogSlugParamDto,
   CommentApproveDto,
@@ -110,6 +111,16 @@ export class BlogController {
   @ApiOkResponse({ description: '{ path, width, height }' })
   image(@UploadedFile() image?: UploadedImage) {
     return this.blog.storeImage(image);
+  }
+
+  @Post('admin/blog-posts/images/from-url')
+  @AdminOnly('content')
+  @ApiOperation({
+    summary: 'Copy a picture from a public https link (pasted from Google Docs or a website)',
+  })
+  @ApiOkResponse({ description: '{ path, width, height }' })
+  imageFromUrl(@Body() { url }: BlogImageUrlDto) {
+    return this.blog.copyImage(url);
   }
 
   @Get('admin/blog-posts/:id')

@@ -8,7 +8,11 @@ import {
 } from '@ehans/shared';
 import Link from 'next/link';
 import { useActionState, useRef, useState } from 'react';
-import { type BlogFormState, uploadBlogImage } from '@/app/admin/(panel)/blog/actions';
+import {
+  type BlogFormState,
+  copyBlogImage,
+  uploadBlogImage,
+} from '@/app/admin/(panel)/blog/actions';
 import { submitKeepingValues } from '@/lib/admin/submit-keeping-values';
 import { FormErrors } from './feedback';
 import { AdminIcon } from './icon';
@@ -153,7 +157,7 @@ export function BlogForm({
                 onChange={setBody}
                 labelId="blog-body-label"
                 disabled={readOnly}
-                media={{ products, upload: uploadBlogImage }}
+                media={{ products, upload: uploadBlogImage, copy: copyBlogImage }}
                 placeholder="Write the article…"
               />
             </section>

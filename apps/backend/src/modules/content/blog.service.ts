@@ -20,6 +20,7 @@ import type {
   PublicBlogPost,
 } from '@ehans/shared';
 import { BLOG_PRODUCT_BLOCK, sanitizeHtml } from '../../common/html-sanitizer.js';
+import { fetchRemoteImage } from '../../common/remote-image.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { LoginThrottle } from '../auth/login-throttle.js';
@@ -207,6 +208,17 @@ export class BlogService {
   async storeImage(image: UploadedImage | undefined): Promise<StoredImage> {
     if (!image) throw new BadRequestException('Choose an image.');
     return this.uploads.storeImage(image, 'blog', MAX_PRODUCT_IMAGE_BYTES);
+  }
+
+  /** A picture pasted from another site: download it (public https only) and store it. */
+  async copyImage(url: string) {
+    const buffer = await fetchRemoteImage(url, MAX_PRODUCT_IMAGE_BYTES);
+    const name = decodeURIComponent(new URL(url).pathname.split('/').pop() ?? '').slice(0, 120);
+    return this.uploads.storeImage(
+      { buffer, size: buffer.length, originalname: name || 'pasted picture' },
+      'blog',
+      MAX_PRODUCT_IMAGE_BYTES,
+    );
   }
 
   async create(input: BlogPostDto, image: UploadedImage | undefined, admin: AdminUser) {

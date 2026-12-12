@@ -105,6 +105,14 @@ export class BlogPostDto {
   removeCover?: boolean;
 }
 
+/** A picture pasted into the editor from another site. */
+export class BlogImageUrlDto {
+  @ApiProperty({ example: 'https://example.com/picture.jpg', maxLength: 2000 })
+  @IsString()
+  @MaxLength(2000)
+  url: string;
+}
+
 export class BlogCommentDto implements BlogCommentInput {
   @ApiProperty({ maxLength: 100 })
   @Transform(trim)

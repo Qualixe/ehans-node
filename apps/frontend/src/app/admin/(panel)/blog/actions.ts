@@ -107,3 +107,18 @@ export async function deleteComment(id: string, returnTo: string): Promise<void>
   }
   redirect(backToComments(returnTo));
 }
+
+/** A picture pasted from Google Docs or a website: the API copies it into our uploads. */
+export async function copyBlogImage(
+  url: string,
+): Promise<{ path: string; error?: undefined } | { path?: undefined; error: string }> {
+  try {
+    const saved = await adminApi<{ path: string }>('/blog-posts/images/from-url', {
+      method: 'POST',
+      body: JSON.stringify({ url }),
+    });
+    return { path: saved.path };
+  } catch (error) {
+    return { error: errorMessages(error)[0] ?? 'The picture could not be copied.' };
+  }
+}
