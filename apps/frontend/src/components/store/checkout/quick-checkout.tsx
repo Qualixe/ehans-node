@@ -160,6 +160,8 @@ export function QuickCheckout({
   blocked = null,
   initialError = null,
   lineLabels = {},
+  onQuantity,
+  addMore,
 }: {
   open: boolean;
   onClose: () => void;
@@ -179,6 +181,10 @@ export function QuickCheckout({
   initialError?: string | null;
   /** the chosen bundle per `productId:variantId` ("Buy 3"), shown under the line's name */
   lineLabels?: Record<string, string>;
+  /** Buy now: − / + on each line (the new piece count) */
+  onQuantity?: (productId: string, variantId: string | null, quantity: number) => void;
+  /** Buy now: shown under the lines ("add another colour / size") */
+  addMore?: ReactNode;
 }) {
   const router = useRouter();
   const store = useStoreSettings();
@@ -255,6 +261,8 @@ export function QuickCheckout({
     if (!open) document.documentElement.classList.remove('quick-checkout-open');
   }, [open]);
 
+  // the checkout page and Buy now with − / + ask for stock and the per-order limit
+  const stockReport = inline || Boolean(onQuantity);
   // exact prices from the API (bundles, coupon, the recommended product, delivery by district)
   useEffect(() => {
     if (!active) return;
@@ -268,7 +276,7 @@ export function QuickCheckout({
         couponCode,
         quotePhone,
         landingPageId,
-        inline,
+        stockReport,
         { addBump: bumpOn },
       );
       if (cancelled) return;
@@ -295,7 +303,16 @@ export function QuickCheckout({
       cancelled = true;
       window.clearTimeout(t);
     };
-  }, [active, inline, itemsKey, values.district, couponCode, quotePhone, landingPageId, bumpOn]);
+  }, [
+    active,
+    stockReport,
+    itemsKey,
+    values.district,
+    couponCode,
+    quotePhone,
+    landingPageId,
+    bumpOn,
+  ]);
 
   // the order panel's "Incomplete orders" once a valid phone is typed
   useEffect(() => {
@@ -856,6 +873,34 @@ export function QuickCheckout({
                       </small>
                     ) : null}
                     {problemOf(l) ? <small className="stock-bad">{problemOf(l)}</small> : null}
+                    {onQuantity ? (
+                      <span className="stp">
+                        <button
+                          type="button"
+                          aria-label="একটি কমান"
+                          disabled={l.quantity <= 1}
+                          onClick={() =>
+                            onQuantity(l.productId, l.variantId ?? null, l.quantity - 1)
+                          }
+                        >
+                          −
+                        </button>
+                        <b className="num">{l.quantity}</b>
+                        <button
+                          type="button"
+                          aria-label="একটি বাড়ান"
+                          disabled={
+                            (l.limit !== undefined && l.quantity >= l.limit) ||
+                            (l.stock !== undefined && l.quantity >= l.stock)
+                          }
+                          onClick={() =>
+                            onQuantity(l.productId, l.variantId ?? null, l.quantity + 1)
+                          }
+                        >
+                          +
+                        </button>
+                      </span>
+                    ) : null}
                   </span>
                   <span className="pr num">{tk(l.lineSubtotal - l.lineDiscount)}</span>
                   {onRemoveLine ? (
@@ -870,6 +915,7 @@ export function QuickCheckout({
                   ) : null}
                 </div>
               ))}
+              {addMore}
               {bumpOn && bump ? (
                 <div className="it">
                   <span className="th">
