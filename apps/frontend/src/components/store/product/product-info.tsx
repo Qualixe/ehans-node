@@ -61,9 +61,15 @@ export function ProductInfo({ storeFaqs = [] }: { storeFaqs?: PublicFaq[] }) {
   const store = useStoreSettings();
   const { items } = useCart();
   const { openCart } = useStoreUi();
-  // once the product is in the cart: "View cart" (after the "Added ✓" flash) and "Order now"
+  // pieces of this product in the cart (any colour / size): "Order now" orders the cart
   const pieces = items.reduce((n, i) => (i.productId === product.id ? n + piecesOf(i) : n), 0);
-  const showViewCart = pieces > 0 && state !== 'added';
+  // "View cart" only while the chosen colour / size is already in the cart (after the
+  // "Added ✓" flash); pick another one and "Add to cart" comes back, so 1 × Blue + 2 × Yellow
+  // can go in the same order
+  const chosenInCart = items.some(
+    (i) => i.productId === product.id && (i.variantId ?? '') === (variant?.id ?? ''),
+  );
+  const showViewCart = chosenInCart && state !== 'added';
   const [tab, setTab] = useState<'description' | 'faq'>('description');
   // product form → FAQ: "Custom" = its own questions, "Default" = Content → FAQs (Products)
   const custom = product.faqSource === 'custom';
@@ -92,9 +98,10 @@ export function ProductInfo({ storeFaqs = [] }: { storeFaqs?: PublicFaq[] }) {
   // (landing pages always use the popup: their orders are tagged with the page)
   const buyNow = () => {
     if (!unit.inStock) return;
+    // already in the cart: "Order now" orders the whole cart (every colour / size added)
+    if (pieces && !landingPageId) return router.push('/checkout');
     if (store.quickBuy || landingPageId) return setBuyNowOpen(true);
-    // already in the cart: order what is there (not one more)
-    if (!pieces) add([cartLine(bundleQty)]);
+    add([cartLine(bundleQty)]);
     router.push('/checkout');
   };
 
