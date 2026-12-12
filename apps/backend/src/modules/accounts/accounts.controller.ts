@@ -16,14 +16,17 @@ import type {
   AccountTransaction,
   CategoryAmount,
   AccountsOverview,
+  AccountsPlan,
   AdminUser,
   MoneyAccount,
   TransactionsPage,
 } from '@ehans/shared';
 import { AdminOnly, CurrentAdmin } from '../auth/admin.guard.js';
 import { AccountsService } from './accounts.service.js';
+import { MonthQueryDto } from './dto/payroll.dto.js';
 import {
   AccountIdParamDto,
+  AccountsPlanDto,
   MoneyAccountDto,
   TransactionDto,
   TransactionFiltersDto,
@@ -38,8 +41,15 @@ export class AccountsController {
   @Get('overview')
   @ApiOperation({ summary: 'Balances, this month’s income and expenses, recent entries' })
   @ApiOkResponse({ description: 'AccountsOverview' })
-  overview(): Promise<AccountsOverview> {
-    return this.accounts.overview();
+  overview(@Query() q: MonthQueryDto): Promise<AccountsOverview> {
+    return this.accounts.overview(q.month);
+  }
+
+  @Put('plan')
+  @ApiOperation({ summary: 'Monthly budgets, owner salary and the staff salary day' })
+  @ApiOkResponse({ description: 'AccountsPlan' })
+  savePlan(@Body() body: AccountsPlanDto, @CurrentAdmin() admin: AdminUser): Promise<AccountsPlan> {
+    return this.accounts.setPlan(body, admin);
   }
 
   @Get('spending')

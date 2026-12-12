@@ -187,6 +187,11 @@ eCommerce **modular monolith** in a pnpm workspace:
     `/accounts/profit-loss` linked from Overview; `ledger-view.tsx` serves the three ledger routes): suppliers with purchases (add stock + set cost per item) and payments
     (dues), employees with salary/advances, monthly bills (`SuppliersService`, `PayrollService`). Each money movement
     is also an `account_transactions` row; linked entries can't be deleted from Transactions.
+    Screens are being rebuilt to the client's Accounts.html one by one; its CSS is `styles/admin-accounts.css` (scoped
+    under `.ehd`, loaded after admin-demo.css). Done: **Overview** (`?month=`, `GET admin/accounts/overview`): total money
+    (balances at a past month's end), this month vs the same days of last month by category, monthly budgets and owner
+    salary (app_settings `accounts_plan`, `PUT admin/accounts/plan`, `AccountsPlan`; owner salary counts the
+    `withdrawal` category), monthly bills (`bills.due_day`) plus last month's staff salary on `plan.salaryDay`.
   - **Couriers** (`/admin/shipments`, tabs Setup / Parcels): default courier + auto-send on confirm
     (`CourierService.savePreferences`, `OrderCourierService.autoSend`; Steadfast or CarryBee). Couriers: Steadfast,
     Pathao, **CarryBee** (merchant API `developers.carrybee.com` / sandbox `stage-sandbox.carrybee.com`, Client-ID /

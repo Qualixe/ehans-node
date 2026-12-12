@@ -1,6 +1,7 @@
 'use server';
 
 import type {
+  AccountsPlan,
   BillInput,
   BillPaymentInput,
   EmployeeInput,
@@ -120,4 +121,10 @@ export async function deleteBillPayment(id: string) {
     () => send(`/accounts/bill-payments/${id}`, 'DELETE'),
     'Could not remove the payment.',
   );
+}
+
+// ---------------------------------------------------------------- budgets & owner salary
+
+export async function saveAccountsPlan(input: AccountsPlan) {
+  return run(() => send('/accounts/plan', 'PUT', input), 'Could not save.');
 }

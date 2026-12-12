@@ -3,6 +3,7 @@ import '@/styles/admin.tailwind.css';
 // the Order Panel demo design: its fonts, its stylesheet (scoped to .ehd) and a few additions
 import '@/styles/admin-fonts.css';
 import '@/styles/admin-demo.css';
+import '@/styles/admin-accounts.css';
 import '@/styles/admin-additions.css';
 
 export const metadata: Metadata = {

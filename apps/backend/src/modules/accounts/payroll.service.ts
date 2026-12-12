@@ -118,6 +118,7 @@ export class PayrollService {
           name: b.name,
           kind: b.kind as BillKind,
           amount: b.amount,
+          dueDay: b.dueDay,
           isActive: b.isActive,
           paid: b.payments.reduce((n, p) => n + p.amount, 0),
           payments: b.payments.map((p) => ({
@@ -287,6 +288,12 @@ export class PayrollService {
   }
 
   private billData(i: BillInput) {
-    return { name: i.name.trim(), kind: i.kind, amount: i.amount, isActive: i.isActive };
+    return {
+      name: i.name.trim(),
+      kind: i.kind,
+      amount: i.amount,
+      dueDay: i.dueDay ?? 1,
+      isActive: i.isActive,
+    };
   }
 }

@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  type AccountsPlan,
   CASH_FLOW_DAYS,
   type CashFlowDays,
   MONEY_ACCOUNT_KINDS,
@@ -17,6 +18,7 @@ import {
   IsBoolean,
   IsIn,
   IsInt,
+  IsObject,
   IsOptional,
   IsString,
   IsUUID,
@@ -157,4 +159,30 @@ export class AccountIdParamDto {
   @ApiProperty()
   @IsUUID()
   id: string;
+}
+
+export class AccountsPlanDto implements AccountsPlan {
+  @ApiProperty({
+    example: { ads: 60000, packaging: 8000 },
+    description: 'taka per month by category',
+  })
+  @IsObject()
+  budgets: AccountsPlan['budgets'];
+
+  @ApiProperty({ maxLength: 80 })
+  @IsString()
+  @MaxLength(80)
+  ownerName: string;
+
+  @ApiProperty({ minimum: 0 })
+  @IsInt({ message: 'The salary is whole taka.' })
+  @Min(0)
+  @Max(100_000_000)
+  ownerSalary: number;
+
+  @ApiProperty({ minimum: 1, maximum: 28 })
+  @IsInt()
+  @Min(1)
+  @Max(28, { message: 'Pick a day from 1 to 28.' })
+  salaryDay: number;
 }

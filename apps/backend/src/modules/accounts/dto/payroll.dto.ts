@@ -234,6 +234,13 @@ export class BillDto implements BillInput {
   @Max(MONEY_MAX)
   amount: number;
 
+  @ApiPropertyOptional({ minimum: 1, maximum: 28, default: 1 })
+  @IsOptional()
+  @IsInt({ message: 'Pick the day the bill is due.' })
+  @Min(1)
+  @Max(28, { message: 'Pick a day from 1 to 28.' })
+  dueDay?: number;
+
   @ApiProperty()
   @IsBoolean()
   isActive: boolean;

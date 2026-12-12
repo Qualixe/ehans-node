@@ -1225,6 +1225,8 @@ model Bill {
   kind      String   @db.VarChar(10)
   /// the usual monthly amount (taka)
   amount    Int
+  /// day of the month it is due (1–28)
+  dueDay    Int      @default(1) @map("due_day")
   isActive  Boolean  @default(true) @map("is_active")
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)

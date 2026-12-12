@@ -849,6 +849,7 @@ function BillModal({
     name: b?.name ?? '',
     kind: b?.kind ?? 'utility',
     amount: b?.amount ?? 0,
+    dueDay: b?.dueDay ?? 1,
     isActive: b?.isActive ?? true,
   });
   const [error, setError] = useState<string | null>(null);
@@ -888,6 +889,7 @@ function BillModal({
             onClick={() => {
               if (!f.name.trim()) return setError('Type the bill name.');
               if (!f.amount) return setError('Type the monthly amount.');
+              if (!f.dueDay) return setError('Pick the day the bill is due.');
               start(async () => {
                 const r = await saveBill(b?.id ?? null, f);
                 if (!r.ok) return setError(r.error);
@@ -938,6 +940,16 @@ function BillModal({
             />
           </label>
         </div>
+        <label className="fl" style={{ maxWidth: 200 }}>
+          Due on day (1–28)
+          <input
+            className="inp num"
+            inputMode="numeric"
+            placeholder="e.g. 10"
+            value={f.dueDay || ''}
+            onChange={(x) => setF({ ...f, dueDay: Math.min(28, num(x.target.value)) })}
+          />
+        </label>
         {b ? (
           <label className="tg">
             <input

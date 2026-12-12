@@ -9,6 +9,8 @@ import {
   type AccountStatement,
   type AccountTransaction,
   type AccountsOverview,
+  type AccountsPlan,
+  DEFAULT_ACCOUNTS_PLAN,
   type CategoryAmount,
   type AdminUser,
   type DayMoney,
@@ -30,6 +32,7 @@ import {
   TransactionType as DbType,
 } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { SettingsService } from '../settings/settings.service.js';
 
 const PAGE_SIZE = 25;
 const toType = (t: DbType) => t.toLowerCase() as TransactionType;
@@ -41,6 +44,16 @@ export const dateToDay = (date: Date) => date.toISOString().slice(0, 10);
 /** Today on the shop's clock (Asia/Dhaka, UTC+6, no daylight saving). */
 export const dhakaToday = (now = new Date()) =>
   new Date(now.getTime() + 6 * 3600_000).toISOString().slice(0, 10);
+
+const PLAN_KEY = 'accounts_plan';
+const pad2 = (n: number) => String(n).padStart(2, '0');
+/** Days in a "2026-11" month. */
+const monthDays = (m: string) =>
+  new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0)).getUTCDate();
+const shiftMonth = (m: string, by: number) => {
+  const d = new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)) - 1 + by, 1));
+  return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}`;
+};
 
 const MONTHS = [
   'January',
@@ -56,6 +69,8 @@ const MONTHS = [
   'November',
   'December',
 ];
+
+const monthLabel = (m: string) => `${MONTHS[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
 
 const txInclude = {
   account: { select: { id: true, name: true } },
@@ -75,7 +90,10 @@ const plExpenseKeys = (Object.keys(EXPENSE_CATEGORIES) as ExpenseCategory[]).fil
 export class AccountsService {
   private readonly logger = new Logger(AccountsService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly settings: SettingsService,
+  ) {}
 
   // ---------------------------------------------------------------- money accounts
 
@@ -229,44 +247,139 @@ export class AccountsService {
     this.logger.log('transaction deleted', { transactionId: id, staffId: admin.id });
   }
 
-  async overview(now = new Date()): Promise<AccountsOverview> {
+  /**
+   * The Accounts Overview (client's Accounts demo): balances, the month's money in and out per
+   * category, the month before up to the same day, latest entries, budgets and owner salary.
+   * A past month shows the balances at its last day.
+   */
+  async overview(month?: string, now = new Date()): Promise<AccountsOverview> {
     const today = dhakaToday(now);
-    const monthStart = `${today.slice(0, 8)}01`;
-    const [accounts, sums, recent] = await Promise.all([
+    const thisMonth = today.slice(0, 7);
+    const key = month && month < thisMonth ? month : thisMonth;
+    const current = key === thisMonth;
+    const daysInMonth = monthDays(key);
+    const day = current ? Number(today.slice(8, 10)) : daysInMonth;
+    const to = `${key}-${pad2(day)}`;
+    const prevKey = shiftMonth(key, -1);
+    const prevTo = `${prevKey}-${pad2(Math.min(day, monthDays(prevKey)))}`;
+    const monthRange = { gte: dayToDate(`${key}-01`), lte: dayToDate(to) };
+    const [accounts, sums, prevSums, recent, later, laterIn, plan] = await Promise.all([
       this.accounts(),
       this.prisma.accountTransaction.groupBy({
         by: ['type', 'category'],
-        where: { occurredOn: { gte: dayToDate(monthStart), lte: dayToDate(today) } },
+        where: { occurredOn: monthRange, type: { in: [DbType.INCOME, DbType.EXPENSE] } },
+        _sum: { amount: true },
+        _count: true,
+      }),
+      this.prisma.accountTransaction.groupBy({
+        by: ['type'],
+        where: {
+          occurredOn: { gte: dayToDate(`${prevKey}-01`), lte: dayToDate(prevTo) },
+          type: { in: [DbType.INCOME, DbType.EXPENSE] },
+        },
         _sum: { amount: true },
       }),
       this.prisma.accountTransaction.findMany({
+        where: current ? undefined : { occurredOn: monthRange },
         include: txInclude,
         orderBy: [{ occurredOn: 'desc' }, { createdAt: 'desc' }],
         take: 8,
       }),
+      // what changed each account after a past month, to show its balance at the month's end
+      current
+        ? Promise.resolve([])
+        : this.prisma.accountTransaction.groupBy({
+            by: ['accountId', 'type'],
+            where: { occurredOn: { gt: dayToDate(to) } },
+            _sum: { amount: true },
+          }),
+      current
+        ? Promise.resolve([])
+        : this.prisma.accountTransaction.groupBy({
+            by: ['toAccountId'],
+            where: { occurredOn: { gt: dayToDate(to) }, type: DbType.TRANSFER },
+            _sum: { amount: true },
+          }),
+      this.plan(),
     ]);
+    const after = new Map<string, number>();
+    for (const r of later) {
+      const amount = r._sum.amount ?? 0;
+      const change = r.type === DbType.INCOME ? amount : -amount;
+      after.set(r.accountId, (after.get(r.accountId) ?? 0) + change);
+    }
+    for (const r of laterIn) {
+      if (!r.toAccountId) continue;
+      after.set(r.toAccountId, (after.get(r.toAccountId) ?? 0) + (r._sum.amount ?? 0));
+    }
+    const shown = accounts.map((a) => ({ ...a, balance: a.balance - (after.get(a.id) ?? 0) }));
     let income = 0;
     let expense = 0;
     let plExpense = 0;
+    const entries = { income: 0, expense: 0 };
+    const byCategory: AccountsOverview['month']['byCategory'] = [];
     for (const s of sums) {
       const amount = s._sum.amount ?? 0;
-      if (s.type === DbType.INCOME) income += amount;
-      if (s.type === DbType.EXPENSE) {
+      const type = s.type === DbType.INCOME ? 'income' : 'expense';
+      entries[type] += s._count;
+      if (type === 'income') income += amount;
+      else {
         expense += amount;
         if (plExpenseKeys.includes(s.category as ExpenseCategory)) plExpense += amount;
       }
+      const category = s.category ?? 'other';
+      byCategory.push({ type, category, label: categoryLabel(type, category), amount });
     }
+    byCategory.sort((x, y) => y.amount - x.amount);
+    const prevOf = (t: DbType) => prevSums.find((p) => p.type === t)?._sum.amount ?? 0;
     return {
-      accounts,
-      total: accounts.filter((a) => a.isActive).reduce((n, a) => n + a.balance, 0),
+      accounts: shown,
+      total: shown.filter((a) => a.isActive).reduce((n, a) => n + a.balance, 0),
       month: {
-        label: `${MONTHS[Number(today.slice(5, 7)) - 1]} ${today.slice(0, 4)}`,
+        key,
+        label: monthLabel(key),
+        current,
+        day,
+        daysInMonth,
         income,
         expense,
         plExpense,
+        byCategory,
+        entries,
+      },
+      previous: {
+        key: prevKey,
+        label: monthLabel(prevKey),
+        income: prevOf(DbType.INCOME),
+        expense: prevOf(DbType.EXPENSE),
       },
       recent: recent.map(toTransaction),
+      plan,
     };
+  }
+
+  // ---------------------------------------------------------------- budgets & owner salary
+
+  plan(): Promise<AccountsPlan> {
+    return this.settings.get(PLAN_KEY, DEFAULT_ACCOUNTS_PLAN);
+  }
+
+  async setPlan(input: AccountsPlan, admin: AdminUser): Promise<AccountsPlan> {
+    const budgets: AccountsPlan['budgets'] = {};
+    for (const [k, v] of Object.entries(input.budgets ?? {})) {
+      if (!(k in EXPENSE_CATEGORIES)) throw new BadRequestException(['Unknown budget category.']);
+      if (!Number.isInteger(v) || v < 0 || v > 100_000_000)
+        throw new BadRequestException(['A budget is whole taka.']);
+      if (v > 0) budgets[k as ExpenseCategory] = v;
+    }
+    const saved = await this.settings.set(PLAN_KEY, {
+      budgets,
+      ownerName: input.ownerName.trim(),
+      ownerSalary: input.ownerSalary,
+      salaryDay: input.salaryDay,
+    });
+    this.logger.log('accounts plan saved', { staffId: admin.id });
+    return saved;
   }
 
   /** One account's entries, newest first, with the balance after each (demo Accounts page). */

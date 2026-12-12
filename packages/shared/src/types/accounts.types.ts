@@ -110,12 +110,49 @@ export interface TransactionsPage extends AdminPage<AccountTransaction> {
 
 export interface AccountsOverview {
   accounts: MoneyAccount[];
-  /** sum of active accounts' balances */
+  /** sum of active accounts' balances (now, or at the end of a past month) */
   total: number;
-  /** this calendar month (Dhaka) */
-  month: { label: string; income: number; expense: number; plExpense: number };
+  /** the month shown (Dhaka), this one unless asked for another */
+  month: {
+    /** "2026-11" */
+    key: string;
+    label: string;
+    /** the current month */
+    current: boolean;
+    /** last day counted: today, or the month's last day */
+    day: number;
+    daysInMonth: number;
+    income: number;
+    expense: number;
+    plExpense: number;
+    /** income / expense totals per category (transfers left out) */
+    byCategory: { type: 'income' | 'expense'; category: string; label: string; amount: number }[];
+    entries: { income: number; expense: number };
+  };
+  /** the month before, up to the same day of the month */
+  previous: { key: string; label: string; income: number; expense: number };
+  /** newest first: the latest entries, or the month's for a past month */
   recent: AccountTransaction[];
+  plan: AccountsPlan;
 }
+
+/** Monthly budgets per expense category and the owner's monthly salary (Accounts Overview). */
+export interface AccountsPlan {
+  /** taka per month; categories left out have no budget */
+  budgets: Partial<Record<ExpenseCategory, number>>;
+  ownerName: string;
+  /** 0 = not set; owner withdrawals are counted against it */
+  ownerSalary: number;
+  /** day of the month staff salary is paid (1–28) */
+  salaryDay: number;
+}
+
+export const DEFAULT_ACCOUNTS_PLAN: AccountsPlan = {
+  budgets: {},
+  ownerName: '',
+  ownerSalary: 0,
+  salaryDay: 5,
+};
 
 /** Totals of profit-and-loss items for one day (used by Reports' Daily P&L). */
 export interface DayMoney {
@@ -305,11 +342,14 @@ export interface BillInput {
   kind: BillKind;
   /** usual monthly amount */
   amount: number;
+  /** day of the month it is due, 1–28 (left out = 1) */
+  dueDay?: number;
   isActive: boolean;
 }
 
 export interface PayrollBill extends BillInput {
   id: string;
+  dueDay: number;
   paid: number;
   payments: { id: string; date: string; amount: number; account: string; note: string | null }[];
 }
