@@ -6,10 +6,13 @@ import { MetaPurchaseEvents } from './meta-purchase-events.js';
 
 function setup(trigger: MetaPurchaseTrigger | null, opts: { claimed?: number; fail?: boolean } = {}) {
   const updateMany = vi.fn().mockResolvedValue({ count: opts.claimed ?? 1 });
+  const eventCreate = vi.fn().mockResolvedValue({});
   const prisma = {
+    orderEvent: { create: eventCreate },
     order: {
       updateMany,
       findUnique: vi.fn().mockResolvedValue({
+        id: 'o1',
         total: 1250,
         phone: '01712345678',
         email: 'a@example.com',
@@ -24,7 +27,7 @@ function setup(trigger: MetaPurchaseTrigger | null, opts: { claimed?: number; fa
     readyTrigger: vi.fn().mockResolvedValue(trigger),
     sendPurchase,
   } as unknown as MetaCapiService;
-  return { events: new MetaPurchaseEvents(prisma, capi), sendPurchase, updateMany };
+  return { events: new MetaPurchaseEvents(prisma, capi), sendPurchase, updateMany, eventCreate };
 }
 
 describe('MetaPurchaseEvents', () => {
@@ -44,6 +47,18 @@ describe('MetaPurchaseEvents', () => {
     expect(sendPurchase).not.toHaveBeenCalled();
     await events.statusChanged('EM-1001', 'confirmed');
     expect(sendPurchase).toHaveBeenCalledTimes(1);
+  });
+
+  it('writes the automatic send into the order history', async () => {
+    const { events, eventCreate } = setup('confirmed');
+    await events.statusChanged('EM-1001', 'confirmed');
+    expect(eventCreate).toHaveBeenCalledWith({
+      data: {
+        orderId: 'o1',
+        kind: 'tracking',
+        text: 'Purchase sent to Facebook automatically (order Confirmed)',
+      },
+    });
   });
 
   it('counts a later status as confirmed (orders may skip "confirmed")', async () => {

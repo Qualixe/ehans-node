@@ -41,13 +41,25 @@ export function MetaPurchaseLine({
     <div
       className="small"
       style={{ marginTop: 6, display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}
-      title={sent ? `Purchase sent to Facebook · ${clock(sent)}` : WAITS_FOR[trigger]}
+      title={
+        sent
+          ? `Purchase sent to Facebook${o.metaPurchaseBy?.name ? ` by ${o.metaPurchaseBy.name}` : ''} · ${clock(sent)}`
+          : WAITS_FOR[trigger]
+      }
     >
       <span style={{ width: 13, height: 13, display: 'inline-flex', color: '#1877F2' }}>
         <Icon name="fb" />
       </span>
       {sent ? (
-        <span style={{ color: 'var(--ok)', fontWeight: 600 }}>✓ Sent {ago(sent)}</span>
+        <span style={{ color: 'var(--ok)', fontWeight: 600 }}>
+          ✓ Sent {ago(sent)}
+          {o.metaPurchaseBy ? (
+            <span className="muted" style={{ fontWeight: 400 }}>
+              {' · '}
+              {o.metaPurchaseBy.name ? `by ${o.metaPurchaseBy.name}` : 'automatic'}
+            </span>
+          ) : null}
+        </span>
       ) : (
         <span className="muted">{sale ? 'Not sent' : 'Not a sale'}</span>
       )}

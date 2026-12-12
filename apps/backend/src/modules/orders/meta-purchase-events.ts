@@ -3,6 +3,7 @@ import {
   META_PURCHASE_STATUSES,
   type MetaPurchaseTrigger,
   NOT_SALE_STATUSES,
+  ORDER_STATUS_LABELS,
   type OrderStatusName,
 } from '@ehans/shared';
 import { PrismaService } from '../../prisma/prisma.service.js';
@@ -95,7 +96,7 @@ export class MetaPurchaseEvents {
     number: string,
     request: { ip?: string | null; sourceUrl?: string | null } = {},
   ): Promise<void> {
-    return this.run(number, (trigger) => trigger === 'placed', request);
+    return this.run(number, (trigger) => trigger === 'placed', request, 'order placed');
   }
 
   /** The order panel / a courier webhook saved a new status. */
@@ -104,6 +105,7 @@ export class MetaPurchaseEvents {
       number,
       (trigger) => trigger !== 'placed' && META_PURCHASE_STATUSES[trigger].includes(status),
       {},
+      `order ${ORDER_STATUS_LABELS[status]}`,
     );
   }
 
@@ -111,6 +113,8 @@ export class MetaPurchaseEvents {
     number: string,
     due: (trigger: Exclude<Awaited<ReturnType<MetaCapiService['readyTrigger']>>, null>) => boolean,
     request: { ip?: string | null; sourceUrl?: string | null },
+    /** why it went now, for the order history ("order Confirmed") */
+    why: string,
   ): Promise<void> {
     try {
       const trigger = await this.capi.readyTrigger();
@@ -123,7 +127,7 @@ export class MetaPurchaseEvents {
       if (claimed.count === 0) return;
       const order = await this.prisma.order.findUnique({
         where: { number },
-        select: { total: true, phone: true, email: true, ipAddress: true },
+        select: { id: true, total: true, phone: true, email: true, ipAddress: true },
       });
       if (!order) return;
       try {
@@ -142,6 +146,14 @@ export class MetaPurchaseEvents {
           .catch(() => undefined);
         throw error;
       }
+      // the orders table shows "Sent … · automatic" from this entry
+      await this.prisma.orderEvent.create({
+        data: {
+          orderId: order.id,
+          kind: 'tracking',
+          text: `Purchase sent to Facebook automatically (${why})`,
+        },
+      });
     } catch (error) {
       this.logger.warn('meta capi purchase failed', {
         number,

@@ -62,6 +62,8 @@ export function classifyActivity(
   if (kind === 'edited') return { type: 'edit' };
   if (kind === 'assigned') return { type: 'assign' };
   if (kind === 'blocked') return { type: 'block', credit: 'blocked' };
+  // "Purchase sent to Facebook …": never a confirm / ready credit, whatever status it names
+  if (kind === 'tracking') return { type: 'status' };
   if (/^Confirmed|Status set to Confirmed/.test(text))
     return { type: 'status', credit: 'confirmed' };
   if (/Ready for delivery/.test(text)) return { type: 'status', credit: 'ready' };

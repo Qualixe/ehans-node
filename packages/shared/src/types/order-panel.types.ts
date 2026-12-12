@@ -159,6 +159,8 @@ export interface PanelOrderRow {
   blocked: boolean;
   /** When Purchase went to Facebook (Conversions API); null = not sent */
   metaPurchaseSentAt: string | null;
+  /** who sent it: a staff name, null = sent automatically; the whole field null = not recorded */
+  metaPurchaseBy: { name: string | null } | null;
 }
 
 export interface PanelKpis {

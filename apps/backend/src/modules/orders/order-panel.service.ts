@@ -379,6 +379,10 @@ export class OrderPanelService {
     const status = fromDb(o.status);
     const district = DISTRICTS.find((d) => d.name === o.city);
     const last = o.notes[o.notes.length - 1];
+    // newest "Purchase sent to Facebook …" entry: by hand (staff name) or automatic
+    const metaEvent = o.metaPurchaseSentAt
+      ? (o.events.find((e) => e.kind === 'tracking') ?? null)
+      : null;
     const handler =
       status === 'pending'
         ? null
@@ -457,6 +461,7 @@ export class OrderPanelService {
       duplicates,
       blocked: blocked.phones.has(o.phone) || (!!o.ipAddress && blocked.ips.has(o.ipAddress)),
       metaPurchaseSentAt: o.metaPurchaseSentAt?.toISOString() ?? null,
+      metaPurchaseBy: metaEvent ? { name: metaEvent.actorName } : null,
     };
   }
 
