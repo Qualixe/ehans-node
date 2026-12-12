@@ -8,6 +8,7 @@ import {
 } from '@ehans/shared';
 import { useState } from 'react';
 import { AdminIcon } from './icon';
+import { VariantImagePicker } from './variant-image-picker';
 
 const MAX_OPTIONS = 3;
 const MAX_VARIANTS = 100;
@@ -344,20 +345,13 @@ export function VariantsEditor({
                   </td>
                   {images.length ? (
                     <td>
-                      <select
-                        className="admin-input w-28 py-1.5"
-                        aria-label={`Image of ${v.options.join(' / ')}`}
-                        value={v.imageId ?? ''}
+                      <VariantImagePicker
+                        images={images}
+                        value={v.imageId}
+                        label={v.options.join(' / ')}
                         disabled={disabled}
-                        onChange={(e) => setVariant(index, { imageId: e.target.value || null })}
-                      >
-                        <option value="">Main image</option>
-                        {images.map((img, i) => (
-                          <option key={img.id} value={img.id}>
-                            Image {i + 1}
-                          </option>
-                        ))}
-                      </select>
+                        onChange={(imageId) => setVariant(index, { imageId })}
+                      />
                     </td>
                   ) : null}
                 </tr>
