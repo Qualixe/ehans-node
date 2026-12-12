@@ -2,6 +2,7 @@ import {
   BLOG_CATEGORIES,
   BLOG_CATEGORY_KEYS,
   type BlogCard,
+  type ProductCard,
   type PublicBlogPost,
 } from '@ehans/shared';
 // Markup from design/ehans-mart/blog-details.html (classes kept); the article comes from
@@ -12,6 +13,62 @@ import { BlogCommentForm } from '../blog/comment-form';
 import { blogDate, initials } from './blog-content';
 
 const postUrl = (slug: string) => `/blog/${slug}`;
+
+/** A product card written into the article (<div data-product="slug"></div>). */
+const PRODUCT_BLOCK = /<div data-product="([a-z0-9-]+)"><\/div>/;
+
+function InlineProduct({ product }: { product: ProductCard }) {
+  const href = productUrl(product.slug);
+  return (
+    <div className="blog-details-product ehans-blog-product">
+      {product.image ? (
+        <Link href={href} tabIndex={-1} aria-hidden="true">
+          <img src={product.image.url} alt={product.image.alt || product.name} loading="lazy" />
+        </Link>
+      ) : null}
+      <div className="blog-details-product-info">
+        <p className="blog-details-product-title">
+          <Link href={href}>{product.name}</Link>
+        </p>
+        <p className="blog-details-product-text ehans-blog-product-price">
+          <strong>{formatPrice(product.price)}</strong>
+          {product.compareAtPrice && product.compareAtPrice > product.price ? (
+            <>
+              {' '}
+              <s>{formatPrice(product.compareAtPrice)}</s>
+            </>
+          ) : null}
+          {product.discountPercent ? <span> -{product.discountPercent}%</span> : null}
+        </p>
+      </div>
+      <Link href={href} className="btn blog-details-product-btn">
+        {product.inStock ? 'Order now' : 'View product'}
+      </Link>
+    </div>
+  );
+}
+
+/** The article (sanitized by the API) with its product cards drawn in place. */
+function ArticleBody({ html, products }: { html: string; products: ProductCard[] }) {
+  const parts = html.split(PRODUCT_BLOCK);
+  if (parts.length === 1) {
+    return <div className="blog-details-content" dangerouslySetInnerHTML={{ __html: html }} />;
+  }
+  // split() with a group: html, slug, html, slug, …, html
+  return (
+    <div className="blog-details-content">
+      {parts.map((part, i) => {
+        if (i % 2 === 0) {
+          return part.trim() ? (
+            <div key={i} className="ehans-blog-part" dangerouslySetInnerHTML={{ __html: part }} />
+          ) : null;
+        }
+        const product = products.find((p) => p.slug === part);
+        return product ? <InlineProduct key={i} product={product} /> : null;
+      })}
+    </div>
+  );
+}
 
 /** One article: the template's layout plus approved comments and the comment form. */
 export function BlogDetailsContent({
@@ -59,11 +116,7 @@ export function BlogDetailsContent({
                   <img src={post.coverImage} alt={post.title} />
                 </div>
               ) : null}
-              {/* sanitized by the API */}
-              <div
-                className="blog-details-content"
-                dangerouslySetInnerHTML={{ __html: post.bodyHtml }}
-              />
+              <ArticleBody html={post.bodyHtml} products={post.products ?? []} />
               {post.product ? (
                 <div className="blog-details-product">
                   {post.product.image ? (

@@ -48,6 +48,10 @@ const coverUpload = FileInterceptor('coverImage', {
   limits: { fileSize: MAX_PRODUCT_IMAGE_BYTES + 1, files: 1 },
 });
 
+const bodyImageUpload = FileInterceptor('image', {
+  limits: { fileSize: MAX_PRODUCT_IMAGE_BYTES + 1, files: 1 },
+});
+
 @ApiTags('content: blog')
 @Controller()
 export class BlogController {
@@ -96,6 +100,16 @@ export class BlogController {
   @ApiOperation({ summary: 'Products for "used in this article"' })
   products() {
     return this.blog.products();
+  }
+
+  @Post('admin/blog-posts/images')
+  @AdminOnly('content')
+  @UseInterceptors(bodyImageUpload)
+  @ApiConsumes('multipart/form-data')
+  @ApiOperation({ summary: 'Upload a picture to place inside an article (4 MB)' })
+  @ApiOkResponse({ description: '{ path, width, height }' })
+  image(@UploadedFile() image?: UploadedImage) {
+    return this.blog.storeImage(image);
   }
 
   @Get('admin/blog-posts/:id')

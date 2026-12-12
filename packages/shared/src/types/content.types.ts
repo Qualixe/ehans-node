@@ -1,4 +1,5 @@
 import type { AdminPage } from './admin.types.js';
+import type { ProductCard } from './catalog.types.js';
 
 /**
  * Content (storefront content managed in the admin). Messages: the contact form's submissions.
@@ -204,6 +205,8 @@ export interface PublicBlogPost extends BlogCard {
   bodyHtml: string;
   toc: { id: string; text: string }[];
   product: { name: string; slug: string; image: string | null; price: number } | null;
+  /** products placed inside the article (<div data-product="slug"></div>), shop-visible ones */
+  products: ProductCard[];
   previous: Pick<BlogCard, 'slug' | 'title'> | null;
   next: Pick<BlogCard, 'slug' | 'title'> | null;
   comments: PublicBlogComment[];

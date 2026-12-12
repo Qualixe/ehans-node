@@ -143,7 +143,11 @@ eCommerce **modular monolith** in a pnpm workspace:
   `/admin/comments`, `BlogService`; public `GET /blog`, `GET /blog/:slug`, `POST /blog/:slug/comments` 3 per 10 min): articles with
   category (`BLOG_CATEGORIES`), summary, cover (`uploads/blog`), sanitized body (each h2 → "In this article"), optional
   "used in this article" product, featured flag, draft/published; comments show once approved (pending count = part of
-  the Content badge). The `blog` migration copied in the one complete template article; the template's demo cards are gone. The newsletter form still says "launching soon". **Content → Home banners / Featured collections / Footer** (`/admin/home-content`, `/admin/footer`;
+  the Content badge). Blog bodies use `sanitizeHtml(html, { blog: true })`: also `<img>` from `/uploads/` only (editor "Image"
+  button / paste / drop → `POST admin/blog-posts/images`, `uploads/blog`), figure/figcaption, and product cards
+  `<div data-product="slug"></div>` (editor "Product" button; the API returns them as `PublicBlogPost.products` via
+  `CatalogService.productCardsBySlug`; the storefront draws picture, price and "Order now" in place). Links in articles
+  are styled in `ehans-additions.css`. The `blog` migration copied in the one complete template article; the template's demo cards are gone. The newsletter form still says "launching soon". **Content → Home banners / Featured collections / Footer** (`/admin/home-content`, `/admin/footer`;
   `HomeContentController`, app_settings keys `home` / `footer` via `SettingsService`; public `GET /store/home-content`,
   `GET /store/footer`): hero slides (1–8, desktop + optional phone image in `uploads/home`), up to 3 grid banners, the
   home grid's collection (any collection, menu or not) and title (`CatalogService.home()`), footer text and its three

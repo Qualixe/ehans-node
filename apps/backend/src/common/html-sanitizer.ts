@@ -33,7 +33,28 @@ const ALLOWED: Record<string, string[]> = {
   th: [],
   td: [],
 };
-const VOID = new Set(['br', 'hr']);
+const VOID = new Set(['br', 'hr', 'img']);
+
+/**
+ * Extra tags for blog posts: images uploaded through the editor (only our own /uploads/ files,
+ * so an article can't load pictures from other sites) and product cards, written as
+ * <div data-product="slug"></div> and drawn by the storefront.
+ */
+const BLOG_EXTRA: Record<string, string[]> = {
+  img: ['src', 'alt', 'width', 'height'],
+  figure: [],
+  figcaption: [],
+  div: ['data-product'],
+};
+const UPLOAD_SRC = /^\/uploads\/[a-z0-9-]+\/[A-Za-z0-9._-]+$/;
+const PRODUCT_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+/** A product card's placeholder, as the sanitizer writes it (its inside is dropped). */
+export const BLOG_PRODUCT_BLOCK = /<div data-product="([a-z0-9-]+)">[\s\S]*?<\/div>/g;
+
+export interface SanitizeOptions {
+  /** blog posts: also images from /uploads/ and product cards */
+  blog?: boolean;
+}
 
 /** Removed together with everything inside them. */
 const DROP_WITH_CONTENT = [
@@ -78,9 +99,14 @@ const escapeText = (text: string) =>
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;');
 
-function rebuildTag(closing: boolean, rawName: string, rawAttrs: string): string {
+function rebuildTag(
+  closing: boolean,
+  rawName: string,
+  rawAttrs: string,
+  options: SanitizeOptions,
+): string {
   const tag = rawName.toLowerCase();
-  const allowed = ALLOWED[tag];
+  const allowed = options.blog ? (BLOG_EXTRA[tag] ?? ALLOWED[tag]) : ALLOWED[tag];
   if (!allowed) return ''; // unknown wrapper (font, center…): drop the tag, keep its text
   if (closing) return VOID.has(tag) ? '' : `</${tag}>`;
 
@@ -99,12 +125,20 @@ function rebuildTag(closing: boolean, rawName: string, rawAttrs: string): string
       if (/^https?:\/\//i.test(compact)) attrs.push('rel="noopener nofollow"');
       continue;
     }
+    if (name === 'src' && !UPLOAD_SRC.test(value)) continue;
+    if ((name === 'width' || name === 'height') && !/^\d{1,4}$/.test(value)) continue;
+    if (name === 'data-product' && !PRODUCT_SLUG.test(value)) continue;
     attrs.push(`${name}="${escapeAttr(value)}"`);
   }
+  if (tag === 'img' && !attrs.some((a) => a.startsWith('src='))) return '';
+  if (tag === 'img') attrs.push('loading="lazy"');
   return `<${tag}${attrs.length ? ` ${attrs.join(' ')}` : ''}>`;
 }
 
-export function sanitizeHtml(html: string | null | undefined): string | null {
+export function sanitizeHtml(
+  html: string | null | undefined,
+  options: SanitizeOptions = {},
+): string | null {
   if (!html || !html.trim()) return null;
   let s = html.replace(/<!--[\s\S]*?(?:-->|$)/g, '').replace(/<\?[\s\S]*?(?:\?>|$)/g, '');
   for (const tag of DROP_WITH_CONTENT) {
@@ -118,10 +152,12 @@ export function sanitizeHtml(html: string | null | undefined): string | null {
   const tagRe = /<(\/?)([a-zA-Z][a-zA-Z0-9]*)\b((?:[^>"']|"[^"]*"|'[^']*')*)>/g;
   for (const m of s.matchAll(tagRe)) {
     out += escapeText(s.slice(last, m.index));
-    out += rebuildTag(m[1] === '/', m[2]!, m[3] ?? '');
+    out += rebuildTag(m[1] === '/', m[2]!, m[3] ?? '', options);
     last = m.index + m[0].length;
   }
   out += escapeText(s.slice(last));
+  // a product card keeps only its slug (the editor's preview inside it is not content)
+  if (options.blog) out = out.replace(BLOG_PRODUCT_BLOCK, '<div data-product="$1"></div>');
   out = out.trim();
   return out === '' ? null : out;
 }

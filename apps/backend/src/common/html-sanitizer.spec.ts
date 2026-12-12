@@ -51,3 +51,37 @@ describe('sanitizeHtml (glowy HtmlSanitizer rules)', () => {
     expect(sanitizeHtml('<script>x</script>')).toBeNull();
   });
 });
+
+describe('sanitizeHtml for blog posts', () => {
+  const blog = { blog: true };
+
+  it('keeps images uploaded to the shop, nothing else', () => {
+    expect(
+      sanitizeHtml(
+        '<figure><img src="/uploads/blog/a1-b2.webp" alt="Belt" width="800" onerror="x()"><figcaption>Belt</figcaption></figure>',
+        blog,
+      ),
+    ).toBe(
+      '<figure><img src="/uploads/blog/a1-b2.webp" alt="Belt" width="800" loading="lazy"><figcaption>Belt</figcaption></figure>',
+    );
+    expect(sanitizeHtml('<p>a</p><img src="https://evil.example/x.png">', blog)).toBe('<p>a</p>');
+    expect(sanitizeHtml('<img src="javascript:alert(1)">', blog)).toBeNull();
+    expect(sanitizeHtml('<img src="/uploads/../secret">', blog)).toBeNull();
+  });
+
+  it('keeps product cards as a bare placeholder', () => {
+    expect(
+      sanitizeHtml(
+        '<p>x</p><div data-product="anti-lost-belt" contenteditable="false"><span><img src="/uploads/products/a.webp">Belt ৳590</span></div>',
+        blog,
+      ),
+    ).toBe('<p>x</p><div data-product="anti-lost-belt"></div>');
+    expect(sanitizeHtml('<div data-product="Bad Slug">x</div>', blog)).toBe('<div>x</div>');
+  });
+
+  it('product descriptions still drop images and cards', () => {
+    expect(sanitizeHtml('<img src="/uploads/blog/a.webp"><div data-product="a">x</div>')).toBe(
+      '<div>x</div>',
+    );
+  });
+});

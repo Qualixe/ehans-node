@@ -8,7 +8,7 @@ import {
 } from '@ehans/shared';
 import Link from 'next/link';
 import { useActionState, useRef, useState } from 'react';
-import type { BlogFormState } from '@/app/admin/(panel)/blog/actions';
+import { type BlogFormState, uploadBlogImage } from '@/app/admin/(panel)/blog/actions';
 import { submitKeepingValues } from '@/lib/admin/submit-keeping-values';
 import { FormErrors } from './feedback';
 import { AdminIcon } from './icon';
@@ -144,12 +144,17 @@ export function BlogForm({
               </h2>
               <p className="text-xs text-slate-500">
                 Each “Heading” becomes an entry of the article&rsquo;s “In this article” list.
+                “Image” places a picture where the cursor is (or paste / drop one in); “Product”
+                places a product card with its picture, price and an Order button. To make a link,
+                select the words, then press “Link”.
               </p>
               <RichTextEditor
                 value={body}
                 onChange={setBody}
                 labelId="blog-body-label"
                 disabled={readOnly}
+                media={{ products, upload: uploadBlogImage }}
+                placeholder="Write the article…"
               />
             </section>
           </div>

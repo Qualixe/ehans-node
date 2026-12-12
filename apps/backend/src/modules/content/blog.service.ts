@@ -19,12 +19,17 @@ import type {
   CommentsPage,
   PublicBlogPost,
 } from '@ehans/shared';
-import { sanitizeHtml } from '../../common/html-sanitizer.js';
+import { BLOG_PRODUCT_BLOCK, sanitizeHtml } from '../../common/html-sanitizer.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { LoginThrottle } from '../auth/login-throttle.js';
 import { CatalogService } from '../catalog/catalog.service.js';
-import { type UploadedImage, UploadsService } from '../uploads/uploads.service.js';
+import {
+  MAX_PRODUCT_IMAGE_BYTES,
+  type StoredImage,
+  type UploadedImage,
+  UploadsService,
+} from '../uploads/uploads.service.js';
 import type { BlogPostDto } from './dto/blog.dto.js';
 
 const COMMENTS_PAGE = 20;
@@ -97,7 +102,8 @@ export class BlogService {
   async post(slug: string): Promise<PublicBlogPost> {
     const row = await this.prisma.blogPost.findFirst({ where: { slug, ...this.published() } });
     if (!row) throw new NotFoundException('Article not found');
-    const [previous, next, comments, product] = await Promise.all([
+    const slugs = [...new Set([...row.bodyHtml.matchAll(BLOG_PRODUCT_BLOCK)].map((m) => m[1]!))];
+    const [previous, next, comments, product, products] = await Promise.all([
       this.prisma.blogPost.findFirst({
         where: { ...this.published(), publishedAt: { lt: row.publishedAt! } },
         orderBy: { publishedAt: 'desc' },
@@ -113,6 +119,7 @@ export class BlogService {
         orderBy: { createdAt: 'asc' },
       }),
       row.productId ? this.catalog.productById(row.productId) : null,
+      this.catalog.productCardsBySlug(slugs),
     ]);
     const { html, toc } = withToc(row.bodyHtml);
     return {
@@ -127,6 +134,7 @@ export class BlogService {
             price: product.price,
           }
         : null,
+      products,
       previous,
       next,
       comments: comments.map((c) => ({
@@ -193,6 +201,12 @@ export class BlogService {
 
   products() {
     return this.catalog.productChoices();
+  }
+
+  /** A picture placed inside an article (the editor's Image button). */
+  async storeImage(image: UploadedImage | undefined): Promise<StoredImage> {
+    if (!image) throw new BadRequestException('Choose an image.');
+    return this.uploads.storeImage(image, 'blog', MAX_PRODUCT_IMAGE_BYTES);
   }
 
   async create(input: BlogPostDto, image: UploadedImage | undefined, admin: AdminUser) {
@@ -318,7 +332,7 @@ export class BlogService {
   // ---------------------------------------------------------------- helpers
 
   private data(input: BlogPostDto) {
-    const bodyHtml = sanitizeHtml(input.bodyHtml);
+    const bodyHtml = sanitizeHtml(input.bodyHtml, { blog: true });
     if (!bodyHtml || !textOf(bodyHtml)) throw new BadRequestException(['Write the article.']);
     return {
       title: input.title,

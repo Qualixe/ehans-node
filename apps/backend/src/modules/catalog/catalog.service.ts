@@ -206,6 +206,17 @@ export class CatalogService {
     return toProductDetail(product, related.map(toProductCard));
   }
 
+  /** Cards for these slugs (product cards inside blog posts): shop-visible only, in this order. */
+  async productCardsBySlug(slugs: string[]): Promise<ProductCard[]> {
+    if (!slugs.length) return [];
+    const rows = await this.prisma.product.findMany({
+      where: { slug: { in: slugs }, isActive: true },
+      include: productCardInclude,
+    });
+    const cards = new Map(rows.map((r) => [r.slug, toProductCard(r)]));
+    return slugs.flatMap((s) => cards.get(s) ?? []);
+  }
+
   /** Product detail by id (landing pages store the id); null when missing or inactive. */
   async productById(id: string): Promise<ProductDetail | null> {
     const row = await this.prisma.product.findFirst({

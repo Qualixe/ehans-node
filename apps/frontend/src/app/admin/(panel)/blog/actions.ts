@@ -53,6 +53,22 @@ export async function saveBlogPost(
   redirect('/admin/blog');
 }
 
+/** The editor's Image button: uploads one picture for inside the article. */
+export async function uploadBlogImage(
+  form: FormData,
+): Promise<{ path: string; error?: undefined } | { path?: undefined; error: string }> {
+  const image = form.get('image');
+  if (!(image instanceof File) || image.size === 0) return { error: 'Choose an image.' };
+  const body = new FormData();
+  body.set('image', image, image.name);
+  try {
+    const saved = await adminApi<{ path: string }>('/blog-posts/images', { method: 'POST', body });
+    return { path: saved.path };
+  } catch (error) {
+    return { error: errorMessages(error)[0] ?? 'The image could not be uploaded.' };
+  }
+}
+
 export async function deleteBlogPost(id: string): Promise<void> {
   try {
     await adminApi(`/blog-posts/${id}`, { method: 'DELETE' });

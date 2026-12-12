@@ -1980,3 +1980,32 @@ html { scroll-padding-top: var(--header-h, 0px); }
 @keyframes ehans-toast-in { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
 @media (max-width: 575px) { .ehans-toast { top: 12px; right: 12px; left: 12px; width: auto; font-size: 14px; } }
 @media (prefers-reduced-motion: reduce) { .ehans-toast { animation: none; } }
+
+/* Blog article body (Content → Blog posts editor): links look like links, pictures fit, the
+   editor's other blocks get the article's text style, and product cards sit between paragraphs. */
+.blog-details-content .ehans-blog-part { display: contents; }
+.blog-details-content a:not(.btn) { color: var(--brand-color); text-decoration: underline; text-underline-offset: 3px; word-break: break-word; }
+.blog-details-content a:not(.btn):hover { color: var(--black); }
+.blog-details-content img { display: block; max-width: 100%; height: auto; margin: 24px auto; border-radius: 12px; }
+.blog-details-content p img { margin: 8px auto; }
+.blog-details-content figure { margin: 28px 0; }
+.blog-details-content figcaption { margin-top: 10px; font-size: 13px; text-align: center; color: var(--muted); }
+.blog-details-content h3, .blog-details-content h4 { margin: 28px 0 12px; font-family: var(--heading-font); font-weight: 700; line-height: 1.35; color: var(--black); }
+.blog-details-content h3 { font-size: 21px; }
+.blog-details-content h4 { font-size: 18px; }
+.blog-details-content ol { margin: 0 0 20px; padding-left: 22px; list-style: decimal; }
+.blog-details-content ol li { padding-left: 4px; }
+.blog-details-content ol li::before { display: none; }
+.blog-details-content blockquote { margin: 28px 0; padding: 18px 24px; border-left: 4px solid var(--brand-color); border-radius: 0 12px 12px 0; background: var(--section-bg-start); font-size: 17px; line-height: 1.7; color: var(--black); }
+.blog-details-content blockquote p:last-child { margin-bottom: 0; }
+.blog-details-content .ehans-blog-product img { width: 96px; height: 96px; margin: 0; }
+.blog-details-content .ehans-blog-product .blog-details-product-title a { color: var(--black); text-decoration: none; }
+.blog-details-content .ehans-blog-product .blog-details-product-title a:hover { color: var(--brand-color); }
+.ehans-blog-product-price strong { font-size: 17px; color: var(--brand-color); }
+.ehans-blog-product-price s { margin-left: 6px; color: var(--muted); }
+.ehans-blog-product-price span { margin-left: 6px; font-weight: 700; color: var(--brand-color); }
+@media only screen and (max-width: 575px) {
+  .ehans-blog-product { flex-wrap: wrap; }
+  .blog-details-content .ehans-blog-product img { width: 72px; height: 72px; }
+  .ehans-blog-product .btn.blog-details-product-btn { width: 100%; }
+}
