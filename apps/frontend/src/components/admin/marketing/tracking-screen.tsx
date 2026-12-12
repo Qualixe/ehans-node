@@ -1,6 +1,12 @@
 'use client';
 
-import type { MetaCapiView, TrackingSettings } from '@ehans/shared';
+import {
+  META_PURCHASE_TRIGGER_LABELS,
+  META_PURCHASE_TRIGGERS,
+  type MetaCapiView,
+  type MetaPurchaseTrigger,
+  type TrackingSettings,
+} from '@ehans/shared';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { saveMetaCapi, saveTracking } from '@/app/admin/(panel)/settings/tracking/actions';
@@ -14,7 +20,7 @@ const EVENTS: [string, string][] = [
   ['ViewContent', 'Product page opened'],
   ['AddToCart', 'Add to cart / Buy it with'],
   ['InitiateCheckout', 'Checkout, Buy now popup or landing page form'],
-  ['Purchase', 'Order placed (online payments once paid)'],
+  ['Purchase', 'Order placed (Meta: at the time set under Conversions API)'],
 ];
 
 export function TrackingScreen(props: {
@@ -86,6 +92,7 @@ function Screen({
   const [capiOn, setCapiOn] = useState(capi.enabled);
   const [token, setToken] = useState('');
   const [testCode, setTestCode] = useState(capi.testCode);
+  const [trigger, setTrigger] = useState<MetaPurchaseTrigger>(capi.purchaseTrigger);
 
   const field = (k: keyof TrackingSettings, label: string, placeholder: string, hint?: string) => (
     <label className="fl">
@@ -121,6 +128,7 @@ function Screen({
         enabled: capiOn,
         token: token.trim() || null,
         testCode: testCode.trim(),
+        purchaseTrigger: trigger,
       });
       if (!c.ok) return setError(c.error);
       setToken('');
@@ -210,9 +218,43 @@ function Screen({
                 </span>
               </label>
             </div>
+            <label className="fl">
+              <span>
+                Send Purchase to Meta <small className="muted">event delay</small>
+              </span>
+              <select
+                className="inp"
+                value={trigger}
+                disabled={readOnly || pending}
+                onChange={(e) => setTrigger(e.target.value as MetaPurchaseTrigger)}
+              >
+                {META_PURCHASE_TRIGGERS.map((t) => (
+                  <option key={t} value={t}>
+                    {META_PURCHASE_TRIGGER_LABELS[t]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {trigger !== 'placed' && !capiOn ? (
+              <div
+                className="cust-hint"
+                style={{ background: 'var(--warn-soft)', color: 'var(--warn)' }}
+              >
+                <Icon name="alert" />
+                <span>
+                  A delayed Purchase is sent from the server, so it needs the Conversions API on.
+                  Until then the pixel counts the purchase when the order is placed.
+                </span>
+              </div>
+            ) : null}
             <p className="small muted" style={{ margin: 0 }}>
-              Browser and server use the same event ID (the order number), so one sale is counted
-              once. A purchase is counted when the order is placed; online payments when paid.
+              {trigger === 'placed'
+                ? 'Browser and server use the same event ID, so one sale is counted once. A purchase is counted when the order is placed; online payments when paid.'
+                : `The pixel sends no Purchase at checkout. The server sends it once per order ${
+                    trigger === 'confirmed'
+                      ? 'when your team confirms it (or moves it to Ready / Shipped / Delivered)'
+                      : 'when it is delivered (or partly delivered)'
+                  }, so fake and cancelled orders never count as sales. Google and TikTok still count the order when it is placed.`}
             </p>
             <div className="row" style={{ gap: 8 }}>
               <a

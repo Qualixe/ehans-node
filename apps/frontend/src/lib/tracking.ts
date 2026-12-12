@@ -16,7 +16,13 @@ interface PixelWindow {
   fbq?: Fbq;
   gtag?: Gtag;
   ttq?: Ttq;
-  __ehansPixels?: { facebook: boolean; google: boolean; tiktok: boolean };
+  __ehansPixels?: {
+    facebook: boolean;
+    google: boolean;
+    tiktok: boolean;
+    /** Purchase goes to Meta from the server when the order is confirmed / delivered */
+    metaPurchaseDelayed?: boolean;
+  };
 }
 
 const pixelWindow = () => window as unknown as PixelWindow;
@@ -65,19 +71,22 @@ export function trackEvent(event: TrackingEvent, p: TrackingPayload): void {
     // the order number lets Meta / TikTok drop a repeated Purchase for the same order
     const eventId = p.orderNumber ? `order-${p.orderNumber}` : undefined;
     try {
-      w.fbq?.(
-        'track',
-        event,
-        {
-          value,
-          currency: 'BDT',
-          content_ids: p.contentIds,
-          content_type: 'product',
-          ...(p.contentName ? { content_name: p.contentName } : {}),
-          ...(p.numItems ? { num_items: p.numItems } : {}),
-        },
-        eventId ? { eventID: eventId } : undefined,
-      );
+      // event delay: Meta's Purchase is sent by the server later (Google / TikTok still get it now)
+      const skipMeta = event === 'Purchase' && w.__ehansPixels?.metaPurchaseDelayed === true;
+      if (!skipMeta)
+        w.fbq?.(
+          'track',
+          event,
+          {
+            value,
+            currency: 'BDT',
+            content_ids: p.contentIds,
+            content_type: 'product',
+            ...(p.contentName ? { content_name: p.contentName } : {}),
+            ...(p.numItems ? { num_items: p.numItems } : {}),
+          },
+          eventId ? { eventID: eventId } : undefined,
+        );
       w.gtag?.('event', GOOGLE_EVENT[event], {
         value,
         currency: 'BDT',

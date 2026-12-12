@@ -2,7 +2,7 @@ import 'server-only';
 import {
   DEFAULT_STORE_SETTINGS,
   DEFAULT_TRACKING,
-  type TrackingSettings,
+  type PublicTrackingSettings,
   type PublicStoreSettings,
   publicStoreSettings,
 } from '@ehans/shared';
@@ -30,14 +30,18 @@ export async function getStoreSettings(): Promise<PublicStoreSettings> {
 }
 
 /** Marketing → Pixels & tracking: the pixel IDs to load (none when the API is unreachable). */
-export async function getTrackingSettings(): Promise<TrackingSettings> {
+export async function getTrackingSettings(): Promise<PublicTrackingSettings> {
   'use cache';
   cacheLife('minutes');
   cacheTag('store-settings');
   try {
-    return { ...DEFAULT_TRACKING, ...(await apiFetch<TrackingSettings>('/store/tracking')) };
+    return {
+      ...DEFAULT_TRACKING,
+      metaPurchaseDelayed: false,
+      ...(await apiFetch<Partial<PublicTrackingSettings>>('/store/tracking')),
+    };
   } catch {
-    return DEFAULT_TRACKING;
+    return { ...DEFAULT_TRACKING, metaPurchaseDelayed: false };
   }
 }
 

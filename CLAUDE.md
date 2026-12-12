@@ -200,6 +200,12 @@ eCommerce **modular monolith** in a pnpm workspace:
     Microsoft Clarity IDs. **Meta Conversions API** (app_settings key `meta_capi`, token shown as `••••last4`):
     `MetaCapiService.purchase()` sends Purchase server-side (COD when placed, online when paid) with event id = order
     number, matching the pixel. No TikTok Events API; no custom code injection (security).
+    **Event delay** ("Send Purchase to Meta", `META_PURCHASE_TRIGGERS` placed / confirmed / delivered, saved in
+    `meta_capi.purchaseTrigger`, default placed): `MetaPurchaseEvents` (orders module) sends Purchase through
+    `MetaCapiService.sendPurchase` once per order (`orders.meta_purchase_sent_at`, claimed before sending, freed again
+    when Meta refuses): at checkout / when paid for "placed", else from `OrderPanelService.notify()` when the status
+    reaches `META_PURCHASE_STATUSES`. Delayed + CAPI on → `GET /store/tracking` `metaPurchaseDelayed` and the browser
+    pixel skips Meta's Purchase (Google / TikTok unchanged). Event id = `order-<number>` on both sides.
   - **Roles & access** (`/admin/staff/roles`, owner only; `staff_roles` table, `users.staff_role_id`,
     `users.access_paused`; `admin/staff-roles`, `PUT admin/staff/:id/role|access`): roles are named section-permission
     sets (`DEFAULT_STAFF_ROLES` created on first open); giving a member a role copies its permissions, editing a role

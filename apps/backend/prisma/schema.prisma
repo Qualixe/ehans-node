@@ -410,72 +410,74 @@ enum OrderChannel {
 }
 
 model Order {
-  id               String       @id @default(uuid(7)) @db.Uuid
-  number           String       @unique @db.VarChar(40)
-  userId           String?      @map("user_id") @db.Uuid
-  status           OrderStatus  @default(PENDING)
-  customerName     String       @map("customer_name")
+  id                 String       @id @default(uuid(7)) @db.Uuid
+  number             String       @unique @db.VarChar(40)
+  userId             String?      @map("user_id") @db.Uuid
+  status             OrderStatus  @default(PENDING)
+  customerName       String       @map("customer_name")
   /// "walk-in" for anonymous POS sales.
-  phone            String       @db.VarChar(30)
+  phone              String       @db.VarChar(30)
   /// Second number to call (order panel "Alternative number").
-  altPhone         String?      @map("alt_phone") @db.VarChar(20)
-  email            String?
-  address          String       @db.VarChar(500)
-  city             String
+  altPhone           String?      @map("alt_phone") @db.VarChar(20)
+  email              String?
+  address            String       @db.VarChar(500)
+  city               String
   /// Checkout "Billing address" when it differs from the delivery address (all null otherwise).
-  billingName      String?      @map("billing_name") @db.VarChar(100)
-  billingPhone     String?      @map("billing_phone") @db.VarChar(20)
-  billingEmail     String?      @map("billing_email") @db.VarChar(254)
-  billingAddress   String?      @map("billing_address") @db.VarChar(500)
-  shippingZone     String       @map("shipping_zone")
-  note             String?
-  adminNote        String?      @map("admin_note")
-  paymentMethod    String       @default("cod") @map("payment_method") @db.VarChar(30)
-  paymentStatus    String?      @map("payment_status") @db.VarChar(20)
-  paymentId        String?      @unique @map("payment_id") @db.VarChar(80)
-  paymentAccount   String?      @map("payment_account") @db.VarChar(20)
-  paymentReference String?      @map("payment_reference") @db.VarChar(40)
-  channel          OrderChannel @default(DIRECT)
+  billingName        String?      @map("billing_name") @db.VarChar(100)
+  billingPhone       String?      @map("billing_phone") @db.VarChar(20)
+  billingEmail       String?      @map("billing_email") @db.VarChar(254)
+  billingAddress     String?      @map("billing_address") @db.VarChar(500)
+  shippingZone       String       @map("shipping_zone")
+  note               String?
+  adminNote          String?      @map("admin_note")
+  paymentMethod      String       @default("cod") @map("payment_method") @db.VarChar(30)
+  paymentStatus      String?      @map("payment_status") @db.VarChar(20)
+  paymentId          String?      @unique @map("payment_id") @db.VarChar(80)
+  paymentAccount     String?      @map("payment_account") @db.VarChar(20)
+  paymentReference   String?      @map("payment_reference") @db.VarChar(40)
+  channel            OrderChannel @default(DIRECT)
   /// Where the order came from: Website, Landing page, Facebook, Google, Instagram, TikTok,
   /// WhatsApp, Phone call, POS (order panel "source").
-  source           String       @default("Website") @db.VarChar(30)
+  source             String       @default("Website") @db.VarChar(30)
   /// Staff member handling the order (order panel "team"); null = unassigned.
-  assignedToId     String?      @map("assigned_to_id") @db.Uuid
+  assignedToId       String?      @map("assigned_to_id") @db.Uuid
   /// Staff member who created it by hand (POS / phone / WhatsApp); null for web orders.
-  createdById      String?      @map("created_by_id") @db.Uuid
+  createdById        String?      @map("created_by_id") @db.Uuid
   /// Placed from this landing page (/lp/<slug>); null for other orders.
-  landingPageId    String?      @map("landing_page_id") @db.Uuid
+  landingPageId      String?      @map("landing_page_id") @db.Uuid
   /// The incomplete checkout this order was recovered from.
-  recoveredFromId  String?      @unique @map("recovered_from_id") @db.Uuid
-  ipAddress        String?      @map("ip_address") @db.VarChar(45)
-  courier          String?
-  trackingNumber   String?      @map("tracking_number")
-  courierService   String?      @map("courier_service")
-  consignmentId    String?      @map("consignment_id")
-  courierStatus    String?      @map("courier_status")
-  courierFee       Int?         @map("courier_fee")
-  codAmount        Int?         @map("cod_amount")
-  courierSentAt    DateTime?    @map("courier_sent_at") @db.Timestamptz(3)
-  courierSyncedAt  DateTime?    @map("courier_synced_at") @db.Timestamptz(3)
+  recoveredFromId    String?      @unique @map("recovered_from_id") @db.Uuid
+  ipAddress          String?      @map("ip_address") @db.VarChar(45)
+  courier            String?
+  trackingNumber     String?      @map("tracking_number")
+  courierService     String?      @map("courier_service")
+  consignmentId      String?      @map("consignment_id")
+  courierStatus      String?      @map("courier_status")
+  courierFee         Int?         @map("courier_fee")
+  codAmount          Int?         @map("cod_amount")
+  courierSentAt      DateTime?    @map("courier_sent_at") @db.Timestamptz(3)
+  courierSyncedAt    DateTime?    @map("courier_synced_at") @db.Timestamptz(3)
   /// The courier paid this parcel's COD to us ("Mark received" on Courier & COD).
-  codSettledAt     DateTime?    @map("cod_settled_at") @db.Timestamptz(3)
-  couponCode       String?      @map("coupon_code")
+  codSettledAt       DateTime?    @map("cod_settled_at") @db.Timestamptz(3)
+  couponCode         String?      @map("coupon_code")
+  /// When Purchase went to Meta (Conversions API); null = not yet. Sent once per order.
+  metaPurchaseSentAt DateTime?    @map("meta_purchase_sent_at") @db.Timestamptz(3)
   /// Thank-you page offer: "added" (a post_purchase line is in the order) or "declined"; null = not answered.
-  postOffer        String?      @map("post_offer") @db.VarChar(10)
+  postOffer          String?      @map("post_offer") @db.VarChar(10)
   /// the delivery offer that set the delivery charge, if any
-  deliveryOfferId  String?      @map("delivery_offer_id") @db.Uuid
+  deliveryOfferId    String?      @map("delivery_offer_id") @db.Uuid
   /// Secret for the customer's confirmation link (/orders/<number>?t=<token>); null for POS/admin orders.
-  accessToken      String?      @unique @map("access_token") @db.VarChar(64)
-  subtotal         Int
-  discount         Int          @default(0)
+  accessToken        String?      @unique @map("access_token") @db.VarChar(64)
+  subtotal           Int
+  discount           Int          @default(0)
   /// Paid in advance (bKash/Nagad); cash to collect = total - advance.
-  advance          Int          @default(0)
+  advance            Int          @default(0)
   /// Taka asked from the online gateway (bKash plan: 50 / 75 / 100 % of the total).
-  onlineAmount     Int?         @map("online_amount")
-  shippingFee      Int          @default(0) @map("shipping_fee")
-  total            Int
-  createdAt        DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt        DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+  onlineAmount       Int?         @map("online_amount")
+  shippingFee        Int          @default(0) @map("shipping_fee")
+  total              Int
+  createdAt          DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   user          User?               @relation(fields: [userId], references: [id], onDelete: SetNull)
   assignedTo    User?               @relation("OrderAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)

@@ -1,15 +1,26 @@
 import { createHash } from 'node:crypto';
 import { Injectable, Logger } from '@nestjs/common';
-import { FACEBOOK_PIXEL_ID } from '@ehans/shared';
+import { FACEBOOK_PIXEL_ID, type MetaPurchaseTrigger } from '@ehans/shared';
 import { SettingsService } from './settings.service.js';
 
 const GRAPH = 'https://graph.facebook.com/v21.0';
 const sha256 = (v: string) => createHash('sha256').update(v).digest('hex');
 
+export interface MetaPurchase {
+  number: string;
+  total: number;
+  phone: string;
+  email: string | null;
+  ip: string | null;
+  sourceUrl: string | null;
+}
+
 /**
- * Marketing → Tracking: Meta Conversions API. Sends the Purchase event from the server too, so
- * ad blockers and iPhone limits lose fewer sales. The event id is the order number, the same as
- * the browser pixel's, so Meta counts each sale once. Never blocks or fails an order.
+ * Marketing → Tracking: Meta Conversions API. Sends the Purchase event from the server, so ad
+ * blockers and iPhone limits lose fewer sales. The event id is the browser pixel's
+ * ("order-<number>"), so Meta counts each sale once. When it is sent (order placed, confirmed or
+ * delivered) is decided by the orders module (MetaPurchaseEvents), which also keeps it to once
+ * per order. Never blocks or fails an order.
  */
 @Injectable()
 export class MetaCapiService {
@@ -17,40 +28,29 @@ export class MetaCapiService {
 
   constructor(private readonly settings: SettingsService) {}
 
-  purchase(order: {
-    number: string;
-    total: number;
-    phone: string;
-    email: string | null;
-    ip: string | null;
-    sourceUrl: string | null;
-  }): void {
-    void this.send(order).catch((error: unknown) =>
-      this.logger.warn('meta capi purchase failed', {
-        number: order.number,
-        error: error instanceof Error ? error.message : 'failed',
-      }),
-    );
-  }
-
-  private async send(order: {
-    number: string;
-    total: number;
-    phone: string;
-    email: string | null;
-    ip: string | null;
-    sourceUrl: string | null;
-  }): Promise<void> {
+  /** null when Purchase can't go out from the server (switched off, no token or no pixel ID). */
+  async readyTrigger(): Promise<MetaPurchaseTrigger | null> {
     const [capi, ids] = await Promise.all([this.settings.metaCapi(), this.settings.tracking()]);
     const pixel = ids.facebookPixelId;
-    if (!capi.enabled || !capi.token || !pixel || !FACEBOOK_PIXEL_ID.test(pixel)) return;
+    if (!capi.enabled || !capi.token || !pixel || !FACEBOOK_PIXEL_ID.test(pixel)) return null;
+    return capi.purchaseTrigger;
+  }
+
+  /** Sends one Purchase; throws when Meta refuses it (the caller decides whether to retry). */
+  async sendPurchase(order: MetaPurchase): Promise<void> {
+    const [capi, ids] = await Promise.all([this.settings.metaCapi(), this.settings.tracking()]);
+    const pixel = ids.facebookPixelId;
+    if (!capi.enabled || !capi.token || !pixel || !FACEBOOK_PIXEL_ID.test(pixel)) {
+      throw new Error('Conversions API is off');
+    }
     const digits = order.phone.replace(/\D/g, '').replace(/^0/, '880');
     const body = {
       data: [
         {
           event_name: 'Purchase',
           event_time: Math.floor(Date.now() / 1000),
-          event_id: order.number,
+          // the browser pixel's eventID (lib/tracking.ts): Meta drops whichever arrives second
+          event_id: `order-${order.number}`,
           action_source: 'website',
           ...(order.sourceUrl ? { event_source_url: order.sourceUrl } : {}),
           user_data: {

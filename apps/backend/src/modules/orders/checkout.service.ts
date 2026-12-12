@@ -41,7 +41,7 @@ import { bestDeliveryOffer, type LiveDeliveryOffer } from '../coupons/delivery-o
 import { DeliveryOffersService } from '../coupons/delivery-offers.service.js';
 import { LandingService } from '../landing/landing.service.js';
 import { FraudService } from '../fraud/fraud.service.js';
-import { MetaCapiService } from '../settings/meta-capi.service.js';
+import { MetaPurchaseEvents } from './meta-purchase-events.js';
 import { SettingsService } from '../settings/settings.service.js';
 import { CheckoutOtpService } from './checkout-otp.service.js';
 import { IncompleteService } from './incomplete.service.js';
@@ -144,7 +144,7 @@ export class CheckoutService {
     private readonly fraud: FraudService,
     private readonly panel: OrderPanelService,
     private readonly settings: SettingsService,
-    private readonly capi: MetaCapiService,
+    private readonly metaEvents: MetaPurchaseEvents,
     private readonly incomplete: IncompleteService,
     private readonly coupons: CouponsService,
     private readonly deliveryOffers: DeliveryOffersService,
@@ -484,15 +484,9 @@ export class CheckoutService {
       phone: input.phone,
       total: totals.total,
     });
-    // Marketing → Tracking: server-side Purchase (Meta Conversions API), in the background
-    this.capi.purchase({
-      number: order.number,
-      total: totals.total,
-      phone: input.phone,
-      email: input.email || null,
-      ip: ip ?? null,
-      sourceUrl: null,
-    });
+    // Marketing → Tracking: server-side Purchase (Meta Conversions API) when it is sent at
+    // order time; "when confirmed / delivered" waits for the order panel
+    void this.metaEvents.placed(order.number, { ip: ip ?? null });
     // fraud check in the background: the admin list shows it without anyone pressing Check
     if (this.fraud.enabled && rules.autoCheck) {
       void this.fraud

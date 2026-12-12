@@ -13,6 +13,7 @@ import { ApiConsumes, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagg
 import {
   type AdminUser,
   type MetaCapiView,
+  type PublicTrackingSettings,
   type PanelSettings,
   type PublicStoreSettings,
   type StoreSettings,
@@ -31,6 +32,7 @@ import {
   StoreSettingsDto,
   TrackingSettingsDto,
 } from './dto/store-settings.dto.js';
+import { MetaCapiService } from './meta-capi.service.js';
 import { SettingsService } from './settings.service.js';
 
 @ApiTags('settings')
@@ -41,6 +43,7 @@ export class SettingsController {
   constructor(
     private readonly settings: SettingsService,
     private readonly branding: BrandingService,
+    private readonly capi: MetaCapiService,
   ) {}
 
   @Get('store/settings')
@@ -148,9 +151,11 @@ export class SettingsController {
   @Get('store/tracking')
   @Header('Cache-Control', 'public, max-age=60')
   @ApiOperation({ summary: 'Pixel IDs the storefront loads (public by nature)' })
-  @ApiOkResponse({ description: 'TrackingSettings' })
-  publicTracking(): Promise<TrackingSettings> {
-    return this.settings.tracking();
+  @ApiOkResponse({ description: 'PublicTrackingSettings' })
+  async publicTracking(): Promise<PublicTrackingSettings> {
+    const [ids, trigger] = await Promise.all([this.settings.tracking(), this.capi.readyTrigger()]);
+    // a delayed Purchase is sent by the server only: the browser pixel must not send it at checkout
+    return { ...ids, metaPurchaseDelayed: trigger !== null && trigger !== 'placed' };
   }
 
   @Get('admin/settings/tracking')
@@ -241,6 +246,7 @@ export class SettingsController {
       enabled: c.enabled,
       tokenHint: c.token ? `••••${c.token.slice(-4)}` : null,
       testCode: c.testCode,
+      purchaseTrigger: c.purchaseTrigger,
     };
   }
 
@@ -258,8 +264,13 @@ export class SettingsController {
       enabled: body.enabled && Boolean(token),
       token,
       testCode: body.testCode,
+      purchaseTrigger: body.purchaseTrigger,
     });
-    this.logger.log('meta capi saved', { staffId: admin.id, enabled: body.enabled });
+    this.logger.log('meta capi saved', {
+      staffId: admin.id,
+      enabled: body.enabled,
+      purchaseTrigger: body.purchaseTrigger,
+    });
     return this.metaCapi();
   }
 }

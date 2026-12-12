@@ -4,7 +4,7 @@ import {
   GOOGLE_TAG_ID,
   GTM_ID,
   TIKTOK_PIXEL_ID,
-  type TrackingSettings,
+  type PublicTrackingSettings,
 } from '@ehans/shared';
 import Script from 'next/script';
 import { connection } from 'next/server';
@@ -16,7 +16,7 @@ import { PixelPageViews } from './pixel-page-views';
  * The official base snippets of each pixel (Meta, Google tag, TikTok), loaded after the page is
  * interactive. IDs are re-checked against their format before they go into a script.
  */
-function Pixels({ ids }: { ids: TrackingSettings }) {
+function Pixels({ ids }: { ids: PublicTrackingSettings }) {
   const facebook =
     ids.facebookPixelId && FACEBOOK_PIXEL_ID.test(ids.facebookPixelId) ? ids.facebookPixelId : null;
   const google = ids.googleTagId && GOOGLE_TAG_ID.test(ids.googleTagId) ? ids.googleTagId : null;
@@ -26,7 +26,13 @@ function Pixels({ ids }: { ids: TrackingSettings }) {
   const clarity = ids.clarityId && CLARITY_ID.test(ids.clarityId) ? ids.clarityId : null;
   if (!facebook && !google && !tiktok && !gtm && !clarity) return null;
 
-  const flags = JSON.stringify({ facebook: !!facebook, google: !!google, tiktok: !!tiktok });
+  const flags = JSON.stringify({
+    facebook: !!facebook,
+    google: !!google,
+    tiktok: !!tiktok,
+    // Marketing → Tracking event delay: the server sends Meta's Purchase later
+    metaPurchaseDelayed: !!facebook && ids.metaPurchaseDelayed,
+  });
   return (
     <>
       <Script id="ehans-pixels" strategy="afterInteractive">

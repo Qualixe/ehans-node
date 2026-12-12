@@ -22,7 +22,7 @@ import type {
   PaymentStatus,
 } from '@ehans/shared';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import { MetaCapiService } from '../settings/meta-capi.service.js';
+import { MetaPurchaseEvents } from './meta-purchase-events.js';
 import { type BkashClient, BkashError } from '../payments/bkash-client.js';
 import { BkashService } from '../payments/bkash.service.js';
 import { GatewaysService } from '../payments/gateways.service.js';
@@ -59,7 +59,7 @@ export class OrderPaymentsService implements OnModuleInit, OnModuleDestroy {
     private readonly panel: OrderPanelService,
     private readonly sms: SmsService,
     private readonly gateways: GatewaysService,
-    private readonly capi: MetaCapiService,
+    private readonly metaEvents: MetaPurchaseEvents,
   ) {}
 
   onModuleInit(): void {
@@ -417,14 +417,7 @@ export class OrderPaymentsService implements OnModuleInit, OnModuleDestroy {
       phone: order.phone,
       total: order.total,
     });
-    this.capi.purchase({
-      number,
-      total: order.total,
-      phone: order.phone,
-      email: null,
-      ip: null,
-      sourceUrl: null,
-    });
+    void this.metaEvents.placed(number);
     return true;
   }
 

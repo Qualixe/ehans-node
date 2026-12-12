@@ -7,8 +7,10 @@ import {
   DEFAULT_SEO,
   DEFAULT_STORE_SETTINGS,
   DEFAULT_TRACKING,
+  META_PURCHASE_TRIGGERS,
   type FooterContent,
   type HomeContent,
+  type MetaPurchaseTrigger,
   type PanelSettings,
   type SecuritySettings,
   type SeoSettings,
@@ -18,6 +20,14 @@ import {
 import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { AuthService } from '../auth/auth.service.js';
+
+/** Marketing → Tracking: Meta Conversions API (the token never leaves the server). */
+export interface MetaCapiSettings {
+  enabled: boolean;
+  token: string | null;
+  testCode: string;
+  purchaseTrigger: MetaPurchaseTrigger;
+}
 
 const CACHE_MS = 30_000;
 
@@ -127,11 +137,20 @@ export class SettingsService implements OnModuleInit {
   }
 
   /** Marketing → Meta Conversions API (the token stays on the server). */
-  metaCapi(): Promise<{ enabled: boolean; token: string | null; testCode: string }> {
-    return this.get('meta_capi', { enabled: false, token: null as string | null, testCode: '' });
+  async metaCapi(): Promise<MetaCapiSettings> {
+    const saved = await this.get<Partial<MetaCapiSettings>>('meta_capi', {});
+    return {
+      enabled: saved.enabled ?? false,
+      token: saved.token ?? null,
+      testCode: saved.testCode ?? '',
+      // older saves have no timing: Purchase at once, as before
+      purchaseTrigger: META_PURCHASE_TRIGGERS.includes(saved.purchaseTrigger as MetaPurchaseTrigger)
+        ? (saved.purchaseTrigger as MetaPurchaseTrigger)
+        : 'placed',
+    };
   }
 
-  setMetaCapi(value: { enabled: boolean; token: string | null; testCode: string }) {
+  setMetaCapi(value: MetaCapiSettings) {
     return this.set('meta_capi', value);
   }
 

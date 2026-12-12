@@ -38,6 +38,7 @@ import { FraudService } from '../fraud/fraud.service.js';
 import { SettingsService } from '../settings/settings.service.js';
 import { SmsService } from '../sms/sms.service.js';
 import { orderNumber } from './checkout.service.js';
+import { MetaPurchaseEvents } from './meta-purchase-events.js';
 import { addDays, startOfDay } from './dhaka-time.js';
 
 const toDb = (s: OrderStatusName) => s.toUpperCase() as OrderStatus;
@@ -129,6 +130,7 @@ export class OrderPanelService {
     private readonly settings: SettingsService,
     private readonly coupons: CouponsService,
     private readonly sms: SmsService,
+    private readonly metaEvents: MetaPurchaseEvents,
   ) {}
 
   // ---------------------------------------------------------------- list
@@ -699,6 +701,8 @@ export class OrderPanelService {
 
   /** Customer SMS for a status change, sent after the change is saved (never blocks it). */
   notify(number: string, to: OrderStatusName): void {
+    // Marketing → Tracking: a delayed Purchase goes to Meta once the order is confirmed / delivered
+    void this.metaEvents.statusChanged(number, to);
     const event = SMS_FOR_STATUS[to];
     if (!event) return;
     void this.prisma.order

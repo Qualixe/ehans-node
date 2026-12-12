@@ -3,7 +3,9 @@ import {
   CLARITY_ID,
   FACEBOOK_PIXEL_ID,
   GTM_ID,
+  META_PURCHASE_TRIGGERS,
   type MetaCapiInput,
+  type MetaPurchaseTrigger,
   type PanelSettings,
   type SeoSettings,
   GOOGLE_TAG_ID,
@@ -182,6 +184,10 @@ export class MetaCapiDto implements MetaCapiInput {
   @IsString()
   @Matches(/^(|[A-Z0-9]{4,20})$/, { message: 'The test event code looks like TEST12345.' })
   testCode: string;
+
+  @ApiProperty({ enum: META_PURCHASE_TRIGGERS, description: 'When Purchase is sent to Meta' })
+  @IsIn(META_PURCHASE_TRIGGERS)
+  purchaseTrigger: MetaPurchaseTrigger;
 }
 
 const trimmed = ({ value }: { value: unknown }) =>
