@@ -154,7 +154,7 @@ export function ThankYouView({
   const payment = PAYMENT_METHOD_LABELS[order.paymentMethod] ?? order.paymentMethod;
 
   return (
-    // .ty-page: the thank-you page shows without the store header, footer and cart tab
+    // .ty-page: the thank-you page shows the store header and footer, without the cart tab
     <div className="dco ty-page">
       <div className="container thanks">
         <div className="ok" aria-hidden="true">

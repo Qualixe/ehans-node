@@ -48,7 +48,7 @@ export function SideCart() {
     panel === 'cart' ||
     pathname === '/cart' ||
     pathname.startsWith('/checkout') ||
-    // the thank-you page (/orders/<number>) has no store chrome
+    // the thank-you page (/orders/<number>) has no cart tab
     pathname.startsWith('/orders/');
   return (
     <button

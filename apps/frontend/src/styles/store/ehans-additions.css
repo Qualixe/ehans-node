@@ -1758,12 +1758,8 @@ body:has(.ehans-sb.show) .wa-float { bottom: 90px; }
     .qx .sep { margin: 14px -14px; }
 }
 
-/* Thank-you page (/orders/<number>, .ty-page): no store header, footer or floating cart tab.
-   :has() applies it from the first paint (the header script's body padding is reset too). */
-body:has(.ty-page) .dh,
-body:has(.ty-page) footer.footer,
+/* Thank-you page (/orders/<number>, .ty-page): store header and footer, no floating cart tab. */
 body:has(.ty-page) .ehans-side-cart { display: none !important; }
-body:has(.ty-page) { padding-top: 0 !important; }
 
 /* bKash / Nagad logos on the Send Money and gateway choices (quick checkout, checkout page) */
 .qx .pm-logo img { display: block; height: 26px; width: auto; max-width: 72px; object-fit: contain; border-radius: 5px; }
