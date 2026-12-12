@@ -15,6 +15,7 @@ import type {
   AccountStatement,
   AccountTransaction,
   CategoryAmount,
+  AccountsMonth,
   AccountsOverview,
   AccountsPlan,
   AdminUser,
@@ -43,6 +44,15 @@ export class AccountsController {
   @ApiOkResponse({ description: 'AccountsOverview' })
   overview(@Query() q: MonthQueryDto): Promise<AccountsOverview> {
     return this.accounts.overview(q.month);
+  }
+
+  @Get('month')
+  @ApiOperation({
+    summary: 'A month of entries with opening balances (Cash book, Income, Expenses)',
+  })
+  @ApiOkResponse({ description: 'AccountsMonth' })
+  month(@Query() q: MonthQueryDto): Promise<AccountsMonth> {
+    return this.accounts.month(q.month);
   }
 
   @Put('plan')

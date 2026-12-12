@@ -8,6 +8,7 @@ import {
 import {
   type AccountStatement,
   type AccountTransaction,
+  type AccountsMonth,
   type AccountsOverview,
   type AccountsPlan,
   DEFAULT_ACCOUNTS_PLAN,
@@ -175,7 +176,29 @@ export class AccountsService {
 
   async transactions(f: TransactionFilters): Promise<TransactionsPage> {
     const page = f.page ?? 1;
+    const q = f.q?.trim();
+    const amount =
+      q && /^\d+$/.test(q.replace(/[,৳\s]/g, '')) ? Number(q.replace(/[,৳\s]/g, '')) : null;
+    const cats = q
+      ? [...Object.entries(EXPENSE_CATEGORIES), ...Object.entries(INCOME_CATEGORIES)]
+          .filter(([, c]) => c.label.toLowerCase().includes(q.toLowerCase()))
+          .map(([k]) => k)
+      : [];
+    const search: Prisma.AccountTransactionWhereInput[] = q
+      ? [
+          {
+            OR: [
+              { note: { contains: q, mode: 'insensitive' } },
+              { account: { name: { contains: q, mode: 'insensitive' } } },
+              { toAccount: { name: { contains: q, mode: 'insensitive' } } },
+              ...(amount !== null && amount <= 2_000_000_000 ? [{ amount }] : []),
+              ...(cats.length ? [{ category: { in: cats } }] : []),
+            ],
+          },
+        ]
+      : [];
     const where: Prisma.AccountTransactionWhereInput = {
+      ...(search.length ? { AND: search } : {}),
       ...(f.type ? { type: f.type.toUpperCase() as DbType } : {}),
       ...(f.accountId ? { OR: [{ accountId: f.accountId }, { toAccountId: f.accountId }] } : {}),
       ...(f.category ? { category: f.category } : {}),
@@ -356,6 +379,110 @@ export class AccountsService {
       recent: recent.map(toTransaction),
       plan,
     };
+  }
+
+  /**
+   * One month of entries for the Cash book, Income and Expenses screens (client's Accounts demo):
+   * all entries up to today (or the month's last day), each account's balance when the month
+   * began, the month before up to the same day, and the last 30 days' balances (sparklines).
+   */
+  async month(month?: string, now = new Date()): Promise<AccountsMonth> {
+    const today = dhakaToday(now);
+    const thisMonth = today.slice(0, 7);
+    const key = month && month < thisMonth ? month : thisMonth;
+    const current = key === thisMonth;
+    const daysInMonth = monthDays(key);
+    const day = current ? Number(today.slice(8, 10)) : daysInMonth;
+    const from = `${key}-01`;
+    const to = `${key}-${pad2(day)}`;
+    const prevKey = shiftMonth(key, -1);
+    const prevTo = `${prevKey}-${pad2(Math.min(day, monthDays(prevKey)))}`;
+    const sparkFrom = dhakaToday(new Date(now.getTime() - 29 * 86_400_000));
+    const [accounts, opening, sparkOpening, rows, sparkRows, prevSums, plan] = await Promise.all([
+      this.accounts(),
+      this.balancesBefore(from),
+      this.balancesBefore(sparkFrom),
+      this.prisma.accountTransaction.findMany({
+        where: { occurredOn: { gte: dayToDate(from), lte: dayToDate(to) } },
+        include: txInclude,
+        orderBy: [{ occurredOn: 'asc' }, { createdAt: 'asc' }],
+        take: 5000,
+      }),
+      this.prisma.accountTransaction.findMany({
+        where: { occurredOn: { gte: dayToDate(sparkFrom), lte: dayToDate(today) } },
+        select: { occurredOn: true, type: true, amount: true, accountId: true, toAccountId: true },
+      }),
+      this.prisma.accountTransaction.groupBy({
+        by: ['type'],
+        where: {
+          occurredOn: { gte: dayToDate(`${prevKey}-01`), lte: dayToDate(prevTo) },
+          type: { in: [DbType.INCOME, DbType.EXPENSE] },
+        },
+        _sum: { amount: true },
+      }),
+      this.plan(),
+    ]);
+    const last30: Record<string, number[]> = {};
+    for (const a of accounts) {
+      let balance = a.openingBalance + (sparkOpening.get(a.id) ?? 0);
+      const days: number[] = [];
+      for (let i = 0; i < 30; i++) {
+        const d = dhakaToday(new Date(now.getTime() - (29 - i) * 86_400_000));
+        for (const r of sparkRows) {
+          if (dateToDay(r.occurredOn) !== d) continue;
+          if (r.type === DbType.INCOME && r.accountId === a.id) balance += r.amount;
+          else if (r.type === DbType.EXPENSE && r.accountId === a.id) balance -= r.amount;
+          else if (r.type === DbType.TRANSFER) {
+            if (r.accountId === a.id) balance -= r.amount;
+            if (r.toAccountId === a.id) balance += r.amount;
+          }
+        }
+        days.push(balance);
+      }
+      last30[a.id] = days;
+    }
+    const prevOf = (t: DbType) => prevSums.find((p) => p.type === t)?._sum.amount ?? 0;
+    return {
+      month: { key, label: monthLabel(key), current, day, daysInMonth },
+      previous: {
+        key: prevKey,
+        label: monthLabel(prevKey),
+        income: prevOf(DbType.INCOME),
+        expense: prevOf(DbType.EXPENSE),
+      },
+      accounts,
+      opening: Object.fromEntries(
+        accounts.map((a) => [a.id, a.openingBalance + (opening.get(a.id) ?? 0)]),
+      ),
+      entries: rows.map(toTransaction),
+      last30,
+      plan,
+    };
+  }
+
+  /** What every entry before `day` did to each account (add the opening balance). */
+  private async balancesBefore(day: string): Promise<Map<string, number>> {
+    const where = { occurredOn: { lt: dayToDate(day) } };
+    const [outs, ins] = await Promise.all([
+      this.prisma.accountTransaction.groupBy({
+        by: ['accountId', 'type'],
+        where,
+        _sum: { amount: true },
+      }),
+      this.prisma.accountTransaction.groupBy({
+        by: ['toAccountId'],
+        where: { ...where, type: DbType.TRANSFER },
+        _sum: { amount: true },
+      }),
+    ]);
+    const m = new Map<string, number>();
+    for (const r of outs) {
+      const amount = r._sum.amount ?? 0;
+      m.set(r.accountId, (m.get(r.accountId) ?? 0) + (r.type === DbType.INCOME ? amount : -amount));
+    }
+    for (const r of ins)
+      if (r.toAccountId) m.set(r.toAccountId, (m.get(r.toAccountId) ?? 0) + (r._sum.amount ?? 0));
+    return m;
   }
 
   // ---------------------------------------------------------------- budgets & owner salary

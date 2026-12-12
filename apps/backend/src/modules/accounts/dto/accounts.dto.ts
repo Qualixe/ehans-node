@@ -138,6 +138,12 @@ export class TransactionFiltersDto implements TransactionFilters {
   @Min(1)
   @Max(10_000)
   page?: number;
+
+  @ApiPropertyOptional({ description: 'Search notes, account names and amounts', maxLength: 80 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  q?: string;
 }
 
 export class PlQueryDto {

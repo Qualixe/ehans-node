@@ -192,6 +192,14 @@ eCommerce **modular monolith** in a pnpm workspace:
     (balances at a past month's end), this month vs the same days of last month by category, monthly budgets and owner
     salary (app_settings `accounts_plan`, `PUT admin/accounts/plan`, `AccountsPlan`; owner salary counts the
     `withdrawal` category), monthly bills (`bills.due_day`) plus last month's staff salary on `plan.salaryDay`.
+    **Cash book** (`GET admin/accounts/month?month=` → `AccountsMonth`: entries, opening balance per account,
+    last 30 days' balances): day rows with opening / in / out / closing (all money leaves transfers out), per-account
+    card with sparkline, search across all months (`transactions?q=`: note, account, category name or amount), CSV,
+    print, opening balances, count cash (difference saved as other income/expense). **Income / Expenses**: same month
+    data, category chips (budget bar), account cards, add money / expense / transfer pop-ups (`entry-modal.tsx`, also
+    on Overview); **Monthly bills** pop-up lives on Expenses (`?bills=1`, `BillsButton`). **Salary**: sal-sum, owner
+    card (withdrawals vs `ownerSalary`), Pay everyone, salary sheet and payslips (print via `ac-print.ts`). No bonus /
+    cut / night shift / loans / month locking yet (the demo has them; no data for them).
   - **Couriers** (`/admin/shipments`, tabs Setup / Parcels): default courier + auto-send on confirm
     (`CourierService.savePreferences`, `OrderCourierService.autoSend`; Steadfast or CarryBee). Couriers: Steadfast,
     Pathao, **CarryBee** (merchant API `developers.carrybee.com` / sandbox `stage-sandbox.carrybee.com`, Client-ID /

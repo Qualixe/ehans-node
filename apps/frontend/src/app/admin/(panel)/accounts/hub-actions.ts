@@ -5,6 +5,7 @@ import type {
   BillInput,
   BillPaymentInput,
   EmployeeInput,
+  MoneyAccountInput,
   PayrollPaymentInput,
   SupplierDetail,
   SupplierInput,
@@ -127,4 +128,14 @@ export async function deleteBillPayment(id: string) {
 
 export async function saveAccountsPlan(input: AccountsPlan) {
   return run(() => send('/accounts/plan', 'PUT', input), 'Could not save.');
+}
+
+// ---------------------------------------------------------------- opening balances
+
+/** Cash book → Opening balances (demo openAcOpenBal): rename accounts and set what each began with. */
+export async function saveOpeningBalances(list: { id: string; input: MoneyAccountInput }[]) {
+  return run(async () => {
+    for (const a of list) await send(`/accounts/money/${a.id}`, 'PUT', a.input);
+    return null;
+  }, 'Could not save the opening balances.');
 }

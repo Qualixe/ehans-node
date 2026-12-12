@@ -63,7 +63,7 @@ type Dialog =
   | { kind: 'detail'; detail: SupplierDetail }
   | null;
 
-/** Accounts → Suppliers (client's final demo pageSuppliers). */
+/** Accounts → Suppliers (client's Accounts demo acSuppliers). */
 function Screen({
   page,
   choices,
@@ -86,6 +86,7 @@ function Screen({
     openBuy && manage && page.suppliers.length ? { kind: 'buy', supplierId: null } : null,
   );
   const [sure, setSure] = useState<string | null>(null);
+  const [q, setQ] = useState('');
   const S = page.suppliers;
   const due = S.reduce((n, s) => n + s.due, 0);
   const owed = S.filter((s) => s.due > 0).length;
@@ -102,100 +103,115 @@ function Screen({
       setDialog({ kind: 'detail', detail: r.data });
     });
 
+  const words = q.trim().toLowerCase();
+  const rows = S.filter(
+    (s) => !words || `${s.name} ${s.phone ?? ''} ${s.address ?? ''}`.toLowerCase().includes(words),
+  );
+  const right = { textAlign: 'right' } as const;
+  const ini = (name: string) =>
+    name
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((w) => w[0]!.toUpperCase())
+      .join('');
+
   return (
-    <div className="rep">
-      <div className="rep-head">
+    <div className="ac-page">
+      <div className="ac-top">
         <div>
           <h2 className="dash-h">Suppliers</h2>
           <div className="small muted">
-            Who you buy from, what you bought and what you still owe
+            {S.length} {S.length === 1 ? 'supplier' : 'suppliers'} · bought {tk(page.month.bought)}{' '}
+            this month ({page.month.purchases}{' '}
+            {page.month.purchases === 1 ? 'purchase' : 'purchases'}) · paid {tk(page.month.paid)}
+            {due
+              ? ` · you owe ${tk(due)} to ${owed === 1 ? '1 supplier' : `${owed} suppliers`}`
+              : ''}
           </div>
         </div>
-        {manage ? (
-          <div className="row">
-            <button
-              type="button"
-              className="btn"
-              onClick={() => setDialog({ kind: 'supplier', row: null })}
-            >
-              <Icon name="plus" />
-              Add supplier
-            </button>
-            <button
-              type="button"
-              className="btn primary"
-              onClick={() =>
-                S.length
-                  ? setDialog({ kind: 'buy', supplierId: null })
-                  : (toast('Add a supplier first'), setDialog({ kind: 'supplier', row: null }))
-              }
-            >
-              <Icon name="plus" />
-              Product purchase
-            </button>
-          </div>
-        ) : null}
-      </div>
-      <div className="top3">
-        <div className="card t3">
-          <span>Suppliers</span>
-          <b className="num">{S.length}</b>
-          <small>{S.filter((s) => s.bought).length} with purchases</small>
-        </div>
-        <div className="card t3">
-          <span>Bought this month</span>
-          <b className="num">{tk(page.month.bought)}</b>
-          <small>{page.month.purchases} purchases</small>
-        </div>
-        <div className="card t3">
-          <span>Paid this month</span>
-          <b className="num" style={{ color: 'var(--ok)' }}>
-            {tk(page.month.paid)}
-          </b>
-          <small>To suppliers</small>
-        </div>
-        <div className="card t3 dark">
-          <span>You still owe</span>
-          <b className="num">{tk(due)}</b>
-          <small>{owed === 1 ? '1 supplier has due' : `${owed} suppliers have due`}</small>
+        <div className="row" style={{ gap: 8 }}>
+          <input
+            className="inp sm"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="e.g. Islampur or 0171"
+            aria-label="Search suppliers"
+            style={{ width: 200 }}
+          />
+          {manage ? (
+            <>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => setDialog({ kind: 'supplier', row: null })}
+              >
+                <Icon name="plus" />
+                Add supplier
+              </button>
+              <button
+                type="button"
+                className="btn primary"
+                onClick={() =>
+                  S.length
+                    ? setDialog({ kind: 'buy', supplierId: null })
+                    : (toast('Add a supplier first'), setDialog({ kind: 'supplier', row: null }))
+                }
+              >
+                <Icon name="box" />
+                Product purchase
+              </button>
+            </>
+          ) : null}
         </div>
       </div>
 
-      <div className="card dc">
-        <div className="dc-h">
-          <h3>Supplier list</h3>
-          <span className="small muted">Click a name to see every purchase</span>
-        </div>
+      <div className="card dc" style={{ padding: 0 }}>
         <div className="tbl-wrap">
           <table className="simple st">
             <thead>
               <tr>
                 <th>Supplier</th>
-                <th>Products they supply</th>
-                <th style={{ textAlign: 'right' }}>Total bought</th>
-                <th style={{ textAlign: 'right' }}>Paid</th>
-                <th style={{ textAlign: 'right' }}>Due</th>
-                <th>Last buy</th>
+                <th>Contact</th>
+                <th>Products</th>
+                <th style={right}>This month</th>
+                <th style={right}>All time</th>
+                <th>Last bought</th>
                 <th></th>
               </tr>
             </thead>
             <tbody>
-              {S.length ? (
-                S.map((s) => (
+              {rows.length ? (
+                rows.map((s) => (
                   <tr key={s.id}>
                     <td>
-                      <button type="button" className="linkname" onClick={() => open(s.id)}>
-                        {s.name}
-                      </button>
-                      <div className="phone small">
-                        <span className="n muted">{s.phone ? fmtPhone(s.phone) : ''}</span>
+                      <div className="row" style={{ gap: 10 }}>
+                        <span
+                          className="ac-ph ini"
+                          style={{ width: 34, height: 34, fontSize: 13 }}
+                          aria-hidden="true"
+                        >
+                          {ini(s.name)}
+                        </span>
+                        <div style={{ minWidth: 0 }}>
+                          <button type="button" className="linkname" onClick={() => open(s.id)}>
+                            {s.name}
+                          </button>
+                          <div className="small muted ell" style={{ maxWidth: 220 }}>
+                            {s.address ?? s.note ?? ''}
+                          </div>
+                        </div>
+                      </div>
+                    </td>
+                    <td>
+                      <div className="sp-ct">
                         {s.phone ? (
                           <>
-                            <a className="ibtn sm call" href={`tel:+88${s.phone}`} title="Call">
+                            <a href={`tel:${s.phone}`} title="Call">
                               <Icon name="phone" />
+                              {fmtPhone(s.phone)}
                             </a>
                             <a
-                              className="ibtn sm wa"
                               href={`https://wa.me/88${s.phone}`}
                               target="_blank"
                               rel="noopener"
@@ -204,13 +220,15 @@ function Screen({
                               <Icon name="wa" />
                             </a>
                           </>
-                        ) : null}
+                        ) : (
+                          <span className="small muted">—</span>
+                        )}
                       </div>
                     </td>
                     <td>
-                      <div className="sup-prods">
+                      <div className="sup-pr" style={{ minHeight: 0 }}>
                         {s.products.length ? (
-                          s.products.map((p) => (
+                          s.products.slice(0, 5).map((p) => (
                             <span
                               key={p.id}
                               className="thumb"
@@ -221,24 +239,25 @@ function Screen({
                             </span>
                           ))
                         ) : (
-                          <span className="small muted">{s.note ?? '—'}</span>
+                          <span className="small muted">—</span>
                         )}
+                        {s.products.length > 5 ? (
+                          <span className="small muted">+{s.products.length - 5}</span>
+                        ) : null}
                       </div>
                     </td>
-                    <td className="num" style={{ textAlign: 'right' }}>
+                    <td className="num" style={right}>
+                      {s.monthBought ? tk(s.monthBought) : <span className="muted">—</span>}
+                    </td>
+                    <td className="num" style={right}>
                       <b>{tk(s.bought)}</b>
-                    </td>
-                    <td className="num" style={{ textAlign: 'right' }}>
-                      {tk(s.paid)}
-                    </td>
-                    <td className="num" style={{ textAlign: 'right' }}>
                       {s.due ? (
-                        <b style={{ color: 'var(--bad)' }}>{tk(s.due)}</b>
-                      ) : (
-                        <span className="muted">—</span>
-                      )}
+                        <div className="small" style={{ color: 'var(--bad)', fontWeight: 600 }}>
+                          {tk(s.due)} due
+                        </div>
+                      ) : null}
                     </td>
-                    <td className="small">{dd(s.lastPurchase)}</td>
+                    <td className="small muted">{dd(s.lastPurchase)}</td>
                     <td>
                       {manage ? (
                         <div className="acts" style={{ justifyContent: 'flex-end' }}>
@@ -247,6 +266,7 @@ function Screen({
                             className="btn sm"
                             onClick={() => setDialog({ kind: 'buy', supplierId: s.id })}
                           >
+                            <Icon name="box" />
                             Purchase
                           </button>
                           {s.due ? (
@@ -258,6 +278,14 @@ function Screen({
                               Pay {tk(s.due)}
                             </button>
                           ) : null}
+                          <button
+                            type="button"
+                            className="ibtn sm"
+                            aria-label="Edit"
+                            onClick={() => setDialog({ kind: 'supplier', row: s })}
+                          >
+                            <Icon name="edit" />
+                          </button>
                         </div>
                       ) : null}
                     </td>
@@ -266,7 +294,11 @@ function Screen({
               ) : (
                 <tr>
                   <td colSpan={7}>
-                    <div className="empty">No suppliers yet.</div>
+                    <div className="empty">
+                      {S.length
+                        ? 'No supplier matches that search'
+                        : 'No suppliers yet · click Add supplier at the top'}
+                    </div>
                   </td>
                 </tr>
               )}
@@ -275,10 +307,10 @@ function Screen({
         </div>
       </div>
 
-      <div className="card dc">
-        <div className="dc-h">
+      <div className="card dc" style={{ padding: 0 }}>
+        <div className="dc-h" style={{ padding: '16px 18px 0' }}>
           <h3>Recent purchases</h3>
-          <span className="small muted">Stock is added to products automatically</span>
+          <span className="small muted">Stock and buying cost are updated when you choose to</span>
         </div>
         <div className="tbl-wrap">
           <table className="simple st">
@@ -287,9 +319,8 @@ function Screen({
                 <th>Date</th>
                 <th>Supplier</th>
                 <th>Products</th>
-                <th style={{ textAlign: 'right' }}>Total</th>
-                <th style={{ textAlign: 'right' }}>Paid</th>
-                <th style={{ textAlign: 'right' }}>Due</th>
+                <th>Paid</th>
+                <th style={right}>Total</th>
                 <th></th>
               </tr>
             </thead>
@@ -308,21 +339,21 @@ function Screen({
                         <div key={k}>
                           {i.name}{' '}
                           <span className="muted">
-                            × {i.quantity} @ {tk(i.unitCost)}
+                            × {i.quantity} · {tk(i.quantity * i.unitCost)}
                           </span>
                         </div>
                       ))}
                       {b.note ? <div className="muted">{b.note}</div> : null}
                       {b.stockAdded ? null : <div className="muted">Stock not added</div>}
                     </td>
-                    <td className="num" style={{ textAlign: 'right' }}>
-                      <b>{tk(b.total)}</b>
-                    </td>
-                    <td className="num" style={{ textAlign: 'right' }}>
+                    <td className="small">
                       {tk(b.paid)}
+                      {b.total - b.paid ? (
+                        <div style={{ color: 'var(--bad)' }}>{tk(b.total - b.paid)} due</div>
+                      ) : null}
                     </td>
-                    <td className="num" style={{ textAlign: 'right' }}>
-                      {b.total - b.paid ? tk(b.total - b.paid) : <span className="muted">—</span>}
+                    <td className="num" style={right}>
+                      <b>{tk(b.total)}</b>
                     </td>
                     <td>
                       {manage ? (
@@ -354,7 +385,7 @@ function Screen({
                 ))
               ) : (
                 <tr>
-                  <td colSpan={7}>
+                  <td colSpan={6}>
                     <div className="empty">No purchases yet</div>
                   </td>
                 </tr>

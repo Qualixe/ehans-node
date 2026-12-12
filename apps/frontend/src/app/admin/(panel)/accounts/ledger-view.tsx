@@ -1,53 +1,280 @@
 import {
-  type CategoryAmount,
-  EXPENSE_CATEGORIES,
-  INCOME_CATEGORIES,
-  type MoneyAccount,
+  type AccountsMonth,
+  type ExpenseCategory,
+  type PayrollMonth,
   type TransactionsPage,
   canManage,
+  categoryLabel,
 } from '@ehans/shared';
+import Link from 'next/link';
+import { Icon } from '@/components/admin/demo-icon';
 import { ReadOnlyNotice } from '@/components/admin/feedback';
+import {
+  AccIcon,
+  AccLogo,
+  MONTH_RE,
+  MonthNav,
+  money,
+  plural,
+} from '@/components/admin/finance/ac-bits';
+import { EntriesTable } from '@/components/admin/finance/entries-table';
+import { EntryButton } from '@/components/admin/finance/entry-modal';
 import { FinTabs } from '@/components/admin/finance/fin-tabs';
-import { Ledger, type LedgerFilters } from '@/components/admin/finance/ledger';
+import { type CategoryChip, MonthEntries } from '@/components/admin/finance/month-entries';
+import { BudgetButton } from '@/components/admin/finance/overview-plan';
+import { BillsButton } from '@/components/admin/finance/salary-screen';
+import { tk } from '@/components/admin/panel/fmt';
+import { dhakaToday } from '@/lib/admin/format';
 import { adminApi, getCurrentAdmin } from '@/lib/admin/session';
 
 type Search = Record<string, string | string[] | undefined>;
 
 /**
- * The ledger screen shared by Accounts → Income (`/admin/accounts/income`), Expenses
- * (`/admin/accounts/expenses`) and all entries (`/admin/accounts/transactions`).
+ * Accounts → Income (`/admin/accounts/income`) and Expenses (`/admin/accounts/expenses`), the
+ * client's Accounts demo acTxPage: the month's total by account, category chips, the entries.
+ * `/admin/accounts/transactions` keeps the plain list of every entry.
  */
 export async function LedgerView({ type, sp }: { type?: 'income' | 'expense'; sp: Search }) {
-  const str = (k: string) => (typeof sp[k] === 'string' ? (sp[k] as string) : '');
-  const cats: Record<string, unknown> =
-    type === 'income' ? INCOME_CATEGORIES : type === 'expense' ? EXPENSE_CATEGORIES : {};
-  const filters: LedgerFilters = {
-    type,
-    category: str('category') in cats ? str('category') : undefined,
-    page: Math.max(1, Number(str('page')) || 1),
-  };
-  const query = new URLSearchParams({ page: String(filters.page) });
-  if (filters.type) query.set('type', filters.type);
-  if (filters.category) query.set('category', filters.category);
-
-  const [user, accounts, list, spending] = await Promise.all([
+  if (!type) return <AllEntries sp={sp} />;
+  const asked = typeof sp.month === 'string' && MONTH_RE.test(sp.month) ? sp.month : null;
+  const [user, data] = await Promise.all([
     getCurrentAdmin(),
-    adminApi<MoneyAccount[]>('/accounts/money'),
-    adminApi<TransactionsPage>(`/accounts/transactions?${query.toString()}`),
-    adminApi<CategoryAmount[]>('/accounts/spending'),
+    adminApi<AccountsMonth>(`/accounts/month${asked ? `?month=${asked}` : ''}`),
   ]);
+  const payroll =
+    type === 'expense'
+      ? await adminApi<PayrollMonth>(`/accounts/payroll?month=${data.month.key}`)
+      : null;
   const manage = canManage(user, 'accounts');
+  const today = dhakaToday();
+  const thisMonth = today.slice(0, 7);
+  const m = data.month;
+  const income = type === 'income';
+  const mn = m.label.split(' ')[0]!;
+  const pmn = data.previous.label.split(' ')[0]!;
+  const base = income ? '/admin/accounts/income' : '/admin/accounts/expenses';
+
+  const list = data.entries.filter((t) => t.type === type).reverse();
+  const total = list.reduce((n, t) => n + t.amount, 0);
+  const prevTotal = income ? data.previous.income : data.previous.expense;
+  const delta = prevTotal ? Math.round(((total - prevTotal) / prevTotal) * 100) : null;
+  const sums = new Map<string, number>();
+  for (const t of list)
+    sums.set(t.category ?? 'other', (sums.get(t.category ?? 'other') ?? 0) + t.amount);
+  const chips: CategoryChip[] = [...sums.entries()]
+    .map(([key, amount]) => ({
+      key,
+      label: categoryLabel(type, key),
+      amount,
+      budget: income ? undefined : data.plan.budgets[key as ExpenseCategory],
+    }))
+    .sort((a, b) => b.amount - a.amount);
+  const byAccount = data.accounts
+    .map((a) => ({
+      a,
+      v: list.filter((t) => t.account.id === a.id).reduce((n, t) => n + t.amount, 0),
+    }))
+    .filter((x) => x.v);
+  const spent: Partial<Record<string, number>> = Object.fromEntries(sums);
+
+  // income page: money in every account (demo acIncCards)
+  const active = data.accounts.filter((a) => a.isActive);
+  const startAll = data.accounts.reduce((n, a) => n + (data.opening[a.id] ?? 0), 0);
+  const inAll = data.entries.filter((t) => t.type === 'income').reduce((n, t) => n + t.amount, 0);
+  const outAll = data.entries.filter((t) => t.type === 'expense').reduce((n, t) => n + t.amount, 0);
+
+  const summary = (
+    <div className="card ac-sum">
+      <span>{income ? 'Money in this month' : 'Total expenses'}</span>
+      <b className="num" style={{ color: income ? 'var(--ok)' : 'var(--ink)' }}>
+        {tk(total)}
+      </b>
+      <small>
+        {income ? (
+          <>
+            All money you added in {mn} · not your balance
+            <br />
+          </>
+        ) : null}
+        {plural(list.length, 'entry', 'entries')}
+        {delta === null ? null : (
+          <>
+            {' · '}
+            <span style={{ color: delta >= 0 === income ? 'var(--ok)' : 'var(--bad)' }}>
+              {delta >= 0 ? '▲' : '▼'} {Math.abs(delta)}%
+            </span>{' '}
+            vs {m.current ? `same days of ${pmn}` : pmn}
+          </>
+        )}
+      </small>
+      <div className="ac-acc">
+        {byAccount.length ? (
+          byAccount.map(({ a, v }) => (
+            <div key={a.id}>
+              <AccIcon a={a} />
+              <span>{a.name}</span>
+              <b className="num">{tk(v)}</b>
+            </div>
+          ))
+        ) : (
+          <span className="small muted">—</span>
+        )}
+      </div>
+    </div>
+  );
+
   return (
     <>
-      <FinTabs on={type ?? null} />
+      <FinTabs on={type} />
       {manage ? null : <ReadOnlyNotice />}
-      <Ledger
-        accounts={accounts}
-        list={list}
-        spending={spending}
-        filters={filters}
-        manage={manage}
-      />
+      <div className="ac-page">
+        <div className="ac-top">
+          <MonthNav
+            month={m.key}
+            max={thisMonth}
+            current={thisMonth}
+            href={(k) => (k === thisMonth ? base : `${base}?month=${k}`)}
+          />
+          {manage ? (
+            <div className="row" style={{ gap: 8 }}>
+              {!income && payroll ? (
+                <>
+                  <BillsButton
+                    data={payroll}
+                    accounts={data.accounts}
+                    today={today}
+                    plan={data.plan}
+                    className="btn"
+                    startOpen={sp.bills === '1'}
+                  >
+                    <Icon name="note" />
+                    Monthly bills
+                  </BillsButton>
+                  <BudgetButton plan={data.plan} spent={spent} monthName={mn} className="btn">
+                    <Icon name="pulse" />
+                    Budgets
+                  </BudgetButton>
+                </>
+              ) : null}
+              <EntryButton
+                kind={type}
+                accounts={data.accounts}
+                today={today}
+                className="btn primary"
+              >
+                <Icon name="plus" />
+                {income ? 'Add money' : 'Add expense'}
+              </EntryButton>
+            </div>
+          ) : null}
+        </div>
+
+        {income ? (
+          <div className="am-cards">
+            <div className="card am-c am-now">
+              <div className="am-cb">
+                <small>{m.current ? 'All money now' : `All money at end of ${mn}`}</small>
+                <b className="num">{money(startAll + inAll - outAll)}</b>
+                <span className="am-nl">
+                  {active.map((a) => a.name).join(', ') || 'Your accounts'} together
+                </span>
+              </div>
+              <div className="am-nf">
+                <div>
+                  <span>Start of {mn}</span>
+                  <b className="num">{money(startAll)}</b>
+                </div>
+                <div>
+                  <span>+ Money in</span>
+                  <b className="num">{tk(inAll)}</b>
+                </div>
+                <div>
+                  <span>− Money out</span>
+                  <b className="num">{tk(outAll)}</b>
+                </div>
+              </div>
+            </div>
+            {active.map((a) => (
+              <div className="card am-c" key={a.id}>
+                <AccLogo a={a} />
+                <div className="am-cb">
+                  <small>{a.name}</small>
+                  <b className="num">{money(a.balance)}</b>
+                </div>
+                {manage ? (
+                  <EntryButton
+                    kind="income"
+                    account={a.id}
+                    accounts={data.accounts}
+                    today={today}
+                    className="btn sm am-add"
+                  >
+                    <Icon name="plus" />
+                    Add money
+                  </EntryButton>
+                ) : null}
+              </div>
+            ))}
+          </div>
+        ) : null}
+
+        <MonthEntries
+          summary={summary}
+          chips={chips}
+          total={total}
+          entries={list}
+          expense={!income}
+          manage={manage}
+        />
+      </div>
+    </>
+  );
+}
+
+/** `/admin/accounts/transactions`: every entry, newest first, 25 per page. */
+async function AllEntries({ sp }: { sp: Search }) {
+  const page = Math.max(1, Number(typeof sp.page === 'string' ? sp.page : 1) || 1);
+  const [user, list] = await Promise.all([
+    getCurrentAdmin(),
+    adminApi<TransactionsPage>(`/accounts/transactions?page=${page}`),
+  ]);
+  const manage = canManage(user, 'accounts');
+  const link = (p: number) => `/admin/accounts/transactions${p > 1 ? `?page=${p}` : ''}`;
+  return (
+    <>
+      <FinTabs on={null} />
+      {manage ? null : <ReadOnlyNotice />}
+      <div className="ac-page">
+        <div className="ac-top">
+          <div>
+            <h2 className="dash-h">All entries</h2>
+            <div className="small muted">
+              {plural(list.total, 'entry', 'entries')} · in {tk(list.totals.income)} · out{' '}
+              {tk(list.totals.expense)}
+            </div>
+          </div>
+        </div>
+        <div className="card dc" style={{ padding: 0 }}>
+          <EntriesTable entries={list.items} manage={manage} />
+        </div>
+        {list.totalPages > 1 ? (
+          <div className="row" style={{ justifyContent: 'center', gap: 8 }}>
+            {page > 1 ? (
+              <Link className="btn sm" href={link(page - 1)}>
+                ‹ Newer
+              </Link>
+            ) : null}
+            <span className="small muted">
+              Page {page} of {list.totalPages}
+            </span>
+            {page < list.totalPages ? (
+              <Link className="btn sm" href={link(page + 1)}>
+                Older ›
+              </Link>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
     </>
   );
 }

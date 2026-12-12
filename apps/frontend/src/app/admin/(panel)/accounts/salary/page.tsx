@@ -1,32 +1,49 @@
-import { canManage, type MoneyAccount, type PayrollMonth } from '@ehans/shared';
+import { type AccountsMonth, canManage, type MoneyAccount, type PayrollMonth } from '@ehans/shared';
 import type { Metadata } from 'next';
 import { ReadOnlyNotice } from '@/components/admin/feedback';
+import { MONTH_RE } from '@/components/admin/finance/ac-bits';
 import { FinTabs } from '@/components/admin/finance/fin-tabs';
 import { SalaryScreen } from '@/components/admin/finance/salary-screen';
+import { dhakaToday } from '@/lib/admin/format';
 import { adminApi, getCurrentAdmin } from '@/lib/admin/session';
+import { getStoreSettings } from '@/lib/store-settings';
 
-/** Today on the shop's clock (module-level: reading the clock isn't allowed while rendering). */
-const dhakaToday = () => new Date(Date.now() + 6 * 3600_000).toISOString().slice(0, 10);
+export const metadata: Metadata = { title: 'Salary' };
 
-export const metadata: Metadata = { title: 'Salary & bills' };
-
-/** Accounts → Salary & bills: the month's salary sheet (advances, salary) and bills. */
+/** Accounts → Salary (client's Accounts demo acSalary): the month's salary sheet and the owner's salary. */
 export default async function SalaryRoute({ searchParams }: PageProps<'/admin/accounts/salary'>) {
   const sp = await searchParams;
-  const month =
-    typeof sp.month === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(sp.month) ? sp.month : null;
+  const month = typeof sp.month === 'string' && MONTH_RE.test(sp.month) ? sp.month : null;
   const [user, data, accounts] = await Promise.all([
     getCurrentAdmin(),
     adminApi<PayrollMonth>(`/accounts/payroll${month ? `?month=${month}` : ''}`),
     adminApi<MoneyAccount[]>('/accounts/money'),
   ]);
+  // owner withdrawals in the month shown (a future month has none yet)
+  const [entries, store] = await Promise.all([
+    adminApi<AccountsMonth>(`/accounts/month?month=${data.month}`),
+    getStoreSettings(),
+  ]);
+  const ownerTaken =
+    data.month > data.current
+      ? 0
+      : entries.entries
+          .filter((t) => t.type === 'expense' && t.category === 'withdrawal')
+          .reduce((n, t) => n + t.amount, 0);
   const manage = canManage(user, 'accounts');
-  const today = dhakaToday();
   return (
     <>
       <FinTabs on="salary" />
       {manage ? null : <ReadOnlyNotice />}
-      <SalaryScreen data={data} accounts={accounts} today={today} manage={manage} />
+      <SalaryScreen
+        data={data}
+        accounts={accounts}
+        today={dhakaToday()}
+        manage={manage}
+        plan={entries.plan}
+        ownerTaken={ownerTaken}
+        storeName={store.name}
+      />
     </>
   );
 }

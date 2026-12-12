@@ -101,6 +101,8 @@ export interface TransactionFilters {
   from?: string;
   to?: string;
   page?: number;
+  /** words in the note or account name, or an exact amount */
+  q?: string;
 }
 
 export interface TransactionsPage extends AdminPage<AccountTransaction> {
@@ -133,6 +135,25 @@ export interface AccountsOverview {
   previous: { key: string; label: string; income: number; expense: number };
   /** newest first: the latest entries, or the month's for a past month */
   recent: AccountTransaction[];
+  plan: AccountsPlan;
+}
+
+/**
+ * One month of entries (Accounts → Cash book, Income, Expenses): every entry up to the last day
+ * counted, each account's balance when the month began, and the last 30 days' closing balances.
+ */
+export interface AccountsMonth {
+  month: { key: string; label: string; current: boolean; day: number; daysInMonth: number };
+  /** the month before, up to the same day of the month */
+  previous: { key: string; label: string; income: number; expense: number };
+  /** current balances */
+  accounts: MoneyAccount[];
+  /** account id → balance at the start of the month */
+  opening: Record<string, number>;
+  /** oldest first */
+  entries: AccountTransaction[];
+  /** account id → closing balance of each of the last 30 days (oldest first) */
+  last30: Record<string, number[]>;
   plan: AccountsPlan;
 }
 
@@ -228,6 +249,8 @@ export interface SupplierInput {
 export interface SupplierRow extends SupplierInput {
   id: string;
   bought: number;
+  /** bought this month (Dhaka) */
+  monthBought: number;
   paid: number;
   /** bought − paid (never below zero) */
   due: number;

@@ -296,6 +296,10 @@ export class SuppliersService {
     });
     return suppliers.map((s) => {
       const bought = s.purchases.reduce((n, p) => n + p.total, 0);
+      const thisMonth = dhakaToday().slice(0, 7);
+      const monthBought = s.purchases
+        .filter((p) => dateToDay(p.occurredOn).startsWith(thisMonth))
+        .reduce((n, p) => n + p.total, 0);
       const paid =
         s.purchases.reduce((n, p) => n + p.paid, 0) + s.payments.reduce((n, p) => n + p.amount, 0);
       const ids = [...new Set(s.purchases.flatMap((p) => p.items.map((i) => i.productId)))];
@@ -310,6 +314,7 @@ export class SuppliersService {
         address: s.address,
         note: s.note,
         bought,
+        monthBought,
         paid,
         due: Math.max(0, bought - paid),
         lastPurchase: last ? dateToDay(last) : null,

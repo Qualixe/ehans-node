@@ -12,10 +12,12 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Icon } from '@/components/admin/demo-icon';
 import { ReadOnlyNotice } from '@/components/admin/feedback';
+import { EntryButton } from '@/components/admin/finance/entry-modal';
 import { FinTabs } from '@/components/admin/finance/fin-tabs';
 import { EXPENSE_META } from '@/components/admin/finance/expense-meta';
 import { BudgetButton, OwnerButton } from '@/components/admin/finance/overview-plan';
 import { tk } from '@/components/admin/panel/fmt';
+import { dhakaToday } from '@/lib/admin/format';
 import { adminApi, getCurrentAdmin } from '@/lib/admin/session';
 
 export const metadata: Metadata = { title: 'Accounts' };
@@ -121,6 +123,7 @@ export default async function AccountsOverviewPage({ searchParams }: PageProps<'
     ),
   ]);
   const manage = canManage(user, 'accounts');
+  const today = dhakaToday();
   const mn = m.label.split(' ')[0]!;
   const pmn = o.previous.label.split(' ')[0]!;
   const mon3 = mn.slice(0, 3);
@@ -219,18 +222,18 @@ export default async function AccountsOverviewPage({ searchParams }: PageProps<'
           </div>
           {manage ? (
             <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-              <Link className="btn" href="/admin/accounts/new?type=income">
+              <EntryButton kind="income" accounts={o.accounts} today={today} className="btn">
                 <Icon name="plus" />
                 Add money
-              </Link>
-              <Link className="btn" href="/admin/accounts/new?type=expense">
+              </EntryButton>
+              <EntryButton kind="expense" accounts={o.accounts} today={today} className="btn">
                 <Icon name="plus" />
                 Expense
-              </Link>
-              <Link className="btn" href="/admin/accounts/new?type=transfer">
+              </EntryButton>
+              <EntryButton kind="transfer" accounts={o.accounts} today={today} className="btn">
                 <Icon name="undo" />
                 Transfer
-              </Link>
+              </EntryButton>
               <Link className="btn" href="/admin/accounts/profit-loss">
                 <Icon name="pulse" />
                 Profit &amp; loss
@@ -444,13 +447,17 @@ export default async function AccountsOverviewPage({ searchParams }: PageProps<'
                       <Icon name="edit" />
                     </OwnerButton>
                     {m.current ? (
-                      <Link
+                      <EntryButton
+                        kind="expense"
+                        category="withdrawal"
+                        title="Owner withdrawal"
+                        accounts={o.accounts}
+                        today={today}
                         className="btn sm dark-b"
-                        href="/admin/accounts/new?type=expense&category=withdrawal"
                       >
                         <Icon name="wallet" />
                         Withdraw
-                      </Link>
+                      </EntryButton>
                     ) : null}
                   </div>
                 ) : null}
@@ -521,7 +528,10 @@ export default async function AccountsOverviewPage({ searchParams }: PageProps<'
             <div className="card dc">
               <div className="dc-h">
                 <h3>Monthly bills</h3>
-                <Link className="linkbtn" href={`/admin/accounts/salary?month=${m.key}`}>
+                <Link
+                  className="linkbtn"
+                  href={`/admin/accounts/expenses?${m.current ? '' : `month=${m.key}&`}bills=1`}
+                >
                   Manage
                 </Link>
               </div>
@@ -578,7 +588,10 @@ export default async function AccountsOverviewPage({ searchParams }: PageProps<'
                           <Icon name="check" />
                         </span>
                       ) : (
-                        <Link className="btn sm" href={`/admin/accounts/salary?month=${m.key}`}>
+                        <Link
+                          className="btn sm"
+                          href={`/admin/accounts/expenses?${m.current ? '' : `month=${m.key}&`}bills=1`}
+                        >
                           Pay
                         </Link>
                       )}
