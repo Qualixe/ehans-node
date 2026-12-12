@@ -198,7 +198,8 @@ eCommerce **modular monolith** in a pnpm workspace:
     print, opening balances, count cash (difference saved as other income/expense). **Income / Expenses**: same month
     data, category chips (budget bar), account cards, add money / expense / transfer pop-ups (`entry-modal.tsx`, also
     on Overview); **Monthly bills** pop-up lives on Expenses (`?bills=1`, `BillsButton`). **Salary**: sal-sum, owner
-    card (withdrawals vs `ownerSalary`), Pay everyone, salary sheet and payslips (print via `ac-print.ts`). No bonus /
+    card (withdrawals vs `ownerSalary`), Pay everyone, salary sheet and payslips (print via `ac-print.ts`). Hand cash, Bank, bKash and Nagad (৳0) are created the first time a shop with no money accounts
+    opens Accounts (`ensureDefaultAccounts`, as the demo starts). No bonus /
     cut / night shift / loans / month locking yet (the demo has them; no data for them).
   - **Couriers** (`/admin/shipments`, tabs Setup / Parcels): default courier + auto-send on confirm
     (`CourierService.savePreferences`, `OrderCourierService.autoSend`; Steadfast or CarryBee). Couriers: Steadfast,

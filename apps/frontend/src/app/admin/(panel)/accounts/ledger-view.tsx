@@ -27,6 +27,13 @@ import { tk } from '@/components/admin/panel/fmt';
 import { dhakaToday } from '@/lib/admin/format';
 import { adminApi, getCurrentAdmin } from '@/lib/admin/session';
 
+/** "Hand cash, bank, bKash & Nagad together" (demo am-nl). */
+const together = (names: string[]) => {
+  const n = names.map((x, i) => (i && /^(bank|hand cash|cash)$/i.test(x) ? x.toLowerCase() : x));
+  if (!n.length) return 'Your accounts together';
+  return `${n.length > 1 ? `${n.slice(0, -1).join(', ')} & ${n[n.length - 1]}` : n[0]} together`;
+};
+
 type Search = Record<string, string | string[] | undefined>;
 
 /**
@@ -175,9 +182,7 @@ export async function LedgerView({ type, sp }: { type?: 'income' | 'expense'; sp
               <div className="am-cb">
                 <small>{m.current ? 'All money now' : `All money at end of ${mn}`}</small>
                 <b className="num">{money(startAll + inAll - outAll)}</b>
-                <span className="am-nl">
-                  {active.map((a) => a.name).join(', ') || 'Your accounts'} together
-                </span>
+                <span className="am-nl">{together(active.map((a) => a.name))}</span>
               </div>
               <div className="am-nf">
                 <div>

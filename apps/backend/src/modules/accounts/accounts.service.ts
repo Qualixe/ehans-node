@@ -98,7 +98,39 @@ export class AccountsService {
 
   // ---------------------------------------------------------------- money accounts
 
+  /**
+   * The Accounts demo starts with Hand cash, Bank, bKash and Nagad at ৳0: make them the first time
+   * a shop with no money accounts opens Accounts (an advisory lock stops two requests both adding).
+   */
+  private async ensureDefaultAccounts(): Promise<void> {
+    if (await this.prisma.moneyAccount.count()) return;
+    await this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(812734)`;
+      if (await tx.moneyAccount.count()) return;
+      const base = Date.now();
+      await tx.moneyAccount.createMany({
+        data: (
+          [
+            ['Hand cash', DbKind.CASH],
+            ['Bank', DbKind.BANK],
+            ['bKash', DbKind.MOBILE],
+            ['Nagad', DbKind.MOBILE],
+          ] as const
+        ).map(([name, kind], i) => ({
+          name,
+          kind,
+          openingBalance: 0,
+          isActive: true,
+          createdAt: new Date(base + i),
+        })),
+        skipDuplicates: true,
+      });
+      this.logger.log('default money accounts created');
+    });
+  }
+
   async accounts(): Promise<MoneyAccount[]> {
+    await this.ensureDefaultAccounts();
     const [rows, outs, ins] = await Promise.all([
       this.prisma.moneyAccount.findMany({ orderBy: [{ isActive: 'desc' }, { createdAt: 'asc' }] }),
       this.prisma.accountTransaction.groupBy({
