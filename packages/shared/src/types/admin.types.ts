@@ -367,6 +367,11 @@ export interface AdminVariantInput {
   weightGrams: number | null;
   /** One of the product's existing images. */
   imageId: string | null;
+  /**
+   * A photo joining the product in this save (picked from Content → Files): its path. Used when
+   * `imageId` is empty.
+   */
+  imagePath?: string | null;
 }
 
 export interface AdminProductOption {

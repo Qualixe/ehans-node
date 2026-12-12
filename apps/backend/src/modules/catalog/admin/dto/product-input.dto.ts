@@ -122,6 +122,11 @@ export class ProductVariantDto implements AdminVariantInput {
   @IsOptional()
   @IsUUID()
   imageId: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  imagePath?: string | null;
 }
 
 /** One "Bundle offers" card: prices for all the pieces, in taka. */

@@ -113,12 +113,15 @@ export function VariantsEditor({
   variants,
   images,
   onChange,
+  onAddPhoto,
   disabled = false,
 }: {
   options: AdminProductOption[];
   variants: AdminVariantInput[];
   images: { id: string; path: string }[];
   onChange: (options: AdminProductOption[], variants: AdminVariantInput[]) => void;
+  /** a photo picked for a variant from Content → Files: add it to the product's photos */
+  onAddPhoto?: (path: string) => void;
   disabled?: boolean;
 }) {
   // the details new combinations start from (a simple product's price and stock carry over)
@@ -279,7 +282,7 @@ export function VariantsEditor({
                 </th>
                 <th>Stock</th>
                 <th>SKU</th>
-                {images.length ? <th>Image</th> : null}
+                <th>Image</th>
               </tr>
             </thead>
             <tbody>
@@ -343,17 +346,19 @@ export function VariantsEditor({
                       onChange={(e) => setVariant(index, { sku: e.target.value || null })}
                     />
                   </td>
-                  {images.length ? (
-                    <td>
-                      <VariantImagePicker
-                        images={images}
-                        value={v.imageId}
-                        label={v.options.join(' / ')}
-                        disabled={disabled}
-                        onChange={(imageId) => setVariant(index, { imageId })}
-                      />
-                    </td>
-                  ) : null}
+                  <td>
+                    <VariantImagePicker
+                      images={images}
+                      imageId={v.imageId}
+                      imagePath={v.imagePath ?? null}
+                      label={v.options.join(' / ')}
+                      disabled={disabled}
+                      onChange={(pick) => {
+                        setVariant(index, pick);
+                        if (pick.imagePath) onAddPhoto?.(pick.imagePath);
+                      }}
+                    />
+                  </td>
                 </tr>
               ))}
             </tbody>

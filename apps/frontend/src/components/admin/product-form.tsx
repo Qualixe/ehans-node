@@ -474,6 +474,13 @@ export function ProductForm({
                 options={options}
                 variants={variants}
                 images={keptImages}
+                onAddPhoto={(path) =>
+                  setMedia((m) =>
+                    m.library.includes(path) || m.existing.some((i) => i.path === path && !i.remove)
+                      ? m
+                      : { ...m, library: [...m.library, path] },
+                  )
+                }
                 disabled={disabled}
                 onChange={(nextOptions, nextVariants) => {
                   setDirty(true);

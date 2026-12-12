@@ -587,9 +587,16 @@ export class ProductFormService {
     }
     const [existing, images] = await Promise.all([
       tx.productVariant.findMany({ where: { productId }, orderBy: { position: 'asc' } }),
-      tx.productImage.findMany({ where: { productId }, select: { id: true } }),
+      tx.productImage.findMany({ where: { productId }, select: { id: true, path: true } }),
     ]);
     const imageIds = new Set(images.map((i) => i.id));
+    // a photo picked for the variant that joined the product in this save is known by its path
+    const imageOf = (v: { imageId: string | null; imagePath?: string | null }) =>
+      v.imageId && imageIds.has(v.imageId)
+        ? v.imageId
+        : v.imagePath
+          ? (images.find((i) => i.path === v.imagePath)?.id ?? null)
+          : null;
     const kept: string[] = [];
     for (const [index, v] of variants.entries()) {
       const values = v.options;
@@ -614,7 +621,7 @@ export class ProductFormService {
         barcode: blankToNull(v.barcode),
         stock: v.stock,
         weightGrams: v.weightGrams ?? null,
-        imageId: v.imageId && imageIds.has(v.imageId) ? v.imageId : null,
+        imageId: imageOf(v),
         position: index + 1,
       };
       if (match) {
