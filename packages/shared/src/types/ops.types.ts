@@ -107,6 +107,8 @@ export interface FraudCheckerPage {
   recent: string[];
   waiting: { number: string; customerName: string; phone: string; check: FraudCheckDto | null }[];
   enabled: boolean;
+  /** switched off on the Fraud checker page (no lookups) */
+  off: boolean;
 }
 
 // ---------------------------------------------------------------- Courier & COD

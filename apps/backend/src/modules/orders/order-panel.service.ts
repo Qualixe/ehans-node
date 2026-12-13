@@ -216,6 +216,7 @@ export class OrderPanelService {
       couriers,
       fraudChecks,
       fraudEnabled: this.fraud.enabled,
+      fraudOff: this.fraud.switchedOff,
       metaPurchase: await this.metaEvents.ready(),
     };
   }

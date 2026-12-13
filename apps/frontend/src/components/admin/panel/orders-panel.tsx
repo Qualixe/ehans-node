@@ -744,6 +744,7 @@ function Panel({
                     check={checks[o.phone] ?? null}
                     checking={checking.has(o.number)}
                     fraudEnabled={data.fraudEnabled}
+                    fraudOff={data.fraudOff}
                     onEdit={() => void openEdit(o)}
                     onMore={(el) => moreMenu(o, el)}
                     onStatusMenu={(el) => statusMenu(o, el)}
@@ -970,6 +971,7 @@ function Row({
   check,
   checking,
   fraudEnabled,
+  fraudOff,
   onEdit,
   onMore,
   onStatusMenu,
@@ -992,6 +994,7 @@ function Row({
   check: FraudCheckDto | null;
   checking: boolean;
   fraudEnabled: boolean;
+  fraudOff: boolean;
   onEdit: () => void;
   onMore: (el: HTMLElement) => void;
   onStatusMenu: (el: HTMLElement) => void;
@@ -1028,7 +1031,7 @@ function Row({
         Check courier
       </button>
     ) : (
-      <span className="muted small">Fraud check not set up</span>
+      <span className="muted small">{fraudOff ? 'Fraud check off' : 'Fraud check not set up'}</span>
     );
   else if (level === 'new')
     fraud = (

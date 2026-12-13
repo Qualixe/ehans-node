@@ -31,7 +31,12 @@ export default async function FraudCheckerRoute({
     const security = await adminApi<SecuritySettings>('/ops/security').catch(() => null);
     return (
       <>
-        <FraudTabs on="sources" main={main} />
+        <FraudTabs
+          on="sources"
+          main={main}
+          switchOn={keyView?.on ?? null}
+          canSwitch={canManage(user, 'settings')}
+        />
         <FraudSources
           keyView={keyView}
           security={security}
@@ -44,7 +49,12 @@ export default async function FraudCheckerRoute({
   const page = await adminApi<FraudCheckerPage>('/ops/fraud');
   return (
     <>
-      <FraudTabs on="check" main={main} />
+      <FraudTabs
+        on="check"
+        main={main}
+        switchOn={keyView?.on ?? null}
+        canSwitch={canManage(user, 'settings')}
+      />
       <FraudCheckerScreen page={page} manage={canManage(user, 'orders')} />
     </>
   );

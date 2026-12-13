@@ -3,11 +3,23 @@ import Link from 'next/link';
 import { Icon } from '../demo-icon';
 import { FraudKeyCard } from '../fraud-key-card';
 import { SourceCard } from './fraud-source-card';
+import { FraudSwitch } from './fraud-switch';
 
 export type FraudTab = 'check' | 'sources';
 
 /** Fraud checker tabs (client's final demo frTab). */
-export function FraudTabs({ on, main }: { on: FraudTab; main: string }) {
+export function FraudTabs({
+  on,
+  main,
+  switchOn,
+  canSwitch = false,
+}: {
+  on: FraudTab;
+  main: string;
+  /** the on/off switch (null = this admin can't see the fraud settings) */
+  switchOn: boolean | null;
+  canSwitch?: boolean;
+}) {
   const tabs: [FraudTab, string, 'shield' | 'gear', string][] = [
     ['check', 'Check customer', 'shield', '/admin/fraud-checker'],
     ['sources', 'Integrations', 'gear', '/admin/fraud-checker?tab=sources'],
@@ -22,8 +34,11 @@ export function FraudTabs({ on, main }: { on: FraudTab; main: string }) {
           </Link>
         ))}
       </div>
-      <span className="small muted">
-        Main source: <b style={{ color: 'var(--ink)' }}>{main}</b>
+      <span className="row" style={{ gap: 18 }}>
+        {switchOn !== null ? <FraudSwitch on={switchOn} canManage={canSwitch} /> : null}
+        <span className="small muted">
+          Main source: <b style={{ color: 'var(--ink)' }}>{main}</b>
+        </span>
       </span>
     </div>
   );

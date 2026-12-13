@@ -7,7 +7,7 @@ import {
   type FraudSource,
 } from '@ehans/shared';
 import { Transform } from 'class-transformer';
-import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsBoolean, IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
 import { AdminOnly, CurrentAdmin } from '../auth/admin.guard.js';
 import { FraudService } from './fraud.service.js';
 
@@ -24,6 +24,12 @@ export class FraudSourceDto {
   @ApiProperty({ enum: FRAUD_SOURCES })
   @IsIn(FRAUD_SOURCES)
   source: FraudSource;
+}
+
+export class FraudOnDto {
+  @ApiProperty()
+  @IsBoolean()
+  on: boolean;
 }
 
 /** Settings → Couriers: the BD Courier fraud-check API key (section `settings`). */
@@ -53,6 +59,12 @@ export class FraudKeyController {
     @CurrentAdmin() admin: AdminUser,
   ): Promise<BdCourierKeyView> {
     return this.fraud.setSource(body.source, admin);
+  }
+
+  @Put('on')
+  @ApiOperation({ summary: 'Switch the fraud checker on or off (off = no lookups anywhere)' })
+  setOn(@Body() body: FraudOnDto, @CurrentAdmin() admin: AdminUser): Promise<BdCourierKeyView> {
+    return this.fraud.setOn(body.on, admin);
   }
 
   @Delete()

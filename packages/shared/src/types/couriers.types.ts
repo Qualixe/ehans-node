@@ -110,6 +110,8 @@ export type FraudSource = (typeof FRAUD_SOURCES)[number];
 
 /** Settings → Couriers: the BD Courier fraud-check key (falls back to BDCOURIER_API_KEY). */
 export interface BdCourierKeyView {
+  /** the fraud checker's on/off switch: off = no lookups anywhere (orders, checkout rules, page) */
+  on: boolean;
   apiKeyHint: string | null;
   complete: boolean;
   fromEnv: boolean;

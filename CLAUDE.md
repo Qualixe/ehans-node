@@ -245,7 +245,7 @@ eCommerce **modular monolith** in a pnpm workspace:
   - **Fraud checker → Integrations** (`/admin/fraud-checker?tab=sources`): main source (`FRAUD_SOURCES`, app_settings
     `bdcourier.source`, `PUT admin/fraud-key/source`): BD Courier, or Steadfast (`/fraud_check/score/{phone}`, its
     merchant keys, small lookup quota) / Pathao (merchant API customer success, undocumented: counts read
-    defensively, a rating-only answer is refused, `fraud/courier-sources.ts`). RedX and "Other fraud API" have no API.
+    defensively, a rating-only answer is refused, `fraud/courier-sources.ts`). RedX and "Other fraud API" have no API. **On/off switch** (both tabs, settings manage; `bdcourier.on`, `PUT admin/fraud-key/on`, `FraudService.setOn`): off = `enabled` false and `check()` refuses, so no lookups on the orders list ("Fraud check off"), order page, Fraud checker page, auto-check or the risky-customer advance; saved results stay.
   - **Invoice note** (Settings → Store settings, `PanelSettings.invoiceNote`): printed at the bottom of invoices.
 - **Coupons** (Marketing → Coupons, section `marketing`; `modules/coupons`, `/admin/coupons`): percent (optional taka
   cap), fixed taka or free delivery; minimum products total, total and per-phone limits, start/end dates (Dhaka time),

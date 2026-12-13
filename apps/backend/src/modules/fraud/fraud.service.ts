@@ -2,6 +2,7 @@ import {
   Injectable,
   Logger,
   type OnModuleInit,
+  ServiceUnavailableException,
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -47,6 +48,8 @@ export class FraudService implements OnModuleInit {
   private savedKey: string | null = null;
   /** Fraud checker → Integrations: the main source */
   private source: FraudSource = 'bdcourier';
+  /** Fraud checker on/off (off = no lookups at all; saved results stay) */
+  private on = true;
   private readonly endpoint: string;
   private readonly cacheMs: number;
 
@@ -66,12 +69,14 @@ export class FraudService implements OnModuleInit {
   }
 
   private async reload(): Promise<void> {
-    const s = await this.settings.get<{ apiKey: string | null; source?: FraudSource }>(
-      'bdcourier',
-      { apiKey: null },
-    );
+    const s = await this.settings.get<{
+      apiKey: string | null;
+      source?: FraudSource;
+      on?: boolean;
+    }>('bdcourier', { apiKey: null });
     this.savedKey = typeof s.apiKey === 'string' && s.apiKey ? s.apiKey : null;
     this.source = s.source && s.source in SOURCE_NAME ? s.source : 'bdcourier';
+    this.on = s.on !== false;
   }
 
   private sourceReady(source: FraudSource): boolean {
@@ -88,7 +93,7 @@ export class FraudService implements OnModuleInit {
           : `Connect ${SOURCE_NAME[source]} on the Couriers page first.`,
       );
     }
-    await this.settings.set('bdcourier', { apiKey: this.savedKey, source });
+    await this.settings.set('bdcourier', { apiKey: this.savedKey, source, on: this.on });
     this.logger.log('fraud source changed', { staffId: actor.id, source });
     return this.keyView();
   }
@@ -98,8 +103,24 @@ export class FraudService implements OnModuleInit {
     return this.savedKey ?? this.envKey ?? undefined;
   }
 
+  /** The on/off switch alone (off = say "switched off", not "not set up"). */
+  get switchedOff(): boolean {
+    return !this.on;
+  }
+
+  /** Switched on and its source connected: lookups can run. */
   get enabled(): boolean {
-    return this.sourceReady(this.source);
+    return this.on && this.sourceReady(this.source);
+  }
+
+  /** The fraud checker's on/off switch (Fraud checker page). */
+  async setOn(on: boolean, actor: AdminUser): Promise<BdCourierKeyView> {
+    await this.reload();
+    await this.settings.set('bdcourier', { apiKey: this.savedKey, source: this.source, on });
+    this.logger.log(on ? 'fraud checker switched on' : 'fraud checker switched off', {
+      staffId: actor.id,
+    });
+    return this.keyView();
   }
 
   // ---------------------------------------------------------------- Settings → Couriers
@@ -108,6 +129,7 @@ export class FraudService implements OnModuleInit {
     await this.reload();
     const key = this.apiKey;
     return {
+      on: this.on,
       apiKeyHint: key ? `••••${key.slice(-4)}` : null,
       complete: Boolean(key),
       fromEnv: !this.savedKey && Boolean(this.envKey),
@@ -124,7 +146,7 @@ export class FraudService implements OnModuleInit {
   async saveKey(apiKey: string | null | undefined, actor: AdminUser): Promise<BdCourierKeyView> {
     const next = apiKey?.trim();
     if (next) {
-      await this.settings.set('bdcourier', { apiKey: next, source: this.source });
+      await this.settings.set('bdcourier', { apiKey: next, source: this.source, on: this.on });
       this.logger.log('bd courier key saved', { staffId: actor.id });
     }
     return this.keyView();
@@ -135,6 +157,7 @@ export class FraudService implements OnModuleInit {
     await this.settings.set('bdcourier', {
       apiKey: null,
       source: this.source === 'bdcourier' ? 'bdcourier' : this.source,
+      on: this.on,
     });
     this.logger.log('bd courier key removed', { staffId: actor.id });
     return this.keyView();
@@ -167,6 +190,11 @@ export class FraudService implements OnModuleInit {
 
   /** The saved result, refreshed from BD Courier when missing, older than the cache, or `fresh`. */
   async check(rawPhone: string, fresh = false): Promise<FraudCheckDto> {
+    if (!this.on) {
+      throw new ServiceUnavailableException(
+        'The fraud checker is switched off. Turn it on on the Fraud checker page.',
+      );
+    }
     const phone = normalizePhone(rawPhone);
     const cached = await this.prisma.fraudCheck.findUnique({ where: { phone } });
     if (cached && !fresh && Date.now() - cached.checkedAt.getTime() < this.cacheMs) {

@@ -190,6 +190,8 @@ export interface PanelOrdersPage extends AdminPage<PanelOrderRow> {
   couriers: CourierChoice[];
   fraudChecks: Record<string, FraudCheckDto>;
   fraudEnabled: boolean;
+  /** the fraud checker is switched off (no lookups; the column says so) */
+  fraudOff: boolean;
   /** Marketing → Tracking "Send Purchase to Meta" timing; null = Conversions API off (no Facebook column) */
   metaPurchase: MetaPurchaseTrigger | null;
 }

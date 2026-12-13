@@ -426,6 +426,7 @@ export class OpsService {
       recent,
       waiting: waiting.map((w) => ({ ...w, check: checks[w.phone] ?? null })),
       enabled: this.fraud.enabled,
+      off: this.fraud.switchedOff,
     };
   }
 

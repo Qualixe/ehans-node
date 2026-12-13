@@ -34,3 +34,10 @@ export async function setFraudSource(source: FraudSource) {
     }),
   );
 }
+
+/** Fraud checker on/off: off = no courier history lookups anywhere. */
+export async function setFraudOn(on: boolean) {
+  return run(() =>
+    adminApi<BdCourierKeyView>('/fraud-key/on', { method: 'PUT', body: JSON.stringify({ on }) }),
+  );
+}

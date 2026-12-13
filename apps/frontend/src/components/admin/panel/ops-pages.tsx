@@ -721,10 +721,17 @@ function FraudChecker({ page, manage }: { page: FraudCheckerPage; manage: boolea
               style={{ marginTop: 12, background: 'var(--warn-soft)', color: 'var(--warn)' }}
             >
               <Icon name="alert" />
-              <span>
-                The fraud check is not set up: add the BD Courier key in{' '}
-                <Link href="/admin/settings/fraud">Settings → Fraud checker</Link>.
-              </span>
+              {page.off ? (
+                <span>
+                  The fraud checker is switched off: no numbers are looked up. Turn it on with the
+                  switch above.
+                </span>
+              ) : (
+                <span>
+                  The fraud check is not set up: add the BD Courier key in{' '}
+                  <Link href="/admin/settings/fraud">Settings → Fraud checker</Link>.
+                </span>
+              )}
             </div>
           ) : null}
           {page.recent.length ? (
