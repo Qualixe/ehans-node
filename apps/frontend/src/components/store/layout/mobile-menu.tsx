@@ -1,17 +1,24 @@
 'use client';
 
 import Link from 'next/link';
-import { type MouseEvent, useEffect, useRef, useState } from 'react';
+import type { MenuGroup } from '@ehans/shared';
+import { type MouseEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { CATEGORY_GROUPS } from '@/lib/store-nav';
 import { useStoreUi } from '../providers/store-ui';
 import { useIsClient } from '../hooks';
 import { BackArrowIcon, SearchIcon } from '../icons';
 
-const groups = CATEGORY_GROUPS.map((g) => ({ ...g, id: g.href.split('/').pop() ?? g.title }));
-
 /** Off-canvas category browser (live "mobile-menu"): group tabs on the left, scroll-spy tiles. */
-export function MobileMenu() {
+export function MobileMenu({ groups: menuGroups }: { groups: MenuGroup[] }) {
+  // anchor ids: the collection handle, numbered so two groups never share one
+  const groups = useMemo(
+    () =>
+      menuGroups.map((g, i) => ({
+        ...g,
+        id: `${i}-${(g.href.split('/').pop() ?? '').replace(/[^\w-]/g, '') || 'group'}`,
+      })),
+    [menuGroups],
+  );
   const { panel, closePanel, openSearch } = useStoreUi();
   const open = panel === 'mobile-menu';
   const mounted = useIsClient();
@@ -36,7 +43,7 @@ export function MobileMenu() {
     );
     container.querySelectorAll('.mobile-menu-tabs-content').forEach((el) => observer.observe(el));
     return () => observer.disconnect();
-  }, [mounted]);
+  }, [mounted, groups]);
 
   useEffect(() => {
     tabsRef.current[active]?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -106,9 +113,9 @@ export function MobileMenu() {
                   {g.links.length ? (
                     <div className="mobile-menu-tabs-content-item">
                       <div className="mobile-menu-tabs-content-item-grids">
-                        {g.links.map((l) => (
+                        {g.links.map((l, i) => (
                           <Link
-                            key={l.href}
+                            key={`${i}:${l.href}`}
                             href={l.href}
                             className="mobile-menu-tabs-content-item-grid"
                           >

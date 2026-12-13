@@ -1,7 +1,7 @@
-import { DEFAULT_FOOTER } from '@ehans/shared';
+import { DEFAULT_FOOTER, DEFAULT_STORE_MENU, type StoreMenu } from '@ehans/shared';
 import { connection } from 'next/server';
-import { Suspense } from 'react';
-import { getFooterContent } from '@/lib/content';
+import { type ReactNode, Suspense } from 'react';
+import { getFooterContent, getStoreMenu } from '@/lib/content';
 import { STORE_DEFAULTS, WithStoreSettings, getStoreSettings } from '@/lib/store-settings';
 import { StoreSettingsSync } from '../providers/store-settings';
 import { CartDrawer } from './cart-drawer';
@@ -29,22 +29,43 @@ async function SavedFooter() {
   );
 }
 
-/** Header + page + cart drawer + footer, as on the live ehansmart.com theme (no announce bar or app menu). */
-export function StoreChrome({ children }: { children: React.ReactNode }) {
-  const headerPopups = (
+async function LoadMenu({ render }: { render: (menu: StoreMenu) => ReactNode }) {
+  await connection();
+  return render(await getStoreMenu());
+}
+
+/** Content → Menu: the static shell uses the launch menu, the request streams in the saved one. */
+function WithStoreMenu({ render }: { render: (menu: StoreMenu) => ReactNode }) {
+  return (
+    <Suspense fallback={render(DEFAULT_STORE_MENU)}>
+      <LoadMenu render={render} />
+    </Suspense>
+  );
+}
+
+/** The header with its search popup and phone menu, from Branding (logo) and Content → Menu. */
+function StoreHeader({ logo, menu }: { logo: string; menu: StoreMenu }) {
+  const popups = (
     <>
-      <SearchBar />
-      <MobileMenu />
+      <SearchBar popularSearches={menu.popularSearches} searchCategories={menu.searchCategories} />
+      <MobileMenu groups={menu.groups} />
     </>
   );
+  // the active nav link depends on the URL; the static shell renders none
+  return (
+    <Suspense fallback={<Header popups={popups} logo={logo} menu={menu} />}>
+      <HeaderForRoute popups={popups} logo={logo} menu={menu} />
+    </Suspense>
+  );
+}
+
+/** Header + page + cart drawer + footer, as on the live ehansmart.com theme (no announce bar or app menu). */
+export function StoreChrome({ children }: { children: React.ReactNode }) {
   return (
     <>
-      {/* the active nav link depends on the URL; the static shell renders none */}
       <WithStoreSettings
         render={({ logo }) => (
-          <Suspense fallback={<Header popups={headerPopups} logo={logo} />}>
-            <HeaderForRoute popups={headerPopups} logo={logo} />
-          </Suspense>
+          <WithStoreMenu render={(menu) => <StoreHeader logo={logo} menu={menu} />} />
         )}
       />
       {/* Reserve space for the fixed header before first paint (no layout jump).

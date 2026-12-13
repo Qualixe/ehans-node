@@ -3,6 +3,7 @@ import {
   DEFAULT_FOOTER,
   DEFAULT_HOME_CONTENT,
   DEFAULT_SEO,
+  DEFAULT_STORE_MENU,
   defaultProductFaqs,
   fillStorePlaceholders,
   type FooterContent,
@@ -11,6 +12,7 @@ import {
   type PublicFaq,
   type PublicPage,
   type SeoSettings,
+  type StoreMenu,
 } from '@ehans/shared';
 import { cacheLife, cacheTag } from 'next/cache';
 import { ApiError, apiFetch } from './api-client';
@@ -101,6 +103,18 @@ export async function getHomeContent(): Promise<HomeContent> {
     return await apiFetch<HomeContent>('/store/home-content');
   } catch {
     return DEFAULT_HOME_CONTENT;
+  }
+}
+
+/** Content → Menu: header links, "All Categories", search texts (defaults when the API is down). */
+export async function getStoreMenu(): Promise<StoreMenu> {
+  'use cache';
+  cacheLife('minutes');
+  cacheTag('store-settings', 'store-menu');
+  try {
+    return await apiFetch<StoreMenu>('/store/menu');
+  } catch {
+    return DEFAULT_STORE_MENU;
   }
 }
 

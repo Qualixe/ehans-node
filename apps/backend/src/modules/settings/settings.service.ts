@@ -13,6 +13,8 @@ import {
   POST_OFFER_PERCENT_BOUNDS,
   type PostOfferSettings,
   type FooterContent,
+  DEFAULT_STORE_MENU,
+  type StoreMenu,
   type HomeContent,
   type MetaPurchaseTrigger,
   type PanelSettings,
@@ -199,5 +201,14 @@ export class SettingsService implements OnModuleInit {
 
   setFooter(value: FooterContent): Promise<FooterContent> {
     return this.set('footer', value);
+  }
+
+  /** Content → Menu: header links, "All Categories" and the search box texts. */
+  storeMenu(): Promise<StoreMenu> {
+    return this.get('menu', DEFAULT_STORE_MENU);
+  }
+
+  setStoreMenu(value: StoreMenu): Promise<StoreMenu> {
+    return this.set('menu', value);
   }
 }

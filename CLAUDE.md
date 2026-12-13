@@ -496,7 +496,10 @@ Run the full verification line before saying a change is done.
 - Store name, contact details and delivery charges come from Settings → Store settings: server components use
   `getStoreSettings()` / `<WithStoreSettings render>` (`src/lib/store-settings.tsx`, tag `store-settings`), client
   components `useStoreSettings()` (`components/store/providers/store-settings.tsx`). Never hard-code them.
-  Menus, search words and category groups: `src/lib/store-nav.ts` (moves to admin later).
+  Menus, search words and category groups: **Content → Menu** (`/admin/menu`, app_settings key `menu`, `GET /store/menu`,
+  `GET/PUT admin/store-menu`, defaults `DEFAULT_STORE_MENU`, limits `MENU_LIMITS`): header links, "All Categories" groups
+  (also the phone menu; pictures in `uploads/home`), search box hints, popular searches and "shop by category". The
+  storefront reads it with `getStoreMenu()` (`lib/content.ts`, tag `store-menu`, `WithStoreMenu` in `store-chrome.tsx`).
 - The store header is the client's demo header (`layout/header.tsx` + `header-search` / `header-categories`, `dh-`
   classes in `ehans-additions.css`, fixed at the top), not the live theme's; nav links `HEADER_NAV_LINKS`.
   Also from that demo: the floating cart tab (`layout/side-cart.tsx`, `.ehans-side-cart`; the add-to-cart bubble lands

@@ -12,7 +12,7 @@ const small =
 const fileInput =
   'admin-input file:mr-3 file:rounded-md file:border-0 file:bg-ink-700 file:px-3 file:py-1 file:text-slate-200';
 
-function move<T>(list: T[], i: number, by: -1 | 1): T[] {
+export function move<T>(list: T[], i: number, by: -1 | 1): T[] {
   const next = [...list];
   const j = i + by;
   if (j < 0 || j >= next.length) return list;
@@ -21,13 +21,15 @@ function move<T>(list: T[], i: number, by: -1 | 1): T[] {
 }
 
 /** An image field: preview + upload (the path is kept in the form state until Save). */
-function ImagePick({
+export function ImagePick({
   label,
   value,
   onChange,
   optional,
   readOnly,
   onError,
+  emptyText = 'same as desktop',
+  clearTitle = 'Use the desktop image',
 }: {
   label: string;
   value: string | null;
@@ -35,6 +37,10 @@ function ImagePick({
   optional?: boolean;
   readOnly: boolean;
   onError: (errors: string[]) => void;
+  /** shown in the empty preview of an optional image */
+  emptyText?: string;
+  /** the ✕ button's title (optional images) */
+  clearTitle?: string;
 }) {
   const [uploading, setUploading] = useState(false);
   return (
@@ -49,7 +55,7 @@ function ImagePick({
           />
         ) : (
           <span className="grid h-14 w-24 shrink-0 place-items-center rounded-lg text-xs text-slate-500 ring-1 ring-dashed ring-ink-600">
-            {optional ? 'same as desktop' : 'no image'}
+            {optional ? emptyText : 'no image'}
           </span>
         )}
         <input
@@ -72,12 +78,7 @@ function ImagePick({
           }}
         />
         {optional && value && !readOnly ? (
-          <button
-            type="button"
-            className={small}
-            title="Use the desktop image"
-            onClick={() => onChange(null)}
-          >
+          <button type="button" className={small} title={clearTitle} onClick={() => onChange(null)}>
             <AdminIcon name="x" className="size-4" />
           </button>
         ) : null}

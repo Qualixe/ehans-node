@@ -1,6 +1,6 @@
 'use server';
 
-import type { FooterContent, HomeContent } from '@ehans/shared';
+import type { FooterContent, HomeContent, StoreMenu } from '@ehans/shared';
 import { updateTag } from 'next/cache';
 import { errorMessages } from '@/lib/admin/form-errors';
 import { refreshStorefront } from '@/lib/admin/refresh-storefront';
@@ -40,6 +40,17 @@ export async function saveHomeContent(value: HomeContent): Promise<SaveResult> {
 export async function saveFooter(value: FooterContent): Promise<SaveResult> {
   try {
     await adminApi('/footer', { method: 'PUT', body: JSON.stringify(value) });
+  } catch (error) {
+    return { ok: false, errors: errorMessages(error) };
+  }
+  updateTag('store-settings');
+  return { ok: true };
+}
+
+/** Content → Menu: header links, "All Categories" and the search box texts. */
+export async function saveStoreMenu(value: StoreMenu): Promise<SaveResult> {
+  try {
+    await adminApi('/store-menu', { method: 'PUT', body: JSON.stringify(value) });
   } catch (error) {
     return { ok: false, errors: errorMessages(error) };
   }

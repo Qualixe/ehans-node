@@ -1,13 +1,12 @@
 'use client';
 
-import type { ProductCard } from '@ehans/shared';
+import type { ProductCard, StoreMenu } from '@ehans/shared';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Fragment, type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { getPublicEnv } from '@/lib/env';
 import { formatPrice, productUrl } from '@/lib/format';
-import { POPULAR_SEARCHES, SEARCH_CATEGORIES } from '@/lib/store-nav';
 import { cartActions } from '../providers/cart-store';
 import { useStoreUi } from '../providers/store-ui';
 import { useIsClient } from '../hooks';
@@ -91,7 +90,11 @@ function Highlight({ text, query }: { text: string; query: string }) {
 
 type Results = { query: string; items: ProductCard[]; total: number } | null;
 
-export function SearchBar() {
+/** Search popup; "Popular searches" and "Shop by category" come from Content → Menu. */
+export function SearchBar({
+  popularSearches,
+  searchCategories,
+}: Pick<StoreMenu, 'popularSearches' | 'searchCategories'>) {
   const { panel, closePanel, searchQuery } = useStoreUi();
   const open = panel === 'search';
   const router = useRouter();
@@ -269,8 +272,8 @@ export function SearchBar() {
             <div className="search-block">
               <p className="search-block-title">popular searches</p>
               <div className="search-tags search-popular-tags">
-                {POPULAR_SEARCHES.map((t) => (
-                  <button key={t} type="button" onClick={() => fill(t)}>
+                {popularSearches.map((t, i) => (
+                  <button key={`${i}:${t}`} type="button" onClick={() => fill(t)}>
                     <TagIcon />
                     {t}
                   </button>
@@ -280,8 +283,8 @@ export function SearchBar() {
             <div className="search-block">
               <p className="search-block-title">shop by category</p>
               <div className="search-categories">
-                {SEARCH_CATEGORIES.map((c) => (
-                  <Link key={c.href} href={c.href} className="search-category">
+                {searchCategories.map((c, i) => (
+                  <Link key={`${i}:${c.href}`} href={c.href} className="search-category">
                     <div className="search-category-img">
                       {c.image ? <img src={c.image} alt="" loading="lazy" /> : null}
                     </div>
@@ -365,8 +368,8 @@ export function SearchBar() {
               Try a different word, or browse a popular search below.
             </p>
             <div className="search-tags search-empty-tags">
-              {POPULAR_SEARCHES.map((t) => (
-                <button key={t} type="button" onClick={() => fill(t)}>
+              {popularSearches.map((t, i) => (
+                <button key={`${i}:${t}`} type="button" onClick={() => fill(t)}>
                   <TagIcon />
                   {t}
                 </button>

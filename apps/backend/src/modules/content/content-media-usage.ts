@@ -1,5 +1,5 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
-import type { MediaUse } from '@ehans/shared';
+import type { MediaUse, StoreMenu } from '@ehans/shared';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { SettingsService } from '../settings/settings.service.js';
 import {
@@ -9,7 +9,7 @@ import {
   uploadsInHtml,
 } from '../uploads/media.service.js';
 
-/** Tells Content → Files where blog posts, pages and the home banners use uploaded files. */
+/** Tells Content → Files where blog posts, pages, the home banners and the menu use uploaded files. */
 @Injectable()
 export class ContentMediaUsage implements OnModuleInit {
   constructor(
@@ -55,6 +55,16 @@ export class ContentMediaUsage implements OnModuleInit {
       desktop: x.desktop === from ? to.path : x.desktop,
       mobile: x.mobile === from ? to.path : x.mobile,
     });
+    const menu = await this.settings.storeMenu();
+    if (menuImages(menu).includes(from)) {
+      const pic = <T extends { image?: string | null }>(x: T): T =>
+        x.image === from ? { ...x, image: to.path } : x;
+      await this.settings.setStoreMenu({
+        ...menu,
+        groups: menu.groups.map((g) => ({ ...pic(g), links: g.links.map(pic) })),
+        searchCategories: menu.searchCategories.map(pic),
+      });
+    }
     if (
       [...home.heroSlides, ...home.gridBanners].some((x) => x.desktop === from || x.mobile === from)
     ) {
@@ -67,12 +77,13 @@ export class ContentMediaUsage implements OnModuleInit {
   }
 
   private async find(): Promise<{ path: string; use: MediaUse }[]> {
-    const [posts, pages, home] = await Promise.all([
+    const [posts, pages, home, menu] = await Promise.all([
       this.prisma.blogPost.findMany({
         select: { id: true, title: true, coverImage: true, bodyHtml: true },
       }),
       this.prisma.page.findMany({ select: { id: true, title: true, bodyHtml: true } }),
       this.settings.homeContent(),
+      this.settings.storeMenu(),
     ]);
     const out: { path: string; use: MediaUse }[] = [];
     for (const p of posts) {
@@ -88,6 +99,16 @@ export class ContentMediaUsage implements OnModuleInit {
     for (const x of [...home.heroSlides, ...home.gridBanners]) {
       for (const path of [x.desktop, x.mobile]) if (path) out.push({ path, use: banner });
     }
+    const inMenu = { label: 'Menu', href: '/admin/menu' };
+    for (const path of menuImages(menu)) out.push({ path, use: inMenu });
     return out;
   }
+}
+
+/** Every picture in Content → Menu (groups, their sub-categories, search tiles). */
+function menuImages(menu: StoreMenu): string[] {
+  return [
+    ...menu.groups.flatMap((g) => [g.image, ...g.links.map((l) => l.image)]),
+    ...menu.searchCategories.map((c) => c.image),
+  ].filter((p): p is string => Boolean(p));
 }

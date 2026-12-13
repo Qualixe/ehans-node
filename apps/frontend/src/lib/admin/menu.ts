@@ -188,6 +188,7 @@ export function buildMenu(counts: AdminNavigation['counts']): MenuItem[] {
       active: [
         '/admin/home-content',
         '/admin/footer',
+        '/admin/menu',
         '/admin/blog',
         '/admin/pages',
         '/admin/comments',
@@ -199,6 +200,7 @@ export function buildMenu(counts: AdminNavigation['counts']): MenuItem[] {
       subtitle: 'Announcement bar, banners and store pages',
       children: [
         { label: 'Home banners', href: '/admin/home-content' },
+        { label: 'Menu', href: '/admin/menu' },
         { label: 'Footer', href: '/admin/footer' },
         { label: 'Blog posts', href: '/admin/blog' },
         { label: 'Pages', href: '/admin/pages' },

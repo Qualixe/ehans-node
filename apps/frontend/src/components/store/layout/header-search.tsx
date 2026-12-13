@@ -9,7 +9,6 @@ import { formatPrice, productUrl } from '@/lib/format';
 import { DhSearchIcon } from './header-icons';
 
 const MAX_RESULTS = 6;
-const HINTS = ['Search For Kitchen Tools', 'Search For Home Decoration', 'Search For Baby Product'];
 
 /**
  * Demo header search: an inline field with a suggestion list (up to 6 products, then
@@ -17,13 +16,13 @@ const HINTS = ['Search For Kitchen Tools', 'Search For Home Decoration', 'Search
  */
 export function HeaderSearch({
   placeholder,
-  rotate = false,
+  hints = [],
   autoFocus = false,
   onDone,
 }: {
   placeholder: string;
-  /** cycle the placeholder through HINTS every 3 s (the desktop field) */
-  rotate?: boolean;
+  /** placeholder texts to cycle through every 3 s (the desktop field; Content → Menu) */
+  hints?: string[];
   autoFocus?: boolean;
   /** called after a search or a pick (the phone search row closes) */
   onDone?: () => void;
@@ -45,12 +44,12 @@ export function HeaderSearch({
   }, [autoFocus]);
 
   useEffect(() => {
-    if (!rotate) return;
+    if (hints.length < 2) return;
     const id = window.setInterval(() => {
-      if (document.activeElement !== inputRef.current) setHint((h) => (h + 1) % HINTS.length);
+      if (document.activeElement !== inputRef.current) setHint((h) => (h + 1) % hints.length);
     }, 3000);
     return () => window.clearInterval(id);
-  }, [rotate]);
+  }, [hints.length]);
 
   useEffect(() => {
     const q = query.trim();
@@ -117,7 +116,7 @@ export function HeaderSearch({
         type="search"
         name="q"
         value={query}
-        placeholder={rotate ? HINTS[hint] : placeholder}
+        placeholder={hints.length ? (hints[hint % hints.length] ?? placeholder) : placeholder}
         aria-label="Search products"
         autoComplete="off"
         onChange={(e) => {

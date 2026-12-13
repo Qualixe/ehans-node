@@ -2,11 +2,11 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import type { CategoryGroup } from '@/lib/store-nav';
+import type { MenuGroup } from '@ehans/shared';
 import { DhDownIcon, DhMenuIcon } from './header-icons';
 
 /** Demo header "All Categories": groups on the left, their collections, a promo card. */
-export function HeaderCategories({ groups }: { groups: CategoryGroup[] }) {
+export function HeaderCategories({ groups }: { groups: MenuGroup[] }) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -51,7 +51,7 @@ export function HeaderCategories({ groups }: { groups: CategoryGroup[] }) {
         <div className="dh-mega-list">
           {groups.map((g, i) => (
             <Link
-              key={g.href}
+              key={`${i}:${g.href}`}
               href={g.href}
               className={i === active ? 'active' : undefined}
               onMouseEnter={() => setActive(i)}
@@ -70,8 +70,8 @@ export function HeaderCategories({ groups }: { groups: CategoryGroup[] }) {
           </Link>
           {group.links.length ? (
             <ul>
-              {group.links.map((l) => (
-                <li key={l.href}>
+              {group.links.map((l, i) => (
+                <li key={`${i}:${l.href}`}>
                   <Link href={l.href} onClick={close}>
                     {l.label}
                   </Link>

@@ -1,9 +1,9 @@
 'use client';
 
+import type { StoreMenu } from '@ehans/shared';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { CATEGORY_GROUPS, HEADER_NAV_LINKS } from '@/lib/store-nav';
 import { useCart } from '../providers/cart-store';
 import { useStoreSettings } from '../providers/store-settings';
 import { useStoreUi } from '../providers/store-ui';
@@ -19,7 +19,7 @@ import {
 import { HeaderSearch } from './header-search';
 
 /** Marks the current collection's nav link (must render inside <Suspense>). */
-export function HeaderForRoute(props: { popups: ReactNode; logo: string }) {
+export function HeaderForRoute(props: { popups: ReactNode; logo: string; menu: StoreMenu }) {
   return <Header {...props} pathname={usePathname()} />;
 }
 
@@ -32,11 +32,14 @@ export function HeaderForRoute(props: { popups: ReactNode; logo: string }) {
 export function Header({
   popups,
   logo,
+  menu,
   pathname = null,
 }: {
   popups: ReactNode;
   /** Settings → Branding */
   logo: string;
+  /** Content → Menu */
+  menu: StoreMenu;
   pathname?: string | null;
 }) {
   const store = useStoreSettings();
@@ -104,7 +107,10 @@ export function Header({
           <Link href="/" className="dh-logo">
             <img src={logo} alt={store.name} />
           </Link>
-          <HeaderSearch placeholder="Search For Kitchen Tools" rotate />
+          <HeaderSearch
+            placeholder={menu.searchHints[0] ?? 'Search products'}
+            hints={menu.searchHints}
+          />
           <div className="dh-icons">
             <a className="dh-icon dh-hotline-m" href={tel} aria-label={`Call hotline ${hotline}`}>
               <DhPhoneIcon />
@@ -145,11 +151,11 @@ export function Header({
           </div>
         ) : null}
         <nav className="dh-nav" aria-label="Main">
-          <HeaderCategories groups={CATEGORY_GROUPS} />
+          <HeaderCategories groups={menu.groups} />
           <div className="dh-nav-links">
-            {HEADER_NAV_LINKS.map((link) => (
+            {menu.headerLinks.map((link, i) => (
               <Link
-                key={link.href}
+                key={`${i}:${link.href}`}
                 href={link.href}
                 className={pathname === link.href ? 'active' : undefined}
               >
