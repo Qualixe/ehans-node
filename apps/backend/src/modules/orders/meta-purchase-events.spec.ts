@@ -4,7 +4,10 @@ import type { PrismaService } from '../../prisma/prisma.service.js';
 import type { MetaCapiService } from '../settings/meta-capi.service.js';
 import { MetaPurchaseEvents } from './meta-purchase-events.js';
 
-function setup(trigger: MetaPurchaseTrigger | null, opts: { claimed?: number; fail?: boolean } = {}) {
+function setup(
+  trigger: MetaPurchaseTrigger | null,
+  opts: { claimed?: number; fail?: boolean } = {},
+) {
   const updateMany = vi.fn().mockResolvedValue({ count: opts.claimed ?? 1 });
   const eventCreate = vi.fn().mockResolvedValue({});
   const prisma = {
@@ -100,7 +103,12 @@ describe('MetaPurchaseEvents', () => {
 
 describe('MetaPurchaseEvents.sendByHand (orders table button)', () => {
   const actor = { id: 'staff-1', name: 'Rakib' };
-  function handSetup(o: { ready?: boolean; status?: string; sentBefore?: boolean; fail?: boolean }) {
+  function handSetup(o: {
+    ready?: boolean;
+    status?: string;
+    sentBefore?: boolean;
+    fail?: boolean;
+  }) {
     const update = vi.fn().mockReturnValue('update');
     const create = vi.fn().mockReturnValue('event');
     const prisma = {
@@ -133,7 +141,10 @@ describe('MetaPurchaseEvents.sendByHand (orders table button)', () => {
     const r = await events.sendByHand('EM-1001', actor);
     expect(r.sentAt).toMatch(/^\d{4}-/);
     expect(create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ kind: 'tracking', text: 'Purchase sent to Facebook by Rakib' }),
+      data: expect.objectContaining({
+        kind: 'tracking',
+        text: 'Purchase sent to Facebook by Rakib',
+      }),
     });
   });
 

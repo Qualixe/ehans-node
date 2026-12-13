@@ -9,7 +9,6 @@ import {
 } from '@ehans/shared';
 import { InboxService } from '../inbox/inbox.service.js';
 import { BlogService } from '../content/blog.service.js';
-import { MessagesService } from '../content/messages.service.js';
 import { SettingsService } from '../settings/settings.service.js';
 import { ProductsAdminService } from '../catalog/admin/products-admin.service.js';
 import { CatalogStatsService } from '../catalog/catalog-stats.service.js';
@@ -23,7 +22,6 @@ export class DashboardService {
     private readonly catalog: CatalogStatsService,
     private readonly products: ProductsAdminService,
     private readonly settings: SettingsService,
-    private readonly messages: MessagesService,
     private readonly blog: BlogService,
     private readonly inbox: InboxService,
   ) {}
@@ -70,12 +68,12 @@ export class DashboardService {
       orders ? this.orders.pendingCount() : 0,
       products || canView(admin, 'inventory') ? this.catalog.lowStockCount() : 0,
       products ? this.catalog.pendingReviewCount() : 0,
-      content ? this.messages.unreadCount() : 0,
+      // contact form messages are in the Inbox now (its own badge and bell entries)
+      0,
       content ? this.blog.pendingCommentCount() : 0,
       orders ? this.inbox.unreadCount() : 0,
       orders ? this.orders.pendingNotifications() : [],
       orders ? this.inbox.unreadNotifications() : [],
-      content ? this.messages.unreadNotifications() : [],
       products ? this.catalog.pendingReviewNotifications() : [],
       content ? this.blog.pendingCommentNotifications() : [],
     ]);

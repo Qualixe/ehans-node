@@ -135,9 +135,12 @@ eCommerce **modular monolith** in a pnpm workspace:
     refuses every route but `@TwoStepSetupRoute()` ones and `adminApi()` redirects to `/admin/two-step`. The rule and
     the store name (authenticator label) are pushed into `AuthService.configureTwoFactor` by `SettingsService`
     (settings depends on auth, not the reverse).
-- **Content → Messages** (`/admin/messages`, section `content`; `modules/content`, `MessagesService`): the contact page form
-  posts to `POST /contact` (5 per 10 min per network) through `lib/contact-actions.ts` (also emailed: Settings → Email); staff mark read/unread, archive,
-  delete; unread count = the Content badge. **Content → FAQs** (`/admin/faqs`, `FaqsService`, public `GET /faqs`): questions
+- **Contact form** (contact page; `modules/content`, `MessagesService.receive`): posts to `POST /contact` (5 per 10 min per network)
+  through `lib/contact-actions.ts`; each field shows its error under it as the visitor types, Send stays disabled until all
+  are valid (`page-enhancer.tsx`). Messages go to the **Inbox** "Contact form" channel (`website`, `InboxService.receiveWebsite`,
+  one conversation per phone, "Subject:" / "Email:" lines on top; answered by Call / WhatsApp / Email buttons, no in-app reply)
+  and are also emailed (Settings → Email). `/admin/messages` redirects to `/admin/inbox/website`; the old `contact_messages`
+  rows were copied in by the `contact_form_inbox` migration and are kept read-only. **Content → FAQs** (`/admin/faqs`, `FaqsService`, public `GET /faqs`): questions
   per tab (`FAQ_CATEGORIES`), reorder, hide; plain-text answers with `{phone}` `{email}` `{delivery_inside}`
   `{delivery_outside}` filled from Store settings. The FAQ page reads them via `lib/content.ts` (tag `catalog`); the
   launch questions were copied in by the `faqs` migration. **Content → Pages** (`/admin/pages`, `PagesService`, public `GET /pages`): ordered
@@ -338,8 +341,8 @@ eCommerce **modular monolith** in a pnpm workspace:
   (pending orders, unread contact messages, pending reviews and blog comments, by permission). The shell re-reads it
   every 15 s through the `pollNavigation()` server action (paused while the tab is hidden) and rebuilds the menu from
   the live counts; "read up to" is kept per admin in localStorage. New items pop up briefly.
-- **Inbox** (`/admin/inbox`, section `orders`; `modules/inbox`, `InboxService`, `meta-graph.ts`): Messenger, Instagram and
-  WhatsApp in one place. Meta's webhook `GET/POST /webhooks/meta` (verify token; every POST must carry
+- **Inbox** (`/admin/inbox`, section `orders`; `modules/inbox`, `InboxService`, `meta-graph.ts`): Messenger, Instagram,
+  WhatsApp and the website contact form in one place. Meta's webhook `GET/POST /webhooks/meta` (verify token; every POST must carry
   `X-Hub-Signature-256` made with the app secret, checked on the raw body: `rawBody: true` in `main.ts`) fills
   `inbox_conversations` / `inbox_messages` (deduplicated by the channel's message id; echoes of replies made in Meta's
   own inbox are saved as "Meta inbox"). Replies go out through the Graph API v21.0 only within 24 h of the customer's

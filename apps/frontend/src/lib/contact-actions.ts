@@ -7,7 +7,7 @@ import { ApiError, apiFetch } from './api-client';
 export type ContactResult = { ok: true } | { ok: false; errors: string[] };
 
 /**
- * The contact page form: saved for the team (admin Content → Messages). The visitor's IP goes
+ * The contact page form: saved for the team (admin Inbox → Contact form). The visitor's IP goes
  * along so the API's spam limit (5 per 10 minutes) counts the visitor, not this server.
  */
 export async function sendContactMessage(input: ContactMessageInput): Promise<ContactResult> {

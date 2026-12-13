@@ -4,6 +4,7 @@ import { CatalogModule } from '../catalog/catalog.module.js';
 import { SettingsModule } from '../settings/settings.module.js';
 import { UploadsModule } from '../uploads/uploads.module.js';
 import { EmailModule } from '../email/email.module.js';
+import { InboxModule } from '../inbox/inbox.module.js';
 import { HomeContentController } from './home-content.controller.js';
 import { MediaController } from './media.controller.js';
 import { BlogController } from './blog.controller.js';
@@ -18,7 +19,7 @@ import { ContentMediaUsage } from './content-media-usage.js';
 
 /** Content managed in the admin: contact messages, FAQs, pages, blog posts and comments, home banners, featured collection, footer. */
 @Module({
-  imports: [AuthModule, CatalogModule, UploadsModule, SettingsModule, EmailModule],
+  imports: [AuthModule, CatalogModule, UploadsModule, SettingsModule, EmailModule, InboxModule],
   controllers: [
     MessagesController,
     FaqsController,

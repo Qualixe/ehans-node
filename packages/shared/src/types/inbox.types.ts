@@ -1,15 +1,19 @@
 /**
  * Inbox: Facebook Messenger, Instagram and WhatsApp messages in one place (Meta webhooks in,
- * Graph API replies out). Meta allows a free-form reply for 24 hours after the customer's last
- * message.
+ * Graph API replies out), plus the website's contact form. Meta allows a free-form reply for
+ * 24 hours after the customer's last message; contact form messages are answered by phone,
+ * WhatsApp or email.
  */
 
-export const INBOX_CHANNELS = ['messenger', 'instagram', 'whatsapp'] as const;
+export const INBOX_CHANNELS = ['messenger', 'instagram', 'whatsapp', 'website'] as const;
 export type InboxChannel = (typeof INBOX_CHANNELS)[number];
+/** Channels that can be replied to from the Inbox (through Meta). */
+export const INBOX_REPLY_CHANNELS: readonly InboxChannel[] = ['messenger', 'instagram', 'whatsapp'];
 export const INBOX_CHANNEL_LABELS: Record<InboxChannel, string> = {
   messenger: 'Messenger',
   instagram: 'Instagram',
   whatsapp: 'WhatsApp',
+  website: 'Contact form',
 };
 
 /** Meta's reply window after the customer's last message. */

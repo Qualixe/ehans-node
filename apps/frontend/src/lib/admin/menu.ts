@@ -192,7 +192,6 @@ export function buildMenu(counts: AdminNavigation['counts']): MenuItem[] {
         '/admin/pages',
         '/admin/comments',
         '/admin/faqs',
-        '/admin/messages',
         '/admin/media',
       ],
       badge: content ? String(content) : null,
@@ -209,10 +208,6 @@ export function buildMenu(counts: AdminNavigation['counts']): MenuItem[] {
         },
         { label: 'FAQs', href: '/admin/faqs' },
         { label: 'Files', href: '/admin/media' },
-        {
-          label: `Messages${counts.unreadMessages ? ` (${counts.unreadMessages})` : ''}`,
-          href: '/admin/messages',
-        },
       ],
     },
     {
@@ -357,7 +352,7 @@ export function adminHomePath(user: AdminUser): string {
     ['products', '/admin/products'],
     ['inventory', '/admin/inventory'],
     ['customers', '/admin/customers'],
-    ['content', '/admin/messages'],
+    ['content', '/admin/home-content'],
     ['marketing', '/admin/coupons'],
     ['shipping', soon('shipping')],
     ['settings', '/admin/settings'],

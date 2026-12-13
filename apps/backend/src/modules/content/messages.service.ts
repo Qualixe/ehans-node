@@ -12,6 +12,7 @@ import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { LoginThrottle } from '../auth/login-throttle.js';
 import { EmailService } from '../email/email.service.js';
+import { InboxService } from '../inbox/inbox.service.js';
 
 const PAGE_SIZE = 20;
 
@@ -29,7 +30,9 @@ const toAdmin = (r: Row): AdminContactMessage => ({
 });
 
 /**
- * Content → Messages: the storefront contact form saves here; staff read, archive and delete.
+ * The storefront contact form: since the Inbox has a "Contact form" channel, new messages go
+ * there (InboxService.receiveWebsite). The old Content → Messages list (contact_messages) is kept
+ * read-only for history; the migration copied it into the Inbox.
  * Exported for the dashboard's unread badge.
  */
 @Injectable()
@@ -41,6 +44,7 @@ export class MessagesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly email: EmailService,
+    private readonly inbox: InboxService,
   ) {}
 
   async receive(input: ContactMessageInput, ip: string | undefined): Promise<void> {
@@ -53,20 +57,19 @@ export class MessagesService {
       );
     }
     this.throttle.hit(key);
-    const row = await this.prisma.contactMessage.create({
-      data: {
-        name: input.name,
-        phone: input.phone,
-        email: input.email ?? null,
-        subject: input.subject,
-        message: input.message,
-        ipAddress: ip?.slice(0, 45) ?? null,
-      },
-      select: { id: true, createdAt: true },
+    // the admin Inbox ("Contact form" channel), one conversation per phone number
+    const at = new Date();
+    await this.inbox.receiveWebsite({
+      name: input.name,
+      phone: input.phone,
+      email: input.email ?? null,
+      subject: input.subject,
+      message: input.message,
+      at,
     });
-    this.logger.log('contact message received', { messageId: row.id });
-    // Settings → Email: a copy to the team's inbox, in the background (never fails the form)
-    void this.email.contactMessage(input, row.createdAt);
+    this.logger.log('contact message received');
+    // Settings → Email: a copy to the team's mailbox, in the background (never fails the form)
+    void this.email.contactMessage(input, at);
   }
 
   async list(filter: MessageFilter, q: string | undefined, page: number): Promise<MessagesPage> {

@@ -32,6 +32,16 @@ const CHANNEL: Record<InboxChannel, { color: string; soft: string }> = {
   messenger: { color: '#0a7cff', soft: 'rgb(10 124 255 / 0.1)' },
   instagram: { color: '#d62976', soft: 'rgb(214 41 118 / 0.1)' },
   whatsapp: { color: '#1fa855', soft: 'rgb(31 168 85 / 0.1)' },
+  website: { color: '#6a55b5', soft: 'rgb(106 85 181 / 0.1)' },
+};
+
+/** The email a contact form message was sent with ("Email: …" line), newest first. */
+const contactEmail = (t: InboxThread | null) => {
+  for (const m of [...(t?.messages ?? [])].reverse()) {
+    const hit = m.direction === 'in' ? /^Email: (\S+@\S+)$/m.exec(m.text ?? '') : null;
+    if (hit) return hit[1]!;
+  }
+  return null;
 };
 
 /** Plain drawings (a chat bubble, a camera, a phone bubble), not the companies' logos. */
@@ -61,6 +71,14 @@ function ChannelIcon({ channel, size = 16 }: { channel: InboxChannel | null; siz
         <rect x="3" y="3" width="18" height="18" rx="5" />
         <circle cx="12" cy="12" r="4" />
         <circle cx="17.5" cy="6.5" r="0.6" fill="currentColor" />
+      </svg>
+    );
+  }
+  if (channel === 'website') {
+    return (
+      <svg {...common}>
+        <circle cx="12" cy="12" r="9" />
+        <path d="M3 12h18M12 3c2.5 3 2.5 15 0 18M12 3c-2.5 3-2.5 15 0 18" />
       </svg>
     );
   }
@@ -475,7 +493,9 @@ export function InboxScreen({
                     <span style={{ color: CHANNEL[current.channel].color }}>
                       {INBOX_CHANNEL_LABELS[current.channel]}
                     </span>
-                    {left !== null ? (
+                    {current.channel === 'website' ? (
+                      <span className="ib2-window">From the contact page</span>
+                    ) : left !== null ? (
                       <span className={`ib2-window${left <= 3 ? ' soon' : ''}`}>
                         Reply window: {left}h left
                       </span>
@@ -502,7 +522,38 @@ export function InboxScreen({
                 })}
                 <div ref={bottom}></div>
               </div>
-              {canReply ? (
+              {current.channel === 'website' ? (
+                <div className="ib2-reply">
+                  <p className="ib2-closed">
+                    Sent from the website&apos;s contact form: answer by phone, WhatsApp or email.
+                  </p>
+                  <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+                    {current.phone ? (
+                      <>
+                        <a className="btn sm" href={`tel:${current.phone}`}>
+                          <Icon name="phone" />
+                          Call {fmtPhone(current.phone)}
+                        </a>
+                        <a
+                          className="btn sm"
+                          href={`https://wa.me/88${current.phone}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          <Icon name="wa" />
+                          WhatsApp
+                        </a>
+                      </>
+                    ) : null}
+                    {contactEmail(thread) ? (
+                      <a className="btn sm" href={`mailto:${contactEmail(thread)}`}>
+                        <Icon name="msg" />
+                        Email {contactEmail(thread)}
+                      </a>
+                    ) : null}
+                  </div>
+                </div>
+              ) : canReply ? (
                 <form className="ib2-reply" onSubmit={send}>
                   {error ? <p className="ib2-error">{error}</p> : null}
                   {left === null ? (

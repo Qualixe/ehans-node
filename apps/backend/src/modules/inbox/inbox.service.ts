@@ -210,7 +210,56 @@ export class InboxService {
   }
 
   private channelOn(s: StoredInbox, channel: InboxChannel): boolean {
-    return s[channel].enabled;
+    // the contact form is always on (it is the website's own form)
+    return channel === 'website' ? true : s[channel].enabled;
+  }
+
+  /**
+   * A message from the website's contact form (ContentModule's MessagesService): one conversation
+   * per phone number, so a customer's messages stay together. Subject and email go on top of the
+   * message text. Answered by phone, WhatsApp or email (no reply through the Inbox).
+   */
+  async receiveWebsite(m: {
+    name: string;
+    phone: string;
+    email: string | null;
+    subject: string;
+    message: string;
+    at: Date;
+  }): Promise<void> {
+    const text = [`Subject: ${m.subject}`, m.email ? `Email: ${m.email}` : null, '', m.message]
+      .filter((l) => l !== null)
+      .join('\n');
+    const conversation = await this.prisma.inboxConversation.upsert({
+      where: { channel_externalId: { channel: 'website', externalId: m.phone } },
+      create: {
+        channel: 'website',
+        externalId: m.phone,
+        name: m.name,
+        phone: m.phone,
+        lastMessageAt: m.at,
+        lastText: short(m.message),
+        lastInboundAt: m.at,
+        unread: 1,
+      },
+      update: {
+        name: m.name,
+        lastMessageAt: m.at,
+        lastText: short(m.message),
+        lastInboundAt: m.at,
+        unread: { increment: 1 },
+      },
+    });
+    await this.prisma.inboxMessage.create({
+      data: {
+        conversationId: conversation.id,
+        direction: 'in',
+        text: text.slice(0, 4000),
+        status: 'received',
+        createdAt: m.at,
+      },
+    });
+    this.logger.log('contact form message in the inbox', { conversationId: conversation.id });
   }
 
   private async record(m: IncomingMessage, s: StoredInbox): Promise<void> {
@@ -332,7 +381,7 @@ export class InboxService {
       }),
       this.stored(),
     ]);
-    const unreadBy = { messenger: 0, instagram: 0, whatsapp: 0 };
+    const unreadBy = { messenger: 0, instagram: 0, whatsapp: 0, website: 0 };
     for (const g of unread) {
       if ((INBOX_CHANNELS as readonly string[]).includes(g.channel)) {
         unreadBy[g.channel as InboxChannel] = g._count._all;
@@ -340,10 +389,11 @@ export class InboxService {
     }
     const counts = {
       all: 0,
-      unread: unreadBy.messenger + unreadBy.instagram + unreadBy.whatsapp,
+      unread: unreadBy.messenger + unreadBy.instagram + unreadBy.whatsapp + unreadBy.website,
       messenger: 0,
       instagram: 0,
       whatsapp: 0,
+      website: 0,
     };
     for (const g of byChannel) {
       if ((INBOX_CHANNELS as readonly string[]).includes(g.channel)) {
@@ -359,6 +409,7 @@ export class InboxService {
         messenger: s.messenger.enabled,
         instagram: s.instagram.enabled,
         whatsapp: s.whatsapp.enabled,
+        website: true,
       },
     };
   }
@@ -393,6 +444,11 @@ export class InboxService {
     if (!body) throw new BadRequestException(['Type a message first.']);
     const channel = c.channel as InboxChannel;
     const label = INBOX_CHANNEL_LABELS[channel];
+    if (channel === 'website') {
+      throw new UnprocessableEntityException([
+        'Contact form messages are answered by phone, WhatsApp or email: use the buttons above.',
+      ]);
+    }
     if (!c.lastInboundAt || Date.now() - c.lastInboundAt.getTime() > INBOX_REPLY_WINDOW_MS) {
       throw new UnprocessableEntityException([
         `${label} only allows replies within 24 hours of the customer's last message. Call them instead, or wait until they write again.`,

@@ -2041,3 +2041,6 @@ html { scroll-padding-top: var(--header-h, 0px); }
 .qx .sum .it .stp b{min-width:26px;text-align:center;font-size:13.5px}
 .qx .sum .add-var{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:4px;padding:9px 12px;border:1px dashed var(--line);border-radius:10px;font-size:13.5px;font-weight:600;color:var(--ink);cursor:pointer}
 .qx .sum .add-var select{max-width:55%;border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:inherit;font-weight:500;background:#fff}
+
+/* contact page: Send is off until every field is right */
+.contact-form .contact-submit-btn:disabled { opacity: .5; cursor: not-allowed; pointer-events: none; }

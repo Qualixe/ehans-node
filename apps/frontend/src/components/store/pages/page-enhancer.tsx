@@ -59,7 +59,7 @@ function aboutStats(): Cleanup {
   };
 }
 
-// ---- contact form: template validation, then saved for the team (Content → Messages) ----
+// ---- contact form: errors under each field as you type, Send off until all are right; saved to the admin Inbox (Contact form) ----
 function contactForm(store: PublicStoreSettings): Cleanup {
   const form = document.querySelector<HTMLFormElement>('.contact-form');
   if (!form) return () => undefined;
@@ -71,20 +71,44 @@ function contactForm(store: PublicStoreSettings): Cleanup {
   };
   const field = (name: string) =>
     form.elements.namedItem(name) as HTMLInputElement | HTMLTextAreaElement | null;
+  const button = form.querySelector<HTMLButtonElement>('.contact-submit-btn');
+  // a field's error shows under it once the visitor has typed in it or left it
+  const touched = new Set<string>();
   const validate = (input: HTMLInputElement | HTMLTextAreaElement) => {
     const ok = rules[input.name]!(input.value);
-    input.closest('.contact-field-col')?.classList.toggle('invalid', !ok);
+    input
+      .closest('.contact-field-col')
+      ?.classList.toggle('invalid', !ok && touched.has(input.name));
     return ok;
+  };
+  // Send stays off until every field is right
+  const allValid = () =>
+    Object.keys(rules).every((name) => {
+      const input = field(name);
+      return !input || rules[name]!(input.value);
+    });
+  const refresh = () => {
+    if (button && !sending) button.disabled = !allValid();
   };
   const cleanups: Cleanup[] = [];
   for (const name of Object.keys(rules)) {
     const input = field(name);
     if (!input) continue;
-    cleanups.push(on(input, 'blur', () => input.value && validate(input)));
-    cleanups.push(on(input, 'input', () => input.closest('.invalid') && validate(input)));
+    cleanups.push(
+      on(input, 'blur', () => {
+        if (input.value.trim() || touched.has(name)) touched.add(name);
+        validate(input);
+      }),
+    );
+    cleanups.push(
+      on(input, 'input', () => {
+        if (input.value.trim()) touched.add(name);
+        validate(input);
+        refresh();
+      }),
+    );
   }
   const success = form.parentElement?.querySelector<HTMLElement>('.contact-success') ?? null;
-  const button = form.querySelector<HTMLButtonElement>('.contact-submit-btn');
   const showNote = (text: string | null) => {
     let note = form.querySelector<HTMLParagraphElement>('.contact-pending-note');
     if (!text) return note?.remove();
@@ -97,10 +121,12 @@ function contactForm(store: PublicStoreSettings): Cleanup {
     note.textContent = text;
   };
   let sending = false;
+  refresh();
   cleanups.push(
     on(form, 'submit', (e) => {
       e.preventDefault();
       if (sending) return;
+      Object.keys(rules).forEach((n) => touched.add(n));
       const invalid = Object.keys(rules)
         .map(field)
         .filter((i): i is HTMLInputElement => Boolean(i))
@@ -111,7 +137,7 @@ function contactForm(store: PublicStoreSettings): Cleanup {
       button?.classList.add('loading');
       button?.setAttribute('aria-busy', 'true');
       showNote(null);
-      // saved for the team (admin Content → Messages)
+      // saved for the team (admin Inbox → Contact form)
       void sendContactMessage({
         name: value('name'),
         phone: formatPhone(value('phone')),
@@ -122,6 +148,7 @@ function contactForm(store: PublicStoreSettings): Cleanup {
         sending = false;
         button?.classList.remove('loading');
         button?.removeAttribute('aria-busy');
+        refresh();
         if (!result.ok) {
           showNote(
             `${result.errors.join(' ')} You can also call ${store.phone} or email ${store.email}.`,
@@ -131,6 +158,9 @@ function contactForm(store: PublicStoreSettings): Cleanup {
         const name = success?.querySelector('.contact-success-name');
         if (name) name.textContent = value('name').split(/\s+/)[0] ?? '';
         form.reset();
+        touched.clear();
+        form.querySelectorAll('.invalid').forEach((el) => el.classList.remove('invalid'));
+        refresh();
         form.hidden = true;
         if (success) success.hidden = false;
       });
