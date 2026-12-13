@@ -2048,3 +2048,7 @@ html { scroll-padding-top: var(--header-h, 0px); }
 
 /* contact page: Send is off until every field is right */
 .contact-form .contact-submit-btn:disabled { opacity: .5; cursor: not-allowed; pointer-events: none; }
+
+/* Collection page: the same space above and below "Title • N Products" (16px each) */
+.collection-category > .container > .category-section-heading:last-child { margin-bottom: 0; }
+.collection-category + .collection-section { padding-top: 16px; }
