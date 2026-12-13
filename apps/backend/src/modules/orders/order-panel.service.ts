@@ -1111,30 +1111,51 @@ export class OrderPanelService {
     }
   }
 
-  /** Products, variants and stock checked by the catalog; staff may change the unit price. */
+  /**
+   * Products, variants and stock checked by the catalog; staff may change the unit price.
+   * A line sold as a Bundle & Save offer (POS) keeps the catalog price and gets the bundle's
+   * discount, priced as the storefront does (`lineDiscount`, part of the order's discount).
+   */
   private async priceLines(items: PanelOrderInput['items']) {
     if (!items.length) throw new BadRequestException(['Add at least one product.']);
-    const resolved = await this.catalog.resolve(
-      items.map((i) => ({
-        productId: i.productId,
-        variantId: i.variantId ?? null,
-        quantity: i.quantity,
-      })),
-      { bundles: false, maxQuantity: POS_MAX_QUANTITY, checkStock: false },
-    );
-    return resolved.map((line) => {
-      const typed = items.find(
-        (i) => i.productId === line.productId && (i.variantId ?? null) === (line.variantId ?? null),
-      );
-      const unitPrice = typed ? Math.max(0, Math.round(typed.unitPrice)) : line.unitPrice;
-      return { ...line, unitPrice, lineSubtotal: unitPrice * line.quantity, lineDiscount: 0 };
+    const toInput = (i: PanelOrderInput['items'][number]) => ({
+      productId: i.productId,
+      variantId: i.variantId ?? null,
+      quantity: i.quantity,
     });
+    const plain = items.filter((i) => !i.bundle);
+    const bundled = items.filter((i) => i.bundle);
+    const options = { maxQuantity: POS_MAX_QUANTITY, checkStock: false, checkLimit: false };
+    const [plainLines, bundleLines] = await Promise.all([
+      plain.length
+        ? this.catalog.resolve(plain.map(toInput), { ...options, bundles: false })
+        : Promise.resolve([]),
+      bundled.length
+        ? this.catalog.resolve(bundled.map(toInput), { ...options, bundles: true })
+        : Promise.resolve([]),
+    ]);
+    return [
+      ...plainLines.map((line) => {
+        const typed = plain.find(
+          (i) =>
+            i.productId === line.productId && (i.variantId ?? null) === (line.variantId ?? null),
+        );
+        const unitPrice = typed ? Math.max(0, Math.round(typed.unitPrice)) : line.unitPrice;
+        return { ...line, unitPrice, lineSubtotal: unitPrice * line.quantity, lineDiscount: 0 };
+      }),
+      ...bundleLines,
+    ];
   }
 
-  private totals(lines: { lineSubtotal: number }[], input: PanelOrderInput) {
+  private totals(lines: { lineSubtotal: number; lineDiscount: number }[], input: PanelOrderInput) {
     const subtotal = lines.reduce((n, l) => n + l.lineSubtotal, 0);
     const delivery = Math.max(0, Math.round(input.delivery));
-    const discount = Math.min(Math.max(0, Math.round(input.discount)), subtotal + delivery);
+    // bundle discounts + the discount typed by staff (as the storefront: bundles + coupon)
+    const bundles = lines.reduce((n, l) => n + l.lineDiscount, 0);
+    const discount = Math.min(
+      bundles + Math.max(0, Math.round(input.discount)),
+      subtotal + delivery,
+    );
     const total = subtotal + delivery - discount;
     return {
       subtotal,
@@ -1153,6 +1174,7 @@ export class OrderPanelService {
     unitPrice: number;
     quantity: number;
     lineSubtotal: number;
+    lineDiscount: number;
   }) {
     return {
       productId: l.productId,
@@ -1161,7 +1183,8 @@ export class OrderPanelService {
       variantTitle: l.variantTitle,
       unitPrice: l.unitPrice,
       quantity: l.quantity,
-      lineTotal: l.lineSubtotal,
+      // as storefront orders: the line after its bundle discount
+      lineTotal: l.lineSubtotal - l.lineDiscount,
     };
   }
 

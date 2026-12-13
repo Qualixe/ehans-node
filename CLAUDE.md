@@ -90,7 +90,7 @@ eCommerce **modular monolith** in a pnpm workspace:
     restocks via `CatalogCheckoutService.release`; BD Courier fraud check in `modules/fraud`, results cached
     per phone in `fraud_checks`, key in Settings → Fraud checker (`/admin/settings/fraud`, app_settings `bdcourier`) else `BDCOURIER_API_KEY`) and Customers (grouped by phone from orders,
     `/admin/customers`; no storefront accounts yet) and POS (`/admin/pos`: in-store sales = delivered/POS channel,
-    phone sales = confirmed/direct; plain prices, no bundles, up to 100 per item). Next: bKash, accounting, etc.
+    phone sales = confirmed/direct; up to 100 per item; each cart line can be one of the product's Bundle & Save offers (`PosProduct.bundles`, item `bundle: true` → catalog price less the bundle discount, added to `orders.discount` with the typed discount, `order_items.line_total` after it), else the typed price). Next: bKash, accounting, etc.
 - **Order panel** (from the user's demo; replaces the glowy orders list and POS): 11 statuses (`ORDER_STATUSES`,
   labels in `ORDER_STATUS_LABELS`; cancelled/returned/fake put stock back). `/admin/orders`: KPIs, status +
   Duplicates + Blocked tabs, filters, confirm, notes with authors, "handled by" from `order_events`, edit/new order

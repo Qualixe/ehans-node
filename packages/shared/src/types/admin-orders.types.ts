@@ -236,6 +236,17 @@ export interface PosProduct {
   department: string;
   /** Sellable variants; empty for products without options. */
   variants: { id: string; title: string; price: number; stock: number }[];
+  /** Bundle & Save offers (empty when the product has none or they are switched off) */
+  bundles: PosBundle[];
+}
+
+/** A Bundle & Save offer in the POS: pick it and the line is that many pieces at its price. */
+export interface PosBundle {
+  quantity: number;
+  title: string;
+  /** fixed bundle price; null = an older "N% off" bundle */
+  price: number | null;
+  discountPercent: number;
 }
 
 export interface PosCatalog {

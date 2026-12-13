@@ -500,6 +500,11 @@ export class CatalogCheckoutService {
             select: { id: true, title: true, price: true, stock: true },
           },
           category: { select: { id: true, parentId: true } },
+          bundlesEnabled: true,
+          bundles: {
+            orderBy: { quantity: 'asc' },
+            select: { quantity: true, title: true, price: true, discountPercent: true },
+          },
         },
       }),
       this.prisma.category.findMany({
@@ -521,6 +526,16 @@ export class CatalogCheckoutService {
         // only products with options are sold by variant; single "Default Title" ones aren't
         variants: p.options.length
           ? p.variants.map((v) => ({ id: v.id, title: v.title, price: v.price, stock: v.stock }))
+          : [],
+        bundles: p.bundlesEnabled
+          ? p.bundles
+              .filter((b) => b.quantity > 1)
+              .map((b) => ({
+                quantity: b.quantity,
+                title: b.title,
+                price: b.price,
+                discountPercent: b.discountPercent,
+              }))
           : [],
       })),
       departments,

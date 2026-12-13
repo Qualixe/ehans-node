@@ -128,6 +128,11 @@ export class PanelItemDto {
   @Min(1)
   @Max(POS_MAX_QUANTITY)
   quantity: number;
+
+  @ApiPropertyOptional({ description: "Sold as the product's Bundle & Save offer (POS)" })
+  @IsOptional()
+  @IsBoolean()
+  bundle?: boolean;
 }
 
 /** The order panel's order form (new, edit, POS, "Make order"). */

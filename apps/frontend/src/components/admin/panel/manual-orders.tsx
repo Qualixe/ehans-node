@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  bundleDiscount,
   type CustomerHint,
   DISTRICTS,
   ORDER_FROM_SOURCES,
@@ -22,6 +23,8 @@ interface Line {
   productId: string;
   variantId: string | null;
   quantity: number;
+  /** pieces of the Bundle & Save offer picked for this line; null = single pieces */
+  bundle: number | null;
 }
 const RANGES: Record<string, string> = {
   today: 'Today',
@@ -34,6 +37,17 @@ const SORTED = [...DISTRICTS].sort((a, b) => a.name.localeCompare(b.name));
 const unitOf = (p: PosProduct, variantId: string | null) => {
   const v = variantId ? p.variants.find((x) => x.id === variantId) : undefined;
   return { price: v?.price ?? p.price, stock: Math.min(v?.stock ?? p.stock, 100) };
+};
+/** The line's bundle (only while its pieces match), its full price and the bundle discount. */
+const moneyOf = (p: PosProduct, l: Line) => {
+  const price = unitOf(p, l.variantId).price;
+  const bundle =
+    l.bundle !== null && l.quantity === l.bundle
+      ? (p.bundles.find((b) => b.quantity === l.bundle) ?? null)
+      : null;
+  const full = price * l.quantity;
+  const off = bundle ? bundleDiscount(price, l.quantity, bundle) : 0;
+  return { price, bundle, full, off, total: full - off };
 };
 
 export function ManualOrders(props: {
@@ -107,13 +121,18 @@ function Screen({
   );
   const sub = cart.reduce((n, l) => {
     const p = byId.get(l.productId);
-    return p ? n + unitOf(p, l.variantId).price * l.quantity : n;
+    return p ? n + moneyOf(p, l).full : n;
+  }, 0);
+  // Bundle & Save discounts (the API prices them the same way)
+  const bundleOff = cart.reduce((n, l) => {
+    const p = byId.get(l.productId);
+    return p ? n + moneyOf(p, l).off : n;
   }, 0);
   // demo posZone: Inside Dhaka / Outside follows the district until staff pick one
   const districtInside = feeFor(f.district, store) === store.deliveryInsideDhaka;
   const zoneIn = zonePick ?? districtInside;
   const delivery = zoneIn ? store.deliveryInsideDhaka : store.deliveryOutsideDhaka;
-  const total = Math.max(0, sub + delivery - f.discount);
+  const total = Math.max(0, sub - bundleOff + delivery - f.discount);
   const due = Math.max(0, total - f.advance);
   const count = cart.reduce((n, l) => n + l.quantity, 0);
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((s) => ({ ...s, [k]: v }));
@@ -125,9 +144,11 @@ function Screen({
     const variantId = variant?.id ?? null;
     setCart((c) => {
       const ex = c.find((l) => l.productId === p.id && l.variantId === variantId);
-      if (!ex) return [...c, { productId: p.id, variantId, quantity: 1 }];
+      if (!ex) return [...c, { productId: p.id, variantId, quantity: 1, bundle: null }];
       return c.map((l) =>
-        l === ex ? { ...l, quantity: Math.min(l.quantity + 1, unitOf(p, variantId).stock) } : l,
+        l === ex
+          ? { ...l, quantity: Math.min(l.quantity + 1, unitOf(p, variantId).stock), bundle: null }
+          : l,
       );
     });
   };
@@ -138,12 +159,11 @@ function Screen({
         const next = { ...l, ...change };
         if (next.quantity < 1) return [];
         const p = byId.get(next.productId);
-        return [
-          {
-            ...next,
-            quantity: p ? Math.min(next.quantity, unitOf(p, next.variantId).stock) : next.quantity,
-          },
-        ];
+        const quantity = p
+          ? Math.min(next.quantity, unitOf(p, next.variantId).stock)
+          : next.quantity;
+        // a bundle the stock can't fill goes back to single pieces
+        return [{ ...next, quantity, bundle: next.bundle === quantity ? next.bundle : null }];
       }),
     );
 
@@ -167,10 +187,16 @@ function Screen({
         assignedToId: f.team || null,
         source: f.source,
         payment: f.advance ? 'bKash advance + COD' : 'Cash on delivery',
-        items: cart.map((l) => ({
-          ...l,
-          unitPrice: unitOf(byId.get(l.productId)!, l.variantId).price,
-        })),
+        items: cart.map((l) => {
+          const m = moneyOf(byId.get(l.productId)!, l);
+          return {
+            productId: l.productId,
+            variantId: l.variantId,
+            quantity: l.quantity,
+            unitPrice: m.price,
+            ...(m.bundle ? { bundle: true } : {}),
+          };
+        }),
         delivery,
         discount: f.discount,
         advance: f.advance,
@@ -322,6 +348,7 @@ function Screen({
                   const p = byId.get(l.productId);
                   if (!p) return null;
                   const u = unitOf(p, l.variantId);
+                  const m = moneyOf(p, l);
                   return (
                     <div key={`${l.productId}:${l.variantId ?? ''}`} className="cline">
                       <div className="thumb">{p.image ? <img src={p.image} alt="" /> : null}</div>
@@ -345,6 +372,41 @@ function Screen({
                             ))}
                           </select>
                         ) : null}
+                        {p.bundles.length ? (
+                          <div
+                            role="radiogroup"
+                            aria-label={`Bundle & Save for ${p.name}`}
+                            style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 4 }}
+                          >
+                            {[null, ...p.bundles].map((b) => {
+                              const pieces = b?.quantity ?? 1;
+                              const on = b ? m.bundle?.quantity === b.quantity : !m.bundle;
+                              const price = b
+                                ? u.price * pieces - bundleDiscount(u.price, pieces, b)
+                                : u.price;
+                              return (
+                                <button
+                                  key={pieces}
+                                  type="button"
+                                  role="radio"
+                                  aria-checked={on}
+                                  className={`btn sm${on ? ' primary' : ''}`}
+                                  style={{ padding: '2px 8px', fontSize: 11.5 }}
+                                  disabled={pieces > u.stock}
+                                  title={pieces > u.stock ? 'Not enough stock' : undefined}
+                                  onClick={() =>
+                                    update(k, {
+                                      quantity: b ? pieces : 1,
+                                      bundle: b ? pieces : null,
+                                    })
+                                  }
+                                >
+                                  {b ? b.title || `${pieces} pcs` : '1 pc'} · {tk(price)}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        ) : null}
                       </div>
                       <div
                         style={{
@@ -358,7 +420,7 @@ function Screen({
                           <button
                             type="button"
                             aria-label="Less"
-                            onClick={() => update(k, { quantity: l.quantity - 1 })}
+                            onClick={() => update(k, { quantity: l.quantity - 1, bundle: null })}
                           >
                             −
                           </button>
@@ -366,12 +428,13 @@ function Screen({
                           <button
                             type="button"
                             aria-label="More"
-                            onClick={() => update(k, { quantity: l.quantity + 1 })}
+                            onClick={() => update(k, { quantity: l.quantity + 1, bundle: null })}
                           >
                             +
                           </button>
                         </div>
-                        <b className="num small">{tk(u.price * l.quantity)}</b>
+                        {m.off ? <s className="num small muted">{tk(m.full)}</s> : null}
+                        <b className="num small">{tk(m.total)}</b>
                       </div>
                     </div>
                   );
@@ -554,6 +617,12 @@ function Screen({
                 </span>
                 <span className="num">{delivery === 0 ? 'Free' : tk(delivery)}</span>
               </div>
+              {bundleOff ? (
+                <div>
+                  <span>Bundle discount</span>
+                  <span className="num">−{tk(bundleOff)}</span>
+                </div>
+              ) : null}
               {f.discount ? (
                 <div>
                   <span>Discount</span>
@@ -615,6 +684,7 @@ function Screen({
             const p = byId.get(l.productId);
             if (!p) return [];
             const v = p.variants.find((x) => x.id === l.variantId);
+            const m = moneyOf(p, l);
             return [
               {
                 key: `${l.productId}:${l.variantId ?? ''}`,
@@ -622,11 +692,20 @@ function Screen({
                 variant: v?.title ?? null,
                 image: p.image,
                 quantity: l.quantity,
-                price: unitOf(p, l.variantId).price,
+                price: m.price,
+                total: m.total,
+                bundle: m.bundle ? m.bundle.title || `${m.bundle.quantity} pcs` : null,
               },
             ];
           })}
-          totals={{ sub, delivery, discount: f.discount, total, advance: f.advance, due }}
+          totals={{
+            sub,
+            delivery,
+            discount: bundleOff + f.discount,
+            total,
+            advance: f.advance,
+            due,
+          }}
           error={error}
           pending={pending}
           onEdit={() => {
@@ -664,6 +743,10 @@ function ReviewOrder({
     image: string | null;
     quantity: number;
     price: number;
+    /** the line after its bundle discount */
+    total: number;
+    /** the Bundle & Save offer's name, when the line is one */
+    bundle: string | null;
   }[];
   totals: {
     sub: number;
@@ -760,11 +843,12 @@ function ReviewOrder({
               <span>
                 {l.name}
                 {l.variant ? <small>{l.variant}</small> : null}
+                {l.bundle ? <small>Bundle: {l.bundle}</small> : null}
               </span>
             </div>
             <span className="num">{l.quantity}</span>
             <span className="num">{tk(l.price)}</span>
-            <b className="num">{tk(l.price * l.quantity)}</b>
+            <b className="num">{tk(l.total)}</b>
           </div>
         ))}
       </div>

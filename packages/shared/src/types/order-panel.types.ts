@@ -208,7 +208,14 @@ export interface PanelOrderInput {
   assignedToId?: string | null;
   source: string;
   payment: string;
-  items: { productId: string; variantId?: string | null; unitPrice: number; quantity: number }[];
+  items: {
+    productId: string;
+    variantId?: string | null;
+    unitPrice: number;
+    quantity: number;
+    /** sold as the product's Bundle & Save offer: catalog price less the bundle discount (POS) */
+    bundle?: boolean;
+  }[];
   delivery: number;
   discount: number;
   advance: number;
