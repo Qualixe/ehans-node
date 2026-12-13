@@ -5,8 +5,9 @@ import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { removeFraudKey, saveFraudKey } from '@/app/admin/(panel)/settings/fraud/actions';
 import { FormErrors } from './feedback';
+import { FraudSwitch } from './panel/fraud-switch';
 
-/** Settings → Couriers: the BD Courier API key used by the fraud check. */
+/** Settings → Fraud checker: the on/off switch and the BD Courier API key used by the fraud check. */
 export function FraudKeyCard({
   initial,
   readOnly,
@@ -41,15 +42,18 @@ export function FraudKeyCard({
             Each check uses your BD Courier credit; results are saved and reused for a while.
           </p>
         </div>
-        <span
-          className={`rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ${
-            view.complete
-              ? 'bg-emerald-500/10 text-emerald-400 ring-emerald-500/30'
-              : 'bg-ink-700 text-slate-400 ring-ink-600'
-          }`}
-        >
-          {view.complete ? 'On' : 'Not set up'}
-        </span>
+        <div className="flex flex-wrap items-center gap-3">
+          <span
+            className={`rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ${
+              view.complete
+                ? 'bg-emerald-500/10 text-emerald-400 ring-emerald-500/30'
+                : 'bg-ink-700 text-slate-400 ring-ink-600'
+            }`}
+          >
+            {view.complete ? 'Key saved' : 'Not set up'}
+          </span>
+          <FraudSwitch on={view.on} canManage={!readOnly} />
+        </div>
       </div>
       {view.fromEnv ? (
         <p className="rounded-lg bg-blue-500/10 px-3 py-2 text-xs text-slate-300 ring-1 ring-blue-500/20">
