@@ -235,7 +235,7 @@ eCommerce **modular monolith** in a pnpm workspace:
     reaches `META_PURCHASE_STATUSES`. Delayed + CAPI on → `GET /store/tracking` `metaPurchaseDelayed` and the browser
     pixel skips Meta's Purchase (Google / TikTok unchanged). Event id = `order-<number>` on both sides.
     Orders table: while the Conversions API is on (`PanelOrdersPage.metaPurchase`), each row shows "Sent … / Not sent"
-    (`metaPurchaseSentAt`, `meta-purchase-line.tsx`) with "Send now" / "Send again" (`POST admin/order-panel/orders/:n/meta-purchase`,
+    (`metaPurchaseSentAt`, `meta-purchase-line.tsx`) with "Send now" while not sent (one Purchase per order, a second send is refused) (`POST admin/order-panel/orders/:n/meta-purchase`,
     `MetaPurchaseEvents.sendByHand`: refuses cancelled/returned/fake, logs a `tracking` order event; automatic sends log one
     too, so the row says "· by <staff>" or "· automatic" (`metaPurchaseBy`); `classifyActivity` gives `tracking` no credit).
   - **Roles & access** (`/admin/staff/roles`, owner only; `staff_roles` table, `users.staff_role_id`,

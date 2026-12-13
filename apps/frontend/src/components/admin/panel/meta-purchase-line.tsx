@@ -13,7 +13,7 @@ const WAITS_FOR: Record<MetaPurchaseTrigger, string> = {
 
 /**
  * Orders table: whether this order's Purchase went to Facebook (Conversions API), with "Send now"
- * / "Send again" for staff who manage orders. Shown only while the Conversions API is on.
+ * for staff who manage orders while it is not sent yet (one Purchase per order, never twice). Shown only while the Conversions API is on.
  */
 export function MetaPurchaseLine({
   o,
@@ -63,7 +63,7 @@ export function MetaPurchaseLine({
       ) : (
         <span className="muted">{sale ? 'Not sent' : 'Not a sale'}</span>
       )}
-      {manage && sale ? (
+      {manage && sale && !sent ? (
         <button
           type="button"
           className="linkbtn"
@@ -79,7 +79,7 @@ export function MetaPurchaseLine({
             cursor: busy ? 'default' : 'pointer',
           }}
         >
-          {busy ? 'Sending…' : sent ? 'Send again' : 'Send now'}
+          {busy ? 'Sending…' : 'Send now'}
         </button>
       ) : null}
     </div>

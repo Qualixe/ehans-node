@@ -109,11 +109,11 @@ describe('MetaPurchaseEvents.sendByHand (orders table button)', () => {
     sentBefore?: boolean;
     fail?: boolean;
   }) {
-    const update = vi.fn().mockReturnValue('update');
-    const create = vi.fn().mockReturnValue('event');
+    const updateMany = vi.fn().mockResolvedValue({ count: 1 });
+    const create = vi.fn().mockResolvedValue({});
     const prisma = {
       order: {
-        update,
+        updateMany,
         findUnique: vi.fn().mockResolvedValue({
           id: 'o1',
           status: o.status ?? 'CONFIRMED',
@@ -133,7 +133,7 @@ describe('MetaPurchaseEvents.sendByHand (orders table button)', () => {
         ? vi.fn().mockRejectedValue(new Error('Invalid token'))
         : vi.fn().mockResolvedValue(undefined),
     } as unknown as MetaCapiService;
-    return { events: new MetaPurchaseEvents(prisma, capi), create, capi };
+    return { events: new MetaPurchaseEvents(prisma, capi), create, capi, updateMany };
   }
 
   it('sends and logs who sent it', async () => {
@@ -148,12 +148,14 @@ describe('MetaPurchaseEvents.sendByHand (orders table button)', () => {
     });
   });
 
-  it('says "sent again" for a resend', async () => {
-    const { events, create } = handSetup({ sentBefore: true });
-    await events.sendByHand('EM-1001', actor);
-    expect(create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ text: 'Purchase sent again to Facebook by Rakib' }),
-    });
+  it('sends only once: refuses an order already sent, and a click that lost the race', async () => {
+    const before = handSetup({ sentBefore: true });
+    await expect(before.events.sendByHand('EM-1001', actor)).rejects.toThrow(/already sent/);
+    expect(before.capi.sendPurchase).not.toHaveBeenCalled();
+    const race = handSetup({});
+    race.updateMany.mockResolvedValueOnce({ count: 0 });
+    await expect(race.events.sendByHand('EM-1001', actor)).rejects.toThrow(/already sent/);
+    expect(race.capi.sendPurchase).not.toHaveBeenCalled();
   });
 
   it('refuses while the Conversions API is off', async () => {
@@ -167,8 +169,13 @@ describe('MetaPurchaseEvents.sendByHand (orders table button)', () => {
   });
 
   it('shows Meta’s reason when it refuses', async () => {
-    const { events, create } = handSetup({ fail: true });
+    const { events, create, updateMany } = handSetup({ fail: true });
     await expect(events.sendByHand('EM-1001', actor)).rejects.toThrow(/Invalid token/);
     expect(create).not.toHaveBeenCalled();
+    // freed again, so it can be tried later
+    expect(updateMany).toHaveBeenLastCalledWith({
+      where: { id: 'o1' },
+      data: { metaPurchaseSentAt: null },
+    });
   });
 });

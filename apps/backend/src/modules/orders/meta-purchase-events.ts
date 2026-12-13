@@ -60,6 +60,17 @@ export class MetaPurchaseEvents {
     if (NOT_SALE_STATUSES.includes(order.status.toLowerCase() as OrderStatusName)) {
       throw new BadRequestException('Cancelled, returned and fake orders are not sales.');
     }
+    // one Purchase per order: claim it first (two clicks at once still send one)
+    const sentAt = new Date();
+    const claimed = order.metaPurchaseSentAt
+      ? { count: 0 }
+      : await this.prisma.order.updateMany({
+          where: { id: order.id, metaPurchaseSentAt: null },
+          data: { metaPurchaseSentAt: sentAt },
+        });
+    if (claimed.count === 0) {
+      throw new BadRequestException('This order’s Purchase was already sent to Facebook.');
+    }
     try {
       await this.capi.sendPurchase({
         number,
@@ -70,23 +81,23 @@ export class MetaPurchaseEvents {
         sourceUrl: null,
       });
     } catch (error) {
+      // not sent: free the order so it can be tried again
+      await this.prisma.order
+        .updateMany({ where: { id: order.id }, data: { metaPurchaseSentAt: null } })
+        .catch(() => undefined);
       throw new BadRequestException(
         `Facebook did not take it: ${error instanceof Error ? error.message : 'failed'}`,
       );
     }
-    const sentAt = new Date();
-    await this.prisma.$transaction([
-      this.prisma.order.update({ where: { id: order.id }, data: { metaPurchaseSentAt: sentAt } }),
-      this.prisma.orderEvent.create({
-        data: {
-          orderId: order.id,
-          kind: 'tracking',
-          actorId: actor.id,
-          actorName: actor.name,
-          text: `Purchase ${order.metaPurchaseSentAt ? 'sent again' : 'sent'} to Facebook by ${actor.name}`,
-        },
-      }),
-    ]);
+    await this.prisma.orderEvent.create({
+      data: {
+        orderId: order.id,
+        kind: 'tracking',
+        actorId: actor.id,
+        actorName: actor.name,
+        text: `Purchase sent to Facebook by ${actor.name}`,
+      },
+    });
     this.logger.log('meta purchase sent by hand', { number, staffId: actor.id });
     return { sentAt: sentAt.toISOString() };
   }
