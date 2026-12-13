@@ -778,7 +778,9 @@ export function CourierModal({
   const toast = useToast();
   const list = orders.filter((o) => !o.courier && !o.blocked && OPEN.includes(o.status));
   const one = list.length === 1 ? list[0]! : null;
-  const first = couriers.find((c) => c.ready) ?? couriers[0];
+  // only couriers whose keys are set up can book; the others aren't offered
+  const connected = couriers.filter((c) => c.ready);
+  const first = connected[0];
   const [pick, setPick] = useState<string>(first?.id ?? 'steadfast');
   const [cod, setCod] = useState(one ? String(one.due) : '');
   // empty = the order's own note, else the courier's default note (filled in by the API)
@@ -861,6 +863,32 @@ export function CourierModal({
     });
   };
 
+  if (list.length && !connected.length) {
+    return (
+      <Modal
+        title="No courier connected"
+        subtitle="Connect a courier to book parcels"
+        onClose={onClose}
+        footer={
+          <>
+            <button type="button" className="btn" onClick={onClose}>
+              Cancel
+            </button>
+            <Link className="btn primary" href="/admin/shipments">
+              <Icon name="truck" />
+              Connect a courier
+            </Link>
+          </>
+        }
+      >
+        <p className="small" style={{ margin: 0 }}>
+          Add your courier&apos;s API details once (Steadfast, Pathao or CarryBee). After that,
+          parcels are booked from here in one click.
+        </p>
+      </Modal>
+    );
+  }
+
   if (!list.length) {
     return (
       <Modal
@@ -911,7 +939,7 @@ export function CourierModal({
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
         <div className="choices">
-          {couriers.map((c) => (
+          {connected.map((c) => (
             <button
               key={c.id}
               type="button"
@@ -923,9 +951,7 @@ export function CourierModal({
               </span>
               <span>
                 <b>{c.name}</b>
-                <small>
-                  {c.ready ? (COURIER_ETA[c.id] ?? '') : 'Not set up: add its API keys'}
-                </small>
+                <small>{COURIER_ETA[c.id] ?? ''}</small>
               </span>
             </button>
           ))}
