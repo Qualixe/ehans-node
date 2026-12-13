@@ -5,7 +5,7 @@ import { useState, useTransition } from 'react';
 import { setFraudOn } from '@/app/admin/(panel)/settings/fraud/actions';
 
 /**
- * The fraud checker's on/off switch (Fraud checker page). Off: no courier history lookups on the
+ * The fraud checker's on/off switch (Fraud checker page and Settings → Fraud checker). Off: no courier history lookups on the
  * orders list, the order page, this page, the automatic check or the risky-customer advance.
  * Saved results stay.
  */
