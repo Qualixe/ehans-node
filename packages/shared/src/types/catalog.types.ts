@@ -38,6 +38,8 @@ export interface ProductCard {
   category: CategorySummary;
   /** True when the product has selectable options (quick view must pick a variant). */
   hasVariants: boolean;
+  /** True when the product has Bundle & Save offers (the card's Add to cart opens quick view to pick one). */
+  hasBundles?: boolean;
 }
 
 /** A variant of a cross-sell product (picked in its row on the product page). */

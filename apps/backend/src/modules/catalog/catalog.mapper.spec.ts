@@ -55,6 +55,7 @@ function cardRecord(overrides: Partial<ProductCardRecord> = {}): ProductCardReco
     ],
     category,
     options: [],
+    bundles: [],
     ...overrides,
   };
 }
@@ -87,6 +88,13 @@ describe('catalog mapper', () => {
     );
     expect(card.inStock).toBe(false);
     expect(card.hasVariants).toBe(true);
+  });
+
+  it('flags Bundle & Save products (unless bundles are switched off)', () => {
+    const bundles = [{ id: 'b1' }] as ProductCardRecord['bundles'];
+    expect(toProductCard(cardRecord()).hasBundles).toBe(false);
+    expect(toProductCard(cardRecord({ bundles })).hasBundles).toBe(true);
+    expect(toProductCard(cardRecord({ bundles, bundlesEnabled: false })).hasBundles).toBe(false);
   });
 
   it('maps product detail with relations, specs and breadcrumbs', () => {

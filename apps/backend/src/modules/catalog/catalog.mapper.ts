@@ -24,6 +24,7 @@ export const productCardInclude = {
   images: { orderBy: { position: 'asc' }, take: 2, select: { path: true, alt: true } },
   category: { select: categorySummarySelect },
   options: { select: { id: true }, take: 1 },
+  bundles: { select: { id: true }, where: { quantity: { gt: 1 } }, take: 1 },
 } satisfies Prisma.ProductInclude;
 
 export type ProductCardRecord = Prisma.ProductGetPayload<{ include: typeof productCardInclude }>;
@@ -96,6 +97,7 @@ export function toProductCard(p: ProductCardRecord): ProductCard {
     inStock: p.stock > 0 || p.allowPreorder,
     category: toCategorySummary(p.category),
     hasVariants: p.options.length > 0,
+    hasBundles: p.bundlesEnabled && p.bundles.length > 0,
   };
 }
 

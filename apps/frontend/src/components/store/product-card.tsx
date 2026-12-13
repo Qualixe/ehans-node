@@ -20,7 +20,7 @@ export function toCartItem(p: ProductCardData) {
   };
 }
 
-/** Live ehansmart.com product card. Products with options open quick view. */
+/** Live ehansmart.com product card. Products with options or Bundle & Save offers open quick view. */
 export function ProductCard({ product }: { product: ProductCardData }) {
   const { state, add } = useAddToCart();
   const { openQuickView, openCart } = useStoreUi();
@@ -72,7 +72,7 @@ export function ProductCard({ product }: { product: ProductCardData }) {
         {/* live ehansmart.com card buttons: add (or options → quick view), then "View cart" */}
         <div className="card-btn">
           <div className="card-btn-add" hidden={showViewCart}>
-            {product.hasVariants ? (
+            {product.hasVariants || product.hasBundles ? (
               <a
                 href={href}
                 className="btn card-btn-options quick-view-open"
