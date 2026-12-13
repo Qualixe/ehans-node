@@ -40,11 +40,6 @@ const BN = '০১২৩৪৫৬৭৮৯';
 const bnDigits = (v: number | string) => String(v).replace(/\d/g, (d) => BN[Number(d)]!);
 /** Bangla digits typed into the phone box become English ones. */
 const enDigits = (v: string) => v.replace(/[০-৯]/g, (d) => String(BN.indexOf(d)));
-/** pieces in a variant like "3 Pcs" / "৩ পিস" (1 when the title says none) */
-const piecesIn = (title: string) => {
-  const m = /(\d+)\s*(?:pcs?|pieces?|পিস)/i.exec(enDigits(title));
-  return m ? Math.max(1, Number(m[1])) : 1;
-};
 
 const norm = (v: string) =>
   v
@@ -230,7 +225,11 @@ export function LandingTemplate({
           qty: b.quantity,
           variantId,
           title: b.title,
-          sub: b.perPieceText ?? `${tk(show.total / b.quantity)}/PCS`,
+          // the text set for this page, else the bundle's own (older % bundles: per piece)
+          sub:
+            page.packNotes?.[String(b.quantity)] ??
+            b.perPieceText ??
+            (b.price === null && b.quantity > 1 ? `${tk(show.total / b.quantity)}/PCS` : null),
           price: show.total,
           compareAt: show.compareAt,
           badge: b.badge,
@@ -244,7 +243,7 @@ export function LandingTemplate({
           qty: 1,
           variantId: v.id,
           title: v.title,
-          sub: `${tk(v.price / piecesIn(v.title))}/PCS`,
+          sub: null,
           price: v.price,
           compareAt: v.compareAtPrice && v.compareAtPrice > v.price ? v.compareAtPrice : null,
           badge: null,
@@ -257,7 +256,7 @@ export function LandingTemplate({
             qty: 1,
             variantId: null,
             title: product.name,
-            sub: `${tk(product.price)}/PCS`,
+            sub: null,
             price: product.price,
             compareAt: unitWas && unitWas > unit ? unitWas : null,
             badge: null,

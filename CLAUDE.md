@@ -390,7 +390,7 @@ eCommerce **modular monolith** in a pnpm workspace:
   variants; highlights = hero chips + feature cards; COD + bKash/Nagad Send Money; upsell = the order bump.
   **Bundle & Save switch** (`landing_pages.show_bundles`): on = the product's own bundle offers (bundle
   prices, the template's quantity choices; the offer price is not used, `LandingService.offer` returns no price), off =
-  the one offer price (bundles hidden). The editor shows the bundles in the phone preview and the delivery offers that
+  the one offer price (bundles hidden). **Package text** (`landing_pages.pack_notes`, pack size → text, `cleanPackNotes()`, editor "Text under each package"): shown under that pack on the page, else the bundle's own `perPieceText`, else nothing (no automatic per-piece price, except older % bundles). The editor shows the bundles in the phone preview and the delivery offers that
   target the page. The page reuses the product's gallery/offer box and Buy now popup (`ProductProvider landingPageId`);
   checkout tags orders `source = "Landing page"` + `orders.landing_page_id` (only for a live page,
   `LandingService.liveId`). Per-page order counts: `GET /admin/landing-stats` (orders module). **Custom HTML** (`landing_pages.custom_html`, editor

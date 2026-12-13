@@ -33,13 +33,6 @@ const DISTRICT_CHOICES = [...DISTRICTS]
   )
   .map((d) => ({ key: d.key, bn: d.bn, name: d.name }));
 const tk = (n: number) => `৳${Math.round(n).toLocaleString('en-US')}`;
-/** pieces in a variant like "3 Pcs" / "৩ পিস" (1 when the title says none) */
-const piecesIn = (title: string) => {
-  const m = /(\d+)\s*(?:pcs?|pieces?|পিস)/i.exec(
-    title.replace(/[০-৯]/g, (d) => String('০১২৩৪৫৬৭৮৯'.indexOf(d))),
-  );
-  return m ? Math.max(1, Number(m[1])) : 1;
-};
 const WALLETS = [
   { m: 'bkash_manual', key: 'bkash', cls: 'bk', name: 'bKash', bn: 'বিকাশ' },
   { m: 'nagad_manual', key: 'nagad', cls: 'ng', name: 'Nagad', bn: 'নগদ' },
@@ -88,7 +81,11 @@ export function LandingHtml({
             qty: b.quantity,
             variantId: null,
             title: b.title,
-            sub: b.perPieceText ?? `${tk(show.total / b.quantity)}/PCS`,
+            // the text set for this page, else the bundle's own (older % bundles: per piece)
+            sub:
+              page.packNotes?.[String(b.quantity)] ??
+              b.perPieceText ??
+              (b.price === null && b.quantity > 1 ? `${tk(show.total / b.quantity)}/PCS` : null),
             badge: b.badge,
             price: show.total,
             compareAt: show.compareAt,
@@ -102,7 +99,7 @@ export function LandingHtml({
             qty: 1,
             variantId: v.id,
             title: v.title,
-            sub: `${tk(v.price / piecesIn(v.title))}/PCS`,
+            sub: null,
             badge: null,
             price: v.price,
             compareAt: v.compareAtPrice && v.compareAtPrice > v.price ? v.compareAtPrice : null,
@@ -115,7 +112,7 @@ export function LandingHtml({
               qty: 1,
               variantId: null,
               title: product.name,
-              sub: `${tk(product.price)}/PCS`,
+              sub: null,
               badge: null,
               price: product.price,
               compareAt:

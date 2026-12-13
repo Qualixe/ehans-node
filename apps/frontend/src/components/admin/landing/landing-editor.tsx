@@ -2,7 +2,10 @@
 
 import {
   type AdminLandingPage,
+  bundleDisplay,
   LANDING_CHECKOUT_SHORTCODE,
+  LANDING_LIMITS,
+  LANDING_SLUG,
   type LandingProductChoice,
   type LandingStatus,
 } from '@ehans/shared';
@@ -55,6 +58,10 @@ function Editor({ page, products, takenSlugs, manage }: EditorProps) {
   const [productId, setProductId] = useState(page?.productId || sellable[0]?.id || '');
   const [html, setHtml] = useState(page?.customHtml ?? '');
   const [status, setStatus] = useState<LandingStatus>(page?.status ?? 'draft');
+  /** the page address (/lp/<slug>); empty on a new page = made from the product */
+  const [slug, setSlug] = useState(page?.slug ?? '');
+  /** text under each package on this page, by pack size */
+  const [packNotes, setPackNotes] = useState<Record<string, string>>(page?.packNotes ?? {});
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const [deleting, setDeleting] = useState(false);
@@ -75,11 +82,18 @@ function Editor({ page, products, takenSlugs, manage }: EditorProps) {
     if (!hasShortcode) {
       return toast(`Put ${LANDING_CHECKOUT_SHORTCODE} in your HTML where the order form goes`);
     }
+    const address = slug.replace(/^-+|-+$/g, '');
+    if (address && !LANDING_SLUG.test(address)) {
+      return toast('The page address may use small letters, numbers and dashes');
+    }
+    if (address && takenSlugs.includes(address)) {
+      return toast(`/lp/${address} is used by another landing page`);
+    }
     const name = (htmlTitle(html) || product.name).slice(0, 120);
     const form = new FormData();
     const fields: Record<string, string> = {
       title: name,
-      slug: page?.slug ?? newSlug(),
+      slug: address || newSlug(),
       productId,
       headline: page?.headline || name,
       subheadline: page?.subheadline ?? '',
@@ -100,6 +114,14 @@ function Editor({ page, products, takenSlugs, manage }: EditorProps) {
       showReviews: page?.showReviews === false ? '0' : '1',
       showWhatsapp: page?.showWhatsapp === false ? '0' : '1',
       showBundles: '1',
+      // only the product's packs (texts of another product's packs are dropped)
+      packNotes: JSON.stringify(
+        Object.fromEntries(
+          (product.bundles ?? [])
+            .map((b) => [String(b.quantity), packNotes[String(b.quantity)]?.trim() ?? ''])
+            .filter(([, v]) => v),
+        ),
+      ),
       customHtml: html,
     };
     for (const [k, v] of Object.entries(fields)) form.set(k, v);
@@ -108,6 +130,7 @@ function Editor({ page, products, takenSlugs, manage }: EditorProps) {
       const r = await saveLanding(page?.id ?? null, form);
       if (!r.ok) return setError(r.error);
       toast(page ? 'Landing page saved' : `Landing page saved · /lp/${r.data.slug}`);
+      setSlug(r.data.slug);
       if (page) router.refresh();
       else router.replace(`/admin/landing-pages/${r.data.id}`);
     });
@@ -162,6 +185,47 @@ function Editor({ page, products, takenSlugs, manage }: EditorProps) {
                 </select>
               </label>
             </div>
+            <label className="fl">
+              Page address
+              <div className="row" style={{ gap: 0, alignItems: 'stretch' }}>
+                <span
+                  className="small muted"
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    padding: '0 10px',
+                    border: '1px solid var(--line)',
+                    borderRight: 0,
+                    borderRadius: '8px 0 0 8px',
+                    background: 'var(--soft, #f6f6f7)',
+                  }}
+                >
+                  /lp/
+                </span>
+                <input
+                  className="inp"
+                  style={{ borderRadius: '0 8px 8px 0', flex: 1 }}
+                  maxLength={80}
+                  readOnly={!manage}
+                  placeholder={page ? page.slug : newSlug()}
+                  value={slug}
+                  onChange={(e) =>
+                    setSlug(
+                      e.target.value
+                        .toLowerCase()
+                        .replace(/[^a-z0-9-]+/g, '-')
+                        .replace(/-{2,}/g, '-')
+                        .slice(0, 80),
+                    )
+                  }
+                />
+              </div>
+              <small className="muted">
+                {page && slug && slug !== page.slug
+                  ? `Links to /lp/${page.slug} (ads, posts) stop working once you save. Add a redirect in Marketing → SEO if they are in use.`
+                  : 'Small letters, numbers and dashes. Empty = made from the product.'}
+              </small>
+            </label>
             <label className="fl">
               HTML page
               <textarea
@@ -220,6 +284,45 @@ function Editor({ page, products, takenSlugs, manage }: EditorProps) {
               buttons can pick a bundle with <code>EhansCheckout.selectPack(2)</code>; the form uses
               your page&apos;s <code>--brand</code> colour.
             </p>
+            {product?.bundles.length ? (
+              <div className="fl">
+                <span>Text under each package (optional)</span>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  {[...product.bundles]
+                    .sort((a, b) => a.quantity - b.quantity)
+                    .map((b) => {
+                      const key = String(b.quantity);
+                      const { total } = bundleDisplay(product.price, b);
+                      return (
+                        <label
+                          key={key}
+                          className="row"
+                          style={{ gap: 10, alignItems: 'center', fontWeight: 400 }}
+                        >
+                          <span className="small ell" style={{ width: 200, flex: 'none' }}>
+                            {b.title || `${b.quantity} pcs`}
+                          </span>
+                          <input
+                            className="inp"
+                            maxLength={LANDING_LIMITS.packNote}
+                            readOnly={!manage}
+                            placeholder={
+                              b.perPieceText ??
+                              `e.g. ৳${Math.round(total / b.quantity).toLocaleString('en-US')}/Pcs`
+                            }
+                            value={packNotes[key] ?? ''}
+                            onChange={(e) => setPackNotes((n) => ({ ...n, [key]: e.target.value }))}
+                          />
+                        </label>
+                      );
+                    })}
+                </div>
+                <small className="muted">
+                  Shown under the package in the order form. Empty = the text set on the
+                  product&apos;s bundle, else nothing.
+                </small>
+              </div>
+            ) : null}
           </div>
 
           <div style={{ position: 'sticky', top: 80, alignSelf: 'start' }}>

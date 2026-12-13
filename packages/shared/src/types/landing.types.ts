@@ -19,7 +19,24 @@ export const LANDING_LIMITS = {
   answer: 1000,
   /** the admin's own HTML page (pictures pasted as base64 make it big) */
   customHtml: 5_000_000,
+  /** the text under one Bundle & Save pack ("৳740/Pcs") */
+  packNote: 60,
 } as const;
+
+/**
+ * Landing page text under each Bundle & Save pack, by pack size ("2" → "৳740/Pcs"): trimmed,
+ * at most LANDING_LIMITS.packNote characters; empty and malformed entries are dropped.
+ */
+export function cleanPackNotes(value: unknown): Record<string, string> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+    if (!/^[1-9]\d{0,2}$/.test(k) || typeof v !== 'string') continue;
+    const text = v.trim().slice(0, LANDING_LIMITS.packNote);
+    if (text) out[k] = text;
+  }
+  return out;
+}
 
 /**
  * Written in the admin's own HTML page (Custom HTML), it becomes the real order form: product
@@ -63,6 +80,8 @@ export interface LandingPageInput {
   showWhatsapp: boolean;
   /** the product's Bundle & Save offers instead of one price (the offer price is not used) */
   showBundles: boolean;
+  /** text under each pack on this page, by pack size; none = no text (else the bundle's own) */
+  packNotes?: Record<string, string>;
   /**
    * The admin's own HTML page instead of the template (null = template). Shown in a sandboxed
    * frame; LANDING_CHECKOUT_SHORTCODE inside it is the order form.
@@ -128,6 +147,8 @@ export interface PublicLandingPage {
   showReviews: boolean;
   showWhatsapp: boolean;
   upsell: LandingUpsell | null;
+  /** text under each Bundle & Save pack, by pack size (see LandingPageInput.packNotes) */
+  packNotes: Record<string, string>;
   /** the admin's own HTML page (with its [checkout] shortcode), null = the template */
   customHtml: string | null;
   /** approved reviews of the product, newest first (empty when the section is off) */

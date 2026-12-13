@@ -13,6 +13,7 @@ import {
   IsBoolean,
   IsIn,
   IsInt,
+  IsObject,
   IsOptional,
   IsUrl,
   Max,
@@ -207,6 +208,17 @@ export class LandingPageDto {
   @Transform(flag)
   @IsBoolean()
   showBundles: boolean = false;
+
+  @ApiPropertyOptional({
+    description: 'JSON object in multipart: pack size → text under that pack ({"2":"৳740/Pcs"})',
+  })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) => {
+    const parsed = typeof value === 'string' ? json({ value }) : value;
+    return parsed === undefined || parsed === null || parsed === '' ? undefined : parsed;
+  })
+  @IsObject({ message: 'Package texts must be a list of pack sizes and texts.' })
+  packNotes?: Record<string, string>;
 
   @ApiPropertyOptional({
     nullable: true,
