@@ -239,6 +239,8 @@ eCommerce **modular monolith** in a pnpm workspace:
     (`metaPurchaseSentAt`, `meta-purchase-line.tsx`) with "Send now" while not sent (one Purchase per order, a second send is refused) (`POST admin/order-panel/orders/:n/meta-purchase`,
     `MetaPurchaseEvents.sendByHand`: refuses cancelled/returned/fake, logs a `tracking` order event; automatic sends log one
     too, so the row says "· by <staff>" or "· automatic" (`metaPurchaseBy`); `classifyActivity` gives `tracking` no credit).
+    The row's status pill opens the **Change order status** pop-up (`panel/status-modal.tsx`): status select plus a
+    "Purchase event (Facebook)" box (sent / not sent / not a sale / CAPI off, "Send Purchase now", link to the event delay setting).
   - **Roles & access** (`/admin/staff/roles`, owner only; `staff_roles` table, `users.staff_role_id`,
     `users.access_paused`; `admin/staff-roles`, `PUT admin/staff/:id/role|access`): roles are named section-permission
     sets (`DEFAULT_STAFF_ROLES` created on first open); giving a member a role copies its permissions, editing a role

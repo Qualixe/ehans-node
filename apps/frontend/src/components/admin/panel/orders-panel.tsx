@@ -42,6 +42,7 @@ import {
 } from './order-modals';
 import { SmsModal } from './sms-modal';
 import { MetaPurchaseLine } from './meta-purchase-line';
+import { StatusModal } from './status-modal';
 import { PaymentLine } from './payment-line';
 import {
   ago,
@@ -61,6 +62,7 @@ type Modal =
   | { kind: 'edit'; number: string | null; seed: FormSeed; detail: PanelOrderDetail | null }
   | { kind: 'notes' | 'dups' | 'fraud' | 'block' | 'delete' | 'sms'; order: PanelOrderRow }
   | { kind: 'courier'; orders: PanelOrderRow[] }
+  | { kind: 'status'; order: PanelOrderRow }
   | null;
 
 const OPEN = ['pending', 'confirmed', 'no_answer', 'follow_up', 'ready'];
@@ -374,16 +376,12 @@ function Panel({
           : []),
       ],
     });
-  const statusMenu = (o: PanelOrderRow, anchor: HTMLElement) =>
-    setMenu({
-      anchor,
-      items: ORDER_STATUSES.map((s) => ({
-        label: ORDER_STATUS_LABELS[s],
-        icon: STATUS_ICON[s],
-        danger: s === 'cancelled' || s === 'fake',
-        onSelect: () => void status(o, s),
-      })),
-    });
+  const sendPurchase = async (o: PanelOrderRow) => {
+    const r = await sendMetaPurchase(o.number);
+    toast(r.ok ? `Purchase for #${o.number} sent to Facebook` : r.error);
+    if (r.ok) refresh();
+    return r.ok;
+  };
 
   const bulk = async (
     action: 'status' | 'assign' | 'delete',
@@ -779,7 +777,7 @@ function Panel({
                     fraudOff={data.fraudOff}
                     onEdit={() => void openEdit(o)}
                     onMore={(el) => moreMenu(o, el)}
-                    onStatusMenu={(el) => statusMenu(o, el)}
+                    onStatusMenu={() => setModal({ kind: 'status', order: o })}
                     onStatus={(s) => void status(o, s)}
                     onCourier={() => setModal({ kind: 'courier', orders: [o] })}
                     onUnbook={() => void unbook(o)}
@@ -800,9 +798,7 @@ function Panel({
                     onDups={() => setModal({ kind: 'dups', order: o })}
                     metaPurchase={data.metaPurchase}
                     onMetaPurchase={async () => {
-                      const r = await sendMetaPurchase(o.number);
-                      toast(r.ok ? `Purchase for #${o.number} sent to Facebook` : r.error);
-                      if (r.ok) refresh();
+                      await sendPurchase(o);
                     }}
                     copy={copy}
                   />
@@ -923,6 +919,18 @@ function Panel({
       ) : null}
       {modal?.kind === 'block' ? (
         <BlockModal order={modal.order} onClose={() => setModal(null)} onDone={refresh} />
+      ) : null}
+      {modal?.kind === 'status' ? (
+        <StatusModal
+          order={modal.order}
+          trigger={data.metaPurchase}
+          onClose={() => setModal(null)}
+          onChange={async (s) => {
+            setModal(null);
+            await status(modal.order, s);
+          }}
+          onSendPurchase={() => sendPurchase(modal.order)}
+        />
       ) : null}
       {modal?.kind === 'courier' ? (
         <CourierModal
