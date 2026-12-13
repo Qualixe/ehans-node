@@ -249,6 +249,17 @@ export function AdminShell({
             </div>
             {/* page notices (HeaderNotice) are shown here */}
             <div className="grow top-slot" id="admin-top-slot"></div>
+            {/* the storefront in a new tab (plain <a>: it leaves the admin) */}
+            <a
+              className="ibtn"
+              href="/"
+              target="_blank"
+              rel="noopener"
+              aria-label="Open the website in a new tab"
+              title="Open the website"
+            >
+              <Icon name="globe" />
+            </a>
             <NotificationBell userId={user.id} items={live.notifications} />
             <button
               type="button"

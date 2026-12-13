@@ -126,11 +126,33 @@ function Screen({
                   <img className="lp-thumb" src={x.product.image} alt="" />
                 ) : null}
                 <span
-                  className={`pill ${STATUS[x.status][1]}`}
-                  style={{ position: 'absolute', top: 10, right: 10 }}
+                  style={{
+                    position: 'absolute',
+                    top: 10,
+                    right: 10,
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 6,
+                  }}
                 >
-                  <span className="dot"></span>
-                  {STATUS[x.status][0]}
+                  <span className={`pill ${STATUS[x.status][1]}`}>
+                    <span className="dot"></span>
+                    {STATUS[x.status][0]}
+                  </span>
+                  {/* only live pages are public (a draft or paused page is "not found") */}
+                  {x.status === 'live' ? (
+                    <a
+                      className="ibtn sm"
+                      href={`/lp/${x.slug}`}
+                      target="_blank"
+                      rel="noopener"
+                      title="Open page in a new tab"
+                      aria-label={`Open /lp/${x.slug} in a new tab`}
+                      style={{ background: '#fff' }}
+                    >
+                      <Icon name="globe" />
+                    </a>
+                  ) : null}
                 </span>
                 <b>{x.headline}</b>
                 <span className="lp-price">
