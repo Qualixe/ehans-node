@@ -384,10 +384,13 @@ export class OrderPanelService {
     const metaEvent = o.metaPurchaseSentAt
       ? (o.events.find((e) => e.kind === 'tracking') ?? null)
       : null;
-    const handler =
+    // the newest status change made by a staff member: a courier webhook or automatic change
+    // afterwards (actorId null) keeps the staff member's name; else the newest change at all
+    const statusEvents =
       status === 'pending'
-        ? null
-        : (o.events.find((e) => e.kind === 'status' || e.kind === 'created') ?? null);
+        ? []
+        : o.events.filter((e) => e.kind === 'status' || e.kind === 'created');
+    const handler = statusEvents.find((e) => e.actorId !== null) ?? statusEvents[0] ?? null;
     return {
       id: o.id,
       number: o.number,
