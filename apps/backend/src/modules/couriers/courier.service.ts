@@ -91,6 +91,10 @@ export interface ParcelRequest {
   invoice: string;
   name: string;
   phone: string;
+  /** Second number to call (Steadfast `alternative_phone`) */
+  altPhone?: string | null;
+  /** Steadfast `recipient_email` */
+  email?: string | null;
   address: string;
   /** Cash the courier collects */
   cod: number;
@@ -587,6 +591,13 @@ export class CourierService implements OnModuleInit {
       invoice: p.invoice,
       recipient_name: p.name.slice(0, 97),
       recipient_phone: p.phone,
+      // only well-formed values: Steadfast refuses the whole parcel over a bad optional field
+      ...(p.altPhone && /^01\d{9}$/.test(p.altPhone) && p.altPhone !== p.phone
+        ? { alternative_phone: p.altPhone }
+        : {}),
+      ...(p.email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p.email)
+        ? { recipient_email: p.email.slice(0, 254) }
+        : {}),
       recipient_address: p.address.slice(0, 247),
       cod_amount: p.cod,
       item_description: p.itemDescription.slice(0, 250),

@@ -60,6 +60,8 @@ export class OrderCourierService {
       invoice: order.number,
       name: order.customerName,
       phone: order.phone,
+      altPhone: order.altPhone,
+      email: order.email ?? order.billingEmail,
       address: `${order.address}, ${order.city}`,
       cod,
       itemDescription: order.items
