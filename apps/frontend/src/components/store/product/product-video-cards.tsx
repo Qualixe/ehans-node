@@ -19,7 +19,7 @@ export function ProductVideoCards() {
   return (
     <div className="ehans-pv">
       <div className="pv-divider">ভিডিওতে দেখুন</div>
-      <div className="reels-track">
+      <div className={`reels-track${product.videos.length === 1 ? ' single' : ''}`}>
         {product.videos.map(({ src }, i) => (
           <div key={src} className={`reel${playing === i ? ' playing' : ''}`}>
             {playing === i ? (
