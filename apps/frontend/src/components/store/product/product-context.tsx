@@ -172,8 +172,15 @@ export function ProductProvider({
         }
         // whole taka per unit, like every price in the shop (the checkout recomputes totals)
         const price = Math.round(totalFor(quantity) / quantity);
+        // a one-piece bundle ("1 Pcs বেল্ট") keeps its name for the cart and checkout
+        const single = quantity === 1 ? product.bundles.find((b) => b.quantity === 1) : undefined;
         return {
-          item: { ...base, id: cartLineId(product.id, variant?.id, price), price },
+          item: {
+            ...base,
+            id: cartLineId(product.id, variant?.id, price),
+            price,
+            ...(single?.title?.trim() ? { packTitle: single.title } : {}),
+          },
           qty: quantity,
         };
       },

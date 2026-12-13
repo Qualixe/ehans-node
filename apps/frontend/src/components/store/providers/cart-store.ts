@@ -22,7 +22,7 @@ export interface CartItem {
   qty: number;
   /** Bundle line: pieces in one pack (the order takes qty × pack pieces from stock). */
   pack?: number;
-  /** Bundle line: the bundle's name, e.g. "Buy 3". */
+  /** The bundle's name, e.g. "Buy 3" (also on a one-piece bundle line, which has no `pack`). */
   packTitle?: string;
   /** Most pieces of this product + variant one order may hold (the product's `orderLimit`). */
   limit?: number;
@@ -35,8 +35,9 @@ export function piecesOf(item: Pick<CartItem, 'qty' | 'pack'>): number {
 
 /** "Buy 3 · 3 pcs" under a bundle line's name, null for single pieces. */
 export function packLabel(item: Pick<CartItem, 'pack' | 'packTitle'>): string | null {
-  if (!item.pack) return null;
   const title = item.packTitle?.trim();
+  // a one-piece bundle ("1 Pcs বেল্ট"): just its name
+  if (!item.pack) return title || null;
   return title ? `${title} · ${item.pack} pcs` : `Pack of ${item.pack}`;
 }
 
@@ -47,8 +48,9 @@ export function packLabel(item: Pick<CartItem, 'pack' | 'packTitle'>): string | 
 export function bundleLabels(items: CartItem[]): Record<string, string> {
   const out: Record<string, string[]> = {};
   for (const i of items) {
-    if (!i.pack || !i.productId) continue;
-    const name = i.packTitle?.trim() || `${i.pack} pcs`;
+    const title = i.packTitle?.trim();
+    if (!i.productId || (!i.pack && !title)) continue;
+    const name = title || `${i.pack} pcs`;
     (out[`${i.productId}:${i.variantId ?? ''}`] ??= []).push(
       i.qty > 1 ? `${name} × ${i.qty}` : name,
     );

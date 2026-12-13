@@ -140,7 +140,13 @@ export function QuickView() {
     }
     const unitPrice = Math.round(total / pieces);
     cartActions.add(
-      { ...base, id: cartLineId(detail.id, selected?.id, unitPrice), price: unitPrice },
+      {
+        ...base,
+        id: cartLineId(detail.id, selected?.id, unitPrice),
+        price: unitPrice,
+        // a one-piece bundle ("1 Pcs বেল্ট") keeps its name for the cart and checkout
+        ...(bundle && pieces === 1 && bundle.title?.trim() ? { packTitle: bundle.title } : {}),
+      },
       pieces,
     );
   };

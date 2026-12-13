@@ -112,7 +112,7 @@ export function CartPageView() {
                         <Link href={item.url} className="title">
                           {item.title}
                         </Link>
-                        {item.pack ? <p>{packLabel(item)}</p> : null}
+                        {packLabel(item) ? <p>{packLabel(item)}</p> : null}
                         <div className="cart-product-mobile-details">
                           <div className="price">
                             <p className="cart-product-price">{formatPrice(item.price)}</p>
