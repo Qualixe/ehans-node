@@ -161,15 +161,26 @@ export function NotificationBell({
         </div>
       ) : null}
       {toast && !open ? (
-        <Link href={toast.href} className="nb-toast" role="status" onClick={() => setToast(null)}>
-          <span className="nb-ic" style={{ color: ICON[toast.kind][1] }}>
-            <Icon name={ICON[toast.kind][0]} />
-          </span>
-          <span className="nb-body">
-            <b>{toast.title}</b>
-            <span className="nb-text">{toast.text}</span>
-          </span>
-        </Link>
+        <div className="nb-toast" role="status">
+          <Link href={toast.href} className="nb-toast-link" onClick={() => setToast(null)}>
+            <span className="nb-ic" style={{ color: ICON[toast.kind][1] }}>
+              <Icon name={ICON[toast.kind][0]} />
+            </span>
+            <span className="nb-body">
+              <b>{toast.title}</b>
+              <span className="nb-text">{toast.text}</span>
+            </span>
+          </Link>
+          <button
+            type="button"
+            className="nb-toast-x"
+            aria-label="Close notification"
+            title="Close"
+            onClick={() => setToast(null)}
+          >
+            <Icon name="x" />
+          </button>
+        </div>
       ) : null}
     </div>
   );

@@ -1286,3 +1286,38 @@
 :where(.ehd) a.am-add {
   text-decoration: none;
 }
+
+/* the notification pop-up: the link fills it, × closes it */
+:where(.ehd) .nb-toast-link {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  gap: 10px;
+  align-items: flex-start;
+  color: inherit;
+  text-decoration: none;
+}
+
+:where(.ehd) .nb-toast-x {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin: -4px -6px 0 0;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+:where(.ehd) .nb-toast-x:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+:where(.ehd) .nb-toast-x svg {
+  width: 15px;
+  height: 15px;
+}
