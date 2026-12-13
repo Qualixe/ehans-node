@@ -388,11 +388,13 @@ export class CatalogCheckoutService {
     const single = !hasOptions && p?.variants.length === 1 ? p.variants[0] : undefined;
     const stock = Math.min(single ? single.stock : (p?.stock ?? 0), MAX_BUNDLE_PIECES);
     const most = hasOptions ? Math.max(0, ...variants.map((v) => v.stock)) : stock;
+    const bundles = packs && p?.bundlesEnabled ? p.bundles : [];
     return {
       ...offer,
       percent,
       stock,
       variants,
+      singleTitle: bundles.find((b) => b.quantity === 1)?.title.trim() || null,
       packs:
         packs && p?.bundlesEnabled
           ? p.bundles

@@ -100,6 +100,22 @@ describe('CatalogCheckoutService thank-you offer choices', () => {
     expect((await svc().postOfferDetails(offer, 50, false)).packs).toEqual([]);
   });
 
+  it("names the 1-piece choice after the product's one-piece bundle", async () => {
+    expect((await svc().postOfferDetails(offer, 50, true)).singleTitle).toBeNull();
+    product.bundles.unshift({
+      quantity: 1,
+      title: '1 Set (5 Pcs)',
+      discountPercent: 0,
+      price: 400,
+    });
+    try {
+      expect((await svc().postOfferDetails(offer, 50, true)).singleTitle).toBe('1 Set (5 Pcs)');
+      expect((await svc().postOfferDetails(offer, 50, false)).singleTitle).toBeNull();
+    } finally {
+      product.bundles.shift();
+    }
+  });
+
   it('prices the chosen variant and pack at the percent off', async () => {
     const one = await svc().postOfferLine(offer, { variantId: 'blue' }, 50, true);
     expect([one.variantId, one.quantity, one.lineSubtotal]).toEqual(['blue', 1, 250]);

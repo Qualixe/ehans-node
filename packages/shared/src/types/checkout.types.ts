@@ -84,6 +84,8 @@ export interface PostOffer extends OrderBumpOffer {
   variants: PostOfferVariant[];
   /** packs of 2+ pieces (empty when packs are off or the product has none) */
   packs: PostOfferPack[];
+  /** name of the product's one-piece bundle (e.g. "1 Set (5 Pcs …)") for the 1-piece choice */
+  singleTitle?: string | null;
 }
 
 /** "Add to my order": the variant and the pieces chosen (default = the offer's own, 1 piece). */

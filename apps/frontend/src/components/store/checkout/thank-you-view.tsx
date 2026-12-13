@@ -198,7 +198,9 @@ export function ThankYouView({
                   {pick?.image ? <img src={pick.image} alt={offer.name} /> : null}
                 </div>
                 <div className="pu-info">
-                  <span className="pu-tag">{offer.badge ?? postOfferBadge(null, offer.percent)}</span>
+                  <span className="pu-tag">
+                    {offer.badge ?? postOfferBadge(null, offer.percent)}
+                  </span>
                   <b>
                     {offer.name}
                     {pick?.title ? ` (${pick.title})` : ''}
@@ -233,23 +235,25 @@ export function ThankYouView({
               ) : null}
               {offer.packs.length ? (
                 <div className="pu-opts pu-packs" role="radiogroup" aria-label="Pack">
-                  {[{ quantity: 1, title: '১ পিস' }, ...offer.packs].map((p) => {
-                    const price = pickOf(offer, pick?.variantId ?? null, p.quantity).total;
-                    return (
-                      <button
-                        key={p.quantity}
-                        type="button"
-                        role="radio"
-                        aria-checked={pick?.quantity === p.quantity}
-                        className={pick?.quantity === p.quantity ? 'on' : undefined}
-                        disabled={pending || p.quantity > shelf}
-                        onClick={() => setQuantity(p.quantity)}
-                      >
-                        {p.title || `${p.quantity} পিস`}
-                        <small>{tk(price)}</small>
-                      </button>
-                    );
-                  })}
+                  {[{ quantity: 1, title: offer.singleTitle || '১ পিস' }, ...offer.packs].map(
+                    (p) => {
+                      const price = pickOf(offer, pick?.variantId ?? null, p.quantity).total;
+                      return (
+                        <button
+                          key={p.quantity}
+                          type="button"
+                          role="radio"
+                          aria-checked={pick?.quantity === p.quantity}
+                          className={pick?.quantity === p.quantity ? 'on' : undefined}
+                          disabled={pending || p.quantity > shelf}
+                          onClick={() => setQuantity(p.quantity)}
+                        >
+                          {p.title || `${p.quantity} পিস`}
+                          <small>{tk(price)}</small>
+                        </button>
+                      );
+                    },
+                  )}
                 </div>
               ) : null}
               <div className="pu-decide yes-first">
