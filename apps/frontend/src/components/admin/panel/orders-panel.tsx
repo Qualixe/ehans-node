@@ -478,7 +478,14 @@ function Panel({
               className="inp"
               placeholder="Search by name, phone, order ID, CN or product"
               aria-label="Search orders"
+              // a search box, not a sign-in field: browsers and password managers must not fill a saved email in
+              type="search"
+              name="order-search"
               autoComplete="off"
+              data-1p-ignore
+              data-lpignore="true"
+              data-bwignore
+              data-form-type="other"
               value={q}
               onChange={(e) => {
                 typed.current = true;

@@ -1321,3 +1321,9 @@
   width: 15px;
   height: 15px;
 }
+
+/* search boxes are type="search" (so browsers don't autofill a saved email); our own × clears them */
+:where(.ehd) input[type='search']::-webkit-search-cancel-button,
+:where(.ehd) input[type='search']::-webkit-search-decoration {
+  appearance: none;
+}
