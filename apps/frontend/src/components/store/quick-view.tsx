@@ -89,7 +89,17 @@ export function QuickView() {
   const bundles = detail?.bundles ?? [];
   const usesBundles = bundles.length > 0;
   const bundle = bundles.find((b) => b.quantity === bundleQty);
-  const pieces = usesBundles ? bundleQty : quantity;
+  // the stepper stops at the product's max per order and, unless it takes pre-orders, the stock
+  const maxQty = Math.max(
+    1,
+    Math.min(
+      MAX_QTY,
+      detail?.orderLimit ?? MAX_QTY,
+      selected && !detail?.preorder ? selected.stock : MAX_QTY,
+    ),
+  );
+  const qty = Math.min(quantity, maxQty);
+  const pieces = usesBundles ? bundleQty : qty;
   // same rule as the product page and checkout (whole taka)
   const total = price * pieces - (bundle ? bundleDiscount(price, pieces, bundle) : 0);
   const ready = Boolean(product && detail && (!hasOptions || selected));
@@ -280,15 +290,17 @@ export function QuickView() {
                 <button
                   type="button"
                   aria-label="Decrease quantity"
-                  onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                  onClick={() => setQuantity(Math.max(1, qty - 1))}
                 >
                   −
                 </button>
-                <span aria-live="polite">{quantity}</span>
+                <span aria-live="polite">{qty}</span>
                 <button
                   type="button"
                   aria-label="Increase quantity"
-                  onClick={() => setQuantity((q) => Math.min(MAX_QTY, q + 1))}
+                  disabled={qty >= maxQty}
+                  title={qty >= maxQty ? `Up to ${maxQty} per order` : undefined}
+                  onClick={() => setQuantity(Math.min(maxQty, qty + 1))}
                 >
                   +
                 </button>
