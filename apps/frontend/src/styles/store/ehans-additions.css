@@ -1136,6 +1136,8 @@ html.quick-checkout-open { overflow: hidden; }
 
 /* Product page options as buttons (client demo #pdpOptions .opt-line / .chip-opt) */
 .ehans-pdp-opts { border-top: 1px solid rgb(33 25 19 / .08); border-bottom: 1px solid rgb(33 25 19 / .08); margin: 4px 0 6px; }
+/* the "Bundle & Save" heading draws its own line: no second line right above it */
+.ehans-pdp-opts:has(+ .ehans-bundles) { border-bottom: 0; }
 .ehans-pdp-opts .opt-line { display: flex; flex-direction: column; gap: 8px; padding: 14px 0; }
 .ehans-pdp-opts .opt-line + .opt-line { border-top: 1px dashed rgb(33 25 19 / .16); }
 .ehans-pdp-opts .opt-name { font-family: var(--paragraph-font); font-weight: 500; font-size: 15px; line-height: 1.3; color: var(--black); }
