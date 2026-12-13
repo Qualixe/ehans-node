@@ -118,7 +118,7 @@ export function VariantsEditor({
 }: {
   options: AdminProductOption[];
   variants: AdminVariantInput[];
-  images: { id: string; path: string }[];
+  images: { id: string | null; path: string }[];
   onChange: (options: AdminProductOption[], variants: AdminVariantInput[]) => void;
   /** a photo picked for a variant from Content → Files: add it to the product's photos */
   onAddPhoto?: (path: string) => void;
@@ -357,6 +357,7 @@ export function VariantsEditor({
                         setVariant(index, pick);
                         if (pick.imagePath) onAddPhoto?.(pick.imagePath);
                       }}
+                      onUploaded={(path) => onAddPhoto?.(path)}
                     />
                   </td>
                 </tr>

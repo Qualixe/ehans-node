@@ -154,6 +154,14 @@ export function ProductForm({
   };
   const profit = single.costPerItem !== null ? single.price - single.costPerItem : null;
   const keptImages = useMemo(() => media.existing.filter((i) => !i.remove), [media.existing]);
+  // what a variant can show: the product's saved photos, then ones picked from Files / uploaded
+  const variantImages = useMemo(
+    () => [
+      ...keptImages.map((i) => ({ id: i.id as string | null, path: i.path })),
+      ...media.library.map((path) => ({ id: null, path })),
+    ],
+    [keptImages, media.library],
+  );
 
   const submit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -473,7 +481,7 @@ export function ProductForm({
               <VariantsEditor
                 options={options}
                 variants={variants}
-                images={keptImages}
+                images={variantImages}
                 onAddPhoto={(path) =>
                   setMedia((m) =>
                     m.library.includes(path) || m.existing.some((i) => i.path === path && !i.remove)

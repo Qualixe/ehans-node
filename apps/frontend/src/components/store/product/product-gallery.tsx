@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type Swiper from 'swiper';
 import { Slider, type SliderOptions } from '../slider';
 import { useProduct } from './product-context';
@@ -43,11 +43,24 @@ const Chevron = ({ d }: { d: string }) => (
 
 /** Product image slider with thumbnails + full-screen image modal (template product-slider-area). */
 export function ProductGallery() {
-  const { product } = useProduct();
+  const { product, variant } = useProduct();
   const [thumbs, setThumbs] = useState<Swiper | null>(null);
+  const [main, setMain] = useState<Swiper | null>(null);
+  const shown = useRef<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const images = product.images;
   const alt = (i: number) => `${product.name} - image ${i + 1}`;
+
+  // choosing a variant slides the gallery to its photo (jumps there on the first load)
+  const variantId = variant?.id ?? null;
+  const variantImage = variant?.imageUrl ?? null;
+  useEffect(() => {
+    if (!main || main.destroyed || !variantId || shown.current === variantId) return;
+    const first = shown.current === null;
+    shown.current = variantId;
+    const index = variantImage ? images.findIndex((img) => img.url === variantImage) : -1;
+    if (index >= 0 && main.realIndex !== index) main.slideToLoop(index, first ? 0 : 500);
+  }, [main, variantId, variantImage, images]);
 
   useEffect(() => {
     if (!modalOpen) return;
@@ -64,6 +77,7 @@ export function ProductGallery() {
             className="swiper product-slider"
             options={{ ...MAIN_OPTIONS, loop: images.length > 1 }}
             thumbsSwiper={thumbs}
+            onSwiper={setMain}
             wrapperProps={{
               onClick: (e) => {
                 e.stopPropagation();
