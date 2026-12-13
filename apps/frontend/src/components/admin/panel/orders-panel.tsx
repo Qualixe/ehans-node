@@ -26,6 +26,7 @@ import {
   sendMetaPurchase,
   setPanelStatus,
   syncCourier,
+  removeCourierBooking,
 } from '@/app/admin/(panel)/orders/panel-actions';
 import { runFraudCheck } from '@/app/admin/(panel)/orders/actions';
 import { type DemoIconName, Icon } from '../demo-icon';
@@ -277,6 +278,20 @@ function Panel({
       `Total ${tk(o.total)}${o.advance ? ` · Advance ${tk(o.advance)} · Collect ${tk(o.due)}` : ''}`,
     ].join('\n');
 
+  // after the parcel was deleted / cancelled in the courier's own panel
+  const unbook = async (o: PanelOrderRow) => {
+    const name = o.courier?.name ?? 'the courier';
+    if (
+      !window.confirm(
+        `Remove the ${name} booking from #${o.number}?\n\nDo this only after the parcel was deleted or cancelled in ${name}'s own panel: nothing is sent to ${name}. The order goes back to Ready for delivery so it can be sent again.`,
+      )
+    )
+      return;
+    const r = await removeCourierBooking(o.number);
+    toast(r.ok ? `Courier booking removed from #${o.number}` : r.error);
+    if (r.ok) refresh();
+  };
+
   const moreMenu = (o: PanelOrderRow, anchor: HTMLElement) =>
     setMenu({
       anchor,
@@ -327,6 +342,16 @@ function Panel({
                 danger: true,
                 onSelect: () => void status(o, 'fake'),
               },
+              ...(o.courier && !['delivered', 'partial', 'returned'].includes(o.status)
+                ? [
+                    {
+                      label: 'Remove courier booking',
+                      icon: 'truck',
+                      danger: true,
+                      onSelect: () => void unbook(o),
+                    } as MenuItem,
+                  ]
+                : []),
               {
                 label: 'Cancel order',
                 icon: 'x',
@@ -757,9 +782,16 @@ function Panel({
                     onStatusMenu={(el) => statusMenu(o, el)}
                     onStatus={(s) => void status(o, s)}
                     onCourier={() => setModal({ kind: 'courier', orders: [o] })}
+                    onUnbook={() => void unbook(o)}
                     onSync={async () => {
                       const r = await syncCourier(o.number);
-                      toast(r.ok ? `Courier status: ${r.data.courierStatus}` : r.error);
+                      toast(
+                        r.ok
+                          ? r.data.courierStatus === 'not_found'
+                            ? `${o.courier?.name ?? 'The courier'} has no parcel with this CN (deleted?)`
+                            : `Courier status: ${r.data.courierStatus.replace(/_/g, ' ')}`
+                          : r.error,
+                      );
                       if (r.ok) refresh();
                     }}
                     onFraud={() => setModal({ kind: 'fraud', order: o })}
@@ -985,6 +1017,7 @@ function Row({
   onStatus,
   onCourier,
   onSync,
+  onUnbook,
   onFraud,
   onFraudQuick,
   onNote,
@@ -1008,6 +1041,7 @@ function Row({
   onStatus: (s: OrderStatusName) => void;
   onCourier: () => void;
   onSync: () => void;
+  onUnbook: () => void;
   onFraud: () => void;
   onFraudQuick: () => void;
   onNote: () => void;
@@ -1328,7 +1362,29 @@ function Row({
             {o.courier.trackingCode ? (
               <span className="small muted num">Track: {o.courier.trackingCode}</span>
             ) : null}
-            {o.courier.status ? (
+            {o.courier.status === 'not_found' ? (
+              // the parcel was deleted in the courier's panel
+              <span className="small" style={{ color: 'var(--bad)' }}>
+                Not found at {o.courier.name} (deleted?)
+                {manage ? (
+                  <>
+                    {' · '}
+                    <button type="button" className="cour-sync" onClick={onUnbook}>
+                      Remove booking
+                    </button>
+                  </>
+                ) : null}
+                {' · '}
+                <button
+                  type="button"
+                  className="cour-sync"
+                  title="Check the courier status now"
+                  onClick={onSync}
+                >
+                  refresh
+                </button>
+              </span>
+            ) : o.courier.status ? (
               <button
                 type="button"
                 className="cour-sync"

@@ -179,6 +179,17 @@ export async function syncCourier(number: string) {
   );
 }
 
+/** Takes the courier booking off an order (the parcel was deleted at the courier). */
+export async function removeCourierBooking(number: string) {
+  return run(
+    () =>
+      adminApi<{ number: string; status: string }>(`/order-panel/orders/${number}/courier/remove`, {
+        method: 'POST',
+      }),
+    'The courier booking could not be removed.',
+  );
+}
+
 export async function pathaoOptions(kind: 'cities' | 'zones' | 'areas' | 'cityFor', arg = '') {
   const path =
     kind === 'cities'

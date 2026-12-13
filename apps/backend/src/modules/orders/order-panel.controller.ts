@@ -247,6 +247,15 @@ export class OrderPanelController {
     return this.booking.book(number, body, admin);
   }
 
+  @Post('orders/:number/courier/remove')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Take the courier booking off the order (deleted at the courier); Shipped → Ready',
+  })
+  courierRemove(@Param() { number }: PanelOrderNumberDto, @CurrentAdmin() admin: AdminUser) {
+    return this.booking.unbook(number, admin);
+  }
+
   @Post('orders/:number/courier/sync')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: "Pull the courier's status (delivered / returned move the order)" })

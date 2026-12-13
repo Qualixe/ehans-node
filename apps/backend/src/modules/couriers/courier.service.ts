@@ -86,6 +86,9 @@ type KeyName = keyof typeof ENV_FALLBACK;
 const hint = (v: string | null | undefined) => (v ? `••••${v.slice(-4)}` : null);
 const keep = (v: string | null | undefined, old: string | null) => v?.trim() || old;
 
+/** Status saved when the courier no longer has the parcel (e.g. deleted in its panel). */
+export const COURIER_NOT_FOUND = 'not_found';
+
 export interface ParcelRequest {
   /** Our order number (merchant invoice) */
   invoice: string;
@@ -459,7 +462,8 @@ export class CourierService implements OnModuleInit {
         'GET',
         `/status_by_cid/${encodeURIComponent(consignmentId)}`,
       );
-      return str(json.delivery_status ?? 'unknown');
+      // a deleted parcel comes back without any delivery status
+      return json.delivery_status ? str(json.delivery_status) : COURIER_NOT_FOUND;
     }
     if (courier === 'pathao') {
       const data = this.data(

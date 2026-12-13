@@ -42,6 +42,32 @@ async function sent(parcel: Partial<ParcelRequest>) {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('Steadfast booking', () => {
+  it('reports a deleted parcel (no delivery status in the answer) as not_found', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(JSON.stringify({ status: 200 }), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          }),
+      ),
+    );
+    const env: Partial<Record<keyof Env, unknown>> = {
+      STEADFAST_API_KEY: 'api',
+      STEADFAST_SECRET_KEY: 'secret',
+    };
+    const service = new CourierService(
+      { get: vi.fn((k: keyof Env) => env[k]) } as unknown as ConfigService<Env, true>,
+      {
+        get: vi.fn(async (_k: string, d: object) => d),
+        set: vi.fn(),
+      } as unknown as SettingsService,
+    );
+    await service.view();
+    await expect(service.status('steadfast', '333200723')).resolves.toBe('not_found');
+  });
+
   it('sends the customer, address, COD, items and the extra contact details', async () => {
     const body = await sent({
       altPhone: '01822222222',

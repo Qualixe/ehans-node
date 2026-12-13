@@ -15,7 +15,9 @@ const when = (iso: string) =>
     minute: '2-digit',
   });
 
-const statusText = (s: string) => s.replace(/_/g, ' ');
+// not_found = the courier no longer has the parcel (deleted in its panel; remove the booking from the orders list menu)
+const statusText = (s: string) =>
+  s === 'not_found' ? 'Not found at the courier (deleted?)' : s.replace(/_/g, ' ');
 
 /**
  * The parcel booked through Couriers: courier, consignment, tracking link and the courier's

@@ -150,6 +150,59 @@ export class OrderCourierService {
     });
   }
 
+  /**
+   * Takes the courier booking off the order (after the parcel was deleted / cancelled in the
+   * courier's own panel): CN, tracking and courier cleared, a Shipped order goes back to Ready for
+   * delivery, so it can be sent again. Nothing is sent to the courier.
+   */
+  async unbook(number: string, actor: AdminUser) {
+    const order = await this.prisma.order.findUnique({
+      where: { number },
+      select: { id: true, status: true, courier: true, consignmentId: true },
+    });
+    if (!order) throw new NotFoundException('Order not found');
+    if (!order.consignmentId && !order.courier) {
+      throw new BadRequestException(['This order has no courier booking.']);
+    }
+    const status = order.status.toLowerCase() as OrderStatusName;
+    if (status === 'delivered' || status === 'partial' || status === 'returned') {
+      throw new BadRequestException([
+        `#${number} is ${status}; its courier booking can't be removed.`,
+      ]);
+    }
+    const what = order.consignmentId
+      ? `${order.courier ?? 'courier'} booking (CN ${order.consignmentId})`
+      : `${order.courier} booking`;
+    await this.prisma.$transaction([
+      this.prisma.order.update({
+        where: { id: order.id },
+        data: {
+          courier: null,
+          courierService: null,
+          consignmentId: null,
+          trackingNumber: null,
+          courierStatus: null,
+          courierFee: null,
+          codAmount: null,
+          courierSentAt: null,
+          courierSyncedAt: null,
+          ...(status === 'shipped' ? { status: OrderStatus.READY } : {}),
+        },
+      }),
+      this.prisma.orderEvent.create({
+        data: {
+          orderId: order.id,
+          kind: 'courier',
+          actorId: actor.id,
+          actorName: actor.name,
+          text: `Removed the ${what} by ${actor.name}`,
+        },
+      }),
+    ]);
+    this.logger.log('courier booking removed', { orderId: order.id, staffId: actor.id });
+    return { number, status: status === 'shipped' ? 'ready' : status };
+  }
+
   /** Pulls the courier's status; delivered / partial / returned move the order too. */
   async sync(number: string, actor: AdminUser) {
     const order = await this.prisma.order.findUnique({
