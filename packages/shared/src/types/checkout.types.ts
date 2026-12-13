@@ -37,13 +37,22 @@ export interface PostOfferSettings {
   productId: string | null;
   /** let the shopper take one of the product's Bundle & Save packs too */
   packs: boolean;
+  /** the badge above the product name; `{percent}` = the percent off (POST_OFFER_BADGE_MAX chars) */
+  badge: string;
 }
+
+export const DEFAULT_POST_OFFER_BADGE = 'আপনার জন্য {percent}% ছাড়ে';
+export const POST_OFFER_BADGE_MAX = 60;
+/** The badge as shown: `{percent}` filled in; empty = the default text. */
+export const postOfferBadge = (badge: string | null | undefined, percent: number): string =>
+  (badge?.trim() || DEFAULT_POST_OFFER_BADGE).replaceAll('{percent}', String(percent));
 
 export const DEFAULT_POST_OFFER_SETTINGS: PostOfferSettings = {
   enabled: true,
   percent: POST_PURCHASE_DISCOUNT_PERCENT,
   productId: null,
   packs: true,
+  badge: DEFAULT_POST_OFFER_BADGE,
 };
 
 /** A variant the shopper can pick on the thank-you offer (in stock only). */
@@ -67,6 +76,8 @@ export type PostOfferPack = Pick<
 export interface PostOffer extends OrderBumpOffer {
   /** percent off, from the settings */
   percent: number;
+  /** the badge text, filled in (postOfferBadge); older APIs leave it out */
+  badge?: string;
   /** pieces on the shelf of a product without options (capped) */
   stock: number;
   /** in-stock variants of a product with options (empty without options) */

@@ -60,6 +60,7 @@ eCommerce **modular monolith** in a pnpm workspace:
   `DELETE` takes it back out, `POST …/decline` hides it; `orders.post_offer` (`added` / `declined`) makes it one answer
   per order (undo = declined, as the demo). **Settings** (Marketing → Discounts → Thank-you offer, `/admin/coupons/thank-you`, app_settings
   `post_offer`, `GET/PUT admin/post-offer`, `PostOfferSettings`): on/off, percent (`POST_OFFER_PERCENT_BOUNDS` 5–90),
+  badge text (`badge`, `{percent}` filled by `postOfferBadge()`, empty = `DEFAULT_POST_OFFER_BADGE`, sent as `PostOffer.badge`),
   a fixed product (skipped when ordered/hidden/out of stock → automatic pick) and packs on/off. The card lets the shopper
   pick an in-stock variant and a Bundle & Save pack (`PostOffer.variants` / `packs`, `CatalogCheckoutService.postOfferDetails`);
   `POST …/post-offer` takes optional `{ variantId, quantity }` (no body = the default pick, 1 piece) and

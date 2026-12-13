@@ -9,6 +9,7 @@ import {
   DEFAULT_TRACKING,
   META_PURCHASE_TRIGGERS,
   DEFAULT_POST_OFFER_SETTINGS,
+  POST_OFFER_BADGE_MAX,
   POST_OFFER_PERCENT_BOUNDS,
   type PostOfferSettings,
   type FooterContent,
@@ -171,6 +172,10 @@ export class SettingsService implements OnModuleInit {
           : DEFAULT_POST_OFFER_SETTINGS.percent,
       productId: typeof saved.productId === 'string' ? saved.productId : null,
       packs: saved.packs ?? DEFAULT_POST_OFFER_SETTINGS.packs,
+      badge:
+        typeof saved.badge === 'string' && saved.badge.trim()
+          ? saved.badge.trim().slice(0, POST_OFFER_BADGE_MAX)
+          : DEFAULT_POST_OFFER_SETTINGS.badge,
     };
   }
 

@@ -29,6 +29,7 @@ import {
   type OrderBumpOffer,
   type PostOffer,
   type PostOfferChoice,
+  postOfferBadge,
   type PostOfferSettings,
 } from '@ehans/shared';
 import { OrderChannel, OrderStatus } from '../../generated/prisma/client.js';
@@ -559,8 +560,9 @@ export class CheckoutService {
       postPurchasePrice(price, settings.percent),
     );
     if (!offer) return null;
+    const details = await this.catalog.postOfferDetails(offer, settings.percent, settings.packs);
     return {
-      offer: await this.catalog.postOfferDetails(offer, settings.percent, settings.packs),
+      offer: { ...details, badge: postOfferBadge(settings.badge, settings.percent) },
       settings,
     };
   }

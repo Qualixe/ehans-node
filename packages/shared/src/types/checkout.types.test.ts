@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { postOfferPackPrice } from './catalog.types.ts';
-import { bumpPrice, postPurchasePrice } from './checkout.types.ts';
+import { bumpPrice, postOfferBadge, postPurchasePrice } from './checkout.types.ts';
 import { cleanTrxId, isManualMethod, TRX_ID_PATTERN } from './payments.types.ts';
 
 test('order bump: 20% off, rounded to 10 taka', () => {
@@ -50,4 +50,11 @@ test('Send Money methods', () => {
   assert.ok(isManualMethod('nagad_manual'));
   assert.ok(!isManualMethod('bkash'));
   assert.ok(!isManualMethod(null));
+});
+
+test('thank-you offer badge: {percent} filled in, empty = the default', () => {
+  assert.equal(postOfferBadge('আজই {percent}% ছাড়!', 40), 'আজই 40% ছাড়!');
+  assert.equal(postOfferBadge('Special price', 40), 'Special price');
+  assert.equal(postOfferBadge('  ', 50), 'আপনার জন্য 50% ছাড়ে');
+  assert.equal(postOfferBadge(null, 30), 'আপনার জন্য 30% ছাড়ে');
 });

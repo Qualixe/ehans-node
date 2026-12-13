@@ -1,9 +1,12 @@
 'use client';
 
 import {
+  DEFAULT_POST_OFFER_BADGE,
   type LandingProductChoice,
+  POST_OFFER_BADGE_MAX,
   POST_OFFER_PERCENT_BOUNDS,
   type PostOfferSettings,
+  postOfferBadge,
   postOfferPackPrice,
 } from '@ehans/shared';
 import { useRouter } from 'next/navigation';
@@ -107,6 +110,21 @@ function Screen({
             {example && percentOk
               ? ` e.g. ${example.name}: ${tk(example.price)} → ${tk(postOfferPackPrice(example.price, null, percent).total)}`
               : ''}
+          </small>
+        </label>
+
+        <label className="fl" style={{ maxWidth: 420, marginTop: 14 }}>
+          Badge text
+          <input
+            className="inp"
+            maxLength={POST_OFFER_BADGE_MAX}
+            placeholder={DEFAULT_POST_OFFER_BADGE}
+            value={f.badge}
+            onChange={(e) => setF({ ...f, badge: e.target.value })}
+          />
+          <small className="muted">
+            Shown above the product name. {'{percent}'} = the discount. Empty = the default.
+            {` Preview: ${postOfferBadge(f.badge, percentOk ? percent : f.percent)}`}
           </small>
         </label>
 

@@ -4,6 +4,7 @@ import {
   type OrderConfirmation,
   PAYMENT_METHOD_LABELS,
   type PostOffer,
+  postOfferBadge,
   postOfferPackPrice,
 } from '@ehans/shared';
 import Link from 'next/link';
@@ -197,7 +198,7 @@ export function ThankYouView({
                   {pick?.image ? <img src={pick.image} alt={offer.name} /> : null}
                 </div>
                 <div className="pu-info">
-                  <span className="pu-tag">আপনার জন্য {offer.percent}% ছাড়ে</span>
+                  <span className="pu-tag">{offer.badge ?? postOfferBadge(null, offer.percent)}</span>
                   <b>
                     {offer.name}
                     {pick?.title ? ` (${pick.title})` : ''}
