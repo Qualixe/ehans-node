@@ -1162,9 +1162,9 @@ html.quick-checkout-open { overflow: hidden; }
 .ehans-pv .rl-play i { width: 54px; height: 54px; border-radius: 50%; background: rgb(255 255 255 / .92); display: grid; place-items: center; color: var(--brand-color); box-shadow: 0 6px 18px rgb(0 0 0 / .2); transition: transform .2s; }
 .ehans-pv .rl-play svg { width: 22px; height: 22px; fill: currentColor; margin-left: 3px; }
 .ehans-pv .reel-open:hover .rl-play i { transform: scale(1.08); }
-/* one video: the full width, no taller than most of the screen (the video plays uncropped) */
+/* one video: a full-width square (the video plays uncropped) */
 .ehans-pv .reels-track.single { grid-template-columns: 1fr; }
-.ehans-pv .reels-track.single .reel { max-height: min(80vh, 720px); }
+.ehans-pv .reels-track.single .reel { aspect-ratio: 1 / 1; }
 .ehans-pv .reels-track.single .reel video { object-fit: contain; }
 @media (max-width: 640px) {
   .ehans-pv .reels-track { gap: 8px; }
