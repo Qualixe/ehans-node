@@ -1239,6 +1239,13 @@ html.quick-checkout-open { overflow: hidden; }
 .dco .pu-opts button.on { border-color: #c93a39; background: #fff1f0; box-shadow: 0 0 0 1px #c93a39; }
 .dco .pu-opts button:disabled { opacity: .45; cursor: not-allowed; }
 .dco .pu-opts.pu-packs button { min-width: 84px; }
+/* phones: each colour / pack is one full-width line, name left and price right */
+@media (max-width: 575px) {
+  .dco .pu-opts { flex-direction: column; flex-wrap: nowrap; }
+  .dco .pu-opts button { width: 100%; flex-direction: row; justify-content: space-between; text-align: left; gap: 10px; min-height: 44px; }
+  .dco .pu-opts.pu-packs button { min-width: 0; }
+  .dco .pu-opts button small { font-size: 13.5px; white-space: nowrap; }
+}
 .dco .pu-decide { display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px; margin-top: 16px; }
 .dco .pu-decide.yes-first { grid-template-columns: 1.4fr 1fr; }
 .dco .pu-decide .dco-btn { height: 46px; font-size: 14px; text-transform: none; letter-spacing: 0; font-family: var(--bn-font); }
