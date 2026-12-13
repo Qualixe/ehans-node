@@ -373,7 +373,7 @@ eCommerce **modular monolith** in a pnpm workspace:
   Videos are `{ src, poster }` (older plain paths read as no cover); the form's video grid (`product-videos.tsx`, like
   the image grid) gives each new video a cover from a random frame (browser canvas), with "Random frame" / "Upload
   cover" (`POST admin/products/video-posters`, `uploads/product-video-posters`); no cover = a product photo.
-  **Bundles** are fixed-price (`product_bundles.price` / `compare_at_price` / `cost` / `per_piece_text`, product form
+  **Bundles** are fixed-price (`product_bundles.price` / `compare_at_price` / `cost` / `per_piece_text` / `image`, product form
   "Bundle offers"); `bundleDiscount()` in `@ehans/shared` prices them everywhere; older bundles without a price stay "N% off".
 - Admin forms submit with `onSubmit={submitKeepingValues(formAction)}` (`lib/admin/submit-keeping-values.ts`): React 19
   otherwise empties the form after the action even when the save failed. `adminApi()` awaits `connection()` itself.
@@ -390,7 +390,7 @@ eCommerce **modular monolith** in a pnpm workspace:
   variants; highlights = hero chips + feature cards; COD + bKash/Nagad Send Money; upsell = the order bump.
   **Bundle & Save switch** (`landing_pages.show_bundles`): on = the product's own bundle offers (bundle
   prices, the template's quantity choices; the offer price is not used, `LandingService.offer` returns no price), off =
-  the one offer price (bundles hidden). **Package text** (`landing_pages.pack_notes`, pack size → text, `cleanPackNotes()`, editor "Text under each package"): shown under that pack on the page, else the bundle's own `perPieceText`, else nothing (no automatic per-piece price, except older % bundles). The editor shows the bundles in the phone preview and the delivery offers that
+  the one offer price (bundles hidden). **Package text and picture** come from the product's Bundle offers: switch `landing_pages.show_pack_text` (editor "Show each bundle's text under its package") shows the bundle's `perPieceText` (nothing when empty; no automatic per-piece price, except older % bundles); `product_bundles.image` (product form "Package picture": a product photo or a file from Files) is the package card's picture, else the variant's / product photos in turn. `landing_pages.pack_notes` is no longer used (drop later). The editor shows the bundles in the phone preview and the delivery offers that
   target the page. The page reuses the product's gallery/offer box and Buy now popup (`ProductProvider landingPageId`);
   checkout tags orders `source = "Landing page"` + `orders.landing_page_id` (only for a live page,
   `LandingService.liveId`). Per-page order counts: `GET /admin/landing-stats` (orders module). **Custom HTML** (`landing_pages.custom_html`, editor

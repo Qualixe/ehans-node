@@ -454,6 +454,8 @@ export interface AdminBundleInput {
   cost: number;
   badge: string | null;
   perPieceText: string | null;
+  /** package picture (landing pages), a /uploads/ path; null = picked automatically */
+  image: string | null;
   freeDelivery: boolean;
   /** selected when the product page opens */
   isDefault: boolean;

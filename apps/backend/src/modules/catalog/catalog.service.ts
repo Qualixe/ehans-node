@@ -270,6 +270,7 @@ export class CatalogService {
         price: b.price,
         compareAtPrice: b.compareAtPrice,
         perPieceText: b.perPieceText,
+        image: b.image,
         badge: b.badge,
         freeDelivery: b.freeDelivery,
         isDefault: b.isDefault,

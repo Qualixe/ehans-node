@@ -25,7 +25,7 @@ export class CatalogMediaUsage implements OnModuleInit {
     );
   }
 
-  /** "Replace file" in Files: product images, videos, covers, descriptions and collections. */
+  /** "Replace file" in Files: product images, bundle pictures, videos, covers, descriptions and collections. */
   private async replace(from: string, to: MediaReplacement): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
       await tx.productImage.updateMany({
@@ -33,6 +33,7 @@ export class CatalogMediaUsage implements OnModuleInit {
         data: { path: to.path, width: to.width, height: to.height },
       });
       await tx.category.updateMany({ where: { image: from }, data: { image: to.path } });
+      await tx.productBundle.updateMany({ where: { image: from }, data: { image: to.path } });
       const products = await tx.product.findMany({
         select: { id: true, videos: true, description: true },
       });
@@ -68,6 +69,7 @@ export class CatalogMediaUsage implements OnModuleInit {
           videos: true,
           description: true,
           images: { select: { path: true } },
+          bundles: { where: { image: { not: null } }, select: { image: true } },
         },
       }),
       this.prisma.category.findMany({
@@ -79,6 +81,7 @@ export class CatalogMediaUsage implements OnModuleInit {
     for (const p of products) {
       const use = { label: `Product: ${p.name}`, href: `/admin/products/${p.id}/edit` };
       for (const image of p.images) out.push({ path: image.path, use });
+      for (const b of p.bundles) out.push({ path: b.image!, use });
       for (const v of videosOf(p.videos)) {
         out.push({ path: v.src, use });
         if (v.poster) out.push({ path: v.poster, use });

@@ -81,15 +81,16 @@ export function LandingHtml({
             qty: b.quantity,
             variantId: null,
             title: b.title,
-            // the text set for this page, else the bundle's own (older % bundles: per piece)
-            sub:
-              page.packNotes?.[String(b.quantity)] ??
-              b.perPieceText ??
-              (b.price === null && b.quantity > 1 ? `${tk(show.total / b.quantity)}/PCS` : null),
+            // the bundle's own text when the page shows it (older % bundles: per piece)
+            sub: !page.showPackText
+              ? null
+              : (b.perPieceText ??
+                (b.price === null && b.quantity > 1 ? `${tk(show.total / b.quantity)}/PCS` : null)),
             badge: b.badge,
             price: show.total,
             compareAt: show.compareAt,
-            img: firstVariant?.imageUrl ?? images[i % Math.max(1, images.length)] ?? null,
+            img:
+              b.image ?? firstVariant?.imageUrl ?? images[i % Math.max(1, images.length)] ?? null,
             soldOut: false,
           };
         })

@@ -14,7 +14,7 @@ import type {
   ProductDetail,
   PublicLandingPage,
 } from '@ehans/shared';
-import { cleanPackNotes, LANDING_CHECKOUT_SHORTCODE } from '@ehans/shared';
+import { LANDING_CHECKOUT_SHORTCODE } from '@ehans/shared';
 import { sanitizeHtml } from '../../common/html-sanitizer.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
@@ -109,7 +109,7 @@ export class LandingService {
       showReviews: page.showReviews,
       showWhatsapp: page.showWhatsapp,
       upsell: await this.upsellOf(page.upsellProductId, page.productId),
-      packNotes: cleanPackNotes(page.packNotes),
+      showPackText: page.showPackText,
       customHtml: page.customHtml,
       reviews: page.showReviews ? await this.catalog.approvedReviews(page.productId) : [],
       // Bundle & Save on: the product as it is (its bundle prices); else the page's one price
@@ -254,7 +254,7 @@ export class LandingService {
         showReviews: src.showReviews,
         showWhatsapp: src.showWhatsapp,
         showBundles: src.showBundles,
-        packNotes: cleanPackNotes(src.packNotes),
+        showPackText: src.showPackText,
         customHtml: src.customHtml,
       },
       include,
@@ -337,8 +337,7 @@ export class LandingService {
       showReviews: input.showReviews,
       showWhatsapp: input.showWhatsapp,
       showBundles: input.showBundles,
-      // left out of the form = keep the saved texts
-      ...(input.packNotes === undefined ? {} : { packNotes: cleanPackNotes(input.packNotes) }),
+      showPackText: input.showPackText,
       customHtml: input.customHtml ?? null,
     };
   }
@@ -368,7 +367,7 @@ function toAdmin(r: Row): AdminLandingPage {
     showReviews: r.showReviews,
     showWhatsapp: r.showWhatsapp,
     showBundles: r.showBundles,
-    packNotes: cleanPackNotes(r.packNotes),
+    showPackText: r.showPackText,
     customHtml: r.customHtml,
     visits: r.visits,
     heroImage: r.heroImage,

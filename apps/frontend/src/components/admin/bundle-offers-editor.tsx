@@ -1,8 +1,10 @@
 'use client';
 
 import type { AdminBundleInput } from '@ehans/shared';
+import { useState } from 'react';
 import { money } from '@/lib/admin/format';
 import { AdminIcon } from './icon';
+import { MediaPicker } from './media-picker';
 
 /** One bundle card as typed (numbers stay text until the form is saved). */
 export interface BundleRow {
@@ -13,6 +15,8 @@ export interface BundleRow {
   cost: string;
   badge: string;
   perPieceText: string;
+  /** package picture path; '' = automatic */
+  image: string;
   freeDelivery: boolean;
   isDefault: boolean;
 }
@@ -37,6 +41,7 @@ export const toBundleRow = (b: AdminBundleInput): BundleRow => ({
   cost: b.cost ? String(b.cost) : '',
   badge: b.badge ?? '',
   perPieceText: b.perPieceText ?? '',
+  image: b.image ?? '',
   freeDelivery: b.freeDelivery,
   isDefault: b.isDefault,
 });
@@ -53,6 +58,7 @@ export const fromBundleRows = (rows: BundleRow[]): AdminBundleInput[] =>
       cost: num(r.cost),
       badge: r.badge.trim() || null,
       perPieceText: r.perPieceText.trim() || null,
+      image: r.image || null,
       freeDelivery: r.freeDelivery,
       isDefault: r.isDefault,
     }));
@@ -66,6 +72,7 @@ export function BundleOffersEditor({
   enabled,
   rows,
   unit,
+  images,
   disabled,
   onToggle,
   onChange,
@@ -74,10 +81,14 @@ export function BundleOffersEditor({
   rows: BundleRow[];
   /** The product's one-piece price, regular price and cost (first bundle when switched on). */
   unit: { price: number; compareAtPrice: number | null; cost: number | null };
+  /** the product's photos (saved and picked from Files): package picture choices */
+  images: string[];
   disabled: boolean;
   onToggle: (on: boolean) => void;
   onChange: (rows: BundleRow[]) => void;
 }) {
+  /** the bundle whose picture is being picked from Files */
+  const [picking, setPicking] = useState<number | null>(null);
   const setRow = (i: number, patch: Partial<BundleRow>) =>
     onChange(rows.map((r, k) => (k === i ? { ...r, ...patch } : r)));
 
@@ -94,6 +105,7 @@ export function BundleOffersEditor({
           cost: unit.cost ? String(unit.cost) : '',
           badge: '',
           perPieceText: '',
+          image: '',
           freeDelivery: false,
           isDefault: true,
         },
@@ -117,6 +129,7 @@ export function BundleOffersEditor({
         cost: cost ? String(cost) : '',
         badge: '',
         perPieceText: '',
+        image: '',
         freeDelivery: false,
         isDefault: false,
       },
@@ -286,6 +299,55 @@ export function BundleOffersEditor({
                     />
                   </label>
                 </div>
+                <div className="text-xs text-slate-400">
+                  <span className="mb-1 block">
+                    Package picture{' '}
+                    <span className="text-slate-500">
+                      · optional, shown on landing pages (none = a product photo)
+                    </span>
+                  </span>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {[...new Set([...images, ...(r.image ? [r.image] : [])])].map((path) => (
+                      <button
+                        key={path}
+                        type="button"
+                        disabled={disabled}
+                        title={
+                          r.image === path
+                            ? 'Chosen: click again for automatic'
+                            : 'Use this picture'
+                        }
+                        aria-pressed={r.image === path}
+                        onClick={() => setRow(i, { image: r.image === path ? '' : path })}
+                        className={`size-11 overflow-hidden rounded-lg border-2 ${
+                          r.image === path
+                            ? 'border-[#ff5554]'
+                            : 'border-transparent opacity-70 hover:opacity-100'
+                        }`}
+                      >
+                        <img src={path} alt="" className="size-full object-cover" />
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      className="admin-btn-secondary px-2.5 py-1.5 text-xs"
+                      disabled={disabled}
+                      onClick={() => setPicking(i)}
+                    >
+                      From Files
+                    </button>
+                    {r.image ? (
+                      <button
+                        type="button"
+                        className="text-xs text-slate-400 underline hover:text-fg"
+                        disabled={disabled}
+                        onClick={() => setRow(i, { image: '' })}
+                      >
+                        Automatic
+                      </button>
+                    ) : null}
+                  </div>
+                </div>
                 <div className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-slate-300">
                   <label className="flex items-center gap-2">
                     <input
@@ -312,6 +374,17 @@ export function BundleOffersEditor({
               </div>
             );
           })}
+          {picking !== null ? (
+            <MediaPicker
+              kind="image"
+              max={1}
+              taken={[]}
+              onPick={(files) => {
+                if (files[0]) setRow(picking, { image: files[0].path });
+              }}
+              onClose={() => setPicking(null)}
+            />
+          ) : null}
           <datalist id="bundle-badges">
             {BADGES.map((b) => (
               <option key={b} value={b} />

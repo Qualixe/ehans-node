@@ -225,15 +225,16 @@ export function LandingTemplate({
           qty: b.quantity,
           variantId,
           title: b.title,
-          // the text set for this page, else the bundle's own (older % bundles: per piece)
-          sub:
-            page.packNotes?.[String(b.quantity)] ??
-            b.perPieceText ??
-            (b.price === null && b.quantity > 1 ? `${tk(show.total / b.quantity)}/PCS` : null),
+          // the bundle's own text when the page shows it (older % bundles: per piece)
+          sub: !page.showPackText
+            ? null
+            : (b.perPieceText ??
+              (b.price === null && b.quantity > 1 ? `${tk(show.total / b.quantity)}/PCS` : null)),
           price: show.total,
           compareAt: show.compareAt,
           badge: b.badge,
-          img: variant?.imageUrl ?? images[i % Math.max(1, images.length)] ?? null,
+          // the bundle's own picture, else the chosen variant's, else the product photos in turn
+          img: b.image ?? variant?.imageUrl ?? images[i % Math.max(1, images.length)] ?? null,
           soldOut: false,
         };
       })

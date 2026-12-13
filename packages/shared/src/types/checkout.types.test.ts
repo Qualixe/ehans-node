@@ -29,10 +29,18 @@ test('thank-you offer: the percent set by the shop', () => {
 
 test('thank-you offer: packs at the bundle price less the percent, whole taka per piece', () => {
   // one piece: same as postPurchasePrice
-  assert.deepEqual(postOfferPackPrice(400, null, 50), { perPiece: 200, total: 200, compareAt: 400 });
+  assert.deepEqual(postOfferPackPrice(400, null, 50), {
+    perPiece: 200,
+    total: 200,
+    compareAt: 400,
+  });
   // 3 for ৳999 at ৳400 each, 50% off: 499.5 / 3 = 166.5 → 167 a piece
   const pack = { quantity: 3, discountPercent: 0, price: 999 };
-  assert.deepEqual(postOfferPackPrice(400, pack, 50), { perPiece: 167, total: 501, compareAt: 1200 });
+  assert.deepEqual(postOfferPackPrice(400, pack, 50), {
+    perPiece: 167,
+    total: 501,
+    compareAt: 1200,
+  });
   // older percent bundle: 2 × 350 less 10% = 630, less 50% = 315 → 158 a piece
   const old = { quantity: 2, discountPercent: 10, price: null };
   assert.deepEqual(postOfferPackPrice(350, old, 50), { perPiece: 158, total: 316, compareAt: 700 });

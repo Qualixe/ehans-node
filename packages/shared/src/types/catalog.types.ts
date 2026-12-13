@@ -98,6 +98,8 @@ export interface ProductBundleDto {
   compareAtPrice: number | null;
   /** Optional line under the title, e.g. "৳175/Pcs". */
   perPieceText: string | null;
+  /** Package picture (landing pages); null = one of the product's photos. */
+  image: string | null;
   badge: string | null;
   freeDelivery: boolean;
   isDefault: boolean;

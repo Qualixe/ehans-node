@@ -27,6 +27,7 @@ import {
   Max,
   MaxLength,
   Min,
+  Matches,
   MinLength,
   ValidateNested,
 } from 'class-validator';
@@ -167,6 +168,18 @@ export class ProductBundleInputDto implements AdminBundleInput {
   @IsString()
   @MaxLength(40)
   perPieceText: string | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    description: 'Package picture: a product photo or a file in Content → Files',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  @Matches(/^\/(uploads|assets)\/[\w./-]+$/, {
+    message: "A bundle picture must be one of the shop's images.",
+  })
+  image: string | null = null;
 
   @IsBoolean()
   freeDelivery: boolean;

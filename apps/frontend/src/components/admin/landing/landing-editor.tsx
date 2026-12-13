@@ -4,7 +4,6 @@ import {
   type AdminLandingPage,
   bundleDisplay,
   LANDING_CHECKOUT_SHORTCODE,
-  LANDING_LIMITS,
   LANDING_SLUG,
   type LandingProductChoice,
   type LandingStatus,
@@ -60,8 +59,8 @@ function Editor({ page, products, takenSlugs, manage }: EditorProps) {
   const [status, setStatus] = useState<LandingStatus>(page?.status ?? 'draft');
   /** the page address (/lp/<slug>); empty on a new page = made from the product */
   const [slug, setSlug] = useState(page?.slug ?? '');
-  /** text under each package on this page, by pack size */
-  const [packNotes, setPackNotes] = useState<Record<string, string>>(page?.packNotes ?? {});
+  /** show each bundle's own text under its package */
+  const [showPackText, setShowPackText] = useState(page?.showPackText ?? true);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const [deleting, setDeleting] = useState(false);
@@ -114,14 +113,7 @@ function Editor({ page, products, takenSlugs, manage }: EditorProps) {
       showReviews: page?.showReviews === false ? '0' : '1',
       showWhatsapp: page?.showWhatsapp === false ? '0' : '1',
       showBundles: '1',
-      // only the product's packs (texts of another product's packs are dropped)
-      packNotes: JSON.stringify(
-        Object.fromEntries(
-          (product.bundles ?? [])
-            .map((b) => [String(b.quantity), packNotes[String(b.quantity)]?.trim() ?? ''])
-            .filter(([, v]) => v),
-        ),
-      ),
+      showPackText: showPackText ? '1' : '0',
       customHtml: html,
     };
     for (const [k, v] of Object.entries(fields)) form.set(k, v);
@@ -286,40 +278,54 @@ function Editor({ page, products, takenSlugs, manage }: EditorProps) {
             </p>
             {product?.bundles.length ? (
               <div className="fl">
-                <span>Text under each package (optional)</span>
+                <span>Packages in the order form</span>
+                <label className="tg">
+                  <input
+                    type="checkbox"
+                    checked={showPackText}
+                    disabled={!manage}
+                    onChange={(e) => setShowPackText(e.target.checked)}
+                  />
+                  <span />
+                  Show each bundle&apos;s text under its package
+                </label>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                   {[...product.bundles]
                     .sort((a, b) => a.quantity - b.quantity)
                     .map((b) => {
-                      const key = String(b.quantity);
                       const { total } = bundleDisplay(product.price, b);
                       return (
-                        <label
-                          key={key}
+                        <div
+                          key={b.quantity}
                           className="row"
-                          style={{ gap: 10, alignItems: 'center', fontWeight: 400 }}
+                          style={{ gap: 10, alignItems: 'center' }}
                         >
-                          <span className="small ell" style={{ width: 200, flex: 'none' }}>
-                            {b.title || `${b.quantity} pcs`}
+                          {(b.image ?? product.image) ? (
+                            <img
+                              src={(b.image ?? product.image)!}
+                              alt=""
+                              width={36}
+                              height={36}
+                              style={{ borderRadius: 8, objectFit: 'cover', flex: 'none' }}
+                            />
+                          ) : null}
+                          <span className="small ell" style={{ flex: 1 }}>
+                            <b>{b.title || `${b.quantity} pcs`}</b>
+                            {showPackText && b.perPieceText ? (
+                              <span className="muted"> · {b.perPieceText}</span>
+                            ) : null}
+                            {b.image ? null : <span className="muted"> · picture: automatic</span>}
                           </span>
-                          <input
-                            className="inp"
-                            maxLength={LANDING_LIMITS.packNote}
-                            readOnly={!manage}
-                            placeholder={
-                              b.perPieceText ??
-                              `e.g. ৳${Math.round(total / b.quantity).toLocaleString('en-US')}/Pcs`
-                            }
-                            value={packNotes[key] ?? ''}
-                            onChange={(e) => setPackNotes((n) => ({ ...n, [key]: e.target.value }))}
-                          />
-                        </label>
+                          <span className="small">৳{total.toLocaleString('en-US')}</span>
+                        </div>
                       );
                     })}
                 </div>
                 <small className="muted">
-                  Shown under the package in the order form. Empty = the text set on the
-                  product&apos;s bundle, else nothing.
+                  The text and picture of each package come from the product&apos;s Bundle offers.{' '}
+                  <Link href={`/admin/products/${product.id}/edit`} target="_blank">
+                    Edit the bundles →
+                  </Link>
                 </small>
               </div>
             ) : null}

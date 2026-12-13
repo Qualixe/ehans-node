@@ -197,6 +197,7 @@ export class ProductFormService {
           cost: b.cost ?? (first?.costPerItem ?? 0) * b.quantity,
           badge: b.badge,
           perPieceText: b.perPieceText,
+          image: b.image,
           freeDelivery: b.freeDelivery,
           isDefault: b.isDefault,
         };
@@ -368,6 +369,13 @@ export class ProductFormService {
     const library = (await this.media.images([...new Set(input.libraryImages ?? [])])).filter(
       (img) => !keptImages.some((k) => k.path === img.path),
     );
+    // bundle pictures: the product's own photos, else files Content → Files knows
+    const ownPaths = new Set([...keptImages, ...library].map((i) => i.path));
+    await this.media.images([
+      ...new Set(
+        (bundles ?? []).flatMap((b) => (b.image && !ownPaths.has(b.image) ? [b.image] : [])),
+      ),
+    ]);
     if (keptImages.length + files.length + library.length > MAX_IMAGES) {
       throw new BadRequestException([`A product can have at most ${MAX_IMAGES} images.`]);
     }
@@ -699,6 +707,7 @@ export class ProductFormService {
         compareAtPrice: b.compareAtPrice && b.compareAtPrice > b.price ? b.compareAtPrice : null,
         cost: b.cost,
         perPieceText: blankToNull(b.perPieceText),
+        image: b.image || null,
         badge: blankToNull(b.badge),
         freeDelivery: b.freeDelivery,
         isDefault: b.isDefault,

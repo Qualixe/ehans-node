@@ -163,6 +163,7 @@ export function toProductDetail(p: ProductDetailRecord, related: ProductCard[]):
     price: b.price,
     compareAtPrice: b.compareAtPrice,
     perPieceText: b.perPieceText,
+    image: b.image,
     badge: b.badge,
     freeDelivery: b.freeDelivery,
     isDefault: b.isDefault,

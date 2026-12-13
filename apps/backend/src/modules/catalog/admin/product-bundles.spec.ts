@@ -12,6 +12,7 @@ const bundle = (patch: Partial<ProductBundleInputDto> = {}): ProductBundleInputD
   cost: 160,
   badge: null,
   perPieceText: null,
+  image: null,
   freeDelivery: false,
   isDefault: false,
   ...patch,

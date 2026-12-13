@@ -506,6 +506,7 @@ export function ProductForm({
                 compareAtPrice: (variants[0] ?? single).compareAtPrice,
                 cost: (variants[0] ?? single).costPerItem,
               }}
+              images={variantImages.map((i) => i.path)}
               disabled={disabled}
               onToggle={(on) => set('bundlesEnabled', on)}
               onChange={(rows) => {

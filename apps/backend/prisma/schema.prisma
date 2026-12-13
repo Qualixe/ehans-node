@@ -226,6 +226,8 @@ model ProductBundle {
   cost            Int?
   /// optional line under the title, e.g. "৳175/Pcs"
   perPieceText    String?  @map("per_piece_text") @db.VarChar(40)
+  /// optional package picture (landing pages), a /uploads/ path
+  image           String?  @db.VarChar(200)
   badge           String?  @db.VarChar(60)
   freeDelivery    Boolean  @default(false) @map("free_delivery")
   isDefault       Boolean  @default(false) @map("is_default")
@@ -827,7 +829,9 @@ model LandingPage {
   showWhatsapp    Boolean  @default(true) @map("show_whatsapp")
   /// Show the product's own Bundle & Save offers (their prices) instead of the one offer price.
   showBundles     Boolean  @default(false) @map("show_bundles")
-  /// Text under each Bundle & Save pack on this page, by pack size ({"2": "৳740/Pcs"}).
+  /// Show each bundle's own text (perPieceText) under its package.
+  showPackText    Boolean  @default(true) @map("show_pack_text")
+  /// No longer used (per-page package texts, replaced by showPackText); dropped later.
   packNotes       Json     @default("{}") @map("pack_notes")
   /// The admin's own HTML page (raw, shown in a sandboxed frame); its [checkout] shortcode is the
   /// real order form. Null = the built-in template.

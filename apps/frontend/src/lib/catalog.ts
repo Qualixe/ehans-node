@@ -156,6 +156,7 @@ function withDefaults(p: ProductDetail): ProductDetail {
       price: b.price ?? null,
       compareAtPrice: b.compareAtPrice ?? null,
       perPieceText: b.perPieceText ?? null,
+      image: b.image ?? null,
     })),
     faqSource: p.faqSource ?? (p.faqs?.length ? 'custom' : 'default'),
     faqs: p.faqs ?? [],
