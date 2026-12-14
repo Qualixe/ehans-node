@@ -27,6 +27,7 @@ FROM base AS deps
 # Prisma's schema engine (used by the migrator) needs OpenSSL on Alpine.
 RUN apk add --no-cache openssl
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
+COPY patches patches
 COPY apps/backend/package.json apps/backend/
 COPY packages/shared/package.json packages/shared/
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm-store \
@@ -42,6 +43,7 @@ RUN pnpm --filter @ehans/shared build \
 # ---------- prod-deps: production dependencies only ----------
 FROM base AS prod-deps
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
+COPY patches patches
 COPY apps/backend/package.json apps/backend/
 COPY packages/shared/package.json packages/shared/
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm-store \

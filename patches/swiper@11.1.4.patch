@@ -1,0 +1,26 @@
+diff --git a/shared/update-swiper.mjs b/shared/update-swiper.mjs
+index 851604f23e53840f1c0e46e130bfb9bb22659a80..bed031231df642e75cd70bfc6444a08e7c9e72db 100644
+--- a/shared/update-swiper.mjs
++++ b/shared/update-swiper.mjs
+@@ -8,7 +8,7 @@ function isObject(o) {
+ }
+ function extend(target, src) {
+   const noExtend = ['__proto__', 'constructor', 'prototype'];
+-  Object.keys(src).filter(key => noExtend.indexOf(key) < 0).forEach(key => {
++  Object.keys(src).filter(key => key !== '__proto__' && key !== 'constructor' && key !== 'prototype').forEach(key => {
+     if (typeof target[key] === 'undefined') target[key] = src[key];else if (isObject(src[key]) && isObject(target[key]) && Object.keys(src[key]).length > 0) {
+       if (src[key].__swiper__) target[key] = src[key];else extend(target[key], src[key]);
+     } else {
+diff --git a/shared/utils.mjs b/shared/utils.mjs
+index e46a7210d7fc043f8c812b43fc2c6bc039acf940..7b5dd9f5161eeb2999a7afcecb2f8e48da62185a 100644
+--- a/shared/utils.mjs
++++ b/shared/utils.mjs
+@@ -100,7 +100,7 @@ function extend() {
+   for (let i = 1; i < arguments.length; i += 1) {
+     const nextSource = i < 0 || arguments.length <= i ? undefined : arguments[i];
+     if (nextSource !== undefined && nextSource !== null && !isNode(nextSource)) {
+-      const keysArray = Object.keys(Object(nextSource)).filter(key => noExtend.indexOf(key) < 0);
++      const keysArray = Object.keys(Object(nextSource)).filter(key => key !== '__proto__' && key !== 'constructor' && key !== 'prototype');
+       for (let nextIndex = 0, len = keysArray.length; nextIndex < len; nextIndex += 1) {
+         const nextKey = keysArray[nextIndex];
+         const desc = Object.getOwnPropertyDescriptor(nextSource, nextKey);

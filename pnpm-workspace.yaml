@@ -13,3 +13,6 @@ allowBuilds:
   '@scarf/scarf': false
   sharp: false
   unrs-resolver: false
+
+patchedDependencies:
+  swiper@11.1.4: patches/swiper@11.1.4.patch

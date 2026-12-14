@@ -170,7 +170,22 @@ sudo certbot certonly --webroot -w /var/www/certbot \
 sudo rm /etc/nginx/sites-enabled/00-acme-bootstrap.conf
 sudo ln -s /etc/nginx/sites-available/example.com.conf     /etc/nginx/sites-enabled/
 sudo ln -s /etc/nginx/sites-available/api.example.com.conf /etc/nginx/sites-enabled/
+# Catch-all: refuse other host names and the bare IP (no certificate needed)
+sudo ln -s /etc/nginx/sites-available/00-default.conf      /etc/nginx/sites-enabled/
 sudo nginx -t && sudo systemctl reload nginx
+```
+
+**Server set up before the catch-all existed** (it answers unknown host names with "Welcome to
+nginx!"): copy the file, swap Debian's default site for it, test, then reload. `nginx -t` stops
+the reload if anything is wrong, so the live sites keep running on the old config:
+
+```bash
+sudo cp infrastructure/nginx/sites-available/00-default.conf /etc/nginx/sites-available/
+sudo rm -f /etc/nginx/sites-enabled/default
+sudo ln -sf /etc/nginx/sites-available/00-default.conf /etc/nginx/sites-enabled/
+sudo nginx -t && sudo systemctl reload nginx
+curl -skI -H 'Host: unknown.example.com' https://YOURDOMAIN.TLD/   # expect a failure, not "200"
+curl -sI https://YOURDOMAIN.TLD/                                    # expect 200
 ```
 
 The cert directory names under `/etc/letsencrypt/live/` are the first `-d` value of each command.

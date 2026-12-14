@@ -45,6 +45,18 @@ const nextConfig: NextConfig = {
           { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
         ],
       },
+      // Storefront CSP: only rules that change nothing the shop does (no plugins, no injected
+      // <base>, never framed: same as X-Frame-Options). /lp and /admin are left out: their srcdoc
+      // frames show the admin's own HTML and would inherit the policy.
+      ...['/', '/:path((?!admin(?:/|$)|lp(?:/|$)).+)'].map((source) => ({
+        source,
+        headers: [
+          {
+            key: 'Content-Security-Policy',
+            value: "base-uri 'self'; object-src 'none'; frame-ancestors 'none'",
+          },
+        ],
+      })),
     ];
   },
 };

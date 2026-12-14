@@ -23,6 +23,7 @@ WORKDIR /repo
 # ---------- deps ----------
 FROM base AS deps
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
+COPY patches patches
 COPY apps/frontend/package.json apps/frontend/
 COPY packages/shared/package.json packages/shared/
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm-store \
