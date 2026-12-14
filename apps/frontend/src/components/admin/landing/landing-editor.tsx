@@ -268,27 +268,24 @@ function Editor({ page, products, takenSlugs, manage }: EditorProps) {
                 {(new Blob([html]).size / 1024 / 1024).toFixed(2)} MB
               </span>
             </div>
-            <p className="small muted" style={{ margin: 0 }}>
-              {LANDING_CHECKOUT_SHORTCODE} becomes the real checkout: the product above, its
-              bundles, delivery charge, cash on delivery and bKash / Nagad Send Money. Orders land
-              in the order panel tagged with this page. Your page runs in a safe frame, so its own
-              scripts can&apos;t reach the shop; remove its old demo order form and script. Your
-              buttons can pick a bundle with <code>EhansCheckout.selectPack(2)</code>; the form uses
-              your page&apos;s <code>--brand</code> colour.
-            </p>
             {product?.bundles.length ? (
               <div className="fl">
-                <span>Packages in the order form</span>
-                <label className="tg">
-                  <input
-                    type="checkbox"
-                    checked={showPackText}
-                    disabled={!manage}
-                    onChange={(e) => setShowPackText(e.target.checked)}
-                  />
-                  <span />
-                  Show each bundle&apos;s text under its package
-                </label>
+                <div
+                  className="row"
+                  style={{ justifyContent: 'space-between', alignItems: 'center' }}
+                >
+                  <span>Packages in the order form</span>
+                  <label className="tg" title="Show each bundle's text under its package">
+                    <input
+                      type="checkbox"
+                      aria-label="Show each bundle's text under its package"
+                      checked={showPackText}
+                      disabled={!manage}
+                      onChange={(e) => setShowPackText(e.target.checked)}
+                    />
+                    <span />
+                  </label>
+                </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                   {[...product.bundles]
                     .sort((a, b) => a.quantity - b.quantity)
@@ -314,19 +311,12 @@ function Editor({ page, products, takenSlugs, manage }: EditorProps) {
                             {showPackText && b.perPieceText ? (
                               <span className="muted"> · {b.perPieceText}</span>
                             ) : null}
-                            {b.image ? null : <span className="muted"> · picture: automatic</span>}
                           </span>
                           <span className="small">৳{total.toLocaleString('en-US')}</span>
                         </div>
                       );
                     })}
                 </div>
-                <small className="muted">
-                  The text and picture of each package come from the product&apos;s Bundle offers.{' '}
-                  <Link href={`/admin/products/${product.id}/edit`} target="_blank">
-                    Edit the bundles →
-                  </Link>
-                </small>
               </div>
             ) : null}
           </div>
