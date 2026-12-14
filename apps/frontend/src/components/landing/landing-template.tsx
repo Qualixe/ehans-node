@@ -28,6 +28,7 @@ import {
   confirmationUrl,
   normalizePhone,
 } from '@/components/store/checkout/order-form';
+import { CouponBox } from '@/components/store/checkout/coupon-box';
 import { PayBrand, WalletLogo } from '@/components/store/checkout/payment-choice';
 import { placeOrder } from '@/lib/checkout-actions';
 import { paymentOptions, quoteCheckout } from '@/lib/checkout-quote';
@@ -301,6 +302,9 @@ export function LandingTemplate({
   const autoBump = !page.upsell;
   const [bumpOn, setBumpOn] = useState(false);
   const [quote, setQuote] = useState<CheckoutQuote | null>(null);
+  // the code being quoted, and the one the current quote was made with
+  const [couponCode, setCouponCode] = useState<string | null>(null);
+  const [quotedCode, setQuotedCode] = useState<string | null>(null);
   const [payments, setPayments] = useState<PublicPaymentOptions | null>(null);
   const [pay, setPay] = useState<'cod' | WalletMethod>('cod');
   const [trx, setTrx] = useState('');
@@ -346,7 +350,7 @@ export function LandingTemplate({
       const r = await quoteCheckout(
         JSON.parse(itemsKey),
         district || null,
-        null,
+        couponCode,
         quotePhone,
         page.id,
         false,
@@ -355,6 +359,7 @@ export function LandingTemplate({
       if (cancelled) return;
       if ('quote' in r) {
         setQuote(r.quote);
+        setQuotedCode(couponCode);
         // the offer went away (sold out, other package): it is no longer in the order
         if (!r.quote.bump) setBumpOn(false);
       } else setError(r.error);
@@ -363,7 +368,7 @@ export function LandingTemplate({
       cancelled = true;
       window.clearTimeout(t);
     };
-  }, [itemsKey, district, quotePhone, page.id, autoBump, bumpOn]);
+  }, [itemsKey, district, couponCode, quotePhone, page.id, autoBump, bumpOn]);
 
   // the order panel's "Incomplete orders" once a valid phone is typed
   useEffect(() => {
@@ -540,7 +545,7 @@ export function LandingTemplate({
         phone,
         address: values.address.trim(),
         district,
-        couponCode: null,
+        couponCode: quote?.coupon?.code ?? null,
         landingPageId: page.id,
         sessionKey: checkoutSessionKey() || null,
         paymentMethod: method,
@@ -1232,6 +1237,17 @@ export function LandingTemplate({
                     </div>
                   ) : null}
                 </div>
+                {quote ? (
+                  <CouponBox
+                    look="qc"
+                    code={couponCode}
+                    applied={quote.coupon ?? null}
+                    error={quote.couponError ?? null}
+                    checking={couponCode !== null && quotedCode !== couponCode}
+                    onApply={setCouponCode}
+                    onRemove={() => setCouponCode(null)}
+                  />
+                ) : null}
                 <div className="rows">
                   <div className="row">
                     <span>Subtotal</span>
@@ -1239,7 +1255,7 @@ export function LandingTemplate({
                   </div>
                   {otherDiscount > 0 ? (
                     <div className="row">
-                      <span>Discount</span>
+                      <span>{quote?.coupon ? `Coupon (${quote.coupon.code})` : 'Discount'}</span>
                       <span className="num">−{tk(otherDiscount)}</span>
                     </div>
                   ) : null}

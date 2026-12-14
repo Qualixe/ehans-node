@@ -33,15 +33,8 @@ export function FraudKeyCard({
   return (
     <section className="admin-card space-y-5 p-6">
       <FormErrors errors={errors} />
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="font-bold text-fg">BD Courier (fraud check)</h2>
-          <p className="text-sm text-slate-400">
-            API key from your BD Courier account (bdcourier.com). It shows a customer&apos;s
-            delivery and return history across couriers on the order page and the Fraud checker.
-            Each check uses your BD Courier credit; results are saved and reused for a while.
-          </p>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="font-bold text-fg">BD Courier (fraud check)</h2>
         <div className="flex flex-wrap items-center gap-3">
           <span
             className={`rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ${

@@ -230,6 +230,9 @@ export function LandingHtml({
       autoBump ? { addBump: (raw as Partial<Selection> | null)?.upsell === true } : null;
     const district = (v: unknown) => (typeof v === 'string' && DISTRICT_KEYS.has(v) ? v : null);
     const text = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : '');
+    /** a coupon code as typed in the frame (the API decides whether it applies) */
+    const coupon = (v: unknown) =>
+      typeof v === 'string' && /^[A-Z0-9_-]{1,40}$/i.test(v.trim()) ? v.trim().toUpperCase() : null;
 
     const onMessage = async (e: MessageEvent) => {
       const win = frame.current?.contentWindow;
@@ -250,7 +253,7 @@ export function LandingHtml({
         const r = await quoteCheckout(
           list,
           district(m.district),
-          null,
+          coupon(m.coupon),
           ph,
           page.id,
           false,
@@ -327,7 +330,7 @@ export function LandingHtml({
           phone: text(f.phone, 20),
           address: text(f.address, 300).trim(),
           district: d,
-          couponCode: null,
+          couponCode: coupon(f.coupon),
           landingPageId: page.id,
           sessionKey: checkoutSessionKey() || null,
           paymentMethod: pay as 'cod' | 'bkash_manual' | 'nagad_manual',

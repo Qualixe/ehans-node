@@ -252,7 +252,7 @@ eCommerce **modular monolith** in a pnpm workspace:
   - **Invoice note** (Settings → Store settings, `PanelSettings.invoiceNote`): printed at the bottom of invoices.
 - **Coupons** (Marketing → Coupons, section `marketing`; `modules/coupons`, `/admin/coupons`): percent (optional taka
   cap), fixed taka or free delivery; minimum products total, total and per-phone limits, start/end dates (Dhaka time),
-  on/off. The shopper types the code in the cart checkout or Buy now popup; `POST /checkout/quote` returns `coupon` /
+  on/off. The shopper types the code in the cart checkout, the Buy now popup or a landing page (built-in and custom HTML forms); `POST /checkout/quote` returns `coupon` /
   `couponError` and the order re-checks it under a row lock (`CouponsService.apply`). Applied after bundle discounts;
   `orders.discount` = bundle + coupon, `orders.coupon_code` keeps the code. Each use is a `coupon_redemptions` row,
   released while the order is cancelled/returned/fake (follows the stock in `OrderPanelService.transition`/`update`).
