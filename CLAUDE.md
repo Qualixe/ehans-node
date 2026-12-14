@@ -396,7 +396,8 @@ eCommerce **modular monolith** in a pnpm workspace:
   `LandingService.liveId`). Per-page order counts: `GET /admin/landing-stats` (orders module). **Custom HTML** (`landing_pages.custom_html`, editor
   toggle "Use my own HTML page"): the admin's whole page, stored raw and shown at `/lp/<slug>` in a full-window
   sandboxed iframe (`landing-html.tsx`; no allow-same-origin, so its scripts can't reach the shop); the first
-  `[checkout]` (`LANDING_CHECKOUT_SHORTCODE`, required) becomes a vanilla-JS order form (`checkout-embed.ts`: the landing design's whole checkout section, address area suggestions via `ehc:areas`, its CSS scoped under `.ehc`, cash on delivery + bKash/Nagad Send Money)
+  `[checkout]` (`LANDING_CHECKOUT_SHORTCODE`, required) becomes a vanilla-JS order form (`checkout-embed.ts`: the landing design's whole checkout section, address area suggestions via `ehc:areas`, its CSS scoped under `.ehc`, cash on delivery + bKash/Nagad Send Money; add-on box = the page's hand-picked upsell, else the order bump, fetched
+  server-side by `/lp/[slug]` before the frame is built and quoted/placed with `addBump`)
   that asks the parent by postMessage for quotes, district guesses, drafts and to place the order; the parent
   allows only the page's product, variants, bundle sizes and upsell. `EhansCheckout.selectPack(n)` /
   `selectVariant()` / `scrollTo()` for the page's own buttons; colours from the page's `--brand`.
@@ -487,7 +488,8 @@ Run the full verification line before saying a change is done.
 - Template behaviours (`design/ehans-mart/assets/js/script.js`) are re-implemented in React; keep the
   same classes/states (`active`, `loading`, `added`, `show`, body `active`) the CSS expects.
 - Sliders: `components/store/slider.tsx` (vanilla Swiper 11.1.4, the template's version, with the
-  template's options). Media lives in `public/assets/**` with the template's paths.
+  template's options). `patches/swiper@11.1.4.patch` hardens its `extend()` against GHSA-hmx5-qpq5-p643
+  (`pnpm audit` still lists it by version; the Dockerfiles copy `patches/` before installing). Media lives in `public/assets/**` with the template's paths.
 - Data comes from the catalog API (`src/lib/catalog.ts`, `'use cache'` functions). Anything reading
   runtime data, `params`/`searchParams` or `usePathname()` must sit inside `<Suspense>` (Cache Components).
 - The browser cart is `components/store/providers/cart-store.ts` (localStorage key `ehans-mart-cart`). A bundle is one

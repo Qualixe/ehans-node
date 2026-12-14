@@ -50,12 +50,22 @@ const OFFER_SELECT = {
 } satisfies Prisma.ProductSelect;
 type OfferRow = Prisma.ProductGetPayload<{ select: typeof OFFER_SELECT }>;
 
+/** How an offer may be priced. */
+export interface OfferPricing {
+  /** offer it at the regular price too (thank-you offer with no extra discount) */
+  fullPrice?: boolean;
+}
+
 /**
  * The offer for one product, or null: products with options offer their first variant in
  * stock; only what is on the shelf now (it ships in the same parcel); and only when `priceOf`
- * really makes it cheaper.
+ * really makes it cheaper (unless `fullPrice`).
  */
-function offerOf(p: OfferRow, priceOf: (price: number) => number): OrderBumpOffer | null {
+function offerOf(
+  p: OfferRow,
+  priceOf: (price: number) => number,
+  pricing: OfferPricing = {},
+): OrderBumpOffer | null {
   const hasOptions = p.options.length > 0;
   const variant = hasOptions
     ? p.variants.find((v) => v.stock > 0)
@@ -67,7 +77,7 @@ function offerOf(p: OfferRow, priceOf: (price: number) => number): OrderBumpOffe
   if (stock <= 0) return null;
   const compareAt = variant?.price ?? p.price;
   const price = priceOf(compareAt);
-  if (price >= compareAt) return null;
+  if (price > compareAt || (price === compareAt && !pricing.fullPrice)) return null;
   return {
     productId: p.id,
     variantId: variant?.id ?? null,
@@ -246,6 +256,7 @@ export class CatalogCheckoutService {
   async bumpOffer(
     productIds: string[],
     priceOf: (price: number) => number = bumpPrice,
+    pricing: OfferPricing = {},
   ): Promise<OrderBumpOffer | null> {
     const ids = [...new Set(productIds)];
     if (!ids.length) return null;
@@ -260,7 +271,7 @@ export class CatalogCheckoutService {
     rows.sort((a, b) => b.price - a.price || a.createdAt.getTime() - b.createdAt.getTime());
     for (const row of rows) {
       if (!row.checkoutOffer?.isActive) continue;
-      const offer = offerOf(row.checkoutOffer, priceOf);
+      const offer = offerOf(row.checkoutOffer, priceOf, pricing);
       if (offer) return offer;
     }
     return null;
@@ -273,6 +284,7 @@ export class CatalogCheckoutService {
   async crossSellOffer(
     productIds: string[],
     priceOf: (price: number) => number,
+    pricing: OfferPricing = {},
   ): Promise<OrderBumpOffer | null> {
     const ids = [...new Set(productIds)];
     if (!ids.length) return null;
@@ -289,7 +301,7 @@ export class CatalogCheckoutService {
     const rank = (r: (typeof relations)[number]) =>
       ids.indexOf(r.productId) * 2 + (r.type === 'BUY_WITH' ? 0 : 1);
     for (const r of [...relations].sort((a, b) => rank(a) - rank(b))) {
-      const offer = offerOf(r.relatedProduct, priceOf);
+      const offer = offerOf(r.relatedProduct, priceOf, pricing);
       if (offer) return offer;
     }
     return null;
@@ -304,6 +316,7 @@ export class CatalogCheckoutService {
     candidates: string[],
     exclude: string[],
     priceOf: (price: number) => number,
+    pricing: OfferPricing = {},
   ): Promise<OrderBumpOffer | null> {
     const ids = candidates.filter((id) => !exclude.includes(id));
     if (!ids.length) return null;
@@ -314,7 +327,7 @@ export class CatalogCheckoutService {
     const byId = new Map(rows.map((r) => [r.id, r]));
     for (const id of ids) {
       const row = byId.get(id);
-      const offer = row ? offerOf(row, priceOf) : null;
+      const offer = row ? offerOf(row, priceOf, pricing) : null;
       if (offer) return offer;
     }
     return null;
@@ -341,6 +354,7 @@ export class CatalogCheckoutService {
         id: true,
         name: true,
         price: true,
+        compareAtPrice: true,
         stock: true,
         bundlesEnabled: true,
         images: { orderBy: { position: 'asc' }, take: 1, select: { path: true } },
@@ -351,13 +365,20 @@ export class CatalogCheckoutService {
             id: true,
             title: true,
             price: true,
+            compareAtPrice: true,
             stock: true,
             image: { select: { path: true } },
           },
         },
         bundles: {
           orderBy: { quantity: 'asc' },
-          select: { quantity: true, title: true, discountPercent: true, price: true },
+          select: {
+            quantity: true,
+            title: true,
+            discountPercent: true,
+            price: true,
+            compareAtPrice: true,
+          },
         },
       },
     });
@@ -382,6 +403,11 @@ export class CatalogCheckoutService {
             title: v.title,
             image: v.image?.path ?? null,
             price: v.price ?? p!.price,
+            // the option's own "was" price only, as on the product page (never the product's)
+            compareAt:
+              v.compareAtPrice && v.compareAtPrice > (v.price ?? p!.price)
+                ? v.compareAtPrice
+                : null,
             stock: Math.min(v.stock, MAX_BUNDLE_PIECES),
           }))
       : [];
@@ -392,6 +418,7 @@ export class CatalogCheckoutService {
     return {
       ...offer,
       percent,
+      was: single?.compareAtPrice ?? p?.compareAtPrice ?? null,
       stock,
       variants,
       singleTitle: bundles.find((b) => b.quantity === 1)?.title.trim() || null,
@@ -404,6 +431,7 @@ export class CatalogCheckoutService {
                 title: b.title,
                 discountPercent: b.discountPercent,
                 price: b.price,
+                compareAtPrice: b.compareAtPrice,
               }))
           : [],
     };
@@ -446,7 +474,12 @@ export class CatalogCheckoutService {
       ]);
     }
     const unit = variant?.price ?? p.price;
-    const { perPiece, total } = postOfferPackPrice(unit, pack, percent);
+    const { perPiece, total } = postOfferPackPrice(
+      unit,
+      pack,
+      percent,
+      variant ? variant.compareAtPrice : p.compareAtPrice,
+    );
     return {
       productId: p.id,
       variantId: variant?.id ?? null,

@@ -71,6 +71,12 @@ const PHONE_D = (
 );
 const CHECK_D = <path d="M20 6 9 17l-5-5" />;
 const X_D = <path d="M18 6 6 18M6 6l12 12" />;
+const NOTE_D = (
+  <>
+    <path d="M4 4h16v12H8l-4 4z" />
+    <path d="M8 9h8M8 12h5" />
+  </>
+);
 const CHEV_D = <path d="m6 9 6 6 6-6" />;
 const COPY_D = (
   <>
@@ -298,6 +304,8 @@ export function LandingTemplate({
   const [payments, setPayments] = useState<PublicPaymentOptions | null>(null);
   const [pay, setPay] = useState<'cod' | WalletMethod>('cod');
   const [trx, setTrx] = useState('');
+  const [note, setNote] = useState('');
+  const [noteOpen, setNoteOpen] = useState(false);
   const [copied, setCopied] = useState<string | null>(null);
   const [placing, startPlacing] = useTransition();
   const [showBar, setShowBar] = useState(false);
@@ -538,6 +546,7 @@ export function LandingTemplate({
         paymentMethod: method,
         trxId: wallet ? trx : null,
         addBump: bumpOn && Boolean(bump),
+        note: note.trim() || null,
       });
       if ('errors' in r) {
         setError(r.errors[0] ?? 'অর্ডার করা যায়নি। আবার চেষ্টা করুন বা আমাদের কল করুন।');
@@ -1042,6 +1051,41 @@ export function LandingTemplate({
                       </span>
                     </p>
                   ) : null}
+                  {noteOpen ? (
+                    <span className="inp has-x">
+                      <Icon w={1.9} d={NOTE_D} />
+                      <input
+                        id="lpd-note"
+                        aria-label="অর্ডার নোট"
+                        placeholder="অর্ডার নোট (ঐচ্ছিক)"
+                        maxLength={500}
+                        value={note}
+                        onChange={(e) => setNote(e.target.value)}
+                      />
+                      <button
+                        type="button"
+                        className="inp-x"
+                        aria-label="নোট বাদ দিন"
+                        onClick={() => {
+                          setNote('');
+                          setNoteOpen(false);
+                        }}
+                      >
+                        <Icon w={2.4} d={X_D} />
+                      </button>
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      className="add-note"
+                      onClick={() => {
+                        setNoteOpen(true);
+                        window.setTimeout(() => document.getElementById('lpd-note')?.focus(), 0);
+                      }}
+                    >
+                      + নোট যোগ করুন
+                    </button>
+                  )}
                 </div>
                 {/* the file always shows the payment block */}
                 <div className="sep"></div>

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { postOfferPackPrice } from './catalog.types.ts';
-import { bumpPrice, postOfferBadge, postPurchasePrice } from './checkout.types.ts';
+import { bumpPrice, postOfferBadge, postPurchasePrice, savedPercent } from './checkout.types.ts';
 import { cleanTrxId, isManualMethod, TRX_ID_PATTERN } from './payments.types.ts';
 
 test('order bump: 20% off, rounded to 10 taka', () => {
@@ -65,4 +65,24 @@ test('thank-you offer badge: {percent} filled in, empty = the default', () => {
   assert.equal(postOfferBadge('Special price', 40), 'Special price');
   assert.equal(postOfferBadge('  ', 50), 'আপনার জন্য 50% ছাড়ে');
   assert.equal(postOfferBadge(null, 30), 'আপনার জন্য 30% ছাড়ে');
+});
+
+test("thank-you offer with no extra discount (0): the product's own saving", () => {
+  assert.equal(postPurchasePrice(355, 0), 355);
+  // one piece: its price, against the "was" price if there is one
+  assert.deepEqual(postOfferPackPrice(400, null, 0), { perPiece: 400, total: 400, compareAt: 400 });
+  assert.deepEqual(postOfferPackPrice(400, null, 0, 600), {
+    perPiece: 400,
+    total: 400,
+    compareAt: 600,
+  });
+  // a pack: the bundle price, against the pack's compare-at (3 × 400 = 1200, sold for 999)
+  const pack = { quantity: 3, discountPercent: 0, price: 999, compareAtPrice: 1500 };
+  assert.deepEqual(postOfferPackPrice(400, pack, 0), {
+    perPiece: 333,
+    total: 999,
+    compareAt: 1500,
+  });
+  assert.equal(savedPercent(999, 1500), 33);
+  assert.equal(savedPercent(400, 400), 0);
 });

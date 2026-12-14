@@ -168,7 +168,8 @@ export class SettingsService implements OnModuleInit {
       enabled: saved.enabled ?? DEFAULT_POST_OFFER_SETTINGS.enabled,
       percent:
         Number.isInteger(percent) &&
-        percent >= POST_OFFER_PERCENT_BOUNDS.min &&
+        // 0 = no extra discount (the product's own Bundle & Save / compare-at saving)
+        (percent === 0 || percent >= POST_OFFER_PERCENT_BOUNDS.min) &&
         percent <= POST_OFFER_PERCENT_BOUNDS.max
           ? percent
           : DEFAULT_POST_OFFER_SETTINGS.percent,

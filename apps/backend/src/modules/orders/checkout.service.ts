@@ -40,7 +40,11 @@ import { BkashService } from '../payments/bkash.service.js';
 import { GatewaysService } from '../payments/gateways.service.js';
 import { SmsService } from '../sms/sms.service.js';
 import { LoginThrottle } from '../auth/login-throttle.js';
-import { CatalogCheckoutService, type ResolvedLine } from '../catalog/catalog-checkout.service.js';
+import {
+  CatalogCheckoutService,
+  type OfferPricing,
+  type ResolvedLine,
+} from '../catalog/catalog-checkout.service.js';
 import { CouponsService } from '../coupons/coupons.service.js';
 import { bestDeliveryOffer, type LiveDeliveryOffer } from '../coupons/delivery-offers.js';
 import { DeliveryOffersService } from '../coupons/delivery-offers.service.js';
@@ -556,13 +560,21 @@ export class CheckoutService {
   }): Promise<{ offer: PostOffer; settings: PostOfferSettings } | null> {
     const settings = await this.settings.postOffer();
     if (!settings.enabled) return null;
-    const offer = await this.pickPostOffer(order, settings.productId, (price) =>
-      postPurchasePrice(price, settings.percent),
+    const offer = await this.pickPostOffer(
+      order,
+      settings.productId,
+      (price) => postPurchasePrice(price, settings.percent),
+      // no extra discount: offered at the regular price, showing the product's own saving
+      { fullPrice: settings.percent === 0 },
     );
     if (!offer) return null;
-    const details = await this.catalog.postOfferDetails(offer, settings.percent, settings.packs);
+    const details = await this.catalog.postOfferDetails(offer, settings.percent, true); // Bundle & Save packs are always offered
     return {
-      offer: { ...details, badge: postOfferBadge(settings.badge, settings.percent) },
+      offer: {
+        ...details,
+        badge: postOfferBadge(settings.badge, settings.percent),
+        badgeText: settings.badge,
+      },
       settings,
     };
   }
@@ -575,15 +587,16 @@ export class CheckoutService {
     order: { number: string; items: { productId: string | null }[] },
     productId: string | null,
     priceOf: (price: number) => number,
+    pricing: OfferPricing = {},
   ): Promise<OrderBumpOffer | null> {
     const ordered = order.items.map((i) => i.productId).filter((id): id is string => id !== null);
     if (productId) {
-      const chosen = await this.catalog.offerFromProducts([productId], ordered, priceOf);
+      const chosen = await this.catalog.offerFromProducts([productId], ordered, priceOf, pricing);
       if (chosen) return chosen;
     }
     const related =
-      (await this.catalog.bumpOffer(ordered, priceOf)) ??
-      (await this.catalog.crossSellOffer(ordered, priceOf));
+      (await this.catalog.bumpOffer(ordered, priceOf, pricing)) ??
+      (await this.catalog.crossSellOffer(ordered, priceOf, pricing));
     if (related) return related;
     const best = await this.prisma.orderItem.groupBy({
       by: ['productId'],
@@ -603,12 +616,14 @@ export class CheckoutService {
       seededShuffle(top, order.number),
       ordered,
       priceOf,
+      pricing,
     );
     if (fromBest) return fromBest;
     return this.catalog.offerFromProducts(
       seededShuffle(await this.catalog.inStockProductIds(), order.number),
       ordered,
       priceOf,
+      pricing,
     );
   }
 
@@ -679,7 +694,7 @@ export class CheckoutService {
       picked.offer,
       choice,
       picked.settings.percent,
-      picked.settings.packs,
+      true, // Bundle & Save packs are always offered
     );
     await this.prisma.$transaction(async (tx) => {
       // one answer per order, and only while it is still pending (two taps can't add it twice)

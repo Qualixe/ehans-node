@@ -6,6 +6,7 @@ import {
   type PostOffer,
   postOfferBadge,
   postOfferPackPrice,
+  savedPercent,
 } from '@ehans/shared';
 import Link from 'next/link';
 import { type ReactNode, useEffect, useRef, useState, useTransition } from 'react';
@@ -52,6 +53,8 @@ interface OfferPick {
   image: string | null;
   total: number;
   compareAt: number;
+  /** the badge text, or null when nothing is saved */
+  badge: string | null;
 }
 
 function pickOf(offer: PostOffer, variantId: string | null, quantity: number): OfferPick {
@@ -61,7 +64,16 @@ function pickOf(offer: PostOffer, variantId: string | null, quantity: number): O
     variant?.price ?? offer.compareAt,
     pack,
     offer.percent,
+    variant ? variant.compareAt : offer.was,
   );
+  // no extra discount set: the badge shows what this pick saves (its pack or "was" price)
+  const saved = offer.percent > 0 ? offer.percent : savedPercent(total, compareAt);
+  const badge =
+    saved <= 0
+      ? null
+      : offer.percent > 0
+        ? (offer.badge ?? postOfferBadge(null, offer.percent))
+        : postOfferBadge(offer.badgeText, saved);
   return {
     variantId: variant?.id ?? offer.variantId,
     quantity: pack ? pack.quantity : 1,
@@ -69,6 +81,7 @@ function pickOf(offer: PostOffer, variantId: string | null, quantity: number): O
     image: variant?.image ?? offer.image,
     total,
     compareAt,
+    badge,
   };
 }
 
@@ -198,15 +211,13 @@ export function ThankYouView({
                   {pick?.image ? <img src={pick.image} alt={offer.name} /> : null}
                 </div>
                 <div className="pu-info">
-                  <span className="pu-tag">
-                    {offer.badge ?? postOfferBadge(null, offer.percent)}
-                  </span>
+                  {pick?.badge ? <span className="pu-tag">{pick.badge}</span> : null}
                   <b>
                     {offer.name}
                     {pick?.title ? ` (${pick.title})` : ''}
                   </b>
                   <div className="pu-price">
-                    <s>{tk(pick!.compareAt)}</s>
+                    {pick!.compareAt > pick!.total ? <s>{tk(pick!.compareAt)}</s> : null}
                     <strong>{tk(pick!.total)}</strong>
                     {pick!.quantity > 1 ? <small>{pick!.quantity} পিস</small> : null}
                   </div>

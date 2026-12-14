@@ -713,7 +713,7 @@ export function QuickCheckout({
           ) : null}
           {inline ? (
             noteOpen ? (
-              <span className="inp">
+              <span className="inp has-x">
                 <Icon w={1.9} d={NOTE_D} />
                 <input
                   id="qx-note"
@@ -723,6 +723,17 @@ export function QuickCheckout({
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
                 />
+                <button
+                  type="button"
+                  className="inp-x"
+                  aria-label="নোট বাদ দিন"
+                  onClick={() => {
+                    setNote('');
+                    setNoteOpen(false);
+                  }}
+                >
+                  <Icon w={2.4} d={X_D} />
+                </button>
               </span>
             ) : (
               <button

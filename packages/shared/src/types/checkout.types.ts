@@ -18,11 +18,15 @@ export const bumpPrice = (price: number): number => {
  */
 export const POST_PURCHASE_DISCOUNT_PERCENT = 50;
 export const POST_OFFER_PERCENT_BOUNDS = { min: 5, max: 90 } as const;
-/** The thank-you offer price: `percent` off, rounded to the nearest 10 taka (never free, never above). */
+/**
+ * The thank-you offer price: `percent` off, rounded to the nearest 10 taka (never free, never
+ * above). 0 = no extra discount: the regular price (the saving shown is the product's own).
+ */
 export const postPurchasePrice = (
   price: number,
   percent: number = POST_PURCHASE_DISCOUNT_PERCENT,
 ): number => {
+  if (percent <= 0) return price;
   const p = Math.round((price * (1 - percent / 100)) / 10) * 10;
   return p > 0 && p < price ? p : price;
 };
@@ -31,7 +35,10 @@ export const postPurchasePrice = (
 export interface PostOfferSettings {
   /** show the offer on the thank-you page */
   enabled: boolean;
-  /** percent off (POST_OFFER_PERCENT_BOUNDS) */
+  /**
+   * percent off (POST_OFFER_PERCENT_BOUNDS); 0 = no extra discount: the offer is at the regular
+   * price and shows the product's own saving (its Bundle & Save pack or compare-at price)
+   */
   percent: number;
   /** always offer this product; null = automatic (the ordered products' checkout offer, …) */
   productId: string | null;
@@ -46,6 +53,10 @@ export const POST_OFFER_BADGE_MAX = 60;
 /** The badge as shown: `{percent}` filled in; empty = the default text. */
 export const postOfferBadge = (badge: string | null | undefined, percent: number): string =>
   (badge?.trim() || DEFAULT_POST_OFFER_BADGE).replaceAll('{percent}', String(percent));
+
+/** Percent saved paying `total` instead of `compareAt` (whole percent, 0 when nothing is saved). */
+export const savedPercent = (total: number, compareAt: number): number =>
+  compareAt > total && compareAt > 0 ? Math.round(((compareAt - total) / compareAt) * 100) : 0;
 
 export const DEFAULT_POST_OFFER_SETTINGS: PostOfferSettings = {
   enabled: true,
@@ -62,6 +73,8 @@ export interface PostOfferVariant {
   image: string | null;
   /** catalog price of one piece */
   price: number;
+  /** the variant's crossed-out "was" price, if any (shown when the percent is 0) */
+  compareAt?: number | null;
   /** pieces on the shelf (capped), for packs bigger than the stock */
   stock: number;
 }
@@ -70,14 +83,19 @@ export interface PostOfferVariant {
 export type PostOfferPack = Pick<
   ProductBundleDto,
   'quantity' | 'title' | 'discountPercent' | 'price'
->;
+> &
+  Partial<Pick<ProductBundleDto, 'compareAtPrice'>>;
 
 /** The thank-you offer: the default pick plus what the shopper may change. */
 export interface PostOffer extends OrderBumpOffer {
-  /** percent off, from the settings */
+  /** percent off, from the settings (0 = no extra discount, see PostOfferSettings) */
   percent: number;
   /** the badge text, filled in (postOfferBadge); older APIs leave it out */
   badge?: string;
+  /** the badge as set, `{percent}` not filled in (with percent 0 it is the pick's own saving) */
+  badgeText?: string;
+  /** crossed-out "was" price of one piece of a product without options (percent 0) */
+  was?: number | null;
   /** pieces on the shelf of a product without options (capped) */
   stock: number;
   /** in-stock variants of a product with options (empty without options) */

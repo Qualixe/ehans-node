@@ -124,14 +124,28 @@ export function bundleDiscount(unitPrice: number, quantity: number, bundle: Bund
  * Thank-you offer for a pack (one of the product's Bundle & Save offers) or one piece: the
  * regular price of those pieces (the bundle's price for a pack) at `percent` off. A pack is
  * priced per piece in whole taka, so the order line is pieces × price exactly.
+ * With percent 0 there is no extra discount: one piece costs its price and a pack the bundle
+ * price, crossed out against the higher "was" price (`was` per piece, the pack's compare-at).
  */
 export function postOfferPackPrice(
   unitPrice: number,
-  pack: BundlePricing | null,
+  pack: (BundlePricing & { compareAtPrice?: number | null }) | null,
   percent: number,
+  was?: number | null,
 ): { perPiece: number; total: number; compareAt: number } {
   const quantity = pack && pack.quantity > 1 ? pack.quantity : 1;
   const full = unitPrice * quantity;
+  if (percent <= 0) {
+    const regular = quantity === 1 ? unitPrice : full - bundleDiscount(unitPrice, quantity, pack!);
+    const perPiece = quantity === 1 ? unitPrice : Math.max(1, Math.round(regular / quantity));
+    const total = perPiece * quantity;
+    const compareAt = Math.max(
+      full,
+      was ? was * quantity : 0,
+      quantity > 1 ? (pack?.compareAtPrice ?? 0) : 0,
+    );
+    return { perPiece, total, compareAt };
+  }
   if (quantity === 1) {
     // as postPurchasePrice(): rounded to 10 taka, never free, never above
     const p = Math.round((unitPrice * (1 - percent / 100)) / 10) * 10;

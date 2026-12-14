@@ -7,6 +7,7 @@ import {
   guessDistrict,
   MANUAL_ACCOUNT_KINDS,
   MAX_QUANTITY_PER_ITEM,
+  type OrderBumpOffer,
   type PublicLandingPage,
   type PublicStoreSettings,
   suggestAreas,
@@ -51,9 +52,12 @@ type FrameMessage = { t: string; id?: number; [k: string]: unknown };
 export function LandingHtml({
   page,
   store,
+  bump = null,
 }: {
   page: PublicLandingPage;
   store: PublicStoreSettings;
+  /** the checkout's recommended product, used when the page has no hand-picked add-on */
+  bump?: OrderBumpOffer | null;
 }) {
   const router = useRouter();
   const frame = useRef<HTMLIFrameElement>(null);
@@ -68,6 +72,8 @@ export function LandingHtml({
   );
   const stock = variants.length ? Math.max(0, ...variants.map((v) => v.stock)) : product.stock;
   const maxQty = Math.max(1, Math.min(MAX_QUANTITY_PER_ITEM, stock || 1));
+  // the order bump: the API prices it (addBump), it is not one of the order's own lines
+  const autoBump = page.upsell ? null : bump;
 
   const srcDoc = useMemo(() => {
     const firstVariant = variants.find((v) => v.stock > 0) ?? null;
@@ -143,7 +149,16 @@ export function LandingHtml({
             compareAt: page.upsell.compareAtPrice,
             image: page.upsell.image,
           }
-        : null,
+        : autoBump
+          ? {
+              name: autoBump.variantTitle
+                ? `${autoBump.name} (${autoBump.variantTitle})`
+                : autoBump.name,
+              price: autoBump.price,
+              compareAt: autoBump.compareAt > autoBump.price ? autoBump.compareAt : null,
+              image: autoBump.image,
+            }
+          : null,
       districts: DISTRICT_CHOICES,
       charges: { inside: store.deliveryInsideDhaka, outside: store.deliveryOutsideDhaka },
       heading: true,
@@ -210,6 +225,9 @@ export function LandingHtml({
             ]
           : [];
       });
+    /** the recommended product ticked in the frame (only when the page has no own add-on) */
+    const bumpOf = (raw: unknown) =>
+      autoBump ? { addBump: (raw as Partial<Selection> | null)?.upsell === true } : null;
     const district = (v: unknown) => (typeof v === 'string' && DISTRICT_KEYS.has(v) ? v : null);
     const text = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : '');
 
@@ -229,7 +247,15 @@ export function LandingHtml({
         const list = items(m.sel);
         if (!list) return reply({ error: 'এই প্যাকেজটি এখন পাওয়া যাচ্ছে না' });
         const ph = typeof m.phone === 'string' && /^01[3-9]\d{8}$/.test(m.phone) ? m.phone : null;
-        const r = await quoteCheckout(list, district(m.district), null, ph, page.id);
+        const r = await quoteCheckout(
+          list,
+          district(m.district),
+          null,
+          ph,
+          page.id,
+          false,
+          bumpOf(m.sel),
+        );
         return reply('quote' in r ? { quote: r.quote } : { error: r.error });
       }
       if (m.t === 'ehc:otp') {
@@ -307,6 +333,8 @@ export function LandingHtml({
           paymentMethod: pay as 'cod' | 'bkash_manual' | 'nagad_manual',
           trxId: pay === 'cod' ? null : trx,
           otpCode: typeof f.otp === 'string' && /^\d{6}$/.test(f.otp) ? f.otp : null,
+          addBump: bumpOf(m.sel)?.addBump ?? false,
+          note: text(f.note, 500).trim() || null,
         });
         if ('errors' in r) {
           return reply({
@@ -321,7 +349,17 @@ export function LandingHtml({
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [bundles, variants, maxQty, page.id, page.upsell, product.id, product.price, router]);
+  }, [
+    autoBump,
+    bundles,
+    variants,
+    maxQty,
+    page.id,
+    page.upsell,
+    product.id,
+    product.price,
+    router,
+  ]);
 
   return (
     <iframe

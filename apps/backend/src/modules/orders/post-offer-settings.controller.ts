@@ -21,6 +21,7 @@ import {
   Max,
   MaxLength,
   Min,
+  ValidateIf,
 } from 'class-validator';
 import { AdminOnly } from '../auth/admin.guard.js';
 import { SettingsService } from '../settings/settings.service.js';
@@ -30,8 +31,14 @@ export class PostOfferSettingsDto implements PostOfferSettings {
   @IsBoolean()
   enabled: boolean;
 
-  @ApiProperty({ minimum: POST_OFFER_PERCENT_BOUNDS.min, maximum: POST_OFFER_PERCENT_BOUNDS.max })
+  @ApiProperty({
+    minimum: 0,
+    maximum: POST_OFFER_PERCENT_BOUNDS.max,
+    description: `0 = no extra discount (the product's own saving), else ${POST_OFFER_PERCENT_BOUNDS.min}–${POST_OFFER_PERCENT_BOUNDS.max}`,
+  })
   @Type(() => Number)
+  // 0 skips the checks below (ValidateIf covers the whole property)
+  @ValidateIf((o: PostOfferSettingsDto) => o.percent !== 0)
   @IsInt()
   @Min(POST_OFFER_PERCENT_BOUNDS.min)
   @Max(POST_OFFER_PERCENT_BOUNDS.max)
