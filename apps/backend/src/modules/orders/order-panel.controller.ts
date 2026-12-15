@@ -28,6 +28,7 @@ import type {
   OrdersBeingViewed,
   PanelOrderDetail,
   PanelOrdersPage,
+  TrashedOrderRow,
 } from '@ehans/shared';
 import { AdminOnly, CurrentAdmin } from '../auth/admin.guard.js';
 import { CourierService } from '../couriers/courier.service.js';
@@ -37,6 +38,7 @@ import {
   PanelBlockDto,
   PanelBulkCourierDto,
   PanelBulkDto,
+  TrashNumbersDto,
   PanelCancelDuplicateDto,
   PanelCourierDto,
   PanelHintQueryDto,
@@ -51,6 +53,7 @@ import {
 import { OrderCourierService } from './order-courier.service.js';
 import { MetaPurchaseEvents } from './meta-purchase-events.js';
 import { OrderPanelService } from './order-panel.service.js';
+import { OrderTrashService } from './order-trash.service.js';
 import { OrderPresenceService } from './order-presence.service.js';
 
 /** The order panel (section "orders"): list, edit, notes, duplicates, block list, manual orders. */
@@ -64,6 +67,7 @@ export class OrderPanelController {
     private readonly booking: OrderCourierService,
     private readonly presence: OrderPresenceService,
     private readonly metaEvents: MetaPurchaseEvents,
+    private readonly trash: OrderTrashService,
   ) {}
 
   @Get('orders')
@@ -85,7 +89,9 @@ export class OrderPanelController {
 
   @Post('bulk')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Bulk: status (confirm, …), assign to staff, delete' })
+  @ApiOperation({
+    summary: 'Bulk: status (confirm, …), assign to staff, delete (= move to the trash)',
+  })
   async bulk(@Body() body: PanelBulkDto, @CurrentAdmin() admin: AdminUser) {
     if (body.action === 'assign') {
       return {
@@ -94,12 +100,32 @@ export class OrderPanelController {
       };
     }
     if (body.action === 'delete') {
-      return { updated: await this.panel.remove(body.numbers, admin), skipped: [] };
+      return { updated: await this.trash.trash(body.numbers, admin), skipped: [] };
     }
     const status = body.status ?? 'confirmed';
     const result = await this.panel.bulkStatus(body.numbers, status, admin);
     if (status === 'confirmed') this.booking.autoSend(body.numbers, admin);
     return result;
+  }
+
+  @Get('trash')
+  @ApiOperation({ summary: 'Orders in the trash (newest first)' })
+  trashList(): Promise<TrashedOrderRow[]> {
+    return this.trash.list();
+  }
+
+  @Post('trash/restore')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Put trashed orders back' })
+  async restore(@Body() body: TrashNumbersDto, @CurrentAdmin() admin: AdminUser) {
+    return { updated: await this.trash.restore(body.numbers, admin) };
+  }
+
+  @Post('trash/delete')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Delete trashed orders for good' })
+  async purge(@Body() body: TrashNumbersDto, @CurrentAdmin() admin: AdminUser) {
+    return { updated: await this.trash.purge(body.numbers, admin) };
   }
 
   @Get('hint')

@@ -83,7 +83,7 @@ export default async function PagesPage() {
                     className={iconBtn}
                     title="View"
                   >
-                    <AdminIcon name="external" className="size-4" />
+                    <AdminIcon name="eye" className="size-4" />
                   </a>
                 ) : null}
                 {manage ? (

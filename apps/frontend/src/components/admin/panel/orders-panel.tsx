@@ -18,6 +18,7 @@ import {
   type PanelTab,
   TO_CONFIRM_STATUSES,
 } from '@ehans/shared';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, useTransition } from 'react';
 import {
@@ -367,7 +368,7 @@ function Panel({
                 onSelect: () => setModal({ kind: 'block', order: o }),
               },
               {
-                label: 'Delete order',
+                label: 'Move to trash',
                 icon: 'trash',
                 danger: true,
                 onSelect: () => setModal({ kind: 'delete', order: o }),
@@ -391,7 +392,7 @@ function Panel({
     if (!r.ok) return toast(r.error);
     toast(
       action === 'delete'
-        ? `${r.data.updated} orders deleted`
+        ? `${r.data.updated} orders moved to the trash`
         : action === 'assign'
           ? `${r.data.updated} orders assigned`
           : `${r.data.updated} orders ${
@@ -492,6 +493,10 @@ function Panel({
               <span className="c num">{data.tabs[key] ?? 0}</span>
             </button>
           ))}
+          <Link href="/admin/orders/trash" role="tab" aria-selected={false} title="Deleted orders">
+            <Icon name="trash" />
+            Trash
+          </Link>
         </div>
 
         <div className="toolbar">
@@ -720,7 +725,7 @@ function Panel({
             onClick={() => setModal({ kind: 'delete', order: selectedRows[0]! })}
           >
             <Icon name="trash" />
-            Delete
+            Trash
           </button>
           <button type="button" className="btn sm" onClick={() => setSelected(new Set())}>
             <Icon name="x" />
@@ -944,11 +949,11 @@ function Panel({
         <ConfirmModal
           title={
             selected.size > 1
-              ? `Delete ${selected.size} orders?`
-              : `Delete order #${modal.order.number}?`
+              ? `Move ${selected.size} orders to the trash?`
+              : `Move order #${modal.order.number} to the trash?`
           }
-          text="This removes the order permanently. Open orders put their products back in stock first. This can't be undone."
-          confirm="Delete"
+          text="It leaves the order list and reports; open orders put their products back in stock. You can restore it from Trash."
+          confirm="Move to trash"
           danger
           onClose={() => setModal(null)}
           onConfirm={async () => {
@@ -957,8 +962,8 @@ function Panel({
             if (!r.ok) return toast(r.error);
             toast(
               numbers.length > 1
-                ? `${r.data.updated} orders deleted`
-                : `Order #${modal.order.number} deleted`,
+                ? `${r.data.updated} orders moved to the trash`
+                : `Order #${modal.order.number} moved to the trash`,
             );
             setSelected(new Set());
             refresh();

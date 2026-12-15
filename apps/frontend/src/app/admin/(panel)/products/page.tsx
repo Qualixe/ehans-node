@@ -212,7 +212,7 @@ export default async function ProductsPage({ searchParams }: PageProps<'/admin/p
                           title="View in store"
                           aria-label="View in store"
                         >
-                          <Icon name="globe" />
+                          <Icon name="eye" />
                         </a>
                         <Link
                           className="ibtn"

@@ -108,7 +108,7 @@ function AccountMenu({ user }: { user: AdminUser }) {
             My account
           </Link>
           <a href="/" target="_blank" rel="noopener" role="menuitem" className="pop-link">
-            <Icon name="globe" />
+            <Icon name="eye" />
             View storefront
           </a>
           <hr />
@@ -258,7 +258,7 @@ export function AdminShell({
               aria-label="Open the website in a new tab"
               title="Open the website"
             >
-              <Icon name="globe" />
+              <Icon name="eye" />
             </a>
             <NotificationBell userId={user.id} items={live.notifications} />
             <button

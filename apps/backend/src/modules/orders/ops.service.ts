@@ -469,7 +469,7 @@ export class OpsService {
     const [settings, blocked, logins, failed, smsReady] = await Promise.all([
       this.settings.security(),
       this.prisma.blockedContact.groupBy({ by: ['kind'], _count: { _all: true } }),
-      this.auth.loginHistory(20),
+      this.auth.loginHistory(100),
       this.auth.failedLoginsSince(new Date(Date.now() - 48 * 3600_000)),
       this.sms.ready(),
     ]);

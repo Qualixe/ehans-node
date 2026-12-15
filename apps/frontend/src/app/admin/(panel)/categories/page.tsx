@@ -73,7 +73,7 @@ export default async function CategoriesPage() {
                         title="View in store"
                         aria-label="View in store"
                       >
-                        <Icon name="globe" />
+                        <Icon name="eye" />
                       </a>
                       <Link
                         className="ibtn"

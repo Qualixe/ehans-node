@@ -94,7 +94,10 @@ eCommerce **modular monolith** in a pnpm workspace:
 - **Order panel** (from the user's demo; replaces the glowy orders list and POS): 11 statuses (`ORDER_STATUSES`,
   labels in `ORDER_STATUS_LABELS`; cancelled/returned/fake put stock back). `/admin/orders`: KPIs, status +
   Duplicates + Blocked tabs, filters, confirm, notes with authors, "handled by" from `order_events`, edit/new order
-  popup, block list (also refused at checkout), duplicates = open orders with the same phone/IP within 72 h, invoices
+  popup, block list (also refused at checkout), **Trash** ("Move to trash" in the row menu / bulk bar; `OrderTrashService`:
+  the order + items, notes, history and coupon use are kept as JSON in `trashed_orders` and the `orders` row is removed, so
+  lists and reports never see it; open orders put stock back; `/admin/orders/trash` restores (stock taken again, links to
+  removed staff/products dropped) or deletes forever; `GET admin/order-panel/trash`, `POST …/trash/restore|delete`), duplicates = open orders with the same phone/IP within 72 h, invoices
   and slips at `/admin/print` (default slip = the client's 3 × 4 in packing slip, `@page` 3in 4in, one per page, QR of the
   courier consignment ID else the order number from `qrMatrix()` in `@ehans/shared`, no external script). `/admin/orders/incomplete`: storefront drafts saved once a valid phone is typed
   (`incomplete_checkouts`, marked recovered when that browser orders). `/admin/pos` = Manual orders. Backend:

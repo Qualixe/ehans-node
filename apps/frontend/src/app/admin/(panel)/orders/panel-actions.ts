@@ -249,3 +249,28 @@ export async function sendMetaPurchase(number: string) {
     'The purchase could not be sent to Facebook.',
   );
 }
+
+/** Order trash: put orders back (open ones take their stock again). */
+export async function restoreTrashed(numbers: string[]) {
+  return run(
+    () =>
+      adminApi<{ updated: number }>('/order-panel/trash/restore', {
+        method: 'POST',
+        ...json({ numbers }),
+      }),
+    'The orders could not be restored.',
+    true,
+  );
+}
+
+/** Order trash: delete for good. */
+export async function deleteTrashed(numbers: string[]) {
+  return run(
+    () =>
+      adminApi<{ updated: number }>('/order-panel/trash/delete', {
+        method: 'POST',
+        ...json({ numbers }),
+      }),
+    'The orders could not be deleted.',
+  );
+}

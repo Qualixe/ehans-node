@@ -1494,3 +1494,9 @@
 :where(.ehd) .ro-sum .ro-cod{padding:12px;border-bottom:0;background:#1E1F25;color:#fff;font-weight:700}
 :where(.ehd) .ro-sum .ro-cod b{color:#fff;font-size:18px}
 @media (max-width:520px){:where(.ehd) .ro-who{grid-template-columns:1fr}}
+/* Security → Admin security: settings two per row, help text behind an "i" */
+:where(.ehd) .tg-grid{display:grid;grid-template-columns:1fr 1fr;column-gap:24px}
+:where(.ehd) .tg-grid .tg-row:nth-last-child(-n+2){border-bottom:0}
+:where(.ehd) .tip-i{display:inline-grid;place-items:center;color:var(--muted);cursor:help;flex:none}
+:where(.ehd) .tip-i:hover{color:var(--ink)}
+@media (max-width:640px){:where(.ehd) .tg-grid{grid-template-columns:1fr}:where(.ehd) .tg-grid .tg-row:nth-last-child(2){border-bottom:1px solid var(--line)}}

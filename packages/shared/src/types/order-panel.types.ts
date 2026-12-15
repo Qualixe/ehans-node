@@ -364,3 +364,19 @@ export interface OrderViewer {
 
 /** Orders open right now: order number → who has it open. */
 export type OrdersBeingViewed = Record<string, OrderViewer[]>;
+
+/** An order in the trash (order panel → Trash): restorable until deleted forever. */
+export interface TrashedOrderRow {
+  number: string;
+  customerName: string;
+  phone: string;
+  /** status when it was trashed */
+  status: OrderStatusName;
+  total: number;
+  /** pieces */
+  items: number;
+  orderedAt: string;
+  trashedAt: string;
+  /** staff name */
+  trashedBy: string | null;
+}

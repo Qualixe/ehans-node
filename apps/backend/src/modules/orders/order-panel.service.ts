@@ -42,8 +42,8 @@ import { MetaPurchaseEvents } from './meta-purchase-events.js';
 import { addDays, startOfDay } from './dhaka-time.js';
 
 const toDb = (s: OrderStatusName) => s.toUpperCase() as OrderStatus;
-const fromDb = (s: OrderStatus) => s.toLowerCase() as OrderStatusName;
-const releases = (s: OrderStatusName) => NOT_SALE_STATUSES.includes(s);
+export const fromDb = (s: OrderStatus) => s.toLowerCase() as OrderStatusName;
+export const releases = (s: OrderStatusName) => NOT_SALE_STATUSES.includes(s);
 const OPEN_DB = OPEN_STATUSES.map(toDb);
 const SALE_DB = ORDER_STATUSES.filter((s) => !NOT_SALE_STATUSES.includes(s)).map(toDb);
 const label = (s: OrderStatusName) => ORDER_STATUS_LABELS[s];
@@ -812,23 +812,6 @@ export class OrderPanelService {
     await this.prisma.orderNote.create({
       data: { orderId: order.id, body: body.trim(), authorId: actor.id, authorName: actor.name },
     });
-  }
-
-  /** Deletes orders; open ones put their stock back first. */
-  async remove(numbers: string[], actor: AdminUser): Promise<number> {
-    let removed = 0;
-    for (const number of numbers) {
-      await this.prisma.$transaction(async (tx) => {
-        const order = await tx.order.findUnique({ where: { number }, include: { items: true } });
-        if (!order) return;
-        if (!releases(fromDb(order.status)))
-          await this.catalog.release(tx, this.stockLines(order.items));
-        await tx.order.delete({ where: { id: order.id } });
-        removed++;
-      });
-    }
-    this.logger.log('orders deleted', { count: removed, staffId: actor.id });
-    return removed;
   }
 
   /** Duplicates popup: keep this one, cancel the other open duplicates (with a note). */

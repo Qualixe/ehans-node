@@ -144,7 +144,7 @@ function Editor({ page, products, takenSlugs, manage }: EditorProps) {
         </div>
         {page ? (
           <a className="btn sm" href={`/lp/${page.slug}`} target="_blank" rel="noopener">
-            <Icon name="globe" />
+            <Icon name="eye" />
             View page
           </a>
         ) : null}

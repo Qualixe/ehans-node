@@ -27,6 +27,7 @@ import { OrderCourierService } from './order-courier.service.js';
 import { OrderPanelController } from './order-panel.controller.js';
 import { MetaPurchaseEvents } from './meta-purchase-events.js';
 import { OrderPanelService } from './order-panel.service.js';
+import { OrderTrashService } from './order-trash.service.js';
 import { OrderPresenceService } from './order-presence.service.js';
 import { OrdersAdminController } from './orders-admin.controller.js';
 import { OrdersAdminService } from './orders-admin.service.js';
@@ -85,6 +86,7 @@ import { OrderPaymentsService } from './order-payments.service.js';
     CourierWebhookService,
     OrdersAdminService,
     OrderPanelService,
+    OrderTrashService,
     MetaPurchaseEvents,
     OrderPresenceService,
     OrderCourierService,

@@ -550,6 +550,28 @@ model FraudCheck {
   @@map("fraud_checks")
 }
 
+/// Orders moved to the trash: the whole order (items, notes, history, coupon use) kept as JSON so it
+/// can be restored; the `orders` row itself is removed, so reports and lists never see it.
+model TrashedOrder {
+  /// The order's own id (kept for the restore).
+  id            String   @id @db.Uuid
+  number        String   @unique @db.VarChar(40)
+  customerName  String   @map("customer_name")
+  phone         String   @db.VarChar(30)
+  /// Status the order had when it was trashed.
+  status        String   @db.VarChar(20)
+  total         Int
+  items         Int
+  orderedAt     DateTime @map("ordered_at") @db.Timestamptz(3)
+  data          Json
+  trashedById   String?  @map("trashed_by_id") @db.Uuid
+  trashedByName String?  @map("trashed_by_name") @db.VarChar(100)
+  trashedAt     DateTime @default(now()) @map("trashed_at") @db.Timestamptz(3)
+
+  @@index([trashedAt])
+  @@map("trashed_orders")
+}
+
 /// Staff notes on an order (order panel "Notes" column), newest last.
 model OrderNote {
   id         String   @id @default(uuid(7)) @db.Uuid

@@ -120,7 +120,7 @@ export default async function BlogPostsPage() {
                             className="grid size-8 place-items-center rounded-lg text-slate-400 hover:bg-ink-700 hover:text-fg"
                             title="View"
                           >
-                            <AdminIcon name="external" className="size-4" />
+                            <AdminIcon name="eye" className="size-4" />
                           </a>
                         ) : null}
                         <Link

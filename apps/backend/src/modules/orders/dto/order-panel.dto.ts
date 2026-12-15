@@ -291,6 +291,15 @@ export class PanelBulkDto {
   staffId?: string | null;
 }
 
+export class TrashNumbersDto {
+  @ApiProperty({ type: [String] })
+  @IsArray()
+  @ArrayMinSize(1, { message: 'Select at least one order.' })
+  @ArrayMaxSize(200)
+  @Matches(ORDER_NUMBER, { each: true })
+  numbers: string[];
+}
+
 export class PanelHintQueryDto {
   @ApiProperty()
   @Transform(phone)

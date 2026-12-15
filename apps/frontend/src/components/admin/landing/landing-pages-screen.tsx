@@ -150,7 +150,7 @@ function Screen({
                       aria-label={`Open /lp/${x.slug} in a new tab`}
                       style={{ background: '#fff' }}
                     >
-                      <Icon name="globe" />
+                      <Icon name="eye" />
                     </a>
                   ) : null}
                 </span>

@@ -104,7 +104,7 @@ function Ring({ pct, color }: { pct: number | null; color: string }) {
   );
 }
 
-function Pager({
+export function Pager({
   n,
   per,
   page,

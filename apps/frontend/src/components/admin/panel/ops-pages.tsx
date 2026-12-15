@@ -29,6 +29,7 @@ import {
 } from '@/app/admin/(panel)/ops-actions';
 import { syncCourier } from '@/app/admin/(panel)/orders/panel-actions';
 import { Icon } from '../demo-icon';
+import { Pager } from './dashboard-view';
 import { COURIER_COLOR, CourierHistory, FRAUD_LEVEL, FraudSummary } from './order-modals';
 import {
   ago,
@@ -972,10 +973,40 @@ export function SecurityScreen({ data, manage }: { data: SecurityOverview; manag
   );
 }
 
+const LOGINS_PER_PAGE = 6;
+
+/** A setting's name with its help line under it, or (tip) behind an "i" shown on hover. */
+function RuleLabel({ label, hint, tip }: { label: string; hint: string; tip: boolean }) {
+  if (!tip)
+    return (
+      <div>
+        <b>{label}</b>
+        <div className="small muted">{hint}</div>
+      </div>
+    );
+  return (
+    <div className="row" style={{ gap: 6, minWidth: 0 }}>
+      <b>{label}</b>
+      <span className="tip-i" title={hint} aria-label={hint} role="img">
+        <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+          <circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" strokeWidth="1.4" />
+          <path
+            d="M8 7.2v4M8 4.8v.1"
+            stroke="currentColor"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+          />
+        </svg>
+      </span>
+    </div>
+  );
+}
+
 function Security({ data, manage }: { data: SecurityOverview; manage: boolean }) {
   const router = useRouter();
   const toast = useToast();
   const [s, setS] = useState<SecuritySettings>(data.settings);
+  const [loginPage, setLoginPage] = useState(0);
   const [pending, start] = useTransition();
   const num = (v: string) => Math.max(0, Math.floor(Number(v.replace(/\D/g, '')) || 0));
   // the demo saves each rule as soon as it changes
@@ -989,12 +1020,10 @@ function Security({ data, manage }: { data: SecurityOverview; manage: boolean })
     k: 'advanceRisky' | 'autoCheck' | 'otp' | 'twoFactorStaff',
     label: string,
     hint: string,
+    tip = false,
   ) => (
     <label className="tg-row">
-      <div>
-        <b>{label}</b>
-        <div className="small muted">{hint}</div>
-      </div>
+      <RuleLabel label={label} hint={hint} tip={tip} />
       <span className="tg">
         <input
           type="checkbox"
@@ -1023,16 +1052,14 @@ function Security({ data, manage }: { data: SecurityOverview; manage: boolean })
     label: string,
     hint: string,
     suffix: string,
+    tip = false,
   ) => (
     <label className="tg-row">
-      <div>
-        <b>{label}</b>
-        <div className="small muted">{hint}</div>
-      </div>
+      <RuleLabel label={label} hint={hint} tip={tip} />
       <span className="row" style={{ gap: 6 }}>
         <input
           className="inp num"
-          style={{ width: 80, textAlign: 'right' }}
+          style={{ width: tip ? 60 : 80, textAlign: 'right' }}
           inputMode="numeric"
           disabled={!manage}
           value={s[k]}
@@ -1180,46 +1207,35 @@ function Security({ data, manage }: { data: SecurityOverview; manage: boolean })
         </div>
         <div className="card" style={{ padding: 16 }}>
           <h2 className="section-title">Admin security</h2>
-          <div className="tg-list">
+          <div className="tg-list tg-grid">
             {toggleRule(
               'twoFactorStaff',
               'Two-step login for staff',
-              'Code from an authenticator app after the password; staff set it up at their next sign-in',
+              'Code from an authenticator app after the password; staff set it up at their next sign-in. Your own two-step login is in My account.',
+              true,
             )}
-          </div>
-          <p className="small muted" style={{ margin: '8px 0 0' }}>
-            Your own two-step login is in <Link href="/admin/account">My account</Link>.
-          </p>
-          <h3
-            className="small muted"
-            style={{ margin: '14px 0 6px', textTransform: 'uppercase', letterSpacing: '.08em' }}
-          >
-            Sign-in limits
-          </h3>
-          <div className="tg-list">
             {numberRule(
               'loginMaxAttempts',
               'Wrong passwords before lock',
-              `Per staff email or customer mobile number (${LOGIN_LIMIT_BOUNDS.maxAttempts.min}–${LOGIN_LIMIT_BOUNDS.maxAttempts.max})`,
+              `Per staff email or customer mobile number (${LOGIN_LIMIT_BOUNDS.maxAttempts.min}–${LOGIN_LIMIT_BOUNDS.maxAttempts.max}). Applies to the admin and the shop's customer sign-in; a right password clears that account's count.`,
               'tries',
+              true,
             )}
             {numberRule(
               'loginLockMinutes',
               'Lock for',
               `The account waits this long before it can try again (${LOGIN_LIMIT_BOUNDS.lockMinutes.min}–${LOGIN_LIMIT_BOUNDS.lockMinutes.max})`,
               'min',
+              true,
             )}
             {numberRule(
               'loginIpMax',
               'Wrong passwords per network',
               'One IP guessing many accounts is locked too (0 = off)',
               'tries',
+              true,
             )}
           </div>
-          <p className="small muted" style={{ margin: '8px 0 0' }}>
-            Applies to the admin sign-in and the shop&apos;s customer sign-in. A right password
-            clears that account&apos;s count.
-          </p>
           <h3
             className="small muted"
             style={{ margin: '14px 0 6px', textTransform: 'uppercase', letterSpacing: '.08em' }}
@@ -1228,52 +1244,60 @@ function Security({ data, manage }: { data: SecurityOverview; manage: boolean })
           </h3>
           <div className="list">
             {data.logins.length ? (
-              data.logins.map((l, i) => (
-                <div key={i} className="li">
-                  {l.name ? (
-                    <Avatar name={l.name} src={l.avatar} size={30} />
-                  ) : (
-                    <span className="avatar" style={{ background: 'var(--bad)', color: '#fff' }}>
-                      ?
-                    </span>
-                  )}
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <b className="small">{l.name ?? l.email}</b>{' '}
-                    <span className="small muted" title={l.userAgent ?? ''}>
-                      {browserOf(l.userAgent)}
-                    </span>
-                    <div className="small muted num">{l.ipAddress ?? 'unknown IP'}</div>
-                  </div>
-                  <div style={{ textAlign: 'right' }}>
-                    <span className={l.success ? 'pill t-confirmed' : 'pill t-cancelled'}>
-                      {l.success ? 'Success' : 'Failed'}
-                    </span>
-                    <div className="small muted" title={clock(l.createdAt)}>
-                      {ago(l.createdAt)}
+              data.logins
+                .slice(loginPage * LOGINS_PER_PAGE, (loginPage + 1) * LOGINS_PER_PAGE)
+                .map((l, i) => (
+                  <div key={i} className="li">
+                    {l.name ? (
+                      <Avatar name={l.name} src={l.avatar} size={30} />
+                    ) : (
+                      <span className="avatar" style={{ background: 'var(--bad)', color: '#fff' }}>
+                        ?
+                      </span>
+                    )}
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <b className="small">{l.name ?? l.email}</b>{' '}
+                      <span className="small muted" title={l.userAgent ?? ''}>
+                        {browserOf(l.userAgent)}
+                      </span>
+                      <div className="small muted num">{l.ipAddress ?? 'unknown IP'}</div>
                     </div>
+                    <div style={{ textAlign: 'right' }}>
+                      <span className={l.success ? 'pill t-confirmed' : 'pill t-cancelled'}>
+                        {l.success ? 'Success' : 'Failed'}
+                      </span>
+                      <div className="small muted" title={clock(l.createdAt)}>
+                        {ago(l.createdAt)}
+                      </div>
+                    </div>
+                    {!l.success && l.ipAddress && manage ? (
+                      <button
+                        type="button"
+                        className="ibtn sm red"
+                        title="Block this IP"
+                        onClick={() =>
+                          start(async () => {
+                            const r = await blockValue('ip', l.ipAddress!, 'Failed admin login');
+                            toast(r.ok ? `${l.ipAddress} blocked` : r.error);
+                            if (r.ok) router.refresh();
+                          })
+                        }
+                      >
+                        <Icon name="ban" />
+                      </button>
+                    ) : null}
                   </div>
-                  {!l.success && l.ipAddress && manage ? (
-                    <button
-                      type="button"
-                      className="ibtn sm red"
-                      title="Block this IP"
-                      onClick={() =>
-                        start(async () => {
-                          const r = await blockValue('ip', l.ipAddress!, 'Failed admin login');
-                          toast(r.ok ? `${l.ipAddress} blocked` : r.error);
-                          if (r.ok) router.refresh();
-                        })
-                      }
-                    >
-                      <Icon name="ban" />
-                    </button>
-                  ) : null}
-                </div>
-              ))
+                ))
             ) : (
               <div className="empty">No sign-ins recorded yet.</div>
             )}
           </div>
+          <Pager
+            n={data.logins.length}
+            per={LOGINS_PER_PAGE}
+            page={loginPage}
+            setPage={setLoginPage}
+          />
         </div>
       </div>
       <div
