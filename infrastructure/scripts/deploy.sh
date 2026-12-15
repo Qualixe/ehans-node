@@ -50,5 +50,12 @@ wait_healthy frontend 120
 log "Removing dangling images"
 docker image prune -f >/dev/null
 
+# Each deploy builds on this server, so old images and build cache pile up (58 GB once).
+# Keep the last 7 days (fast rebuilds); images used by containers are never removed, and
+# volumes (database, uploads) are not touched. A failed cleanup never fails the deploy.
+log "Cleaning images and build cache older than 7 days"
+docker image prune -a -f --filter until=168h >/dev/null || warn "image cleanup failed (ignored)"
+docker builder prune -f --filter until=168h >/dev/null || warn "build cache cleanup failed (ignored)"
+
 compose ps
 log "Deploy complete"

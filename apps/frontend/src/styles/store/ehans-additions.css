@@ -885,7 +885,13 @@ html.quick-checkout-open { overflow: hidden; }
 .ehans-side-cart.show { transform: translate(0, -50%); }
 .ehans-side-cart .sc-total { padding-top: 9px; }
 .ehans-side-cart:focus-visible { box-shadow: 0 0 0 3px rgb(255 85 84 / .35), 0 8px 22px rgb(255 85 84 / .18); }
-@media (max-width: 640px) { .ehans-side-cart { right: 8px; } }
+@media (max-width: 640px) {
+  .ehans-side-cart { right: 8px; }
+  .ehans-side-cart .sc-ic { width: 24px; height: 24px; }
+  .ehans-side-cart .sc-ring { top: 20px; }
+  .ehans-side-cart .sc-total { padding-top: 4px; line-height: 1; }
+  .ehans-side-cart .sc-cta { padding-top: 1px; line-height: 1; }
+}
 @media (prefers-reduced-motion: reduce) {
   .ehans-side-cart, .ehans-side-cart .sc-ic, .ehans-side-cart .sc-ring, .card-btn .btn.card-btn-view, .card-btn .btn.card-btn-view .n { animation: none !important; transition: none; }
 }

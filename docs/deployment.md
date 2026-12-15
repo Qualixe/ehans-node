@@ -285,16 +285,16 @@ stops backend and frontend, restores in a single transaction (all or nothing), a
 
 ## 7. Operations cheat sheet
 
-| Task                  | Command                                                                   |
-| --------------------- | ------------------------------------------------------------------------- |
-| Status                | `docker compose ps`                                                       |
-| Logs (JSON)           | `docker compose logs -f --tail 100 backend`                               |
-| Restart a service     | `docker compose restart backend`                                          |
-| Migration status      | `./infrastructure/scripts/migrate.sh status`                              |
-| DB shell              | `docker compose exec postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"` |
-| Disk usage            | `docker system df`                                                        |
-| Clean old images      | `docker image prune -f`                                                   |
-| Update Postgres minor | `docker compose pull postgres && docker compose up -d postgres`           |
+| Task                  | Command                                                                                                                        |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Status                | `docker compose ps`                                                                                                            |
+| Logs (JSON)           | `docker compose logs -f --tail 100 backend`                                                                                    |
+| Restart a service     | `docker compose restart backend`                                                                                               |
+| Migration status      | `./infrastructure/scripts/migrate.sh status`                                                                                   |
+| DB shell              | `docker compose exec postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"`                                                      |
+| Disk usage            | `docker system df`                                                                                                             |
+| Clean old images      | `docker image prune -a -f && docker builder prune -a -f` (deploy.sh also clears anything older than 7 days); never `--volumes` |
+| Update Postgres minor | `docker compose pull postgres && docker compose up -d postgres`                                                                |
 
 ## Security checklist
 

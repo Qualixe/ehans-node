@@ -2,56 +2,82 @@
 
 import { MENU_LIMITS, type MenuGroup, type MenuLink, type StoreMenu } from '@ehans/shared';
 import { useRouter } from 'next/navigation';
-import { useState, useTransition } from 'react';
-import { saveStoreMenu } from '@/app/admin/(panel)/home-content/actions';
+import { useRef, useState, useTransition } from 'react';
+import { saveStoreMenu, uploadContentImage } from '@/app/admin/(panel)/home-content/actions';
 import { FormErrors } from './feedback';
-import { ImagePick, move } from './home-content-form';
 import { AdminIcon } from './icon';
+import { reorder, SortableRow } from './sortable-row';
 
-const small =
-  'grid size-8 place-items-center rounded-lg text-slate-400 hover:bg-ink-700 hover:text-fg disabled:opacity-30';
 const LIST_ID = 'menu-collections';
 
 type Collection = { slug: string; name: string };
 
-/** ↑ ↓ ✕ for one row of a list. */
-function RowTools({
-  index,
-  count,
-  what,
-  onMove,
-  onRemove,
+/** Small square picture in the row: click to upload / replace, × to remove. */
+function ThumbPick({
+  value,
+  label,
+  readOnly,
+  onChange,
+  onError,
 }: {
-  index: number;
-  count: number;
-  what: string;
-  onMove: (by: -1 | 1) => void;
-  onRemove: () => void;
+  value: string | null;
+  label: string;
+  readOnly: boolean;
+  onChange: (path: string | null) => void;
+  onError: (errors: string[]) => void;
 }) {
+  const [uploading, setUploading] = useState(false);
+  const file = useRef<HTMLInputElement>(null);
   return (
-    <div className="flex shrink-0 gap-1">
+    <span className="group relative shrink-0">
       <button
         type="button"
-        className={small}
-        disabled={index === 0}
-        title="Move up"
-        onClick={() => onMove(-1)}
+        disabled={readOnly || uploading}
+        title={value ? 'Change picture' : 'Add picture'}
+        aria-label={`${label}: ${value ? 'change' : 'add'} picture`}
+        onClick={() => file.current?.click()}
+        className={`grid size-9 place-items-center overflow-hidden rounded-md text-slate-500 ${
+          value ? 'ring-1 ring-ink-600' : 'border border-dashed border-ink-600 hover:text-fg'
+        }`}
       >
-        ↑
+        {uploading ? (
+          <span className="text-[10px]">…</span>
+        ) : value ? (
+          <img src={value} alt="" className="size-full object-cover" />
+        ) : (
+          <AdminIcon name="image" className="size-4" />
+        )}
       </button>
-      <button
-        type="button"
-        className={small}
-        disabled={index === count - 1}
-        title="Move down"
-        onClick={() => onMove(1)}
-      >
-        ↓
-      </button>
-      <button type="button" className={small} title={`Remove ${what}`} onClick={onRemove}>
-        <AdminIcon name="trash" className="size-4" />
-      </button>
-    </div>
+      <input
+        ref={file}
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        hidden
+        onChange={async (e) => {
+          const f = e.target.files?.[0];
+          e.target.value = '';
+          if (!f) return;
+          setUploading(true);
+          const form = new FormData();
+          form.set('image', f);
+          const result = await uploadContentImage(form);
+          setUploading(false);
+          if ('errors' in result) onError(result.errors);
+          else onChange(result.path);
+        }}
+      />
+      {value && !readOnly ? (
+        <button
+          type="button"
+          title="Remove the picture"
+          aria-label={`${label}: remove picture`}
+          onClick={() => onChange(null)}
+          className="absolute -top-1.5 -right-1.5 hidden size-4 place-items-center rounded-full bg-ink-700 text-[10px] leading-none text-fg ring-1 ring-ink-600 group-hover:grid"
+        >
+          ×
+        </button>
+      ) : null}
+    </span>
   );
 }
 
@@ -74,7 +100,7 @@ function LinkFields({
   onChange: (patch: { label?: string; href?: string }) => void;
 }) {
   return (
-    <div className="grid min-w-0 flex-1 gap-2 sm:grid-cols-2">
+    <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] gap-2">
       <input
         value={link.label}
         maxLength={MENU_LIMITS.label}
@@ -174,6 +200,13 @@ export function MenuForm({
       list.map((x, j) => (j === g ? { ...x, links: patchAt(x.links, l, patch) } : x)),
     );
 
+  const moveGroup = (from: number, to: number) => {
+    const openGroup = open === null ? null : groups[open];
+    const next = reorder(groups, from, to);
+    setGroups(next);
+    if (openGroup) setOpen(next.indexOf(openGroup));
+  };
+
   const save = () => {
     setErrors([]);
     setSaved(false);
@@ -215,26 +248,28 @@ export function MenuForm({
             The links next to “All Categories” at the top of every page (computers and tablets).
           </p>
         </div>
-        {headerLinks.map((link, i) => (
-          <div key={i} className="flex items-center gap-2">
-            <LinkFields
-              link={link}
-              label={`Header link ${i + 1}`}
-              collections={collections}
+        <div className="space-y-2">
+          {headerLinks.map((link, i) => (
+            <SortableRow
+              key={i}
+              list="header"
+              index={i}
+              count={headerLinks.length}
+              what="link"
               readOnly={readOnly}
-              onChange={(patch) => setHeaderLinks((list) => patchAt(list, i, patch))}
-            />
-            {readOnly ? null : (
-              <RowTools
-                index={i}
-                count={headerLinks.length}
-                what="link"
-                onMove={(by) => setHeaderLinks((list) => move(list, i, by))}
-                onRemove={() => setHeaderLinks((list) => list.filter((_, j) => j !== i))}
+              onMove={(from, to) => setHeaderLinks((list) => reorder(list, from, to))}
+              onRemove={() => setHeaderLinks((list) => list.filter((_, j) => j !== i))}
+            >
+              <LinkFields
+                link={link}
+                label={`Header link ${i + 1}`}
+                collections={collections}
+                readOnly={readOnly}
+                onChange={(patch) => setHeaderLinks((list) => patchAt(list, i, patch))}
               />
-            )}
-          </div>
-        ))}
+            </SortableRow>
+          ))}
+        </div>
         {!readOnly && headerLinks.length < MENU_LIMITS.headerLinks ? (
           <button
             type="button"
@@ -250,50 +285,32 @@ export function MenuForm({
         <div>
           <h2 className="font-bold text-fg">All Categories</h2>
           <p className="text-xs text-slate-500">
-            The “All Categories” menu and the phone menu. Each group has a picture (its tab and the
-            big picture on the right) and its sub-categories.
+            The “All Categories” menu and the phone menu. Drag ⋮⋮ to reorder; the picture is the
+            group&apos;s tab and big picture, a sub-category&apos;s picture shows in the phone menu.
           </p>
         </div>
-        {groups.map((g, gi) => (
-          <div key={gi} className="rounded-lg ring-1 ring-ink-600">
-            <div className="flex items-center gap-2 p-3">
-              <button
-                type="button"
-                className="flex min-w-0 flex-1 items-center gap-3 text-left"
-                aria-expanded={open === gi}
-                onClick={() => setOpen(open === gi ? null : gi)}
+        <div className="space-y-2">
+          {groups.map((g, gi) => (
+            <div key={gi} className="space-y-2">
+              <SortableRow
+                list="groups"
+                index={gi}
+                count={groups.length}
+                what="group"
+                readOnly={readOnly}
+                onMove={moveGroup}
+                onRemove={() => {
+                  setGroups((list) => list.filter((_, j) => j !== gi));
+                  setOpen(null);
+                }}
               >
-                {g.image ? (
-                  <img src={g.image} alt="" className="size-9 shrink-0 rounded-md object-cover" />
-                ) : (
-                  <span className="size-9 shrink-0 rounded-md border border-dashed border-ink-600" />
-                )}
-                <span className="min-w-0 flex-1 truncate font-semibold text-fg">
-                  {g.title || 'New group'}
-                </span>
-                <span className="shrink-0 text-xs text-slate-500">
-                  {g.links.length} sub-categor{g.links.length === 1 ? 'y' : 'ies'}{' '}
-                  {open === gi ? '▴' : '▾'}
-                </span>
-              </button>
-              {readOnly ? null : (
-                <RowTools
-                  index={gi}
-                  count={groups.length}
-                  what="group"
-                  onMove={(by) => {
-                    setGroups((list) => move(list, gi, by));
-                    if (open === gi) setOpen(gi + by);
-                  }}
-                  onRemove={() => {
-                    setGroups((list) => list.filter((_, j) => j !== gi));
-                    setOpen(null);
-                  }}
+                <ThumbPick
+                  value={g.image}
+                  label={`Group ${gi + 1}`}
+                  readOnly={readOnly}
+                  onError={setErrors}
+                  onChange={(image) => setGroup(gi, { image })}
                 />
-              )}
-            </div>
-            {open === gi ? (
-              <div className="space-y-3 border-t border-ink-600 p-3">
                 <LinkFields
                   link={{ label: g.title, href: g.href }}
                   label={`Group ${gi + 1}`}
@@ -306,20 +323,36 @@ export function MenuForm({
                     })
                   }
                 />
-                <ImagePick
-                  label="Group picture"
-                  value={g.image}
-                  optional
-                  emptyText="no picture"
-                  clearTitle="Remove the picture"
-                  readOnly={readOnly}
-                  onError={setErrors}
-                  onChange={(image) => setGroup(gi, { image })}
-                />
-                <p className="admin-label">Sub-categories</p>
-                {g.links.map((l, li) => (
-                  <div key={li} className="space-y-2 rounded-lg bg-ink-800/40 p-2">
-                    <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  className="shrink-0 rounded-lg px-2 py-1.5 text-xs whitespace-nowrap text-slate-400 hover:bg-ink-700 hover:text-fg"
+                  aria-expanded={open === gi}
+                  title={open === gi ? 'Hide sub-categories' : 'Show sub-categories'}
+                  onClick={() => setOpen(open === gi ? null : gi)}
+                >
+                  {g.links.length} sub {open === gi ? '▴' : '▾'}
+                </button>
+              </SortableRow>
+              {open === gi ? (
+                <div className="ml-7 space-y-2 border-l-2 border-ink-600 pl-3">
+                  {g.links.map((l, li) => (
+                    <SortableRow
+                      key={li}
+                      list={`group-${gi}`}
+                      index={li}
+                      count={g.links.length}
+                      what="sub-category"
+                      readOnly={readOnly}
+                      onMove={(from, to) => setGroup(gi, { links: reorder(g.links, from, to) })}
+                      onRemove={() => setGroup(gi, { links: g.links.filter((_, j) => j !== li) })}
+                    >
+                      <ThumbPick
+                        value={l.image ?? null}
+                        label={`Group ${gi + 1} sub-category ${li + 1} (phone menu)`}
+                        readOnly={readOnly}
+                        onError={setErrors}
+                        onChange={(image) => setSub(gi, li, { image })}
+                      />
                       <LinkFields
                         link={l}
                         label={`Group ${gi + 1} sub-category ${li + 1}`}
@@ -327,45 +360,24 @@ export function MenuForm({
                         readOnly={readOnly}
                         onChange={(patch) => setSub(gi, li, patch)}
                       />
-                      {readOnly ? null : (
-                        <RowTools
-                          index={li}
-                          count={g.links.length}
-                          what="sub-category"
-                          onMove={(by) => setGroup(gi, { links: move(g.links, li, by) })}
-                          onRemove={() =>
-                            setGroup(gi, { links: g.links.filter((_, j) => j !== li) })
-                          }
-                        />
-                      )}
-                    </div>
-                    <ImagePick
-                      label="Picture (phone menu)"
-                      value={l.image ?? null}
-                      optional
-                      emptyText="no picture"
-                      clearTitle="Remove the picture"
-                      readOnly={readOnly}
-                      onError={setErrors}
-                      onChange={(image) => setSub(gi, li, { image })}
-                    />
-                  </div>
-                ))}
-                {!readOnly && g.links.length < MENU_LIMITS.links ? (
-                  <button
-                    type="button"
-                    className="admin-btn-secondary text-xs"
-                    onClick={() =>
-                      setGroup(gi, { links: [...g.links, { label: '', href: '', image: null }] })
-                    }
-                  >
-                    <AdminIcon name="plus" className="size-4" /> Add sub-category
-                  </button>
-                ) : null}
-              </div>
-            ) : null}
-          </div>
-        ))}
+                    </SortableRow>
+                  ))}
+                  {!readOnly && g.links.length < MENU_LIMITS.links ? (
+                    <button
+                      type="button"
+                      className="admin-btn-secondary text-xs"
+                      onClick={() =>
+                        setGroup(gi, { links: [...g.links, { label: '', href: '', image: null }] })
+                      }
+                    >
+                      <AdminIcon name="plus" className="size-4" /> Add sub-category
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+          ))}
+        </div>
         {!readOnly && groups.length < MENU_LIMITS.groups ? (
           <button
             type="button"
@@ -408,9 +420,25 @@ export function MenuForm({
           />
         </div>
         <p className="admin-label">Shop by category (search pop-up)</p>
-        {searchCategories.map((c, i) => (
-          <div key={i} className="space-y-2 rounded-lg p-2 ring-1 ring-ink-600">
-            <div className="flex items-center gap-2">
+        <div className="space-y-2">
+          {searchCategories.map((c, i) => (
+            <SortableRow
+              key={i}
+              list="search"
+              index={i}
+              count={searchCategories.length}
+              what="category"
+              readOnly={readOnly}
+              onMove={(from, to) => setSearchCategories((list) => reorder(list, from, to))}
+              onRemove={() => setSearchCategories((list) => list.filter((_, j) => j !== i))}
+            >
+              <ThumbPick
+                value={c.image ?? null}
+                label={`Search category ${i + 1}`}
+                readOnly={readOnly}
+                onError={setErrors}
+                onChange={(image) => setSearchCategories((list) => patchAt(list, i, { image }))}
+              />
               <LinkFields
                 link={c}
                 label={`Search category ${i + 1}`}
@@ -418,28 +446,9 @@ export function MenuForm({
                 readOnly={readOnly}
                 onChange={(patch) => setSearchCategories((list) => patchAt(list, i, patch))}
               />
-              {readOnly ? null : (
-                <RowTools
-                  index={i}
-                  count={searchCategories.length}
-                  what="category"
-                  onMove={(by) => setSearchCategories((list) => move(list, i, by))}
-                  onRemove={() => setSearchCategories((list) => list.filter((_, j) => j !== i))}
-                />
-              )}
-            </div>
-            <ImagePick
-              label="Picture"
-              value={c.image ?? null}
-              optional
-              emptyText="no picture"
-              clearTitle="Remove the picture"
-              readOnly={readOnly}
-              onError={setErrors}
-              onChange={(image) => setSearchCategories((list) => patchAt(list, i, { image }))}
-            />
-          </div>
-        ))}
+            </SortableRow>
+          ))}
+        </div>
         {!readOnly && searchCategories.length < MENU_LIMITS.searchCategories ? (
           <button
             type="button"
