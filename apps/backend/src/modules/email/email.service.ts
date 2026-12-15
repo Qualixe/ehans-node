@@ -9,6 +9,7 @@ import type {
 import type { Env } from '../../config/env.schema.js';
 import { StaffService } from '../auth/staff.service.js';
 import { SettingsService } from '../settings/settings.service.js';
+import { type EmailContent, emailLogo, renderEmail } from './email-layout.js';
 import { isPlainAddress, type Mail, sendMail, SmtpError } from './smtp-client.js';
 
 /** Saved in app_settings key `email`; the password never leaves the server. */
@@ -96,10 +97,38 @@ export class EmailService implements OnModuleInit {
           '',
           "If you weren't expecting this, you can ignore this email.",
         ].join('\n'),
+        html: await this.branded({
+          preheader: `${mail.invitedBy} added you to the ${store.name} admin. Set your password to start.`,
+          heading: `Welcome to the team, ${mail.name.split(' ')[0]}!`,
+          paragraphs: [
+            `${mail.invitedBy} added you to the ${store.name} admin, where orders, products and customers are managed.`,
+            'Set your password to get started:',
+          ],
+          button: { label: 'Set your password', url: mail.link },
+          notes: [
+            `This link works once, until ${dhakaTime(mail.expiresAt)} (Dhaka time).`,
+            `After that, sign in at ${new URL(mail.link).origin}/admin with ${mail.to} and your password.`,
+            "If you weren't expecting this, you can ignore this email.",
+          ],
+        }),
       },
       [mail.to],
     );
     this.logger.log('staff invite emailed');
+  }
+
+  /** The branded HTML version (logo, store colours) of an email. */
+  private async branded(
+    content: Omit<EmailContent, 'storeName' | 'logoUrl' | 'origin'>,
+  ): Promise<string> {
+    const store = await this.settings.store();
+    const origin = this.config.get('CORS_ORIGINS', { infer: true })[0] ?? '';
+    return renderEmail({
+      ...content,
+      storeName: store.name,
+      logoUrl: emailLogo(store.logo, origin),
+      origin,
+    });
   }
 
   private stored(): Promise<StoredEmail> {
@@ -173,6 +202,15 @@ export class EmailService implements OnModuleInit {
           '',
           `Sent by ${actor.name} on ${dhakaTime(new Date())} (Dhaka time).`,
         ].join('\n'),
+        html: await this.branded({
+          preheader: `Email sending works for ${store.name}.`,
+          heading: 'Email sending works 🎉',
+          paragraphs: [
+            `This is a test email from ${store.name}.`,
+            'New contact page messages and staff invites will now be emailed from this address.',
+          ],
+          notes: [`Sent by ${actor.name} on ${dhakaTime(new Date())} (Dhaka time).`],
+        }),
       });
     } catch (error) {
       throw new BadRequestException(
@@ -211,6 +249,27 @@ export class EmailService implements OnModuleInit {
             : 'Call or WhatsApp the number above to answer them.',
           ...(admin ? [`All messages: ${admin}/admin/messages`] : []),
         ].join('\n'),
+        html: await this.branded({
+          preheader: `${message.name}: ${message.message.slice(0, 90)}`,
+          heading: `New message from ${message.name}`,
+          paragraphs: [`Someone wrote to you from the contact page of ${store.name}.`],
+          details: [
+            ['Name', message.name],
+            ['Phone', message.phone],
+            ['Email', message.email ?? 'not given'],
+            ['Subject', message.subject],
+            ['Received', `${dhakaTime(receivedAt)} (Dhaka time)`],
+          ],
+          quote: message.message,
+          ...(admin
+            ? { button: { label: 'Open the inbox', url: `${admin}/admin/inbox/website` } }
+            : {}),
+          notes: [
+            message.email
+              ? 'Reply to this email to answer them, or call / WhatsApp the number above.'
+              : 'Call or WhatsApp the number above to answer them.',
+          ],
+        }),
       });
       this.logger.log('contact message emailed', { recipients: s.recipients.length });
     } catch (error) {
@@ -222,7 +281,7 @@ export class EmailService implements OnModuleInit {
 
   private async deliver(
     s: StoredEmail,
-    mail: Pick<Mail, 'subject' | 'text' | 'replyTo'>,
+    mail: Pick<Mail, 'subject' | 'text' | 'replyTo' | 'html'>,
     to: string[] = s.recipients,
   ): Promise<void> {
     const store = await this.settings.store();

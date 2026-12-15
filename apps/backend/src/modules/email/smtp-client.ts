@@ -23,6 +23,8 @@ export interface Mail {
   replyTo?: string | null;
   subject: string;
   text: string;
+  /** optional HTML version; sent as multipart/alternative with `text` for clients without HTML */
+  html?: string;
 }
 
 /** A failure worth showing to staff (no secrets in the message). */
@@ -63,13 +65,26 @@ const displayName = (name: string) => {
   return /^[\x20-\x7e]*$/.test(clean) ? `"${clean}"` : encodeHeader(clean);
 };
 
-/** The whole message (headers + base64 body), CRLF line endings. */
+/** UTF-8 text as base64 in 76-character lines (CRLF line endings first). */
+const base64Lines = (value: string) =>
+  Buffer.from(value.replace(/\r?\n/g, '\r\n')).toString('base64').replace(/.{76}/g, '$&\r\n');
+
+/** The whole message (headers + base64 body / text + HTML parts), CRLF line endings. */
 export function buildMessage(mail: Mail, now = new Date()): string {
   const domain = mail.from.email.split('@')[1] ?? 'localhost';
   const name = displayName(mail.from.name);
-  const body = Buffer.from(mail.text.replace(/\r?\n/g, '\r\n'))
-    .toString('base64')
-    .replace(/.{76}/g, '$&\r\n');
+  const boundary = `=_ehans_${randomUUID().replace(/-/g, '')}`;
+  const part = (type: string, value: string) =>
+    [
+      `--${boundary}`,
+      `Content-Type: ${type}; charset=UTF-8`,
+      'Content-Transfer-Encoding: base64',
+      '',
+      base64Lines(value),
+    ].join('\r\n');
+  const body = mail.html
+    ? [part('text/plain', mail.text), part('text/html', mail.html), `--${boundary}--`].join('\r\n')
+    : base64Lines(mail.text);
   const headers = [
     `From: ${name ? `${name} ` : ''}<${mail.from.email}>`,
     `To: ${mail.to.join(', ')}`,
@@ -78,8 +93,9 @@ export function buildMessage(mail: Mail, now = new Date()): string {
     `Date: ${now.toUTCString().replace('GMT', '+0000')}`,
     `Message-ID: <${randomUUID()}@${domain}>`,
     'MIME-Version: 1.0',
-    'Content-Type: text/plain; charset=UTF-8',
-    'Content-Transfer-Encoding: base64',
+    ...(mail.html
+      ? [`Content-Type: multipart/alternative; boundary="${boundary}"`]
+      : ['Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64']),
   ];
   return `${headers.join('\r\n')}\r\n\r\n${body}`;
 }

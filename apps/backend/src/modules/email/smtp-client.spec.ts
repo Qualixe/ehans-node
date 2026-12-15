@@ -169,6 +169,29 @@ describe('message building', () => {
     expect(decoded).toBe('নতুন বার্তা '.repeat(10).trim());
   });
 
+  it('sends text + HTML as multipart/alternative, each part UTF-8 base64', () => {
+    const msg = buildMessage({
+      from: { email: 'shop@example.com', name: 'Shop' },
+      to: ['a@example.com'],
+      subject: 'Hi',
+      text: 'প্লেইন',
+      html: '<p>এইচটিএমএল</p>',
+    });
+    const boundary = /boundary="([^"]+)"/.exec(msg)![1]!;
+    expect(msg).toContain('Content-Type: multipart/alternative');
+    const parts = msg.split(`--${boundary}`).slice(1, -1);
+    expect(parts).toHaveLength(2);
+    const decode = (p: string) =>
+      Buffer.from(p.split('\r\n\r\n')[1]!.replace(/\r\n/g, ''), 'base64').toString('utf8');
+    expect(parts[0]).toContain('text/plain');
+    expect(decode(parts[0]!)).toBe('প্লেইন');
+    expect(parts[1]).toContain('text/html');
+    expect(decode(parts[1]!)).toBe('<p>এইচটিএমএল</p>');
+    expect(msg.trimEnd().endsWith(`--${boundary}--`)).toBe(true);
+    // no line may start with "." (SMTP would read it as the end of the message)
+    expect(msg.split('\r\n').some((l) => l.startsWith('.'))).toBe(false);
+  });
+
   it('keeps plain ASCII headers readable and strips line breaks', () => {
     expect(encodeHeader('Hello\r\nBcc: x@example.com')).toBe('Hello Bcc: x@example.com');
   });
