@@ -301,31 +301,35 @@ enum UserRole {
 }
 
 model User {
-  id            String     @id @default(uuid(7)) @db.Uuid
-  name          String
-  email         String?    @unique
-  phone         String?    @unique @db.VarChar(20)
+  id              String     @id @default(uuid(7)) @db.Uuid
+  name            String
+  email           String?    @unique
+  phone           String?    @unique @db.VarChar(20)
   /// Storefront customers: default delivery address + district key (filled into checkout).
-  address       String?    @db.VarChar(500)
-  district      String?    @db.VarChar(40)
-  passwordHash  String     @map("password_hash")
+  address         String?    @db.VarChar(500)
+  district        String?    @db.VarChar(40)
+  passwordHash    String     @map("password_hash")
   /// Admin "My account" profile photo (/uploads/avatars/…); null = the demo's cartoon face
-  avatar        String?    @db.VarChar(200)
-  isAdmin       Boolean    @default(false) @map("is_admin")
-  role          UserRole?
+  avatar          String?    @db.VarChar(200)
+  isAdmin         Boolean    @default(false) @map("is_admin")
+  role            UserRole?
   /// { "orders": "manage", "products": "view", ... } — ignored for the owner.
-  permissions   Json?
+  permissions     Json?
   /// Roles & access: the role whose permissions this staff member follows (null = custom).
-  staffRoleId   String?    @map("staff_role_id") @db.Uuid
-  staffRole     StaffRole? @relation(fields: [staffRoleId], references: [id], onDelete: SetNull)
+  staffRoleId     String?    @map("staff_role_id") @db.Uuid
+  staffRole       StaffRole? @relation(fields: [staffRoleId], references: [id], onDelete: SetNull)
   /// Roles & access "Access" switch: a paused staff member can't sign in.
-  accessPaused  Boolean    @default(false) @map("access_paused")
+  accessPaused    Boolean    @default(false) @map("access_paused")
   /// Two-step login (authenticator app): base32 secret; set up but not confirmed while totpEnabledAt is null.
-  totpSecret    String?    @map("totp_secret") @db.VarChar(64)
-  totpEnabledAt DateTime?  @map("totp_enabled_at") @db.Timestamptz(3)
-  lastLoginAt   DateTime?  @map("last_login_at") @db.Timestamptz(3)
-  createdAt     DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt     DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  totpSecret      String?    @map("totp_secret") @db.VarChar(64)
+  totpEnabledAt   DateTime?  @map("totp_enabled_at") @db.Timestamptz(3)
+  lastLoginAt     DateTime?  @map("last_login_at") @db.Timestamptz(3)
+  /// Staff invite (Settings → Staff "Add"): hash of the one-time "set your password" link; null = accepted / none.
+  /// While set the account has a random password nobody knows, so it can't sign in.
+  inviteTokenHash String?    @unique @map("invite_token_hash") @db.VarChar(64)
+  inviteExpiresAt DateTime?  @map("invite_expires_at") @db.Timestamptz(3)
+  createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   sessions Session[]
   orders   Order[]

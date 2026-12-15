@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type {
   AdminUser,
@@ -7,6 +7,7 @@ import type {
   EmailSettingsView,
 } from '@ehans/shared';
 import type { Env } from '../../config/env.schema.js';
+import { StaffService } from '../auth/staff.service.js';
 import { SettingsService } from '../settings/settings.service.js';
 import { isPlainAddress, type Mail, sendMail, SmtpError } from './smtp-client.js';
 
@@ -26,6 +27,9 @@ const DEFAULTS: StoredEmail = {
   recipients: [],
   contactMessages: true,
 };
+
+/** Enough to send anything (the team recipients are only needed for team notifications). */
+const canSend = (s: StoredEmail) => !!s.host && !!s.username && !!s.password && !!s.fromEmail;
 
 const complete = (s: StoredEmail) =>
   !!s.host && !!s.username && !!s.password && !!s.fromEmail && s.recipients.length > 0;
@@ -47,14 +51,56 @@ const dhakaTime = (d: Date) =>
  * For now: every new contact page message. Sending never blocks or fails what triggered it.
  */
 @Injectable()
-export class EmailService {
+export class EmailService implements OnModuleInit {
   private readonly logger = new Logger(EmailService.name);
   private last: EmailSettingsView['last'] = null;
 
   constructor(
     private readonly settings: SettingsService,
     private readonly config: ConfigService<Env, true>,
+    private readonly staff: StaffService,
   ) {}
+
+  onModuleInit(): void {
+    // the auth module can't depend on this one (settings → auth), so it is handed the sender
+    this.staff.setInviteMailer((mail) => this.staffInvite(mail));
+  }
+
+  /** Settings → Staff: "set your password" link to a new staff member. Throws when it can't send. */
+  async staffInvite(mail: {
+    to: string;
+    name: string;
+    link: string;
+    invitedBy: string;
+    expiresAt: Date;
+  }): Promise<void> {
+    const s = await this.stored();
+    if (!canSend(s)) {
+      throw new Error('Settings → Email is not set up, so the invite was not emailed.');
+    }
+    const store = await this.settings.store();
+    await this.deliver(
+      s,
+      {
+        subject: `You're invited to the ${store.name} admin`,
+        text: [
+          `Hi ${mail.name},`,
+          '',
+          `${mail.invitedBy} added you to the ${store.name} admin.`,
+          '',
+          'Set your password to get started:',
+          mail.link,
+          '',
+          `The link works once, until ${dhakaTime(mail.expiresAt)} (Dhaka time).`,
+          `After that, sign in at ${new URL(mail.link).origin}/admin with ${mail.to} and your password.`,
+          '',
+          "If you weren't expecting this, you can ignore this email.",
+        ].join('\n'),
+      },
+      [mail.to],
+    );
+    this.logger.log('staff invite emailed');
+  }
 
   private stored(): Promise<StoredEmail> {
     return this.settings.get<StoredEmail>('email', DEFAULTS);
@@ -177,6 +223,7 @@ export class EmailService {
   private async deliver(
     s: StoredEmail,
     mail: Pick<Mail, 'subject' | 'text' | 'replyTo'>,
+    to: string[] = s.recipients,
   ): Promise<void> {
     const store = await this.settings.store();
     try {
@@ -191,7 +238,7 @@ export class EmailService {
         {
           ...mail,
           from: { email: s.fromEmail, name: s.fromName || store.name },
-          to: s.recipients,
+          to,
         },
       );
       this.last = { ok: true, at: new Date().toISOString(), error: null };

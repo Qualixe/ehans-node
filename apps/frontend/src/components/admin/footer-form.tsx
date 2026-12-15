@@ -63,7 +63,7 @@ export function FooterForm({ initial, readOnly }: { initial: FooterContent; read
         </p>
       </section>
 
-      <div className="space-y-6">
+      <div className="grid gap-6 xl:grid-cols-3">
         {columns.map((col, c) => (
           <section key={c} className="admin-card space-y-3 p-5">
             <div>
@@ -95,9 +95,10 @@ export function FooterForm({ initial, readOnly }: { initial: FooterContent; read
                     setColumn(c, (x) => ({ ...x, links: x.links.filter((_, i) => i !== l) }))
                   }
                 >
-                  <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] gap-2">
+                  <div className="grid min-w-0 flex-1 grid-cols-2 gap-1.5">
                     <input
                       value={link.label}
+                      title={link.label}
                       maxLength={FOOTER_LIMITS.label}
                       disabled={readOnly}
                       onChange={(e) => setLink(c, l, { label: e.target.value })}
@@ -107,6 +108,7 @@ export function FooterForm({ initial, readOnly }: { initial: FooterContent; read
                     />
                     <input
                       value={link.href}
+                      title={link.href}
                       maxLength={300}
                       disabled={readOnly}
                       onChange={(e) => setLink(c, l, { href: e.target.value })}

@@ -16,6 +16,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
   MaxLength,
   MinLength,
   ValidateIf,
@@ -109,6 +110,28 @@ export class AdminPasswordDto implements AdminPasswordInput {
   })
   @MaxLength(200)
   newPassword: string;
+}
+
+/** A staff invite link's token (43 base64url characters). */
+export class InviteTokenParamDto {
+  @ApiProperty()
+  @Matches(/^[A-Za-z0-9_-]{43}$/, { message: 'This invite link is not valid.' })
+  token: string;
+}
+
+/** The invited member sets their password. */
+export class AcceptInviteDto {
+  @ApiProperty()
+  @Matches(/^[A-Za-z0-9_-]{43}$/, { message: 'This invite link is not valid.' })
+  token: string;
+
+  @ApiProperty({ minLength: ADMIN_PASSWORD_MIN })
+  @IsString()
+  @MinLength(ADMIN_PASSWORD_MIN, {
+    message: `The password must be at least ${ADMIN_PASSWORD_MIN} characters.`,
+  })
+  @MaxLength(200)
+  password: string;
 }
 
 export class StaffIdParamDto {

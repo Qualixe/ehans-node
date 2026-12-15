@@ -30,10 +30,14 @@ async function SignedInRedirect() {
 }
 
 async function Form({ searchParams }: { searchParams: PageProps<'/admin/login'>['searchParams'] }) {
-  const expired = (await searchParams).expired === '1';
-  return (
-    <LoginForm notice={expired ? 'Your session has ended. Please sign in again.' : undefined} />
-  );
+  const sp = await searchParams;
+  const notice =
+    sp.invited === '1'
+      ? 'Your password is set. Sign in with your email and new password.'
+      : sp.expired === '1'
+        ? 'Your session has ended. Please sign in again.'
+        : undefined;
+  return <LoginForm notice={notice} />;
 }
 
 /** Admin sign-in: storefront look (glowy admin.css .auth-* card). */

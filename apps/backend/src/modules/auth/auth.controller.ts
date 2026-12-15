@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Post, Req } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Req } from '@nestjs/common';
 import {
   ApiNoContentResponse,
   ApiOkResponse,
@@ -7,16 +7,41 @@ import {
   ApiTooManyRequestsResponse,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
-import type { AdminLoginChallenge, AdminLoginResponse, AdminUser } from '@ehans/shared';
+import type {
+  AdminLoginChallenge,
+  AdminLoginResponse,
+  AdminUser,
+  StaffInviteInfo,
+} from '@ehans/shared';
 import type { Request } from 'express';
 import { AdminOnly, type AdminRequest, CurrentAdmin, TwoStepSetupRoute } from './admin.guard.js';
 import { AuthService } from './auth.service.js';
 import { LoginDto, LoginTwoFactorDto } from './dto/login.dto.js';
+import { AcceptInviteDto, InviteTokenParamDto } from './dto/staff.dto.js';
+import { StaffService } from './staff.service.js';
 
 @ApiTags('admin: auth')
 @Controller('admin/auth')
 export class AuthController {
-  constructor(private readonly auth: AuthService) {}
+  constructor(
+    private readonly auth: AuthService,
+    private readonly staff: StaffService,
+  ) {}
+
+  @Get('invite/:token')
+  @ApiOperation({ summary: 'Staff invite page: who the link is for (404 = expired or used)' })
+  @ApiOkResponse({ description: 'StaffInviteInfo' })
+  invite(@Param() { token }: InviteTokenParamDto): Promise<StaffInviteInfo> {
+    return this.staff.inviteInfo(token);
+  }
+
+  @Post('invite')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiNoContentResponse()
+  @ApiOperation({ summary: 'Staff invite: set the password (then sign in as usual)' })
+  async acceptInvite(@Body() body: AcceptInviteDto): Promise<void> {
+    await this.staff.acceptInvite(body.token, body.password);
+  }
 
   @Post('login')
   @HttpCode(HttpStatus.OK)

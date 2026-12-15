@@ -269,8 +269,12 @@ eCommerce **modular monolith** in a pnpm workspace:
   `components/store/checkout/quick-checkout.tsx` in the landing checkout design (`.qx` rules in `ehans-additions.css`,
   copied from `landing.css`): details, district list, COD / Send Money / online gateways, coupon, recommended product
   (the order bump, now also on landing pages: the built-in landing page shows it when it has no hand-picked add-on).
-- **Settings → Staff & permissions** (`/admin/staff`, owner only: `@OwnerOnly()`, `StaffService`): add staff (email +
-  password + per-section view/manage), edit, reset password (signs them out), sign out everywhere, remove. **My account**
+- **Settings → Staff & permissions** (`/admin/staff`, owner only: `@OwnerOnly()`, `StaffService`): add staff by **invite**
+  (name + email + per-section view/manage; `users.invite_token_hash` / `invite_expires_at`, `STAFF_INVITE_HOURS` 48): the
+  account gets a random password and an email (Settings → Email, `EmailService.staffInvite`, registered into StaffService via
+  `setInviteMailer` because settings → auth) with a one-time link `/admin/invite/<token>` (public `GET/POST admin/auth/invite`,
+  first `CORS_ORIGINS` entry as host); not emailed = the owner gets the link to copy; "Resend invite" on the list
+  (`POST admin/staff/:id/invite`); setting a password on edit ends the invite; edit, reset password (signs them out), sign out everywhere, remove. **My account**
   (`/admin/account`, any admin): own name/email, password change (needs the current one; other devices signed out).
   Profile photo (`POST/DELETE admin/account/avatar`, `users.avatar`, files in `uploads/avatars`, 2 MB); without one every
   admin avatar is the demo cartoon face drawn from the name (`components/admin/cartoon-face.tsx`, no beard/hijab guessed).

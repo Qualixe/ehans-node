@@ -6,12 +6,14 @@ import {
   ADMIN_SECTIONS,
   type AccessLevel,
   type AdminSection,
+  STAFF_INVITE_HOURS,
   type StaffMember,
 } from '@ehans/shared';
 import Link from 'next/link';
 import { useActionState, useState } from 'react';
 import type { StaffFormState } from '@/app/admin/(panel)/staff/actions';
 import { FormErrors } from './feedback';
+import { InviteLink } from './invite-link';
 import { submitKeepingValues } from '@/lib/admin/submit-keeping-values';
 
 type Level = AccessLevel | 'none';
@@ -41,6 +43,25 @@ export function StaffForm({
     setLevels(
       Object.fromEntries(ADMIN_SECTIONS.map((s) => [s, level])) as Record<AdminSection, Level>,
     );
+
+  if (state.invite) {
+    return (
+      <section className="admin-card max-w-2xl space-y-4 p-6">
+        <h2 className="font-bold text-fg">{state.invite.name} was added</h2>
+        <p className="text-sm text-amber-400">
+          {state.invite.error ?? 'The invite email could not be sent.'}
+        </p>
+        <p className="text-sm text-slate-400">
+          Send this link to {state.invite.email} yourself (WhatsApp, SMS…). It works once, for{' '}
+          {STAFF_INVITE_HOURS} hours, and lets them set their password.
+        </p>
+        <InviteLink link={state.invite.link} />
+        <Link href="/admin/staff" className="admin-btn-secondary inline-flex text-sm">
+          Back to staff
+        </Link>
+      </section>
+    );
+  }
 
   return (
     <>
@@ -82,40 +103,50 @@ export function StaffForm({
               />
               <p className="mt-1 text-xs text-slate-500">They sign in at /admin with this email.</p>
             </div>
-            <div>
-              <label htmlFor="password" className="admin-label">
-                {editing ? 'New password' : 'Password *'}
-              </label>
-              <input
-                id="password"
-                name="password"
-                type="password"
-                required={!editing}
-                minLength={ADMIN_PASSWORD_MIN}
-                maxLength={200}
-                autoComplete="new-password"
-                className="admin-input"
-                placeholder={editing ? 'Leave empty to keep' : undefined}
-              />
-            </div>
-            <div>
-              <label htmlFor="passwordConfirm" className="admin-label">
-                Repeat password
-              </label>
-              <input
-                id="passwordConfirm"
-                name="passwordConfirm"
-                type="password"
-                minLength={ADMIN_PASSWORD_MIN}
-                maxLength={200}
-                autoComplete="new-password"
-                className="admin-input"
-              />
-              <p className="mt-1 text-xs text-slate-500">
-                At least {ADMIN_PASSWORD_MIN} characters.
-                {editing ? ' A new password signs them out of every device.' : ''}
+            {editing ? (
+              <>
+                <div>
+                  <label htmlFor="password" className="admin-label">
+                    New password
+                  </label>
+                  <input
+                    id="password"
+                    name="password"
+                    type="password"
+                    minLength={ADMIN_PASSWORD_MIN}
+                    maxLength={200}
+                    autoComplete="new-password"
+                    className="admin-input"
+                    placeholder="Leave empty to keep"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="passwordConfirm" className="admin-label">
+                    Repeat password
+                  </label>
+                  <input
+                    id="passwordConfirm"
+                    name="passwordConfirm"
+                    type="password"
+                    minLength={ADMIN_PASSWORD_MIN}
+                    maxLength={200}
+                    autoComplete="new-password"
+                    className="admin-input"
+                  />
+                  <p className="mt-1 text-xs text-slate-500">
+                    At least {ADMIN_PASSWORD_MIN} characters.
+                    {member?.invitePending
+                      ? ' Setting one here ends their pending invite.'
+                      : ' A new password signs them out of every device.'}
+                  </p>
+                </div>
+              </>
+            ) : (
+              <p className="rounded-lg bg-ink-800/60 p-3 text-sm text-slate-400">
+                We&apos;ll email them a link to set their own password. It works once, for{' '}
+                {STAFF_INVITE_HOURS} hours.
               </p>
-            </div>
+            )}
           </section>
 
           <section className="admin-card overflow-hidden xl:col-span-8">
@@ -190,7 +221,7 @@ export function StaffForm({
             </div>
             <div className="flex gap-3 border-t border-ink-700 p-6">
               <button type="submit" className="admin-btn-primary py-2.5" aria-busy={pending}>
-                {pending ? 'Saving…' : editing ? 'Save staff member' : 'Add staff member'}
+                {pending ? 'Saving…' : editing ? 'Save staff member' : 'Add and send invite'}
               </button>
               <Link href="/admin/staff" className="admin-btn-secondary">
                 Cancel

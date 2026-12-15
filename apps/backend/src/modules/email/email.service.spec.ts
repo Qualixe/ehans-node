@@ -33,7 +33,13 @@ function setup(saved: object = {}) {
   };
   const config = { get: vi.fn(() => ['https://shop.example.com']) };
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return { service: new EmailService(settings as any, config as any), settings };
+  const staff = { setInviteMailer: vi.fn() };
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return {
+    service: new EmailService(settings as any, config as any, staff as any),
+    settings,
+    staff,
+  };
 }
 
 const ready = {
@@ -120,5 +126,36 @@ describe('EmailService', () => {
       throw new SmtpError('The mail server name was not found. Check the SMTP host.');
     };
     await expect(setup(ready).service.test(admin)).rejects.toThrow(/name was not found/);
+  });
+
+  describe('staff invite', () => {
+    const invite = {
+      to: 'new@example.com',
+      name: 'Karim',
+      link: 'https://shop.example.com/admin/invite/abc',
+      invitedBy: 'Owner',
+      expiresAt: new Date('2026-12-17T10:00:00Z'),
+    };
+
+    it('registers itself as the staff invite sender', () => {
+      const { service, staff } = setup(ready);
+      service.onModuleInit();
+      expect(staff.setInviteMailer).toHaveBeenCalledOnce();
+    });
+
+    it('emails only the new member, with the link', async () => {
+      await setup(ready).service.staffInvite(invite);
+      const [, mail] = calls[0] as [unknown, { to: string[]; subject: string; text: string }];
+      expect(mail.to).toEqual(['new@example.com']);
+      expect(mail.subject).toBe("You're invited to the Ehans Mart admin");
+      expect(mail.text).toContain(invite.link);
+      expect(mail.text).toContain('Owner added you');
+    });
+
+    it('works without team recipients, refuses without a mailbox', async () => {
+      await setup({ ...ready, recipients: [] }).service.staffInvite(invite);
+      expect(calls).toHaveLength(1);
+      await expect(setup({}).service.staffInvite(invite)).rejects.toThrow(/not set up/);
+    });
   });
 });

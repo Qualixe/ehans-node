@@ -27,9 +27,32 @@ export interface StaffMember {
   twoFactorEnabled: boolean;
   /** profile photo (My account); null = the cartoon face */
   avatar: string | null;
+  /** invited but hasn't set a password yet (can't sign in) */
+  invitePending: boolean;
+  /** when the invite link stops working */
+  inviteExpiresAt: string | null;
 }
 
-/** Create (password required) or edit (password empty = keep) a staff member. */
+/** How long a staff invite link works. */
+export const STAFF_INVITE_HOURS = 48;
+
+/** Add staff / Resend invite: the "set your password" email went out, or the link to share by hand. */
+export interface StaffInviteResult {
+  member: StaffMember;
+  emailed: boolean;
+  /** why the email couldn't be sent */
+  error: string | null;
+  /** only when not emailed: the owner copies it to the new member (works once) */
+  link: string | null;
+}
+
+/** The invite page (/admin/invite/<token>): who it is for. */
+export interface StaffInviteInfo {
+  name: string;
+  email: string;
+}
+
+/** Add (invite: password ignored, they set it from the email) or edit (password empty = keep) a staff member. */
 export interface StaffInput {
   name: string;
   email: string;

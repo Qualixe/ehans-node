@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { DeleteButton } from '@/components/admin/feedback';
 import { AdminIcon } from '@/components/admin/icon';
+import { ResendInvite } from '@/components/admin/resend-invite';
 import { PageHeader } from '@/components/admin/ui';
 import { timeAgo } from '@/lib/admin/format';
 import { adminApi, getCurrentAdmin } from '@/lib/admin/session';
@@ -79,6 +80,13 @@ export default async function StaffPage() {
                       ) : (
                         <span className="text-slate-400">Staff</span>
                       )}
+                      {m.invitePending ? (
+                        <span className="ml-2 rounded-full bg-amber-500/15 px-2 py-0.5 text-amber-400">
+                          {m.inviteExpiresAt && new Date(m.inviteExpiresAt) < new Date()
+                            ? 'Invite expired'
+                            : 'Invite sent · password not set'}
+                        </span>
+                      ) : null}
                     </p>
                   </td>
                   <td className="max-w-md">
@@ -102,6 +110,14 @@ export default async function StaffPage() {
                       </div>
                     ) : (
                       <div className="flex items-center justify-end gap-1">
+                        {m.invitePending ? (
+                          <ResendInvite
+                            id={m.id}
+                            expired={
+                              !!m.inviteExpiresAt && new Date(m.inviteExpiresAt) < new Date()
+                            }
+                          />
+                        ) : null}
                         {m.twoFactorEnabled ? (
                           <form action={resetTwoStep.bind(null, m.id)}>
                             <button

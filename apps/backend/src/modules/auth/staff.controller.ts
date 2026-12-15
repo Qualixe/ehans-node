@@ -27,7 +27,13 @@ import { MAX_IMAGE_BYTES, type UploadedImage } from '../uploads/uploads.service.
 const avatarUpload = FileInterceptor('image', {
   limits: { fileSize: MAX_IMAGE_BYTES + 1, files: 1 },
 });
-import type { AdminUser, StaffMember, StaffRole, TwoFactorSetup } from '@ehans/shared';
+import type {
+  AdminUser,
+  StaffInviteResult,
+  StaffMember,
+  StaffRole,
+  TwoFactorSetup,
+} from '@ehans/shared';
 import {
   type AdminRequest,
   AdminOnly,
@@ -71,10 +77,26 @@ export class StaffController {
   }
 
   @Post()
-  @ApiOperation({ summary: 'Add a staff member (email + password + permissions)' })
-  @ApiOkResponse({ description: 'StaffMember' })
-  create(@Body() body: StaffInputDto, @CurrentAdmin() owner: AdminUser): Promise<StaffMember> {
+  @ApiOperation({
+    summary: 'Invite a staff member (email + permissions); they set their password from the email',
+  })
+  @ApiOkResponse({ description: 'StaffInviteResult' })
+  create(
+    @Body() body: StaffInputDto,
+    @CurrentAdmin() owner: AdminUser,
+  ): Promise<StaffInviteResult> {
     return this.staff.create(body, owner);
+  }
+
+  @Post(':id/invite')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Send a new invite link (the old one stops working)' })
+  @ApiOkResponse({ description: 'StaffInviteResult' })
+  resendInvite(
+    @Param() { id }: StaffIdParamDto,
+    @CurrentAdmin() owner: AdminUser,
+  ): Promise<StaffInviteResult> {
+    return this.staff.resendInvite(id, owner);
   }
 
   @Put(':id')

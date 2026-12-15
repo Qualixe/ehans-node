@@ -35,6 +35,6 @@ import { StaffService } from './staff.service.js';
     CustomerGuard,
     StaffService,
   ],
-  exports: [AuthService, AdminGuard, CustomerAuthService, CustomerGuard],
+  exports: [AuthService, AdminGuard, CustomerAuthService, CustomerGuard, StaffService],
 })
 export class AuthModule {}

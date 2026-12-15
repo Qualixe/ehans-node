@@ -5,6 +5,7 @@ import {
   type AccessLevel,
   type AdminPermissions,
   type StaffInput,
+  type StaffInviteResult,
   type StaffMember,
 } from '@ehans/shared';
 import { redirect } from 'next/navigation';
@@ -14,7 +15,15 @@ import { adminApi } from '@/lib/admin/session';
 
 export interface StaffFormState {
   errors?: string[];
+  /** added, but the invite couldn't be emailed: the link for the owner to pass on */
+  invite?: { name: string; email: string; link: string; error: string | null };
 }
+
+/** The invite email went out, or why not + the link to share by hand. */
+export type InviteOutcome =
+  | { ok: true; emailed: true; email: string }
+  | { ok: true; emailed: false; email: string; link: string; error: string | null }
+  | { ok: false; error: string };
 
 /** Add (id null) or edit a staff member; the API checks that the caller is the owner. */
 export async function saveStaff(
@@ -27,7 +36,8 @@ export async function saveStaff(
     const level = form.get(`perm_${section}`);
     if (level === 'view' || level === 'manage') permissions[section] = level as AccessLevel;
   }
-  const password = String(form.get('password') ?? '');
+  // new members set their own password from the invite email
+  const password = id ? String(form.get('password') ?? '') : '';
   if (password && password !== String(form.get('passwordConfirm') ?? '')) {
     return { errors: ['The two passwords don’t match.'] };
   }
@@ -37,20 +47,29 @@ export async function saveStaff(
     password: password || null,
     permissions,
   };
+  let invite: StaffInviteResult | null = null;
   try {
-    await adminApi<StaffMember>(id ? `/staff/${id}` : '/staff', {
-      method: id ? 'PUT' : 'POST',
-      body: JSON.stringify(body),
-    });
+    if (id)
+      await adminApi<StaffMember>(`/staff/${id}`, { method: 'PUT', body: JSON.stringify(body) });
+    else
+      invite = await adminApi<StaffInviteResult>('/staff', {
+        method: 'POST',
+        body: JSON.stringify(body),
+      });
   } catch (error) {
     return { errors: errorMessages(error) };
+  }
+  if (invite && !invite.emailed && invite.link) {
+    return {
+      invite: { name: body.name, email: body.email, link: invite.link, error: invite.error },
+    };
   }
   await flash(
     id
       ? password
         ? `${body.name} saved. The new password signed them out everywhere.`
         : `${body.name} saved.`
-      : `${body.name} added. They can sign in at /admin with their email and password.`,
+      : `${body.name} added. We emailed ${body.email} a link to set their password.`,
   );
   redirect('/admin/staff');
 }
@@ -92,4 +111,17 @@ export async function resetTwoStep(id: string): Promise<void> {
     await flash(errorMessages(error)[0] ?? 'Could not reset it.', 'error');
   }
   redirect('/admin/staff');
+}
+
+/** A new invite link for someone who hasn't set their password (the old link stops working). */
+export async function resendInvite(id: string): Promise<InviteOutcome> {
+  try {
+    const r = await adminApi<StaffInviteResult>(`/staff/${id}/invite`, { method: 'POST' });
+    const email = r.member.email ?? '';
+    return r.emailed || !r.link
+      ? { ok: true, emailed: true, email }
+      : { ok: true, emailed: false, email, link: r.link, error: r.error };
+  } catch (error) {
+    return { ok: false, error: errorMessages(error)[0] ?? 'The invite could not be sent.' };
+  }
 }

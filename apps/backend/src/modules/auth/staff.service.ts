@@ -16,7 +16,11 @@ import type {
   StaffRole,
   StaffRoleInput,
 } from '@ehans/shared';
-import { DEFAULT_STAFF_ROLES } from '@ehans/shared';
+import { DEFAULT_STAFF_ROLES, STAFF_INVITE_HOURS } from '@ehans/shared';
+import type { StaffInviteInfo, StaffInviteResult } from '@ehans/shared';
+import { ConfigService } from '@nestjs/config';
+import { randomBytes } from 'node:crypto';
+import type { Env } from '../../config/env.schema.js';
 import { Prisma, UserRole } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { hashToken } from './auth.service.js';
@@ -32,6 +36,18 @@ const cleanPermissions = (map: AdminPermissions): AdminPermissions =>
       .sort(([a], [b]) => a.localeCompare(b)),
   );
 
+/** Sends the invite email (registered by the email module, which depends on this one). Throws when it can't. */
+export type InviteMailer = (mail: {
+  to: string;
+  name: string;
+  link: string;
+  invitedBy: string;
+  expiresAt: Date;
+}) => Promise<void>;
+
+const INVITE_GONE =
+  'This invite link has expired or was already used. Ask the owner to send a new one.';
+
 const samePermissions = (a: AdminPermissions, b: AdminPermissions): boolean =>
   JSON.stringify(cleanPermissions(a)) === JSON.stringify(cleanPermissions(b));
 
@@ -43,11 +59,17 @@ const samePermissions = (a: AdminPermissions, b: AdminPermissions): boolean =>
 @Injectable()
 export class StaffService {
   private readonly logger = new Logger(StaffService.name);
+  private mailer: InviteMailer | null = null;
 
   constructor(
     private readonly prisma: PrismaService,
     private readonly uploads: UploadsService,
+    private readonly config: ConfigService<Env, true>,
   ) {}
+
+  setInviteMailer(mailer: InviteMailer): void {
+    this.mailer = mailer;
+  }
 
   async list(): Promise<StaffMember[]> {
     const rows = await this.prisma.user.findMany({
@@ -66,6 +88,8 @@ export class StaffService {
         accessPaused: true,
         totpEnabledAt: true,
         avatar: true,
+        inviteTokenHash: true,
+        inviteExpiresAt: true,
         staffRole: { select: { id: true, name: true } },
         _count: { select: { sessions: { where: { expiresAt: { gt: new Date() } } } } },
       },
@@ -83,6 +107,8 @@ export class StaffService {
       accessPaused: u.role === UserRole.OWNER ? false : u.accessPaused,
       twoFactorEnabled: !!u.totpEnabledAt,
       avatar: u.avatar,
+      invitePending: !!u.inviteTokenHash,
+      inviteExpiresAt: u.inviteTokenHash ? (u.inviteExpiresAt?.toISOString() ?? null) : null,
     }));
   }
 
@@ -92,24 +118,121 @@ export class StaffService {
     return member;
   }
 
-  async create(input: StaffInput, owner: AdminUser): Promise<StaffMember> {
-    if (!input.password) {
-      throw new BadRequestException(['Set a password for the new staff member.']);
-    }
+  /**
+   * Adds a staff member by invite: the account gets a random password nobody knows and an email
+   * with a one-time "set your password" link (STAFF_INVITE_HOURS). Without working email the
+   * owner gets the link to pass on.
+   */
+  async create(input: StaffInput, owner: AdminUser): Promise<StaffInviteResult> {
     await this.refuseTakenEmail(input.email);
+    const token = randomBytes(32).toString('base64url');
+    const expiresAt = new Date(Date.now() + STAFF_INVITE_HOURS * 3600_000);
     const user = await this.prisma.user.create({
       data: {
         name: input.name,
         email: input.email,
-        passwordHash: await hashPassword(input.password),
+        passwordHash: await hashPassword(randomBytes(32).toString('base64url')),
         isAdmin: true,
         role: UserRole.STAFF,
         permissions: cleanPermissions(input.permissions) as Prisma.InputJsonValue,
+        inviteTokenHash: hashToken(token),
+        inviteExpiresAt: expiresAt,
       },
       select: { id: true },
     });
-    this.logger.log('staff member added', { staffId: user.id, ownerId: owner.id });
-    return this.get(user.id);
+    this.logger.log('staff member invited', { staffId: user.id, ownerId: owner.id });
+    return this.deliverInvite(user.id, token, expiresAt, owner);
+  }
+
+  /** A new invite link (the old one stops working) for someone who hasn't accepted yet. */
+  async resendInvite(id: string, owner: AdminUser): Promise<StaffInviteResult> {
+    await this.staffRow(id);
+    const user = await this.prisma.user.findUnique({
+      where: { id },
+      select: { inviteTokenHash: true },
+    });
+    if (!user?.inviteTokenHash) {
+      throw new BadRequestException(['They already set their password.']);
+    }
+    const token = randomBytes(32).toString('base64url');
+    const expiresAt = new Date(Date.now() + STAFF_INVITE_HOURS * 3600_000);
+    await this.prisma.user.update({
+      where: { id },
+      data: { inviteTokenHash: hashToken(token), inviteExpiresAt: expiresAt },
+    });
+    this.logger.log('staff invite resent', { staffId: id, ownerId: owner.id });
+    return this.deliverInvite(id, token, expiresAt, owner);
+  }
+
+  /** The invite page: who the link is for (404 when expired or used). */
+  async inviteInfo(token: string): Promise<StaffInviteInfo> {
+    const user = await this.inviteUser(token);
+    return { name: user.name, email: user.email ?? '' };
+  }
+
+  /** The invited member sets their password; the link stops working. */
+  async acceptInvite(token: string, password: string): Promise<void> {
+    const user = await this.inviteUser(token);
+    const passwordHash = await hashPassword(password);
+    await this.prisma.$transaction(async (tx) => {
+      // only if the same link is still the live one (two tabs, a resend in between)
+      const { count } = await tx.user.updateMany({
+        where: { id: user.id, inviteTokenHash: hashToken(token) },
+        data: { passwordHash, inviteTokenHash: null, inviteExpiresAt: null },
+      });
+      if (!count) throw new NotFoundException(INVITE_GONE);
+      await tx.session.deleteMany({ where: { userId: user.id } });
+    });
+    this.logger.log('staff invite accepted', { staffId: user.id });
+  }
+
+  private async inviteUser(token: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { inviteTokenHash: hashToken(token) },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        isAdmin: true,
+        role: true,
+        inviteExpiresAt: true,
+      },
+    });
+    if (
+      !user?.isAdmin ||
+      user.role !== UserRole.STAFF ||
+      !user.inviteExpiresAt ||
+      user.inviteExpiresAt < new Date()
+    ) {
+      throw new NotFoundException(INVITE_GONE);
+    }
+    return user;
+  }
+
+  private async deliverInvite(
+    id: string,
+    token: string,
+    expiresAt: Date,
+    owner: AdminUser,
+  ): Promise<StaffInviteResult> {
+    const member = await this.get(id);
+    const origin = this.config.get('CORS_ORIGINS', { infer: true })[0] ?? '';
+    const link = `${origin}/admin/invite/${token}`;
+    if (!this.mailer) return { member, emailed: false, error: 'Email is not available.', link };
+    try {
+      await this.mailer({
+        to: member.email ?? '',
+        name: member.name,
+        link,
+        invitedBy: owner.name,
+        expiresAt,
+      });
+      return { member, emailed: true, error: null, link: null };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'The email could not be sent.';
+      this.logger.warn('staff invite email failed', { staffId: id, error: message });
+      return { member, emailed: false, error: message, link };
+    }
   }
 
   /** Name, email, permissions; a new password signs the member out everywhere. */
@@ -133,7 +256,14 @@ export class StaffService {
           email: input.email,
           ...(keepRole ? {} : { staffRoleId: null }),
           permissions: cleanPermissions(input.permissions) as Prisma.InputJsonValue,
-          ...(input.password ? { passwordHash: await hashPassword(input.password) } : {}),
+          // setting a password by hand also ends a pending invite
+          ...(input.password
+            ? {
+                passwordHash: await hashPassword(input.password),
+                inviteTokenHash: null,
+                inviteExpiresAt: null,
+              }
+            : {}),
         },
       });
       if (input.password) await tx.session.deleteMany({ where: { userId: id } });

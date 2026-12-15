@@ -69,34 +69,34 @@ nano .env                     # set domains, CORS_ORIGINS, NEXT_PUBLIC_* etc.
 
 ### Production environment variables (`/opt/ehans/.env`)
 
-| Variable                | Required | Example / default                             | Notes                                                                                    |
-| ----------------------- | -------- | --------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `APP_VERSION`           | no       | `0.1.0` or git SHA                            | Image tag and `/health` version                                                          |
-| `POSTGRES_USER`         | **yes**  | `ehans`                                       |                                                                                          |
-| `POSTGRES_PASSWORD`     | **yes**  | `openssl rand -hex 32`                        | Hex keeps `DATABASE_URL` URL-safe. Setting it only takes effect on **first** volume init |
-| `POSTGRES_DB`           | **yes**  | `ehans`                                       |                                                                                          |
-| `CORS_ORIGINS`          | **yes**  | `https://example.com,https://www.example.com` | Exact origins, comma-separated, no trailing slash                                        |
-| `TRUST_PROXY`           | no       | `1`                                           | Number of proxies in front of the backend (host Nginx)                                   |
-| `COOKIE_DOMAIN`         | no       | empty or `.example.com`                       | For future auth cookies                                                                  |
-| `SWAGGER_ENABLED`       | no       | `false`                                       | Only enable behind access control                                                        |
-| `LOG_LEVEL`             | no       | `log`                                         | `fatal`, `error`, `warn`, `log`, `debug`, `verbose`                                      |
-| `BDCOURIER_API_KEY`     | no       | from your bdcourier.com dashboard             | **Secret.** Enables the orders fraud check (courier delivery history per phone)          |
-| `BDCOURIER_ENDPOINT`    | no       | `https://bdcourier.com/api/courier-check`     | BD Courier API URL                                                                       |
-| `BDCOURIER_CACHE_HOURS` | no       | `24`                                          | Hours a phone's result is reused before calling the API again                            |
-| `STEADFAST_API_KEY`     | no       | Steadfast merchant panel                      | **Secret.** With the secret key: book Steadfast parcels from the orders list             |
-| `STEADFAST_SECRET_KEY`  | no       | Steadfast merchant panel                      | **Secret.**                                                                              |
-| `PATHAO_CLIENT_ID`      | no       | Pathao merchant API credentials               | With the other PATHAO_* values: book Pathao parcels                                      |
-| `PATHAO_CLIENT_SECRET`  | no       | Pathao merchant API credentials               | **Secret.**                                                                              |
-| `PATHAO_USERNAME`       | no       | your Pathao merchant login email              |                                                                                          |
-| `PATHAO_PASSWORD`       | no       | your Pathao merchant password                 | **Secret.**                                                                              |
-| `PATHAO_STORE_ID`       | no       | `12345`                                       | The Pathao store parcels are sent from                                                   |
-| `PATHAO_SANDBOX`        | no       | `false`                                       | `true` uses Pathao's test server                                                         |
-| `NEXT_PUBLIC_API_URL`   | **yes**  | `https://api.example.com/api/v1`              | **Public**, baked in at build time. Rebuild the frontend after changing it               |
-| `NEXT_PUBLIC_SITE_URL`  | **yes**  | `https://example.com`                         | **Public**, baked in at build time                                                       |
-| `BACKEND_HOST_PORT`     | no       | `4000`                                        | Bound to 127.0.0.1. Must match the Nginx upstream                                        |
-| `FRONTEND_HOST_PORT`    | no       | `3000`                                        | Bound to 127.0.0.1. Must match the Nginx upstream                                        |
-| `BACKUP_DIR`            | no       | `./backups`                                   | Used by backup/restore scripts                                                           |
-| `BACKUP_RETENTION_DAYS` | no       | `14`                                          | `0` disables pruning                                                                     |
+| Variable                | Required | Example / default                             | Notes                                                                                                         |
+| ----------------------- | -------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `APP_VERSION`           | no       | `0.1.0` or git SHA                            | Image tag and `/health` version                                                                               |
+| `POSTGRES_USER`         | **yes**  | `ehans`                                       |                                                                                                               |
+| `POSTGRES_PASSWORD`     | **yes**  | `openssl rand -hex 32`                        | Hex keeps `DATABASE_URL` URL-safe. Setting it only takes effect on **first** volume init                      |
+| `POSTGRES_DB`           | **yes**  | `ehans`                                       |                                                                                                               |
+| `CORS_ORIGINS`          | **yes**  | `https://example.com,https://www.example.com` | Exact origins, comma-separated, no trailing slash. The **first** one is used in emailed links (staff invites) |
+| `TRUST_PROXY`           | no       | `1`                                           | Number of proxies in front of the backend (host Nginx)                                                        |
+| `COOKIE_DOMAIN`         | no       | empty or `.example.com`                       | For future auth cookies                                                                                       |
+| `SWAGGER_ENABLED`       | no       | `false`                                       | Only enable behind access control                                                                             |
+| `LOG_LEVEL`             | no       | `log`                                         | `fatal`, `error`, `warn`, `log`, `debug`, `verbose`                                                           |
+| `BDCOURIER_API_KEY`     | no       | from your bdcourier.com dashboard             | **Secret.** Enables the orders fraud check (courier delivery history per phone)                               |
+| `BDCOURIER_ENDPOINT`    | no       | `https://bdcourier.com/api/courier-check`     | BD Courier API URL                                                                                            |
+| `BDCOURIER_CACHE_HOURS` | no       | `24`                                          | Hours a phone's result is reused before calling the API again                                                 |
+| `STEADFAST_API_KEY`     | no       | Steadfast merchant panel                      | **Secret.** With the secret key: book Steadfast parcels from the orders list                                  |
+| `STEADFAST_SECRET_KEY`  | no       | Steadfast merchant panel                      | **Secret.**                                                                                                   |
+| `PATHAO_CLIENT_ID`      | no       | Pathao merchant API credentials               | With the other PATHAO_* values: book Pathao parcels                                                           |
+| `PATHAO_CLIENT_SECRET`  | no       | Pathao merchant API credentials               | **Secret.**                                                                                                   |
+| `PATHAO_USERNAME`       | no       | your Pathao merchant login email              |                                                                                                               |
+| `PATHAO_PASSWORD`       | no       | your Pathao merchant password                 | **Secret.**                                                                                                   |
+| `PATHAO_STORE_ID`       | no       | `12345`                                       | The Pathao store parcels are sent from                                                                        |
+| `PATHAO_SANDBOX`        | no       | `false`                                       | `true` uses Pathao's test server                                                                              |
+| `NEXT_PUBLIC_API_URL`   | **yes**  | `https://api.example.com/api/v1`              | **Public**, baked in at build time. Rebuild the frontend after changing it                                    |
+| `NEXT_PUBLIC_SITE_URL`  | **yes**  | `https://example.com`                         | **Public**, baked in at build time                                                                            |
+| `BACKEND_HOST_PORT`     | no       | `4000`                                        | Bound to 127.0.0.1. Must match the Nginx upstream                                                             |
+| `FRONTEND_HOST_PORT`    | no       | `3000`                                        | Bound to 127.0.0.1. Must match the Nginx upstream                                                             |
+| `BACKUP_DIR`            | no       | `./backups`                                   | Used by backup/restore scripts                                                                                |
+| `BACKUP_RETENTION_DAYS` | no       | `14`                                          | `0` disables pruning                                                                                          |
 
 The `STEADFAST_*`, `PATHAO_*` and `BDCOURIER_API_KEY` values are optional fallbacks: staff can enter the courier keys in
 **Settings → Couriers** (saved in the database), and keys saved there are used first.
