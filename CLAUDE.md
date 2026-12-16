@@ -281,7 +281,7 @@ eCommerce **modular monolith** in a pnpm workspace:
   Admin passwords: `ADMIN_PASSWORD_MIN` (10).
 - **Settings → Branding** (`/admin/settings/branding`, `BrandingService`): logo (header, footer, admin sign-in; SVG allowed:
   `checkSvg()` in `uploads/svg-file.ts` refuses scripts/handlers/external refs, `.svg` served with a sandbox CSP) and
-  browser-tab icon (square, ≤ 512 KB), saved as `logo`/`favicon` in the store settings, files in `uploads/branding`.
+  browser-tab icon (square, ≤ 512 KB), saved as `logo`/`favicon` in the store settings, files in `uploads/branding`. Emails can't show SVG/WebP: on upload the browser draws a PNG copy (`emailLogo`, 600 px wide); `emailLogo()` in `email-layout.ts` uses that copy, else a PNG/JPG logo, else the bundled `DEFAULT_EMAIL_LOGO`.
   Pages link the icon as `/brand/icon`, which redirects to the current file (no favicon in `app/`). Colours stay the
   theme's.
 - **Settings → SMS** (`/admin/settings/sms`, section `settings`; `modules/sms`, `SmsService`): BulkSMSBD (`bulksmsbd.ts`:
@@ -347,6 +347,17 @@ eCommerce **modular monolith** in a pnpm workspace:
   upload with the product) (`media-picker.tsx`, search, sort, "Add files" uploads
   through `POST admin/products/media` and selects them) for images (`libraryImages`) and videos (`GET admin/products/media`,
   products access).
+- **Push notifications** (admin app, Firebase Cloud Messaging HTTP v1; `modules/push`, `PushService`, `fcm-client.ts`:
+  service-account JWT signed with Node crypto, no Firebase SDK on the server): Settings → Push notifications
+  (`/admin/settings/push`, section `settings`; app_settings key `push` = the service account JSON, private key never sent
+  back; `GET/PUT/DELETE admin/push/settings`). Phones register with `POST admin/push/tokens` (any admin, `admin_push_tokens`,
+  newest `PUSH_MAX_DEVICES` per admin, dead tokens deleted on send), `POST admin/push/tokens/remove` on sign-out,
+  `POST admin/push/test`. Sent in the background (never fails the action) to the owner + staff with the section, not
+  paused, not pending invite: new order (checkout, `orders`), Send Money to check (`payment`), online payment completed,
+  inbox message (`orders`), review (`products`), blog comment (`content`). Data-only messages (`kind`, `title`, `body`,
+  `href`, `order`, `image`, `tag`); the Kotlin admin app (`C:\Users\hrido\AndroidStudioProjects\EhansAdmin`,
+  `AdminPushService`) draws them per channel and opens the order / chat on tap. The app reads `app/google-services.json`
+  (git-ignored) in Gradle without the google-services plugin; without it the app runs with no push.
 - **Notification bell** (admin top bar, `NotificationBell`): `GET /admin/navigation` returns the sidebar counts plus a feed
   (pending orders, unread contact messages, pending reviews and blog comments, by permission). The shell re-reads it
   every 15 s through the `pollNavigation()` server action (paused while the tab is hidden) and rebuilds the menu from

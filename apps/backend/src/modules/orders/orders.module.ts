@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { PushModule } from '../push/push.module.js';
 import { SmsModule } from '../sms/sms.module.js';
 import { AuthModule } from '../auth/auth.module.js';
 import { CatalogModule } from '../catalog/catalog.module.js';
@@ -51,6 +52,7 @@ import { OrderPaymentsService } from './order-payments.service.js';
   imports: [
     AuthModule,
     SmsModule,
+    PushModule,
     PaymentsModule,
     CatalogModule,
     FraudModule,

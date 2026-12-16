@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import type { PushService } from '../push/push.service.js';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import type { BkashService } from '../payments/bkash.service.js';
 import type { GatewaysService } from '../payments/gateways.service.js';
@@ -61,6 +62,7 @@ function setup(bkashReply: Record<string, unknown>) {
     sms as unknown as SmsService,
     {} as unknown as GatewaysService,
     { placed: vi.fn(), statusChanged: vi.fn() } as unknown as MetaPurchaseEvents,
+    { orderPlaced: vi.fn() } as unknown as PushService,
   );
   return { service, order, updates, panel, sms, api };
 }

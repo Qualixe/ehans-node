@@ -51,6 +51,7 @@ import { DeliveryOffersService } from '../coupons/delivery-offers.service.js';
 import { LandingService } from '../landing/landing.service.js';
 import { FraudService } from '../fraud/fraud.service.js';
 import { MetaPurchaseEvents } from './meta-purchase-events.js';
+import { PushService } from '../push/push.service.js';
 import { SettingsService } from '../settings/settings.service.js';
 import { CheckoutOtpService } from './checkout-otp.service.js';
 import { IncompleteService } from './incomplete.service.js';
@@ -164,6 +165,7 @@ export class CheckoutService {
     private readonly payments: OrderPaymentsService,
     private readonly config: ConfigService<Env, true>,
     private readonly otp: CheckoutOtpService,
+    private readonly push: PushService,
   ) {}
 
   /**
@@ -492,6 +494,16 @@ export class CheckoutService {
       name: input.customerName,
       phone: input.phone,
       total: totals.total,
+    });
+    // admin app: push to staff who see orders (Send Money asks them to check the TrxID)
+    this.push.orderPlaced({
+      number: order.number,
+      customerName: input.customerName,
+      total: totals.total,
+      city: district.name,
+      items: lines.map((l) => ({ name: l.name, quantity: l.quantity, image: l.image })),
+      sendMoney:
+        manual && trxId ? { wallet: method === 'nagad_manual' ? 'Nagad' : 'bKash', trxId } : null,
     });
     // Marketing → Tracking: server-side Purchase (Meta Conversions API) when it is sent at
     // order time; "when confirmed / delivered" waits for the order panel

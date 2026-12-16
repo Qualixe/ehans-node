@@ -1,6 +1,7 @@
 import { HttpException, NotFoundException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import type { PrismaService } from '../../prisma/prisma.service.js';
+import type { PushService } from '../push/push.service.js';
 import { ReviewsService } from './reviews.service.js';
 
 function setup(product: { id: string } | null = { id: 'p1' }) {
@@ -11,7 +12,12 @@ function setup(product: { id: string } | null = { id: 'p1' }) {
       { id: 'r1', name: 'Rahim', rating: 5, title: null, body: 'Great', createdAt: new Date(0) },
     ]);
   const prisma = {
-    product: { findFirst: vi.fn().mockResolvedValue(product) },
+    product: {
+      findFirst: vi.fn().mockResolvedValue(product),
+      findUnique: vi
+        .fn()
+        .mockResolvedValue({ name: 'Magic Eraser', images: [{ path: '/uploads/p.jpg' }] }),
+    },
     review: {
       groupBy: vi.fn().mockResolvedValue([
         { rating: 5, _count: { _all: 3 } },
@@ -21,7 +27,13 @@ function setup(product: { id: string } | null = { id: 'p1' }) {
       create,
     },
   } as unknown as PrismaService;
-  return { service: new ReviewsService(prisma), create, findMany };
+  const push = { review: vi.fn() };
+  return {
+    service: new ReviewsService(prisma, push as unknown as PushService),
+    create,
+    findMany,
+    push,
+  };
 }
 
 const input = { rating: 4, body: 'Works well', name: 'Karim', title: null, email: null };

@@ -27,4 +27,5 @@ export * from './types/couriers.types.js';
 export * from './types/inbox.types.js';
 export * from './types/media.types.js';
 export * from './types/email.types.js';
+export * from './types/push.types.js';
 export * from './qr.js';

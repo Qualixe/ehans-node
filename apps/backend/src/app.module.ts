@@ -19,6 +19,7 @@ import { PaymentsModule } from './modules/payments/payments.module.js';
 import { InboxModule } from './modules/inbox/inbox.module.js';
 import { SmsModule } from './modules/sms/sms.module.js';
 import { EmailModule } from './modules/email/email.module.js';
+import { PushModule } from './modules/push/push.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 
 @Module({
@@ -47,6 +48,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
     ContentModule,
     SmsModule,
     EmailModule,
+    PushModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: AllExceptionsFilter },

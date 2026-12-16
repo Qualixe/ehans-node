@@ -22,6 +22,7 @@ import {
   type InboxThread,
 } from '@ehans/shared';
 import type { InboxConversation, InboxMessage } from '../../generated/prisma/client.js';
+import { PushService } from '../push/push.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { OrderStatsService } from '../orders/order-stats.service.js';
 import { SettingsService } from '../settings/settings.service.js';
@@ -70,6 +71,7 @@ export class InboxService {
     private readonly prisma: PrismaService,
     private readonly settings: SettingsService,
     private readonly orders: OrderStatsService,
+    private readonly push: PushService,
   ) {}
 
   // ---------------------------------------------------------------- settings
@@ -260,6 +262,12 @@ export class InboxService {
       },
     });
     this.logger.log('contact form message in the inbox', { conversationId: conversation.id });
+    this.push.message({
+      conversationId: conversation.id,
+      channel: 'website',
+      name: m.name,
+      text: `${m.subject}: ${m.message}`,
+    });
   }
 
   private async record(m: IncomingMessage, s: StoredInbox): Promise<void> {
@@ -305,6 +313,14 @@ export class InboxService {
         createdAt: m.at,
       },
     });
+    if (!m.echo) {
+      this.push.message({
+        conversationId: conversation.id,
+        channel: m.channel,
+        name: conversation.name ?? m.name ?? null,
+        text: preview,
+      });
+    }
     // Messenger / Instagram don't send the name: ask once
     if (!conversation.name && m.channel !== 'whatsapp' && s.messenger.pageToken) {
       const name = await profileName(m.channel, m.customerId, s.messenger.pageToken);

@@ -1,3 +1,4 @@
+import { PushModule } from '../push/push.module.js';
 import { Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module.js';
 import { SettingsModule } from '../settings/settings.module.js';
@@ -24,7 +25,7 @@ import { CatalogMediaUsage } from './admin/catalog-media-usage.js';
  * the admin catalog screens (products, categories, reviews, inventory) and dashboard figures.
  */
 @Module({
-  imports: [AuthModule, UploadsModule, SettingsModule],
+  imports: [AuthModule, UploadsModule, SettingsModule, PushModule],
   controllers: [
     CatalogController,
     CategoriesAdminController,

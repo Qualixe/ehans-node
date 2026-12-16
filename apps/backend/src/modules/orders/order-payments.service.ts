@@ -21,6 +21,7 @@ import type {
   PaymentSettingsView,
   PaymentStatus,
 } from '@ehans/shared';
+import { PushService } from '../push/push.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { MetaPurchaseEvents } from './meta-purchase-events.js';
 import { type BkashClient, BkashError } from '../payments/bkash-client.js';
@@ -60,6 +61,7 @@ export class OrderPaymentsService implements OnModuleInit, OnModuleDestroy {
     private readonly sms: SmsService,
     private readonly gateways: GatewaysService,
     private readonly metaEvents: MetaPurchaseEvents,
+    private readonly push: PushService,
   ) {}
 
   onModuleInit(): void {
@@ -418,6 +420,14 @@ export class OrderPaymentsService implements OnModuleInit, OnModuleDestroy {
       total: order.total,
     });
     void this.metaEvents.placed(number);
+    this.push.orderPlaced({
+      number,
+      customerName: order.customerName,
+      total: order.total,
+      city: null,
+      items: [],
+      paidWith: label,
+    });
     return true;
   }
 

@@ -1,3 +1,4 @@
+import { PushModule } from '../push/push.module.js';
 import { Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module.js';
 import { CatalogModule } from '../catalog/catalog.module.js';
@@ -19,7 +20,15 @@ import { ContentMediaUsage } from './content-media-usage.js';
 
 /** Content managed in the admin: contact messages, FAQs, pages, blog posts and comments, home banners, featured collection, footer. */
 @Module({
-  imports: [AuthModule, CatalogModule, UploadsModule, SettingsModule, EmailModule, InboxModule],
+  imports: [
+    AuthModule,
+    CatalogModule,
+    UploadsModule,
+    SettingsModule,
+    EmailModule,
+    InboxModule,
+    PushModule,
+  ],
   controllers: [
     MessagesController,
     FaqsController,

@@ -1,6 +1,7 @@
 import { HttpException, HttpStatus, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import type { ProductReviewsPage, ReviewInput, ReviewSort } from '@ehans/shared';
 import type { Prisma } from '../../generated/prisma/client.js';
+import { PushService } from '../push/push.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { LoginThrottle } from '../auth/login-throttle.js';
 
@@ -22,7 +23,10 @@ export class ReviewsService {
   /** 3 reviews per 10 minutes per network. */
   private readonly throttle = new LoginThrottle(3, 10 * 60_000);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly push: PushService,
+  ) {}
 
   async list(slug: string, sort: ReviewSort, page: number): Promise<ProductReviewsPage> {
     const productId = await this.productId(slug);
@@ -74,6 +78,21 @@ export class ReviewsService {
       select: { id: true },
     });
     this.logger.log('review received', { reviewId: row.id, productId });
+    const product = await this.prisma.product.findUnique({
+      where: { id: productId },
+      select: {
+        name: true,
+        images: { orderBy: { position: 'asc' }, take: 1, select: { path: true } },
+      },
+    });
+    this.push.review({
+      name: input.name,
+      rating: input.rating,
+      title: input.title ?? null,
+      body: input.body,
+      product: product?.name ?? null,
+      image: product?.images[0]?.path ?? null,
+    });
   }
 
   private async productId(slug: string): Promise<string> {

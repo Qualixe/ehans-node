@@ -331,8 +331,9 @@ model User {
   createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  sessions Session[]
-  orders   Order[]
+  sessions   Session[]
+  orders     Order[]
+  pushTokens AdminPushToken[]
 
   assignedOrders   Order[]              @relation("OrderAssignee")
   createdOrders    Order[]              @relation("OrderCreator")
@@ -377,6 +378,21 @@ model Session {
   @@index([userId])
   @@index([expiresAt])
   @@map("sessions")
+}
+
+/// Admin app phones (Firebase Cloud Messaging tokens) that get push notifications.
+model AdminPushToken {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  token      String   @unique @db.VarChar(512)
+  platform   String   @default("android") @db.VarChar(20)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastSeenAt DateTime @default(now()) @map("last_seen_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("admin_push_tokens")
 }
 
 // =============================================================================

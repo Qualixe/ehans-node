@@ -22,6 +22,7 @@ import type {
 import { BLOG_PRODUCT_BLOCK, sanitizeHtml } from '../../common/html-sanitizer.js';
 import { fetchRemoteImage } from '../../common/remote-image.js';
 import { Prisma } from '../../generated/prisma/client.js';
+import { PushService } from '../push/push.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { LoginThrottle } from '../auth/login-throttle.js';
 import { CatalogService } from '../catalog/catalog.service.js';
@@ -84,6 +85,7 @@ export class BlogService {
     private readonly prisma: PrismaService,
     private readonly catalog: CatalogService,
     private readonly uploads: UploadsService,
+    private readonly push: PushService,
   ) {}
 
   private published() {
@@ -158,7 +160,7 @@ export class BlogService {
     }
     const post = await this.prisma.blogPost.findFirst({
       where: { slug, ...this.published() },
-      select: { id: true },
+      select: { id: true, title: true },
     });
     if (!post) throw new NotFoundException('Article not found');
     this.throttle.hit(key);
@@ -172,6 +174,7 @@ export class BlogService {
       select: { id: true },
     });
     this.logger.log('blog comment received', { commentId: row.id });
+    this.push.comment({ name: input.name, body: input.body, post: post.title });
   }
 
   // ---------------------------------------------------------------- admin: posts
