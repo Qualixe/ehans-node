@@ -23,7 +23,7 @@ export async function saveStoreSettings(
   _prev: SettingsFormState,
   form: FormData,
 ): Promise<SettingsFormState> {
-  const body: Omit<StoreSettings, 'logo' | 'favicon'> = {
+  const body: Omit<StoreSettings, 'logo' | 'emailLogo' | 'favicon'> = {
     name: text(form, 'name'),
     phone: text(form, 'phone'),
     whatsapp: text(form, 'whatsapp'),
@@ -56,6 +56,11 @@ export async function saveBranding(
   for (const key of ['logo', 'favicon'] as const) {
     const file = form.get(key);
     if (file instanceof File && file.size > 0) body.set(key, file, file.name);
+  }
+  // the PNG copy the browser drew of an SVG / WebP logo, for emails
+  const emailLogo = form.get('emailLogo');
+  if (body.has('logo') && emailLogo instanceof File && emailLogo.size > 0) {
+    body.set('emailLogo', emailLogo, emailLogo.name);
   }
   if (form.get('resetLogo') === '1' && !body.has('logo')) body.set('resetLogo', '1');
   if (form.get('resetFavicon') === '1' && !body.has('favicon')) body.set('resetFavicon', '1');

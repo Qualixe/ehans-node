@@ -73,6 +73,7 @@ export class SettingsController {
     const current = await this.settings.store();
     const saved = await this.settings.setStore({
       logo: current.logo,
+      emailLogo: current.emailLogo,
       favicon: current.favicon,
       name: body.name,
       phone: body.phone,
@@ -97,9 +98,10 @@ export class SettingsController {
     FileFieldsInterceptor(
       [
         { name: 'logo', maxCount: 1 },
+        { name: 'emailLogo', maxCount: 1 },
         { name: 'favicon', maxCount: 1 },
       ],
-      { limits: { fileSize: MAX_IMAGE_BYTES + 1, files: 2 } },
+      { limits: { fileSize: MAX_IMAGE_BYTES + 1, files: 3 } },
     ),
   )
   @ApiConsumes('multipart/form-data')
@@ -109,11 +111,13 @@ export class SettingsController {
   @ApiOkResponse({ description: 'StoreSettings' })
   async saveBranding(
     @Body() body: BrandingDto,
-    @UploadedFiles() files: { logo?: UploadedImage[]; favicon?: UploadedImage[] } = {},
+    @UploadedFiles()
+    files: { logo?: UploadedImage[]; emailLogo?: UploadedImage[]; favicon?: UploadedImage[] } = {},
     @CurrentAdmin() admin: AdminUser,
   ): Promise<StoreSettings> {
     const saved = await this.branding.update({
       logo: files.logo?.[0],
+      emailLogo: files.emailLogo?.[0],
       favicon: files.favicon?.[0],
       resetLogo: body.resetLogo,
       resetFavicon: body.resetFavicon,

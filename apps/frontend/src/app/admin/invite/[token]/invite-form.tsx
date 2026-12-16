@@ -4,6 +4,21 @@ import { ADMIN_PASSWORD_MIN } from '@ehans/shared';
 import { useActionState, useState } from 'react';
 import { acceptInvite, type InviteState } from './actions';
 
+const LOCK = (
+  <svg
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.8"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <rect width="18" height="11" x="3" y="11" rx="2" />
+    <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+  </svg>
+);
+
 /** Staff invite: choose a password (twice), Show/Hide like the sign-in form. */
 export function InviteForm({ token, email }: { token: string; email: string }) {
   const [state, action, pending] = useActionState<InviteState, FormData>(
@@ -18,6 +33,7 @@ export function InviteForm({ token, email }: { token: string; email: string }) {
       <div className="auth-field">
         <label htmlFor="password">New password</label>
         <div className="auth-input">
+          {LOCK}
           <input
             id="password"
             name="password"
@@ -36,6 +52,7 @@ export function InviteForm({ token, email }: { token: string; email: string }) {
       <div className="auth-field">
         <label htmlFor="passwordConfirm">Repeat password</label>
         <div className="auth-input">
+          {LOCK}
           <input
             id="passwordConfirm"
             name="passwordConfirm"

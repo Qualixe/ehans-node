@@ -10,7 +10,30 @@ const INK = '#211913';
 const MUTED = '#6c6c6c';
 const PAGE = '#fcf7f5';
 const LINE = '#efe6e2';
-const FONT = "Figtree, 'DM Sans', 'Segoe UI', Helvetica, Arial, sans-serif";
+/** The storefront's fonts: Figtree, Hind Siliguri for Bangla; Helvetica / Arial where fonts can't load (Gmail). */
+const FONT = "Figtree, 'Hind Siliguri', 'Segoe UI', Helvetica, Arial, sans-serif";
+const FONT_WEIGHTS: [number, string][] = [
+  [400, 'Regular'],
+  [500, 'Medium'],
+  [600, 'SemiBold'],
+  [700, 'Bold'],
+];
+
+/**
+ * The storefront's own font files (/assets/fonts), by absolute URL. Apple Mail, iOS, Outlook for
+ * Mac, Samsung Mail and Thunderbird load them; Gmail and Outlook for Windows use the fallbacks.
+ */
+function fontFaces(origin: string): string {
+  if (!/^https?:\/\//.test(origin)) return '';
+  const face = (family: string, file: string, weight: number, range = '') =>
+    `@font-face{font-family:'${family}';font-style:normal;font-weight:${weight};font-display:swap;src:url('${origin}/assets/fonts/${file}.ttf') format('truetype')${range}}`;
+  const bangla = ';unicode-range:U+0964-0965,U+0980-09FE,U+200C-200D,U+25CC';
+  return FONT_WEIGHTS.map(
+    ([w, name]) =>
+      face('Figtree', `Figtree-${name}`, w) +
+      face('Hind Siliguri', `HindSiliguri-${name}`, w, bangla),
+  ).join('');
+}
 
 export const escapeHtml = (value: string) =>
   value
@@ -20,14 +43,29 @@ export const escapeHtml = (value: string) =>
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
 
-/** The logo email apps can show: PNG / JPG / GIF by absolute URL (not SVG or WebP); else none. */
-export function emailLogo(logo: string | null | undefined, origin: string): string | null {
-  const path = (logo ?? '').split('?')[0] ?? '';
-  // the launch logo is WebP: a PNG copy sits next to it
-  const png = path.replace(/\/ehans-mart-logo\.webp$/, '/ehans-mart-logo.png');
-  if (!/\.(png|jpe?g|gif)$/i.test(png)) return null;
-  if (/^https:\/\//.test(png)) return png;
-  return png.startsWith('/') && origin ? `${origin}${png}` : null;
+/** Bundled PNG copy of the launch logo (DEFAULT_EMAIL_LOGO in @ehans/shared). */
+const FALLBACK_LOGO = '/assets/live/brand/ehans-mart-logo.png';
+
+const absolute = (path: string, origin: string): string | null => {
+  const clean = path.split('?')[0] ?? '';
+  if (!/\.(png|jpe?g|gif)$/i.test(clean)) return null;
+  if (clean.startsWith('https://')) return clean;
+  return clean.startsWith('/') && origin ? `${origin}${clean}` : null;
+};
+
+/**
+ * The logo email apps can show (PNG / JPG / GIF by absolute URL; Gmail and Outlook don't show SVG
+ * or WebP): the email copy made at upload, else the logo itself, else the bundled PNG logo.
+ */
+export function emailLogo(
+  store: { logo?: string | null; emailLogo?: string | null } | null | undefined,
+  origin: string,
+): string | null {
+  return (
+    absolute(store?.emailLogo ?? '', origin) ??
+    absolute(store?.logo ?? '', origin) ??
+    absolute(FALLBACK_LOGO, origin)
+  );
 }
 
 export interface EmailContent {
@@ -86,7 +124,7 @@ export function renderEmail(c: EmailContent): string {
     ? `<p style="margin:0 0 8px;font:400 12px/1.5 ${FONT};color:${MUTED}">Button not working? Copy this link into your browser:<br><a href="${e(c.button.url)}" style="color:${BRAND};word-break:break-all">${e(c.button.url)}</a></p>`
     : '';
   return `<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${e(c.heading)}</title></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${e(c.heading)}</title><style>${fontFaces(c.origin)}body,table,td,p,a,h1{font-family:${FONT}}</style></head>
 <body style="margin:0;padding:0;background:${PAGE}">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0">${e(c.preheader)}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${PAGE}" style="background:${PAGE}"><tr><td align="center" style="padding:32px 14px">

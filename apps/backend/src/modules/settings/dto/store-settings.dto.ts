@@ -35,7 +35,7 @@ import {
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 
 /** Settings → Store settings (the logo and icon are saved separately, under Branding). */
-export class StoreSettingsDto implements Omit<StoreSettings, 'logo' | 'favicon'> {
+export class StoreSettingsDto implements Omit<StoreSettings, 'logo' | 'emailLogo' | 'favicon'> {
   @ApiProperty({ example: 'Ehans Mart' })
   @Transform(trim)
   @IsString()

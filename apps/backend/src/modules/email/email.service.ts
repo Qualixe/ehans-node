@@ -126,7 +126,7 @@ export class EmailService implements OnModuleInit {
     return renderEmail({
       ...content,
       storeName: store.name,
-      logoUrl: emailLogo(store.logo, origin),
+      logoUrl: emailLogo(store, origin),
       origin,
     });
   }

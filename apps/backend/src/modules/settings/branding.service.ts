@@ -9,6 +9,8 @@ export const MAX_FAVICON_BYTES = 512 * 1024;
 
 export interface BrandingChange {
   logo?: UploadedImage;
+  /** PNG copy of an SVG / WebP logo for emails (drawn by the admin's browser); only with logo. */
+  emailLogo?: UploadedImage;
   favicon?: UploadedImage;
   /** Go back to the bundled logo / icon. */
   resetLogo?: boolean;
@@ -43,13 +45,21 @@ export class BrandingService {
 
     const current = await this.settings.store();
     let logo = current.logo;
+    let emailLogo = current.emailLogo;
     let favicon = current.favicon;
 
     if (change.logo) {
+      if (change.emailLogo && detectImage(change.emailLogo.buffer)?.ext !== 'png') {
+        throw new BadRequestException(['The email copy of the logo must be a PNG.']);
+      }
       logo = (await this.uploads.storeImage(change.logo, 'branding', undefined, { svg: true }))
         .path;
+      emailLogo = change.emailLogo
+        ? (await this.uploads.storeImage(change.emailLogo, 'branding')).path
+        : '';
     } else if (change.resetLogo) {
       logo = DEFAULT_LOGO;
+      emailLogo = '';
     }
     if (change.favicon) {
       favicon = (await this.uploads.storeImage(change.favicon, 'branding', MAX_FAVICON_BYTES)).path;
@@ -57,7 +67,7 @@ export class BrandingService {
       favicon = DEFAULT_FAVICON;
     }
 
-    const saved = await this.settings.setStore({ ...current, logo, favicon });
+    const saved = await this.settings.setStore({ ...current, logo, emailLogo, favicon });
     // the old logo / icon stay in Content → Files
     this.logger.log('branding updated', {
       logo: Boolean(change.logo || change.resetLogo),

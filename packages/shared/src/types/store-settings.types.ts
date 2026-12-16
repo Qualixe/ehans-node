@@ -22,6 +22,11 @@ export interface StoreSettings {
   aovTarget: number;
   /** Settings → Branding: header/footer/sign-in logo (an /uploads/branding/… path or the bundled one). */
   logo: string;
+  /**
+   * PNG copy of the logo for emails (email apps don't show SVG or WebP), made by the browser when
+   * an SVG / WebP logo is uploaded. Empty = the logo itself when it is PNG / JPG, else the bundled PNG.
+   */
+  emailLogo: string;
   /** Browser-tab icon, served through /brand/icon. */
   favicon: string;
   /** Product page "Buy it now": true = the quick checkout popup, false = add to cart and open /checkout. */
@@ -33,6 +38,8 @@ export interface StoreSettings {
 /** Branding defaults: the files the shop launched with (bundled in the frontend). */
 export const DEFAULT_LOGO = '/assets/live/brand/ehans-mart-logo.webp';
 export const DEFAULT_FAVICON = '/assets/images/fav.png';
+/** PNG copy of DEFAULT_LOGO for emails. */
+export const DEFAULT_EMAIL_LOGO = '/assets/live/brand/ehans-mart-logo.png';
 
 /** What the storefront may read (no internal targets). */
 export type PublicStoreSettings = Omit<StoreSettings, 'aovTarget'>;
@@ -48,6 +55,7 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   deliveryOutsideDhaka: 130,
   aovTarget: 1500,
   logo: DEFAULT_LOGO,
+  emailLogo: '',
   favicon: DEFAULT_FAVICON,
   quickBuy: true,
   buyNowButton: true,

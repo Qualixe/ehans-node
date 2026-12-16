@@ -45,6 +45,11 @@ const nextConfig: NextConfig = {
           { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
         ],
       },
+      // The shop's fonts may be loaded from other origins: the store's HTML emails use them.
+      {
+        source: '/assets/fonts/:file*',
+        headers: [{ key: 'Access-Control-Allow-Origin', value: '*' }],
+      },
       // Storefront CSP: only rules that change nothing the shop does (no plugins, no injected
       // <base>, never framed: same as X-Frame-Options). /lp and /admin are left out: their srcdoc
       // frames show the admin's own HTML and would inherit the policy.

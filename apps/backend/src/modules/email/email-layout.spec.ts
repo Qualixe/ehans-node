@@ -2,19 +2,29 @@ import { describe, expect, it } from 'vitest';
 import { emailLogo, renderEmail } from './email-layout.js';
 
 describe('emailLogo', () => {
-  it('uses the PNG copy of the launch WebP logo, absolute', () => {
-    expect(emailLogo('/assets/live/brand/ehans-mart-logo.webp', 'https://shop.example.com')).toBe(
-      'https://shop.example.com/assets/live/brand/ehans-mart-logo.png',
+  const o = 'https://s.example.com';
+
+  it('uses the email copy made at upload first', () => {
+    expect(
+      emailLogo({ logo: '/uploads/branding/a.svg', emailLogo: '/uploads/branding/b.png' }, o),
+    ).toBe(`${o}/uploads/branding/b.png`);
+  });
+
+  it('keeps PNG / JPG logos as they are', () => {
+    expect(emailLogo({ logo: '/uploads/branding/a.png?v=2', emailLogo: '' }, o)).toBe(
+      `${o}/uploads/branding/a.png`,
     );
   });
 
-  it('keeps PNG / JPG uploads, drops SVG, WebP and missing ones', () => {
-    expect(emailLogo('/uploads/branding/a.png?v=2', 'https://s.example.com')).toBe(
-      'https://s.example.com/uploads/branding/a.png',
-    );
-    expect(emailLogo('/uploads/branding/a.svg', 'https://s.example.com')).toBeNull();
-    expect(emailLogo('/uploads/branding/a.webp', 'https://s.example.com')).toBeNull();
-    expect(emailLogo(undefined, 'https://s.example.com')).toBeNull();
+  it('falls back to the bundled PNG logo for SVG, WebP or no logo', () => {
+    const png = `${o}/assets/live/brand/ehans-mart-logo.png`;
+    expect(emailLogo({ logo: '/uploads/branding/a.svg', emailLogo: '' }, o)).toBe(png);
+    expect(emailLogo({ logo: '/assets/live/brand/ehans-mart-logo.webp' }, o)).toBe(png);
+    expect(emailLogo(undefined, o)).toBe(png);
+  });
+
+  it('gives no picture without the shop address', () => {
+    expect(emailLogo({ logo: '/uploads/branding/a.png' }, '')).toBeNull();
   });
 });
 
@@ -55,5 +65,12 @@ describe('renderEmail', () => {
 
   it('falls back to the store name without a logo', () => {
     expect(renderEmail({ ...base, logoUrl: null })).toContain('>Ehans Mart</span>');
+  });
+
+  it("loads the storefront's fonts from the shop", () => {
+    const html = renderEmail(base);
+    expect(html).toContain("src:url('https://shop.example.com/assets/fonts/Figtree-Bold.ttf')");
+    expect(html).toContain("font-family:'Hind Siliguri'");
+    expect(renderEmail({ ...base, origin: '' })).not.toContain('@font-face');
   });
 });

@@ -22,10 +22,12 @@ export class SettingsMediaUsage implements OnModuleInit {
   /** "Replace file" in Files: the logo or the browser-tab icon. */
   private async replace(from: string, to: MediaReplacement): Promise<void> {
     const store = await this.settings.store();
-    if (store.logo !== from && store.favicon !== from) return;
+    if (store.logo !== from && store.emailLogo !== from && store.favicon !== from) return;
     await this.settings.setStore({
       ...store,
       logo: store.logo === from ? to.path : store.logo,
+      // a new logo makes the old email copy stale: emails fall back until the next Branding upload
+      emailLogo: store.emailLogo === from ? to.path : store.logo === from ? '' : store.emailLogo,
       favicon: store.favicon === from ? to.path : store.favicon,
     });
   }
@@ -35,6 +37,9 @@ export class SettingsMediaUsage implements OnModuleInit {
     const href = '/admin/settings/branding';
     return [
       { path: store.logo, use: { label: 'Store logo', href } },
+      ...(store.emailLogo
+        ? [{ path: store.emailLogo, use: { label: 'Store logo (email copy)', href } }]
+        : []),
       { path: store.favicon, use: { label: 'Browser-tab icon', href } },
     ];
   }
