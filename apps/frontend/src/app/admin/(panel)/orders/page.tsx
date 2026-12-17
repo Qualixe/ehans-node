@@ -1,7 +1,7 @@
 import {
   canManage,
   ORDER_SOURCES,
-  ORDER_STATUSES,
+  PANEL_TABS,
   PANEL_DATE_RANGES,
   type PanelDateRange,
   type PanelFilters,
@@ -26,7 +26,7 @@ const date = (v: unknown) =>
 export default async function OrdersPage({ searchParams }: PageProps<'/admin/orders'>) {
   const sp = await searchParams;
   const filters: PanelFilters = {
-    tab: oneOf<PanelTab>(['all', 'dup', 'blocked', ...ORDER_STATUSES], sp.tab),
+    tab: oneOf<PanelTab>(PANEL_TABS, sp.tab),
     date: oneOf<PanelDateRange>(Object.keys(PANEL_DATE_RANGES), sp.date),
     from: date(sp.from),
     to: date(sp.to),

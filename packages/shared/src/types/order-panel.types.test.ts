@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { parseBlockValue } from './order-panel.types.ts';
+import { ORDER_STATUSES } from './admin.types.ts';
+import { PANEL_TABS, parseBlockValue } from './order-panel.types.ts';
 
 test('block list: phone numbers are stored as 01XXXXXXXXX', () => {
   for (const raw of [
@@ -21,4 +22,8 @@ test('block list: IPv4 and IPv6 addresses', () => {
 test('block list: anything else is refused', () => {
   for (const raw of ['', 'hello', '0171234567', '01212345678', '300.1.1.1', 'type', '12:30'])
     assert.equal(parseBlockValue(raw), null, raw);
+});
+
+test('panel tabs: all, every status in order, then the extra tabs', () => {
+  assert.deepEqual(PANEL_TABS, ['all', ...ORDER_STATUSES, 'dup', 'blocked', 'unprinted']);
 });

@@ -455,6 +455,7 @@ function Panel({
     ...ORDER_STATUSES.map((s) => [s, ORDER_STATUS_LABELS[s]] as [PanelTab, string]),
     ['dup', 'Duplicates'],
     ['blocked', 'Blocked'],
+    ['unprinted', 'Not printed'],
   ];
   const tab = filters.tab ?? 'all';
   const allChecked = rows.length > 0 && rows.every((o) => selected.has(o.number));

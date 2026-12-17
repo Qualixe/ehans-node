@@ -41,6 +41,7 @@ describe('Remove courier booking', () => {
       consignmentId: null,
       trackingNumber: null,
       courierStatus: null,
+      slipPrintedAt: null,
       status: 'READY',
     });
     expect((t.event.mock.calls[0]![0] as { data: { text: string } }).data.text).toBe(

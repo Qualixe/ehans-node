@@ -25,6 +25,7 @@ import {
   type PanelOrderRow,
   type PanelOrdersPage,
   type PanelTab,
+  UNPRINTED_STATUSES,
   parseBlockValue,
   type SmsEvent,
   POS_MAX_QUANTITY,
@@ -47,6 +48,12 @@ export const releases = (s: OrderStatusName) => NOT_SALE_STATUSES.includes(s);
 const OPEN_DB = OPEN_STATUSES.map(toDb);
 const SALE_DB = ORDER_STATUSES.filter((s) => !NOT_SALE_STATUSES.includes(s)).map(toDb);
 const label = (s: OrderStatusName) => ORDER_STATUS_LABELS[s];
+/** "Not printed" tab: booked with a courier, still Ready / Shipped, slip not printed yet */
+const UNPRINTED_WHERE: Prisma.OrderWhereInput = {
+  consignmentId: { not: null },
+  slipPrintedAt: null,
+  status: { in: UNPRINTED_STATUSES.map(toDb) },
+};
 /** Status changes that text the customer (Settings → SMS decides which are on). */
 const SMS_FOR_STATUS: Partial<Record<OrderStatusName, SmsEvent>> = {
   confirmed: 'confirmed',
@@ -158,6 +165,7 @@ export class OrderPanelService {
       statusCounts,
       dupInRange,
       blockedInRange,
+      unprintedInRange,
       allInRange,
       summary,
       kpis,
@@ -175,6 +183,7 @@ export class OrderPanelService {
       this.prisma.order.groupBy({ by: ['status'], where: inRange, _count: { _all: true } }),
       this.prisma.order.count({ where: { AND: [inRange, { id: { in: dupIds } }] } }),
       this.prisma.order.count({ where: { AND: [inRange, blockedWhere] } }),
+      this.prisma.order.count({ where: { AND: [inRange, UNPRINTED_WHERE] } }),
       this.prisma.order.count({ where: inRange }),
       this.prisma.order.aggregate({
         where: { AND: [where, { status: { in: SALE_DB } }] },
@@ -190,6 +199,7 @@ export class OrderPanelService {
       ...ORDER_STATUSES.map((s) => [s, 0]),
       ['dup', dupInRange],
       ['blocked', blockedInRange],
+      ['unprinted', unprintedInRange],
     ]) as Record<PanelTab, number>;
     for (const c of statusCounts) tabs[fromDb(c.status)] = c._count._all;
 
@@ -229,6 +239,7 @@ export class OrderPanelService {
     const and: Prisma.OrderWhereInput[] = [];
     if (f.tab === 'dup') and.push({ id: { in: dupIds } });
     else if (f.tab === 'blocked') and.push(blockedWhere);
+    else if (f.tab === 'unprinted') and.push(UNPRINTED_WHERE);
     else if (f.tab && f.tab !== 'all') and.push({ status: toDb(f.tab) });
 
     if (f.assignee === 'none') and.push({ assignedToId: null });
@@ -445,6 +456,7 @@ export class OrderPanelService {
             consignmentId: o.consignmentId,
             trackingCode: o.trackingNumber,
             status: o.courierStatus,
+            printedAt: o.slipPrintedAt?.toISOString() ?? null,
           }
         : o.courier
           ? {
@@ -453,6 +465,7 @@ export class OrderPanelService {
               consignmentId: null,
               trackingCode: o.trackingNumber,
               status: null,
+              printedAt: o.slipPrintedAt?.toISOString() ?? null,
             }
           : null,
       notes: {
@@ -740,6 +753,18 @@ export class OrderPanelService {
           : undefined,
       )
       .catch(() => undefined);
+  }
+
+  /**
+   * The slip / invoice print page was printed: booked parcels among these orders leave the
+   * "Not printed" tab (the first print time is kept).
+   */
+  async markPrinted(numbers: string[]): Promise<number> {
+    const r = await this.prisma.order.updateMany({
+      where: { number: { in: numbers }, consignmentId: { not: null }, slipPrintedAt: null },
+      data: { slipPrintedAt: new Date() },
+    });
+    return r.count;
   }
 
   async bulkStatus(numbers: string[], status: OrderStatusName, actor: AdminUser) {

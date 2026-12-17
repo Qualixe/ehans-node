@@ -102,6 +102,9 @@ eCommerce **modular monolith** in a pnpm workspace:
   courier consignment ID else the order number from `qrMatrix()` in `@ehans/shared`, no external script). `/admin/orders/incomplete`: storefront drafts saved once a valid phone is typed
   (`incomplete_checkouts`; "recovered" only when staff make the order from it with "Make order"; when the
   shopper orders on their own the draft is deleted, `IncompleteService.completedBy`). `/admin/pos` = Manual orders. Backend:
+  **Not printed** tab (`PANEL_TABS` `unprinted`, `orders.slip_printed_at`): after a courier booking the courier popup asks
+  "Print the slip now?" (slip / invoice / Later); booked Ready/Shipped orders stay in the tab until `/admin/print` is printed
+  (`afterprint` → `POST admin/order-panel/printed`); a new booking or removing it clears the flag.
   `OrderPanelService` (`/admin/order-panel/*`), `IncompleteService`, courier booking through `modules/couriers`
   (Steadfast + Pathao merchant APIs; keys in Settings → Couriers, app_settings key `couriers`, loaded at start and
   after each save, falling back to `STEADFAST_*` / `PATHAO_*` env; only real consignments; bulk = Steadfast).

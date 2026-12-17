@@ -67,7 +67,27 @@ export const PANEL_DATE_RANGES = {
 } as const;
 export type PanelDateRange = keyof typeof PANEL_DATE_RANGES;
 
-export type PanelTab = OrderStatusName | 'all' | 'dup' | 'blocked';
+export type PanelTab = OrderStatusName | 'all' | 'dup' | 'blocked' | 'unprinted';
+/** every tab, in order (the statuses as `ORDER_STATUSES`; spelled out: this file imports types only) */
+export const PANEL_TABS: readonly PanelTab[] = [
+  'all',
+  'pending',
+  'confirmed',
+  'no_answer',
+  'follow_up',
+  'ready',
+  'shipped',
+  'delivered',
+  'partial',
+  'returned',
+  'fake',
+  'cancelled',
+  'dup',
+  'blocked',
+  'unprinted',
+];
+/** "Not printed": booked with a courier, still Ready / Shipped, slip not printed yet. */
+export const UNPRINTED_STATUSES: readonly OrderStatusName[] = ['ready', 'shipped'];
 
 export interface PanelFilters {
   tab?: PanelTab;
@@ -148,6 +168,8 @@ export interface PanelOrderRow {
     consignmentId: string | null;
     trackingCode: string | null;
     status: string | null;
+    /** when its slip / invoice was printed; null = waiting in "Not printed" */
+    printedAt: string | null;
   } | null;
   notes: {
     count: number;

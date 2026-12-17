@@ -154,6 +154,18 @@ export async function bookCourier(
   );
 }
 
+/** The print page was printed: booked parcels leave the "Not printed" tab. */
+export async function markSlipsPrinted(numbers: string[]) {
+  return run(
+    () =>
+      adminApi<{ updated: number }>('/order-panel/printed', {
+        method: 'POST',
+        ...json({ numbers }),
+      }),
+    'Could not save that the slips were printed.',
+  );
+}
+
 export async function bookCourierBulk(numbers: string[], courier = 'steadfast') {
   return run(
     () =>

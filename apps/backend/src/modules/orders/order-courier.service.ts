@@ -89,6 +89,8 @@ export class OrderCourierService {
           courierFee: booking.fee,
           codAmount: cod,
           courierSentAt: new Date(),
+          // a new CN needs a new slip: the order waits in "Not printed"
+          slipPrintedAt: null,
           status: OrderStatus.SHIPPED,
         },
       }),
@@ -186,6 +188,7 @@ export class OrderCourierService {
           codAmount: null,
           courierSentAt: null,
           courierSyncedAt: null,
+          slipPrintedAt: null,
           ...(status === 'shipped' ? { status: OrderStatus.READY } : {}),
         },
       }),

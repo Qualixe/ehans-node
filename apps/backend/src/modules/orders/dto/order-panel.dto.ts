@@ -4,6 +4,7 @@ import {
   BLOCK_IMPORT_MAX,
   ORDER_SOURCES,
   ORDER_STATUSES,
+  PANEL_TABS,
   type OrderStatusName,
   PANEL_DATE_RANGES,
   type PanelDateRange,
@@ -38,7 +39,7 @@ const phone = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.replace(/[\s\-()]/g, '').replace(/^\+?88(?=01)/, '') : value;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const ORDER_NUMBER = /^[A-Z]{2}\d{6}[A-Z0-9]{5}$/;
-const TABS = ['all', 'dup', 'blocked', ...ORDER_STATUSES];
+const TABS = [...PANEL_TABS];
 const PHONE_MESSAGE = 'Mobile number should be 11 digits and start with 01.';
 
 export class PanelListQueryDto {

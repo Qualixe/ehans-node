@@ -128,6 +128,13 @@ export class OrderPanelController {
     return { updated: await this.trash.purge(body.numbers, admin) };
   }
 
+  @Post('printed')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Slips / invoices printed: booked parcels leave the "Not printed" tab' })
+  async printed(@Body() body: TrashNumbersDto) {
+    return { updated: await this.panel.markPrinted(body.numbers) };
+  }
+
   @Get('hint')
   @ApiOperation({ summary: 'Blocked? Returning customer? Open orders? (under the phone field)' })
   hint(@Query() q: PanelHintQueryDto): Promise<CustomerHint> {

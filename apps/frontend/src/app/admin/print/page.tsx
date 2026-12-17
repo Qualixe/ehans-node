@@ -3,6 +3,7 @@ import { connection } from 'next/server';
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { PrintButton } from '../invoice/[number]/print-button';
+import { MarkPrinted } from './mark-printed';
 import { adminApi } from '@/lib/admin/session';
 import type { PanelSettings, PublicStoreSettings } from '@ehans/shared';
 import { getStoreSettings } from '@/lib/store-settings';
@@ -459,6 +460,11 @@ async function Sheets({
           <span style={{ color: '#a8690f', fontWeight: 600 }}>{noCn} without courier CN</span>
         ) : null}
         <PrintButton label={type === 'slip' ? 'Print slips' : 'Print invoices'} />
+        <MarkPrinted
+          numbers={orders
+            .filter((o) => o.courier?.consignmentId && !o.courier.printedAt)
+            .map((o) => o.number)}
+        />
       </div>
       {!orders.length ? (
         <p className="muted" style={{ textAlign: 'center' }}>

@@ -801,6 +801,8 @@ export function CourierModal({
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const ready = couriers.find((c) => c.id === pick)?.ready ?? false;
+  // booked: ask to print the slips now (not printed = the order waits in "Not printed")
+  const [booked, setBooked] = useState<{ numbers: string[]; failed: string | null } | null>(null);
 
   // Pathao needs city + zone: load the lists, guess the city from the district
   useEffect(() => {
@@ -847,6 +849,7 @@ export function CourierModal({
         });
         if (!r.ok) return setError(r.error);
         toast(`Parcel booked · CN ${r.data.consignmentId}`);
+        setBooked({ numbers: [one.number], failed: null });
       } else {
         const r = await bookCourierBulk(
           list.map((o) => o.number),
@@ -856,12 +859,52 @@ export function CourierModal({
         toast(
           `${r.data.booked.length} parcels booked${r.data.failed.length ? ` · ${r.data.failed.length} failed` : ''}`,
         );
-        if (r.data.failed.length)
-          return setError(r.data.failed.map((f) => `#${f.number}: ${f.reason}`).join(' · '));
+        const failed = r.data.failed.length
+          ? r.data.failed.map((f) => `#${f.number}: ${f.reason}`).join(' · ')
+          : null;
+        if (!r.data.booked.length) return setError(failed);
+        setBooked({ numbers: r.data.booked, failed });
       }
-      onDone();
     });
   };
+
+  if (booked) {
+    const n = booked.numbers.length;
+    const open = (type: 'slip' | 'invoice') => {
+      window.open(`/admin/print?type=${type}&numbers=${booked.numbers.join(',')}`, '_blank');
+      onDone();
+    };
+    return (
+      <Modal
+        title={n > 1 ? `${n} parcels booked` : `Parcel booked · #${booked.numbers[0]}`}
+        subtitle="Print the slip now?"
+        onClose={onDone}
+        footer={
+          <>
+            <button type="button" className="btn" onClick={onDone}>
+              Later
+            </button>
+            <button type="button" className="btn" onClick={() => open('invoice')}>
+              Print invoice{n > 1 ? 's' : ''}
+            </button>
+            <button type="button" className="btn primary" onClick={() => open('slip')}>
+              Print slip{n > 1 ? 's' : ''}
+            </button>
+          </>
+        }
+      >
+        <p className="small" style={{ margin: 0 }}>
+          {n > 1 ? 'These orders stay' : 'The order stays'} in the <b>Not printed</b> tab until
+          {n > 1 ? ' their slips are' : ' its slip is'} printed.
+        </p>
+        {booked.failed ? (
+          <p className="small" style={{ margin: '10px 0 0', color: 'var(--bad)' }}>
+            Not booked: {booked.failed}
+          </p>
+        ) : null}
+      </Modal>
+    );
+  }
 
   if (list.length && !connected.length) {
     return (

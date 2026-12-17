@@ -481,6 +481,8 @@ model Order {
   codAmount          Int?         @map("cod_amount")
   courierSentAt      DateTime?    @map("courier_sent_at") @db.Timestamptz(3)
   courierSyncedAt    DateTime?    @map("courier_synced_at") @db.Timestamptz(3)
+  /// When the parcel slip / invoice was printed after the courier booking; null = "Not printed" tab.
+  slipPrintedAt      DateTime?    @map("slip_printed_at") @db.Timestamptz(3)
   /// The courier paid this parcel's COD to us ("Mark received" on Courier & COD).
   codSettledAt       DateTime?    @map("cod_settled_at") @db.Timestamptz(3)
   couponCode         String?      @map("coupon_code")
