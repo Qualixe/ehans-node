@@ -104,8 +104,12 @@ export function CheckoutView() {
       initialError={paymentError}
       blocked={stale.length ? 'কার্টের একটি পণ্য আপডেট হচ্ছে — একটু অপেক্ষা করুন' : null}
       onRemoveLine={(productId, variantId) => {
+        // the quote names the single "Default Title" variant of a product without options,
+        // while its cart line has no variant: a line without one matches any variant
         for (const i of items) {
-          if (i.productId === productId && (i.variantId ?? null) === variantId) remove(i.id);
+          if (i.productId === productId && (!i.variantId || i.variantId === variantId)) {
+            remove(i.id);
+          }
         }
       }}
     />

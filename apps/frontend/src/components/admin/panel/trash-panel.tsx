@@ -200,6 +200,7 @@ function Panel({ rows, manage }: { rows: TrashedOrderRow[]; manage: boolean }) {
             toast(
               purge.length > 1 ? `${r.data.updated} orders deleted` : `Order #${purge[0]} deleted`,
             );
+            setPurge(null);
             setSelected(new Set());
             router.refresh();
           }}
