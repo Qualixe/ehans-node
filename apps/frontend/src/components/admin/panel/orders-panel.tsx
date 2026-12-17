@@ -995,7 +995,8 @@ function SourceTags({ o }: { o: PanelOrderRow }) {
   const src = SRC[o.source] ?? { c: '#5E6470', i: 'globe' as DemoIconName };
   return (
     <div className="src-line">
-      {o.manual ? (
+      {o.recovered ? null : o.manual ? (
+        // a recovered checkout shows only its "Recovered" tag
         <span className="src-tag manual" title={`Manual order via ${o.source}`}>
           Manual · {SHORT[o.source] ?? o.source}
         </span>

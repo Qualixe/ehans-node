@@ -17,7 +17,15 @@ import {
   TRX_ID_PATTERN,
 } from '@ehans/shared';
 import { useRouter } from 'next/navigation';
-import { type FormEvent, type ReactNode, useEffect, useRef, useState, useTransition } from 'react';
+import {
+  type FormEvent,
+  Fragment,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+  useTransition,
+} from 'react';
 import {
   checkoutSessionKey,
   resetCheckoutSession,
@@ -34,6 +42,7 @@ import { placeOrder } from '@/lib/checkout-actions';
 import { paymentOptions, quoteCheckout } from '@/lib/checkout-quote';
 import { countLandingView } from '@/lib/landing-actions';
 import { trackEvent } from '@/lib/tracking';
+import { landingOptions, optionChips } from './variant-options';
 
 /** "৳1,150" */
 const tk = (n: number) => `৳${Math.round(n).toLocaleString('en-US')}`;
@@ -800,21 +809,44 @@ export function LandingTemplate({
                 ) : null}
                 {hasOptions && bundles.length ? (
                   <>
-                    <p className="lbl">{product.options.map((o) => o.name).join(' / ')}</p>
-                    <div className="vopts">
-                      {product.variants.map((v) => (
-                        <button
-                          key={v.id}
-                          type="button"
-                          className={v.id === variantId ? 'on' : undefined}
-                          aria-pressed={v.id === variantId}
-                          disabled={v.stock <= 0}
-                          onClick={() => setVariantId(v.id)}
-                        >
-                          {v.title}
-                        </button>
-                      ))}
-                    </div>
+                    {product.options.length === 1 ? (
+                      <p className="lbl">{product.options[0]!.name}</p>
+                    ) : null}
+                    {/* each option as the product page shows it: buttons, colours or pictures;
+                        with several options each row has its own heading */}
+                    {landingOptions(product.options, product.variants).map((values, i) => (
+                      <Fragment key={product.options[i]!.name}>
+                        {product.options.length > 1 ? (
+                          <p className="lbl">{product.options[i]!.name}</p>
+                        ) : null}
+                        <div className="vopts">
+                          {optionChips(values, i, product.variants, variant).map((c) => (
+                            <button
+                              key={c.value}
+                              type="button"
+                              className={
+                                [c.on ? 'on' : '', c.color ? 'sw' : c.image ? 'im' : '']
+                                  .filter(Boolean)
+                                  .join(' ') || undefined
+                              }
+                              aria-pressed={c.on}
+                              aria-label={c.color || c.image ? c.value : undefined}
+                              title={c.color || c.image ? c.value : undefined}
+                              disabled={!c.target}
+                              onClick={() => c.target && setVariantId(c.target)}
+                            >
+                              {c.color ? (
+                                <span className="s" style={{ background: c.color }}></span>
+                              ) : c.image ? (
+                                <img src={c.image} alt="" />
+                              ) : (
+                                c.value
+                              )}
+                            </button>
+                          ))}
+                        </div>
+                      </Fragment>
+                    ))}
                   </>
                 ) : null}
                 {!bundles.length && !hasOptions ? (

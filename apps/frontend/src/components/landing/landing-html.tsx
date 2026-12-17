@@ -26,6 +26,7 @@ import { paymentOptions, quoteCheckout } from '@/lib/checkout-quote';
 import { countLandingView } from '@/lib/landing-actions';
 import { trackEvent } from '@/lib/tracking';
 import { buildLandingDocument, type EmbedConfig } from './checkout-embed';
+import { landingOptions } from './variant-options';
 
 // Dhaka first, then Bangla order (as the design's district list)
 const DISTRICT_CHOICES = [...DISTRICTS]
@@ -137,7 +138,14 @@ export function LandingHtml({
       packKey: bundles.length
         ? `b${(bundles.find((b) => b.isDefault) ?? bundles[0])!.quantity}`
         : (firstVariant?.id ?? 'one'),
-      variants: variants.map((v) => ({ id: v.id, title: v.title, stock: v.stock })),
+      variants: variants.map((v) => ({
+        id: v.id,
+        title: v.title,
+        stock: v.stock,
+        opts: v.options,
+      })),
+      options: variants.length ? landingOptions(product.options, variants) : [],
+      optionNames: variants.length ? product.options.map((o) => o.name) : [],
       variantId: firstVariant?.id ?? null,
       bundles: bundles.length > 0,
       qtyBox: !bundles.length && !variants.length,

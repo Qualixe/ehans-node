@@ -112,8 +112,9 @@ export class LandingService {
       showPackText: page.showPackText,
       customHtml: page.customHtml,
       reviews: page.showReviews ? await this.catalog.approvedReviews(page.productId) : [],
-      // Bundle & Save on: the product as it is (its bundle prices); else the page's one price
-      product: page.showBundles ? product : withOffer(product, page.offerPrice, page.regularPrice),
+      // the product's own prices and Bundle & Save offers: the landing editor always saves
+      // "Bundle & Save on, catalog prices", so older pages' offer price / switch are not used
+      product,
     };
   }
 
@@ -137,14 +138,14 @@ export class LandingService {
     if (!id || !/^[0-9a-f-]{36}$/i.test(id)) return null;
     const page = await this.prisma.landingPage.findUnique({
       where: { id },
-      select: { id: true, status: true, productId: true, offerPrice: true, showBundles: true },
+      select: { id: true, status: true, productId: true },
     });
     return page?.status === 'live'
       ? {
           id: page.id,
           productId: page.productId,
-          // Bundle & Save pages are priced by the bundles, not one offer price
-          offerPrice: page.showBundles ? null : page.offerPrice,
+          // catalog prices and bundles, as the page shows them (see publicPage)
+          offerPrice: null,
         }
       : null;
   }

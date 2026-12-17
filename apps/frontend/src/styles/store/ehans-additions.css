@@ -1742,6 +1742,7 @@ body:has(.ehans-sb.show) .wa-float { bottom: 90px; }
 .qx .sum .it .rm:hover{background:#fff1f0;color:var(--brand)}
 .qx .sum .it .rm svg{width:15px;height:15px}
 .qx .sum .it .rm.ghost{visibility:hidden}
+.qx .sum .items:not(:has(.rm:not(.ghost))) .rm.ghost{display:none}
 .qx .sum .rows{border-top:1px solid var(--line);padding-top:14px}
 .qx .sum .row{align-items:baseline}
 .qx .sum .row>span:first-child{color:var(--muted)}
