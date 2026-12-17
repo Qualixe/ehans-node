@@ -2,7 +2,8 @@
 
 import type { AdminNotification, AdminNotificationKind } from '@ehans/shared';
 import Link from 'next/link';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { usePathname } from 'next/navigation';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { type DemoIconName, Icon } from './demo-icon';
 
 const ICON: Record<AdminNotificationKind, [DemoIconName, string]> = {
@@ -24,23 +25,36 @@ function ago(iso: string): string {
   return d === 1 ? 'yesterday' : `${d} days ago`;
 }
 
-// "seen up to" time per admin, kept in this browser
+// per admin, kept in this browser: "seen up to" time ("Mark all as read") plus the ids of
+// newer items read one by one (clicked, or their page opened)
 const listeners = new Set<() => void>();
 const seenKey = (userId: string) => `admin.notifications.seen:${userId}`;
-function readSeen(userId: string): string {
+const readKey = (userId: string) => `admin.notifications.read:${userId}`;
+function load(key: string): string {
   try {
-    return localStorage.getItem(seenKey(userId)) ?? '';
+    return localStorage.getItem(key) ?? '';
   } catch {
     return '';
   }
 }
-function writeSeen(userId: string, iso: string) {
+function save(entries: [string, string | null][]) {
   try {
-    localStorage.setItem(seenKey(userId), iso);
+    for (const [key, value] of entries) {
+      if (value === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, value);
+    }
   } catch {
     /* storage unavailable */
   }
   listeners.forEach((l) => l());
+}
+function parseIds(raw: string): string[] {
+  try {
+    const v: unknown = JSON.parse(raw || '[]');
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
 }
 const subscribe = (l: () => void) => {
   listeners.add(l);
@@ -63,18 +77,42 @@ export function NotificationBell({
   const [toast, setToast] = useState<AdminNotification | null>(null);
   const seen = useSyncExternalStore(
     subscribe,
-    () => readSeen(userId),
+    () => load(seenKey(userId)),
     () => '',
   );
+  const readRaw = useSyncExternalStore(
+    subscribe,
+    () => load(readKey(userId)),
+    () => '',
+  );
+  const read = useMemo(() => new Set(parseIds(readRaw)), [readRaw]);
+  const pathname = usePathname();
   const ref = useRef<HTMLDivElement>(null);
   const known = useRef<Set<string> | null>(null);
-  const unread = items.filter((n) => !seen || n.at > seen);
+  const isNew = (n: AdminNotification) => (!seen || n.at > seen) && !read.has(n.id);
+  const unread = items.filter(isNew);
+
+  /** marks these items read; ids no longer in the feed (or covered by "seen") are dropped */
+  const markRead = (ids: string[]) => {
+    const keep = new Set(items.filter((n) => !seen || n.at > seen).map((n) => n.id));
+    const next = [...new Set([...read, ...ids])].filter((id) => keep.has(id));
+    save([[readKey(userId), next.length ? JSON.stringify(next) : null]]);
+  };
+
+  // opening an item's page (from the bell, a list or a link) counts as reading it
+  useEffect(() => {
+    const here = items.filter((n) => n.href === pathname && isNew(n)).map((n) => n.id);
+    if (here.length) markRead(here);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname, items, seen, readRaw]);
 
   // something new arrived since the last check: show it briefly
   useEffect(() => {
     const ids = new Set(items.map((n) => n.id));
     if (known.current) {
-      const fresh = items.find((n) => !known.current!.has(n.id) && (!seen || n.at > seen));
+      const fresh = items.find(
+        (n) => !known.current!.has(n.id) && (!seen || n.at > seen) && !read.has(n.id),
+      );
       if (fresh) {
         setToast(fresh);
         const t = window.setTimeout(() => setToast(null), 6000);
@@ -83,7 +121,7 @@ export function NotificationBell({
       }
     }
     known.current = ids;
-  }, [items, seen]);
+  }, [items, seen, read]);
 
   useEffect(() => {
     if (!open) return;
@@ -102,7 +140,11 @@ export function NotificationBell({
   }, [open]);
 
   const markAll = () => {
-    if (items[0]) writeSeen(userId, items[0].at > seen ? items[0].at : seen);
+    const newest = items.reduce((max, n) => (n.at > max ? n.at : max), seen);
+    save([
+      [seenKey(userId), newest || null],
+      [readKey(userId), null],
+    ]);
   };
 
   return (
@@ -134,13 +176,16 @@ export function NotificationBell({
             {items.length ? (
               items.map((n) => {
                 const [icon, colour] = ICON[n.kind];
-                const isNew = !seen || n.at > seen;
+                const fresh = isNew(n);
                 return (
                   <Link
                     key={n.id}
                     href={n.href}
-                    className={`nb-item${isNew ? ' new' : ''}`}
-                    onClick={() => setOpen(false)}
+                    className={`nb-item${fresh ? ' new' : ''}`}
+                    onClick={() => {
+                      if (fresh) markRead([n.id]);
+                      setOpen(false);
+                    }}
                   >
                     <span className="nb-ic" style={{ color: colour }}>
                       <Icon name={icon} />
@@ -150,7 +195,7 @@ export function NotificationBell({
                       <span className="nb-text">{n.text}</span>
                       <span className="nb-at">{ago(n.at)}</span>
                     </span>
-                    {isNew ? <span className="nb-dot" aria-label="new"></span> : null}
+                    {fresh ? <span className="nb-dot" aria-label="new"></span> : null}
                   </Link>
                 );
               })
@@ -162,7 +207,14 @@ export function NotificationBell({
       ) : null}
       {toast && !open ? (
         <div className="nb-toast" role="status">
-          <Link href={toast.href} className="nb-toast-link" onClick={() => setToast(null)}>
+          <Link
+            href={toast.href}
+            className="nb-toast-link"
+            onClick={() => {
+              markRead([toast.id]);
+              setToast(null);
+            }}
+          >
             <span className="nb-ic" style={{ color: ICON[toast.kind][1] }}>
               <Icon name={ICON[toast.kind][0]} />
             </span>

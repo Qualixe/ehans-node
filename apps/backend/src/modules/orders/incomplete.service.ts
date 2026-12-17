@@ -48,6 +48,12 @@ export class IncompleteService {
       select: { state: true },
     });
     if (existing?.state === 'recovered') return;
+    // a save that arrives just after the shopper's own order is not an incomplete checkout
+    const justOrdered = await this.prisma.order.findFirst({
+      where: { phone, createdById: null, createdAt: { gte: new Date(Date.now() - 10 * 60_000) } },
+      select: { id: true },
+    });
+    if (justOrdered) return;
 
     // names and prices from the catalog; products that vanished are dropped
     let lines: IncompleteItem[] = [];
@@ -91,24 +97,16 @@ export class IncompleteService {
     });
   }
 
-  /** Checkout placed the order: this browser's draft is recovered and linked to it. */
-  async recoveredBy(
-    sessionKey: string | null | undefined,
-    orderId: string,
-    tx?: Prisma.TransactionClient,
-  ): Promise<void> {
+  /**
+   * The shopper placed the order themselves: their draft is no longer an incomplete checkout,
+   * so it is removed (not counted as recovered). Only staff turning a draft into an order
+   * ("Make order", `OrderPanelService.create`) marks it recovered.
+   */
+  async completedBy(sessionKey: string | null | undefined): Promise<void> {
     if (!sessionKey) return;
-    const db = tx ?? this.prisma;
-    const draft = await db.incompleteCheckout.findUnique({
-      where: { sessionKey },
-      select: { id: true, state: true },
+    await this.prisma.incompleteCheckout.deleteMany({
+      where: { sessionKey, state: { not: 'recovered' } },
     });
-    if (!draft || draft.state === 'recovered') return;
-    await db.incompleteCheckout.update({
-      where: { id: draft.id },
-      data: { state: 'recovered', handledAt: new Date() },
-    });
-    await db.order.update({ where: { id: orderId }, data: { recoveredFromId: draft.id } });
   }
 
   async list(

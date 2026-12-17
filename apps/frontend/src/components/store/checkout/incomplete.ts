@@ -23,17 +23,19 @@ export function checkoutSessionKey(): string {
   }
 }
 
-/** After an order is placed the next checkout starts a fresh draft. */
+let timer: number | undefined;
+let last = '';
+
+/** After an order is placed the next checkout starts a fresh draft (a pending save is dropped). */
 export function resetCheckoutSession(): void {
+  window.clearTimeout(timer);
+  last = '';
   try {
     window.localStorage.removeItem(KEY);
   } catch {
     // storage unavailable
   }
 }
-
-let timer: number | undefined;
-let last = '';
 
 /**
  * Saves the shopper's draft once the phone number is valid (debounced): the order panel's

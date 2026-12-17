@@ -466,8 +466,9 @@ export class CheckoutService {
       if (totals.deliveryOffer) await this.deliveryOffers.recordUse(tx, totals.deliveryOffer.id);
       return { order: created, totals };
     });
-    // the shopper finished: their incomplete-checkout draft is recovered
-    await this.incomplete.recoveredBy(input.sessionKey, order.id).catch(() => undefined);
+    // the shopper finished on their own: their draft is not an incomplete checkout any more
+    // (only staff-made orders count as recovered)
+    await this.incomplete.completedBy(input.sessionKey).catch(() => undefined);
     this.logger.log('order placed', { orderId: order.id, mode: input.mode, total: totals.total });
     if (paysOnline) {
       // the shopper pays on the gateway's page; the SMS and the rest wait for its answer

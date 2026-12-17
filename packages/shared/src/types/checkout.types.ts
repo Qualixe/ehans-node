@@ -243,7 +243,7 @@ export interface PlaceOrderRequest {
   paymentPlan?: 50 | 75 | 100;
   /** bKash only: the storefront's callback page (its origin must be an allowed origin) */
   paymentReturnUrl?: string | null;
-  /** The browser's incomplete-checkout draft, marked recovered by this order */
+  /** The browser's incomplete-checkout draft, removed once this order is placed */
   sessionKey?: string | null;
   /** Fraud & security OTP: the code sent by SMS to `phone` */
   otpCode?: string | null;
