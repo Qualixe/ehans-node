@@ -100,7 +100,8 @@ eCommerce **modular monolith** in a pnpm workspace:
   removed staff/products dropped) or deletes forever; `GET admin/order-panel/trash`, `POST …/trash/restore|delete`), duplicates = open orders with the same phone/IP within 72 h, invoices
   and slips at `/admin/print` (default slip = the client's 3 × 4 in packing slip, `@page` 3in 4in, one per page, QR of the
   courier consignment ID else the order number from `qrMatrix()` in `@ehans/shared`, no external script). `/admin/orders/incomplete`: storefront drafts saved once a valid phone is typed
-  (`incomplete_checkouts`; "recovered" only when staff make the order from it with "Make order"; when the
+  (`incomplete_checkouts`; "recovered" only when staff make the order from it with "Make order" (that popup has no
+  Order details box: Confirmed, assigned by the API to the staff member making it); when the
   shopper orders on their own the draft is deleted, `IncompleteService.completedBy`). `/admin/pos` = Manual orders. Backend:
   **Not printed** tab (`PANEL_TABS` `unprinted`, `orders.slip_printed_at`): after a courier booking the courier popup asks
   "Print the slip now?" (slip / invoice / Later); booked Ready/Shipped orders stay in the tab until `/admin/print` is printed

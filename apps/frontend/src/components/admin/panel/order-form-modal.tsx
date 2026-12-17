@@ -133,6 +133,8 @@ export function OrderFormModal({
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const viewers = useOrderViewers(number);
+  /** "Make order" from an incomplete checkout: status, team and source are set automatically. */
+  const recovering = !number && !!seed.recoveredFromId;
 
   useEffect(() => {
     void panelProducts().then((r) => r.ok && setCatalog(r.data));
@@ -230,8 +232,9 @@ export function OrderFormModal({
         altPhone: f.altPhone || null,
         address: f.address,
         district: f.district,
-        status: f.status,
-        assignedToId: f.assignedToId || null,
+        status: recovering ? 'confirmed' : f.status,
+        // recovered orders go to the staff member who makes them (set by the API)
+        assignedToId: recovering ? null : f.assignedToId || null,
         source: f.source,
         payment: f.payment,
         items: f.items.map((i) => ({
@@ -243,7 +246,7 @@ export function OrderFormModal({
         delivery: f.delivery,
         discount: f.discount,
         advance: f.advance,
-        note: note || null,
+        note: recovering ? null : note || null,
         recoveredFromId: f.recoveredFromId ?? null,
       });
       if (!r.ok) return setError(r.error);
@@ -384,80 +387,82 @@ export function OrderFormModal({
             <CustomerHintLine phone={f.phone} hint={phoneOk ? hint : null} />
           </div>
 
-          <div className="panel">
-            <h4>
-              <Icon name="bag" />
-              Order details
-            </h4>
-            <div className="grid2">
+          {recovering ? null : (
+            <div className="panel">
+              <h4>
+                <Icon name="bag" />
+                Order details
+              </h4>
+              <div className="grid2">
+                <label className="fl">
+                  Status
+                  <select
+                    className="inp"
+                    value={f.status}
+                    onChange={(e) => set('status', e.target.value as OrderStatusName)}
+                  >
+                    {ORDER_STATUSES.map((s) => (
+                      <option key={s} value={s}>
+                        {ORDER_STATUS_LABELS[s]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="fl">
+                  Team
+                  <select
+                    className="inp"
+                    value={f.assignedToId}
+                    onChange={(e) => set('assignedToId', e.target.value)}
+                  >
+                    <option value="">Unassigned</option>
+                    {staff.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              <div className="grid2">
+                <label className="fl">
+                  Order source
+                  <select
+                    className="inp"
+                    value={f.source}
+                    onChange={(e) => set('source', e.target.value)}
+                  >
+                    {ORDER_SOURCES.map((s) => (
+                      <option key={s}>{s}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="fl">
+                  Payment
+                  <select
+                    className="inp"
+                    value={f.payment}
+                    onChange={(e) => set('payment', e.target.value)}
+                  >
+                    {[...new Set([f.payment, ...ORDER_PAYMENTS])].map((s) => (
+                      <option key={s}>{s}</option>
+                    ))}
+                  </select>
+                </label>
+              </div>
               <label className="fl">
-                Status
-                <select
+                Add a note for the team
+                <textarea
                   className="inp"
-                  value={f.status}
-                  onChange={(e) => set('status', e.target.value as OrderStatusName)}
-                >
-                  {ORDER_STATUSES.map((s) => (
-                    <option key={s} value={s}>
-                      {ORDER_STATUS_LABELS[s]}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="fl">
-                Team
-                <select
-                  className="inp"
-                  value={f.assignedToId}
-                  onChange={(e) => set('assignedToId', e.target.value)}
-                >
-                  <option value="">Unassigned</option>
-                  {staff.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-                </select>
+                  rows={2}
+                  maxLength={2000}
+                  placeholder="Visible in the Note column"
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                />
               </label>
             </div>
-            <div className="grid2">
-              <label className="fl">
-                Order source
-                <select
-                  className="inp"
-                  value={f.source}
-                  onChange={(e) => set('source', e.target.value)}
-                >
-                  {ORDER_SOURCES.map((s) => (
-                    <option key={s}>{s}</option>
-                  ))}
-                </select>
-              </label>
-              <label className="fl">
-                Payment
-                <select
-                  className="inp"
-                  value={f.payment}
-                  onChange={(e) => set('payment', e.target.value)}
-                >
-                  {[...new Set([f.payment, ...ORDER_PAYMENTS])].map((s) => (
-                    <option key={s}>{s}</option>
-                  ))}
-                </select>
-              </label>
-            </div>
-            <label className="fl">
-              Add a note for the team
-              <textarea
-                className="inp"
-                rows={2}
-                maxLength={2000}
-                placeholder="Visible in the Note column"
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-              />
-            </label>
-          </div>
+          )}
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>

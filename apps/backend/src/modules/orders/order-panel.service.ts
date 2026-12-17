@@ -586,7 +586,8 @@ export class OrderPanelService {
           city: district.name,
           shippingZone: district.zone,
           paymentMethod: input.payment,
-          assignedToId: input.assignedToId ?? actor.id,
+          // a recovered checkout always goes to the staff member who made the order
+          assignedToId: recovered ? actor.id : (input.assignedToId ?? actor.id),
           createdById: actor.id,
           recoveredFromId: recovered && recovered.state !== 'recovered' ? recovered.id : null,
           ...totals,
