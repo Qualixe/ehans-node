@@ -133,3 +133,92 @@ describe('CatalogCheckoutService thank-you offer choices', () => {
     await expect(svc().postOfferLine(offer, { variantId: 'other' }, 50, true)).rejects.toThrow();
   });
 });
+
+describe('CatalogCheckoutService order bump percent and pick', () => {
+  it("prices the bump at the product's Checkout offer discount (empty = 20%)", async () => {
+    const def = service([{ price: 900, createdAt: at(1), checkoutOffer: offerProduct('x') }]);
+    const d = await def.svc.bumpOffer(['a']);
+    expect([d?.price, d?.percent]).toEqual([400, 20]);
+
+    const own = service([
+      {
+        price: 900,
+        createdAt: at(1),
+        checkoutOfferPercent: 50,
+        checkoutOffer: offerProduct('x'),
+      },
+    ]);
+    const o = await own.svc.bumpOffer(['a']);
+    expect([o?.price, o?.percent]).toEqual([250, 50]);
+  });
+
+  it("keeps the thank-you offer's own pricing when it passes one", async () => {
+    const { svc } = service([
+      { price: 900, createdAt: at(1), checkoutOfferPercent: 50, checkoutOffer: offerProduct('x') },
+    ]);
+    const offer = await svc.bumpOffer(['a'], (p) => p - 100);
+    expect(offer?.price).toBe(400);
+    expect(offer?.percent).toBeUndefined();
+  });
+
+  it('adds the default pick as before and checks a picked pack again', async () => {
+    const product = {
+      id: 'p',
+      name: 'Corner guard',
+      price: 420,
+      compareAtPrice: null,
+      stock: 10,
+      bundlesEnabled: true,
+      images: [],
+      options: [],
+      variants: [],
+      bundles: [
+        { quantity: 3, title: '3 Pcs', discountPercent: 0, price: 1000, compareAtPrice: null },
+      ],
+    };
+    const svc = new CatalogCheckoutService({
+      product: { findFirst: vi.fn().mockResolvedValue(product) },
+    } as unknown as PrismaService);
+    const offer = {
+      productId: 'p',
+      variantId: null,
+      name: 'Corner guard',
+      variantTitle: null,
+      image: null,
+      compareAt: 420,
+      price: 340,
+      percent: 20,
+    };
+    const one = await svc.bumpChoiceLine(offer, null);
+    expect([one.quantity, one.lineSubtotal]).toEqual([1, 340]);
+    // 3 Pcs for ৳1000, 20% off → ৳267 a piece
+    const pack = await svc.bumpChoiceLine(offer, { quantity: 3 });
+    expect([pack.unitPrice, pack.quantity, pack.lineSubtotal]).toEqual([267, 3, 801]);
+    await expect(svc.bumpChoiceLine(offer, { quantity: 6 })).rejects.toThrow();
+  });
+});
+
+describe('CatalogCheckoutService.postOfferChoices (product form → Thank-you offer)', () => {
+  it("lists the ordered products' own thank-you offers, most expensive first", async () => {
+    const { svc, findMany } = service([
+      { price: 300, createdAt: at(1), postOfferId: 'cheap-offer', postOfferPercent: null },
+      { price: 900, createdAt: at(2), postOfferId: 'dear-offer', postOfferPercent: 40 },
+    ]);
+    expect(await svc.postOfferChoices(['a', 'b'])).toEqual([
+      { productId: 'dear-offer', percent: 40 },
+      { productId: 'cheap-offer', percent: null },
+    ]);
+    // never one of the ordered products themselves
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: { in: ['a', 'b'] }, postOfferId: { not: null, notIn: ['a', 'b'] } },
+      }),
+    );
+  });
+
+  it('asks nothing for an empty order', async () => {
+    const { svc, findMany } = service([]);
+    expect(await svc.postOfferChoices([])).toEqual([]);
+    expect(findMany).not.toHaveBeenCalled();
+  });
+});

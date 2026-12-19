@@ -147,6 +147,15 @@ export class ProductFormService {
             images: { orderBy: { position: 'asc' }, take: 1, select: { path: true } },
           },
         },
+        postOffer: {
+          select: {
+            id: true,
+            name: true,
+            price: true,
+            isActive: true,
+            images: { orderBy: { position: 'asc' }, take: 1, select: { path: true } },
+          },
+        },
       },
     });
     if (!p) throw new NotFoundException('Product not found');
@@ -215,6 +224,17 @@ export class ProductFormService {
             image: p.checkoutOffer.images[0]?.path ?? null,
           }
         : null,
+      checkoutOfferPercent: p.checkoutOfferPercent,
+      postOffer: p.postOffer
+        ? {
+            id: p.postOffer.id,
+            name: p.postOffer.name,
+            price: p.postOffer.price,
+            isActive: p.postOffer.isActive,
+            image: p.postOffer.images[0]?.path ?? null,
+          }
+        : null,
+      postOfferPercent: p.postOfferPercent,
       buyWithTitle: p.buyWithTitle,
       upsellTitle: p.upsellTitle,
       isDraft: p.isDraft,
@@ -348,6 +368,15 @@ export class ProductFormService {
         throw new BadRequestException(['The checkout offer product no longer exists.']);
       }
     }
+    const postOfferId = input.postOfferId ?? null;
+    if (postOfferId) {
+      if (postOfferId === id) {
+        throw new BadRequestException(['A product cannot be its own thank-you offer.']);
+      }
+      if (!(await this.prisma.product.count({ where: { id: postOfferId } }))) {
+        throw new BadRequestException(['The thank-you offer product no longer exists.']);
+      }
+    }
     // one entry per uploaded video, each with an uploaded cover or none
     const videos = input.videos
       .filter((v, i, all) => all.findIndex((x) => x.src === v.src) === i)
@@ -411,6 +440,9 @@ export class ProductFormService {
       buyWithTitle: blankToNull(input.buyWithTitle),
       upsellTitle: blankToNull(input.upsellTitle),
       checkoutOfferId,
+      checkoutOfferPercent: input.checkoutOfferPercent ?? null,
+      postOfferId,
+      postOfferPercent: input.postOfferPercent ?? null,
       // a draft is never live
       isDraft: !input.isActive && input.isDraft,
       lowStockAlert: input.lowStockAlert,

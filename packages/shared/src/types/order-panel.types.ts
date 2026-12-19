@@ -141,6 +141,8 @@ export interface PanelOrderRow {
     image: string | null;
     unitPrice: number;
     quantity: number;
+    /** the line after its bundle discount (below unitPrice × quantity for Bundle & Save lines) */
+    lineTotal?: number;
   }[];
   subtotal: number;
   delivery: number;

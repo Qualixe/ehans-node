@@ -6,11 +6,22 @@ import type { CheckoutPaymentMethod } from './payments.types.js';
 
 /** Checkout order bump: a related product added to the same parcel at this much off. */
 export const BUMP_DISCOUNT_PERCENT = 20;
-/** The bump price: the discount, rounded to the nearest 10 taka (never free, never above). */
-export const bumpPrice = (price: number): number => {
-  const p = Math.round((price * (1 - BUMP_DISCOUNT_PERCENT / 100)) / 10) * 10;
+/** Product form "Checkout offer" discount (empty = BUMP_DISCOUNT_PERCENT). */
+export const BUMP_PERCENT_BOUNDS = { min: 1, max: 90 } as const;
+/**
+ * The bump price: `percent` off (default BUMP_DISCOUNT_PERCENT), rounded to the nearest 10 taka
+ * (never free, never above).
+ */
+export const bumpPrice = (price: number, percent: number = BUMP_DISCOUNT_PERCENT): number => {
+  const p = Math.round((price * (1 - percent / 100)) / 10) * 10;
   return p > 0 && p < price ? p : price;
 };
+/** The line under the order bump (Settings → Store settings `bumpNote`; empty = this). */
+export const DEFAULT_BUMP_NOTE = 'একই পার্সেলে যাবে — আলাদা ডেলিভারি চার্জ নেই';
+export const BUMP_NOTE_MAX = 120;
+/** The bump's line as shown: the store's text, else the default. */
+export const bumpNote = (note: string | null | undefined): string =>
+  note?.trim() || DEFAULT_BUMP_NOTE;
 
 /**
  * Thank-you page offer: one related product added to the same (still pending) order at this much
@@ -125,7 +136,16 @@ export interface OrderBumpOffer {
   price: number;
   /** the product's first sentence, plain text (the thank-you offer shows it) */
   blurb?: string | null;
+  /** order bump: the percent off set on the product (its Checkout offer discount) */
+  percent?: number;
 }
+
+/**
+ * The checkout's order bump with what the shopper may pick: its in-stock variants and its Bundle
+ * & Save packs (priced with postOfferPackPrice at `percent`). Older APIs sent only the offer.
+ */
+export type OrderBump = OrderBumpOffer &
+  Partial<Pick<PostOffer, 'stock' | 'variants' | 'packs' | 'singleTitle'>>;
 
 /**
  * Storefront checkout contracts (glowy QuickCheckout + Checkout).
@@ -186,7 +206,7 @@ export interface CheckoutQuote {
   /** Fraud & security: this number must pay this much online first (cash on delivery refused). */
   advanceRequired: number | null;
   /** Checkout order bump (cart checkout only; null when nothing fits) */
-  bump: OrderBumpOffer | null;
+  bump: OrderBump | null;
 }
 
 export interface CheckoutQuoteRequest {
@@ -205,6 +225,8 @@ export interface CheckoutQuoteRequest {
   /** Cart checkout: offer an order bump (`bump`); with `addBump` its line is in the totals */
   withBump?: boolean;
   addBump?: boolean;
+  /** the bump's variant and pieces picked (default: the offer's variant, 1 piece) */
+  bumpChoice?: PostOfferChoice | null;
 }
 
 /** Checkout "Billing address", when it differs from the delivery address. */
@@ -239,6 +261,8 @@ export interface PlaceOrderRequest {
   trxId?: string | null;
   /** Cart checkout: the order bump was added (priced again by the API) */
   addBump?: boolean;
+  /** the bump's variant and pieces picked (default: the offer's variant, 1 piece) */
+  bumpChoice?: PostOfferChoice | null;
   /** bKash: percent paid now (50 / 75 / 100, default 100); the rest is paid on delivery */
   paymentPlan?: 50 | 75 | 100;
   /** bKash only: the storefront's callback page (its origin must be an allowed origin) */

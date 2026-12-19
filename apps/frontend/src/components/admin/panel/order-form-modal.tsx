@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  bundleDiscount,
   type CustomerHint,
   DISTRICTS,
   ORDER_PAYMENTS,
@@ -36,6 +37,13 @@ export interface FormLine {
   unitPrice: number;
   quantity: number;
   stock?: number;
+  /**
+   * Bundle & Save offer picked here (its pieces), priced by the API as at checkout; null = picked
+   * "No bundle"; undefined = left as saved.
+   */
+  bundle?: number | null;
+  /** this line's bundle saving already inside the order's discount (storefront bundle orders) */
+  saved?: number;
 }
 
 export interface FormSeed {
@@ -81,6 +89,7 @@ export function seedFromOrder(o: PanelOrderDetail): FormSeed {
         image: i.image,
         unitPrice: i.unitPrice,
         quantity: i.quantity,
+        saved: Math.max(0, i.unitPrice * i.quantity - (i.lineTotal ?? i.unitPrice * i.quantity)),
       })),
     delivery: o.delivery,
     discount: o.discount,
@@ -129,6 +138,8 @@ export function OrderFormModal({
   const [note, setNote] = useState('');
   const [catalog, setCatalog] = useState<PosCatalog | null>(null);
   const [adding, setAdding] = useState('');
+  /** the Bundle & Save offer picked for the product being added ('' = single pieces) */
+  const [addingBundle, setAddingBundle] = useState('');
   const [hint, setHint] = useState<CustomerHint | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -152,8 +163,6 @@ export function OrderFormModal({
 
   const set = <K extends keyof FormSeed>(k: K, v: FormSeed[K]) => setF((s) => ({ ...s, [k]: v }));
   const sub = f.items.reduce((n, i) => n + i.unitPrice * i.quantity, 0);
-  const total = Math.max(0, sub + f.delivery - f.discount);
-  const due = Math.max(0, total - f.advance);
   const qty = f.items.reduce((n, i) => n + i.quantity, 0);
 
   const options = useMemo(
@@ -195,25 +204,99 @@ export function OrderFormModal({
   );
   const stockOf = (l: FormLine) => {
     const p = catalog?.products.find((x) => x.id === l.productId);
-    return l.variantId ? p?.variants.find((v) => v.id === l.variantId)?.stock : p?.stock;
+    if (!p) return undefined;
+    // a product without options keeps its stock on the product (its one hidden variant isn't listed)
+    if (!p.variants.length) return p.stock;
+    return p.variants.find((v) => v.id === l.variantId)?.stock;
   };
+
+  /** another option of a product with options (each option at most once in the order) */
+  const variantsOf = (l: FormLine) =>
+    catalog?.products.find((x) => x.id === l.productId)?.variants ?? [];
+  const pickVariant = (k: number, variantId: string) => {
+    const it = f.items[k];
+    const v = it ? variantsOf(it).find((x) => x.id === variantId) : undefined;
+    if (!it || !v || v.id === it.variantId) return;
+    setItem(k, { variantId: v.id, variantTitle: v.title, unitPrice: v.price });
+  };
+
+  /* ---------- Bundle & Save per line (priced by the API like POS: `bundle: true`) ---------- */
+  const bundlesOf = (l: FormLine) =>
+    catalog?.products.find((x) => x.id === l.productId)?.bundles ?? [];
+  const catalogPrice = (l: FormLine) => {
+    const p = catalog?.products.find((x) => x.id === l.productId);
+    if (!p) return l.unitPrice;
+    return l.variantId ? (p.variants.find((v) => v.id === l.variantId)?.price ?? p.price) : p.price;
+  };
+  // as the API: the biggest offer not above the pieces
+  const tierOf = (l: FormLine) =>
+    bundlesOf(l)
+      .filter((b) => b.quantity <= l.quantity)
+      .sort((a, b) => b.quantity - a.quantity)[0];
+  const bundleOff = (l: FormLine) => {
+    if (typeof l.bundle !== 'number') return 0;
+    const t = tierOf(l);
+    return t ? bundleDiscount(l.unitPrice, l.quantity, t) : 0;
+  };
+  /** the offer the line's dropdown shows ('' = no bundle) */
+  const shownBundle = (l: FormLine) => {
+    if (typeof l.bundle === 'number') return String(tierOf(l)?.quantity ?? '');
+    if (l.bundle === null) return '';
+    const same = bundlesOf(l).find((b) => b.quantity === l.quantity);
+    return String(same?.quantity ?? ((l.saved ?? 0) > 0 ? (tierOf(l)?.quantity ?? '') : ''));
+  };
+  const pickBundle = (k: number, value: string) => {
+    const it = f.items[k];
+    if (!it) return;
+    const b = bundlesOf(it).find((x) => String(x.quantity) === value);
+    setF((s) => ({
+      ...s,
+      // the old bundle saving sat in the discount box; the API prices the new choice itself
+      discount: Math.max(0, s.discount - (it.saved ?? 0)),
+      items: s.items.map((x, i) =>
+        i === k
+          ? {
+              ...x,
+              bundle: b ? b.quantity : null,
+              quantity: b ? b.quantity : x.quantity,
+              unitPrice: catalogPrice(x),
+              saved: 0,
+            }
+          : x,
+      ),
+    }));
+  };
+  const bundleSave = f.items.reduce((n, i) => n + bundleOff(i), 0);
+  const total = Math.max(0, sub + f.delivery - f.discount - bundleSave);
+  const due = Math.max(0, total - f.advance);
 
   const addLine = () => {
     const opt = options.find((o) => o.key === adding);
     if (!opt) return;
+    const b = bundlesOf(opt.line).find((x) => String(x.quantity) === addingBundle);
     setF((s) => {
       const ex = s.items.find(
         (i) => i.productId === opt.line.productId && i.variantId === opt.line.variantId,
       );
+      // a bundle picked: the line becomes that offer (its pieces, priced by the API)
+      const bundled = b
+        ? { bundle: b.quantity, quantity: b.quantity, unitPrice: opt.line.unitPrice, saved: 0 }
+        : null;
       return {
         ...s,
+        // the line's old bundle saving sat in the discount box; the API prices the offer itself
+        discount: bundled && ex ? Math.max(0, s.discount - (ex.saved ?? 0)) : s.discount,
         items: ex
-          ? s.items.map((i) => (i === ex ? { ...i, quantity: i.quantity + 1 } : i))
-          : [...s.items, opt.line],
+          ? s.items.map((i) =>
+              i === ex ? (bundled ? { ...i, ...bundled } : { ...i, quantity: i.quantity + 1 }) : i,
+            )
+          : [...s.items, bundled ? { ...opt.line, ...bundled } : opt.line],
       };
     });
     setAdding('');
+    setAddingBundle('');
   };
+  const addingLine = options.find((o) => o.key === adding)?.line ?? null;
 
   const save = () => {
     if (!f.customerName.trim() || !phoneOk || !f.address.trim()) {
@@ -242,6 +325,7 @@ export function OrderFormModal({
           variantId: i.variantId,
           unitPrice: i.unitPrice,
           quantity: i.quantity,
+          ...(typeof i.bundle === 'number' ? { bundle: true } : {}),
         })),
         delivery: f.delivery,
         discount: f.discount,
@@ -489,6 +573,54 @@ export function OrderFormModal({
                           ) : null}
                         </div>
                         <div className="small muted">Stock {stockOf(it) ?? '…'}</div>
+                        {variantsOf(it).length > 1 ? (
+                          <select
+                            className="inp"
+                            style={{ marginTop: 4, padding: '4px 8px', fontSize: 12 }}
+                            aria-label="Variant"
+                            value={it.variantId ?? ''}
+                            onChange={(e) => pickVariant(k, e.target.value)}
+                          >
+                            {variantsOf(it).some((v) => v.id === it.variantId) ? null : (
+                              <option value={it.variantId ?? ''}>
+                                {it.variantTitle ?? 'Choose an option'}
+                              </option>
+                            )}
+                            {variantsOf(it).map((v) => (
+                              <option
+                                key={v.id}
+                                value={v.id}
+                                disabled={f.items.some(
+                                  (x, i) =>
+                                    i !== k && x.productId === it.productId && x.variantId === v.id,
+                                )}
+                              >
+                                {v.title} · {tk(v.price)}
+                                {v.stock <= 0 ? ' (out of stock)' : ''}
+                              </option>
+                            ))}
+                          </select>
+                        ) : null}
+                        {bundlesOf(it).length ? (
+                          <select
+                            className="inp"
+                            style={{ marginTop: 4, padding: '4px 8px', fontSize: 12 }}
+                            aria-label="Bundle offer"
+                            value={shownBundle(it)}
+                            onChange={(e) => pickBundle(k, e.target.value)}
+                          >
+                            <option value="">No bundle</option>
+                            {bundlesOf(it).map((b) => {
+                              const cp = catalogPrice(it);
+                              return (
+                                <option key={b.quantity} value={String(b.quantity)}>
+                                  {b.title} ·{' '}
+                                  {tk(cp * b.quantity - bundleDiscount(cp, b.quantity, b))}
+                                </option>
+                              );
+                            })}
+                          </select>
+                        ) : null}
                       </td>
                       <td>
                         <input
@@ -496,6 +628,10 @@ export function OrderFormModal({
                           style={{ width: 84, padding: '5px 8px' }}
                           inputMode="numeric"
                           aria-label="Unit price"
+                          title={
+                            typeof it.bundle === 'number' ? 'Priced by the bundle offer' : undefined
+                          }
+                          disabled={typeof it.bundle === 'number'}
                           value={it.unitPrice}
                           onChange={(e) => setItem(k, { unitPrice: num(e.target.value) })}
                         />
@@ -523,7 +659,7 @@ export function OrderFormModal({
                         className="num"
                         style={{ textAlign: 'right', fontWeight: 700, minWidth: 70 }}
                       >
-                        {tk(it.unitPrice * it.quantity)}
+                        {tk(it.unitPrice * it.quantity - bundleOff(it))}
                       </td>
                       <td>
                         <button
@@ -556,7 +692,10 @@ export function OrderFormModal({
                 className="inp"
                 aria-label="Add a product"
                 value={adding}
-                onChange={(e) => setAdding(e.target.value)}
+                onChange={(e) => {
+                  setAdding(e.target.value);
+                  setAddingBundle('');
+                }}
               >
                 <option value="">{catalog ? 'Add a product…' : 'Loading products…'}</option>
                 {options.map((o) => (
@@ -565,6 +704,25 @@ export function OrderFormModal({
                   </option>
                 ))}
               </select>
+              {addingLine && bundlesOf(addingLine).length ? (
+                <select
+                  className="inp"
+                  style={{ maxWidth: 190 }}
+                  aria-label="Bundle offer for the product being added"
+                  value={addingBundle}
+                  onChange={(e) => setAddingBundle(e.target.value)}
+                >
+                  <option value="">No bundle (1 piece)</option>
+                  {bundlesOf(addingLine).map((b) => {
+                    const cp = addingLine.unitPrice;
+                    return (
+                      <option key={b.quantity} value={String(b.quantity)}>
+                        {b.title} · {tk(cp * b.quantity - bundleDiscount(cp, b.quantity, b))}
+                      </option>
+                    );
+                  })}
+                </select>
+              ) : null}
               <button type="button" className="btn" disabled={!adding} onClick={addLine}>
                 <Icon name="plus" />
                 Add
@@ -611,6 +769,12 @@ export function OrderFormModal({
                   onChange={(e) => set('delivery', num(e.target.value))}
                 />
               </div>
+              {bundleSave ? (
+                <div>
+                  <span>Bundle discount</span>
+                  <b className="num">−{tk(bundleSave)}</b>
+                </div>
+              ) : null}
               <div>
                 <span>Discount</span>
                 <input

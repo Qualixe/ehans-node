@@ -3,6 +3,7 @@
 import {
   type AreaSuggestion,
   applyAreaSuggestion,
+  bumpNote,
   bundleDisplay,
   type CheckoutPaymentMethod,
   type CheckoutQuote,
@@ -10,6 +11,7 @@ import {
   guessDistrict,
   MANUAL_ACCOUNT_KINDS,
   MAX_QUANTITY_PER_ITEM,
+  type PostOfferChoice,
   type PublicLandingPage,
   type PublicPaymentOptions,
   type PublicStoreSettings,
@@ -36,6 +38,7 @@ import {
   confirmationUrl,
   normalizePhone,
 } from '@/components/store/checkout/order-form';
+import { BumpOptions, useBumpPick } from '@/components/store/checkout/bump-picker';
 import { CouponBox } from '@/components/store/checkout/coupon-box';
 import { PayBrand, WalletLogo } from '@/components/store/checkout/payment-choice';
 import { placeOrder } from '@/lib/checkout-actions';
@@ -311,6 +314,10 @@ export function LandingTemplate({
   const autoBump = !page.upsell;
   const [bumpOn, setBumpOn] = useState(false);
   const [quote, setQuote] = useState<CheckoutQuote | null>(null);
+  // the order bump's variant / pack (sent only once it is added)
+  const bumpPicker = useBumpPick(autoBump ? (quote?.bump ?? null) : null);
+  const bumpChoice = bumpOn ? (bumpPicker.pick?.choice ?? null) : null;
+  const bumpChoiceKey = bumpChoice ? JSON.stringify(bumpChoice) : '';
   // the code being quoted, and the one the current quote was made with
   const [couponCode, setCouponCode] = useState<string | null>(null);
   const [quotedCode, setQuotedCode] = useState<string | null>(null);
@@ -363,7 +370,12 @@ export function LandingTemplate({
         quotePhone,
         page.id,
         false,
-        autoBump ? { addBump: bumpOn } : null,
+        autoBump
+          ? {
+              addBump: bumpOn,
+              choice: bumpChoiceKey ? (JSON.parse(bumpChoiceKey) as PostOfferChoice) : null,
+            }
+          : null,
       );
       if (cancelled) return;
       if ('quote' in r) {
@@ -377,7 +389,7 @@ export function LandingTemplate({
       cancelled = true;
       window.clearTimeout(t);
     };
-  }, [itemsKey, district, couponCode, quotePhone, page.id, autoBump, bumpOn]);
+  }, [itemsKey, district, couponCode, quotePhone, page.id, autoBump, bumpOn, bumpChoiceKey]);
 
   // the order panel's "Incomplete orders" once a valid phone is typed
   useEffect(() => {
@@ -449,18 +461,27 @@ export function LandingTemplate({
         image: page.upsell.image,
         price: page.upsell.price,
         compareAt: page.upsell.compareAtPrice,
+        qty: 1,
         on: addUpsell,
         set: setAddUpsell,
       }
     : bump
-      ? {
-          name: bump.variantTitle ? `${bump.name} (${bump.variantTitle})` : bump.name,
-          image: bump.image,
-          price: bump.price,
-          compareAt: bump.compareAt > bump.price ? bump.compareAt : null,
-          on: bumpOn,
-          set: setBumpOn,
-        }
+      ? (() => {
+          // the shopper's pick (variant, pack); the API prices the order line again
+          const pick = bumpPicker.pick;
+          const title = pick?.title ?? bump.variantTitle;
+          const price = pick?.price ?? bump.price;
+          const was = pick?.compareAt ?? bump.compareAt;
+          return {
+            name: title ? `${bump.name} (${title})` : bump.name,
+            image: pick?.image ?? bump.image,
+            price,
+            compareAt: was > price ? was : null,
+            qty: pick?.quantity ?? 1,
+            on: bumpOn,
+            set: setBumpOn,
+          };
+        })()
       : null;
   const subtotal = quote ? quote.subtotal - quote.bundleDiscount : packPrice + upsellPrice;
   const otherDiscount = quote ? quote.discount - quote.bundleDiscount : 0;
@@ -560,6 +581,7 @@ export function LandingTemplate({
         paymentMethod: method,
         trxId: wallet ? trx : null,
         addBump: bumpOn && Boolean(bump),
+        bumpChoice: bumpOn && bump ? bumpChoice : null,
         note: note.trim() || null,
       });
       if ('errors' in r) {
@@ -1251,7 +1273,7 @@ export function LandingTemplate({
                     <div className="it">
                       <span className="th">
                         {offer.image ? <img src={offer.image} alt="" /> : null}
-                        <span className="q">1</span>
+                        <span className="q">{offer.qty}</span>
                       </span>
                       <span className="nm">
                         {offer.name}
@@ -1324,9 +1346,10 @@ export function LandingTemplate({
                           {offer.compareAt ? <s>{tk(offer.compareAt)}</s> : null}
                           <strong>{tk(offer.price)}</strong>
                         </div>
-                        <small>একই পার্সেলে যাবে — আলাদা ডেলিভারি চার্জ নেই</small>
+                        <small>{bumpNote(store.bumpNote)}</small>
                       </div>
                     </div>
+                    {bump && !page.upsell ? <BumpOptions bump={bump} picker={bumpPicker} /> : null}
                     <div className="bump-act">
                       {offer.on ? (
                         <div className="bump-done fade">

@@ -227,10 +227,15 @@ export class CheckoutService {
     );
     // order bump ("recommended product"): checkout page, quick checkout and landing pages; it is
     // added after the landing offer, so the page's own price never applies to it
-    const bump = input.withBump
+    const offer = input.withBump
       ? await this.catalog.bumpOffer(resolved.map((l) => l.productId))
       : null;
-    const lines = input.addBump && bump ? [...resolved, this.catalog.bumpLine(bump)] : resolved;
+    // with its variants and packs for the card; the line is the shopper's pick (checked again)
+    const bump = offer ? await this.catalog.bumpDetails(offer) : null;
+    const lines =
+      input.addBump && offer
+        ? [...resolved, await this.catalog.bumpChoiceLine(offer, input.bumpChoice)]
+        : resolved;
     let coupon: AppliedCoupon | null = null;
     let couponError: string | null = null;
     if (input.couponCode?.trim()) {
@@ -370,7 +375,7 @@ export class CheckoutService {
           'The special offer is no longer available. Please check your order and try again.',
         ]);
       }
-      lines = [...base, this.catalog.bumpLine(bump)];
+      lines = [...base, await this.catalog.bumpChoiceLine(bump, input.bumpChoice)];
     }
     const couponCode = input.couponCode?.trim() || null;
     const token = randomBytes(24).toString('base64url');
@@ -571,15 +576,35 @@ export class CheckoutService {
     number: string;
     items: { productId: string | null }[];
   }): Promise<{ offer: PostOffer; settings: PostOfferSettings } | null> {
-    const settings = await this.settings.postOffer();
-    if (!settings.enabled) return null;
-    const offer = await this.pickPostOffer(
-      order,
-      settings.productId,
-      (price) => postPurchasePrice(price, settings.percent),
-      // no extra discount: offered at the regular price, showing the product's own saving
-      { fullPrice: settings.percent === 0 },
-    );
+    const store = await this.settings.postOffer();
+    if (!store.enabled) return null;
+    const ordered = order.items.map((i) => i.productId).filter((id): id is string => id !== null);
+    // product form → Thank-you offer of what was ordered (at its own percent, else the store's)
+    let own: { offer: OrderBumpOffer; percent: number } | null = null;
+    for (const choice of await this.catalog.postOfferChoices(ordered)) {
+      const percent = choice.percent ?? store.percent;
+      const offer = await this.catalog.offerFromProducts(
+        [choice.productId],
+        ordered,
+        (price) => postPurchasePrice(price, percent),
+        { fullPrice: percent === 0 },
+      );
+      if (offer) {
+        own = { offer, percent };
+        break;
+      }
+    }
+    // the percent this offer is priced at (adding it uses the same pick and percent)
+    const settings: PostOfferSettings = own ? { ...store, percent: own.percent } : store;
+    const offer =
+      own?.offer ??
+      (await this.pickPostOffer(
+        order,
+        settings.productId,
+        (price) => postPurchasePrice(price, settings.percent),
+        // no extra discount: offered at the regular price, showing the product's own saving
+        { fullPrice: settings.percent === 0 },
+      ));
     if (!offer) return null;
     const details = await this.catalog.postOfferDetails(offer, settings.percent, true); // Bundle & Save packs are always offered
     return {

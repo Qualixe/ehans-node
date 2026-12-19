@@ -2,6 +2,8 @@
 
 import {
   BUMP_DISCOUNT_PERCENT,
+  BUMP_PERCENT_BOUNDS,
+  POST_OFFER_PERCENT_BOUNDS,
   type AdminCrossSellItem,
   type AdminProductDetail,
   type AdminProductInput,
@@ -108,6 +110,9 @@ export function ProductForm({
     metaDescription: product?.metaDescription ?? '',
     buyWithTitle: product?.buyWithTitle ?? '',
     upsellTitle: product?.upsellTitle ?? '',
+    checkoutOfferPercent:
+      product?.checkoutOfferPercent == null ? '' : String(product.checkoutOfferPercent),
+    postOfferPercent: product?.postOfferPercent == null ? '' : String(product.postOfferPercent),
     lowStockAlert: product?.lowStockAlert === null || !product ? '' : String(product.lowStockAlert),
     maxPerOrder: product?.maxPerOrder === null || !product ? '' : String(product.maxPerOrder),
     allowPreorder: product?.allowPreorder ?? false,
@@ -132,6 +137,9 @@ export function ProductForm({
   const [upsells, setUpsells] = useState<AdminCrossSellItem[]>(product?.upsells ?? []);
   const [checkoutOffer, setCheckoutOffer] = useState<AdminCrossSellItem[]>(
     product?.checkoutOffer ? [product.checkoutOffer] : [],
+  );
+  const [postOffer, setPostOffer] = useState<AdminCrossSellItem[]>(
+    product?.postOffer ? [product.postOffer] : [],
   );
   const [media, setMedia] = useState<MediaState>({
     existing: (product?.images ?? []).map((i) => ({ ...i, remove: false })),
@@ -193,6 +201,9 @@ export function ProductForm({
       buyWithIds: buyWith.map((p) => p.id),
       upsellIds: upsells.map((p) => p.id),
       checkoutOfferId: checkoutOffer[0]?.id ?? null,
+      checkoutOfferPercent: f.checkoutOfferPercent === '' ? null : Number(f.checkoutOfferPercent),
+      postOfferId: postOffer[0]?.id ?? null,
+      postOfferPercent: f.postOfferPercent === '' ? null : Number(f.postOfferPercent),
       buyWithTitle: f.buyWithTitle || null,
       upsellTitle: f.upsellTitle || null,
       isDraft: f.status === 'draft',
@@ -583,10 +594,10 @@ export function ProductForm({
               <div>
                 <h2 className="text-sm font-semibold text-fg">Checkout offer</h2>
                 <p className="text-xs text-slate-500">
-                  One product offered on the checkout page (“Add to your order”) at{' '}
-                  {BUMP_DISCOUNT_PERCENT}% off when this product is in the cart. With several
-                  products in the cart, the most expensive one&apos;s offer is shown. Also offered
-                  on the thank-you page.
+                  One product offered on the checkout page (“Add to your order”) at the discount
+                  below when this product is in the cart. With several products in the cart, the
+                  most expensive one&apos;s offer is shown. Also offered on the thank-you page when
+                  no Thank-you offer is set below.
                 </p>
               </div>
               <CrossSellPicker
@@ -601,9 +612,79 @@ export function ProductForm({
                   setCheckoutOffer(next.slice(0, 1));
                 }}
               />
+              <div className="max-w-[220px]">
+                <label htmlFor="checkoutOfferPercent" className={label}>
+                  Discount %
+                </label>
+                <input
+                  id="checkoutOfferPercent"
+                  inputMode="numeric"
+                  className="admin-input"
+                  placeholder={String(BUMP_DISCOUNT_PERCENT)}
+                  disabled={disabled}
+                  value={f.checkoutOfferPercent}
+                  onChange={(e) =>
+                    set('checkoutOfferPercent', e.target.value.replace(/\D/g, '').slice(0, 2))
+                  }
+                />
+                <p className="mt-1 text-xs text-slate-500">
+                  {BUMP_PERCENT_BOUNDS.min}–{BUMP_PERCENT_BOUNDS.max}%. Empty ={' '}
+                  {BUMP_DISCOUNT_PERCENT}%. Packs (Bundle &amp; Save) get the same % off their
+                  bundle price.
+                </p>
+              </div>
               {checkoutOffer[0] && !checkoutOffer[0].isActive ? (
                 <p className="text-xs text-amber-500">
                   This product is not on sale, so the checkout shows no offer for it.
+                </p>
+              ) : null}
+            </section>
+
+            <section className="admin-card space-y-3 p-5">
+              <div>
+                <h2 className="text-sm font-semibold text-fg">Thank-you offer</h2>
+                <p className="text-xs text-slate-500">
+                  One product offered on the thank-you page after this product is ordered (“Add to
+                  my order”). With several products in the order, the most expensive one&apos;s
+                  offer is shown. Empty = the shop&apos;s automatic pick (Marketing → Discounts →
+                  Thank-you offer).
+                </p>
+              </div>
+              <CrossSellPicker
+                label="Offer product"
+                max={1}
+                value={postOffer}
+                excludeId={product?.id}
+                search={searchProducts}
+                disabled={disabled}
+                onChange={(next) => {
+                  setDirty(true);
+                  setPostOffer(next.slice(0, 1));
+                }}
+              />
+              <div className="max-w-[220px]">
+                <label htmlFor="postOfferPercent" className={label}>
+                  Discount %
+                </label>
+                <input
+                  id="postOfferPercent"
+                  inputMode="numeric"
+                  className="admin-input"
+                  placeholder="Shop default"
+                  disabled={disabled}
+                  value={f.postOfferPercent}
+                  onChange={(e) =>
+                    set('postOfferPercent', e.target.value.replace(/\D/g, '').slice(0, 2))
+                  }
+                />
+                <p className="mt-1 text-xs text-slate-500">
+                  0–{POST_OFFER_PERCENT_BOUNDS.max}%. Empty = the thank-you offer % in Marketing →
+                  Discounts. 0 = no extra discount (the product&apos;s own saving shows).
+                </p>
+              </div>
+              {postOffer[0] && !postOffer[0].isActive ? (
+                <p className="text-xs text-amber-500">
+                  This product is not on sale, so the thank-you page uses the automatic pick.
                 </p>
               ) : null}
             </section>

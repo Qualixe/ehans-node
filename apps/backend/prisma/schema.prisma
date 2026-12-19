@@ -103,26 +103,35 @@ model Product {
   /// Checkout offer ("order bump"): the one product offered at checkout with this product;
   /// with several products in the cart, the most expensive one's offer is shown
   checkoutOfferId      String?  @map("checkout_offer_id") @db.Uuid
+  /// Its percent off at checkout (1–90); null = BUMP_DISCOUNT_PERCENT (20)
+  checkoutOfferPercent Int?     @map("checkout_offer_percent")
+  /// Thank-you offer: the product offered on the thank-you page after ordering this one;
+  /// null = the store's automatic pick (Marketing → Discounts → Thank-you offer)
+  postOfferId          String?  @map("post_offer_id") @db.Uuid
+  /// Its percent off (0–90); null = the store's thank-you percent
+  postOfferPercent     Int?     @map("post_offer_percent")
   createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt            DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  category       Category          @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  images         ProductImage[]
-  options        ProductOption[]
-  variants       ProductVariant[]
-  bundles        ProductBundle[]
-  relations      ProductRelation[] @relation("ProductRelationSource")
-  relatedTo      ProductRelation[] @relation("ProductRelationTarget")
-  checkoutOffer  Product?          @relation("ProductCheckoutOffer", fields: [checkoutOfferId], references: [id], onDelete: SetNull)
-  offeredWith    Product[]         @relation("ProductCheckoutOffer")
+  category        Category          @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  images          ProductImage[]
+  options         ProductOption[]
+  variants        ProductVariant[]
+  bundles         ProductBundle[]
+  relations       ProductRelation[] @relation("ProductRelationSource")
+  relatedTo       ProductRelation[] @relation("ProductRelationTarget")
+  checkoutOffer   Product?          @relation("ProductCheckoutOffer", fields: [checkoutOfferId], references: [id], onDelete: SetNull)
+  offeredWith     Product[]         @relation("ProductCheckoutOffer")
+  postOffer       Product?          @relation("ProductPostOffer", fields: [postOfferId], references: [id], onDelete: SetNull)
+  postOfferedWith Product[]         @relation("ProductPostOffer")
   /// Collection memberships (many-to-many, like Shopify collections). `categoryId` is the
   /// primary category (breadcrumbs); listings filter by membership.
-  collections    ProductCategory[]
-  orderItems     OrderItem[]
-  reviews        Review[]
-  landingPages   LandingPage[]     @relation("LandingProduct")
-  landingUpsells LandingPage[]     @relation("LandingUpsell")
-  blogPosts      BlogPost[]
+  collections     ProductCategory[]
+  orderItems      OrderItem[]
+  reviews         Review[]
+  landingPages    LandingPage[]     @relation("LandingProduct")
+  landingUpsells  LandingPage[]     @relation("LandingUpsell")
+  blogPosts       BlogPost[]
 
   @@index([isActive, categoryId, price])
   @@index([isActive, isFeatured])

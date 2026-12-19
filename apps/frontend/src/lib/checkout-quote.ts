@@ -1,4 +1,9 @@
-import type { CheckoutItemInput, CheckoutQuote, PublicPaymentOptions } from '@ehans/shared';
+import type {
+  CheckoutItemInput,
+  CheckoutQuote,
+  PostOfferChoice,
+  PublicPaymentOptions,
+} from '@ehans/shared';
 import { ApiError, apiFetch } from './api-client';
 
 /**
@@ -27,8 +32,8 @@ export async function quoteCheckout(
   phone: string | null = null,
   landingPageId: string | null = null,
   stockReport = false,
-  /** cart checkout: ask for the order bump offer, and whether it is added */
-  bump: { addBump: boolean } | null = null,
+  /** cart checkout: ask for the order bump offer, whether it is added and the pick (variant, pieces) */
+  bump: { addBump: boolean; choice?: PostOfferChoice | null } | null = null,
 ): Promise<QuoteResult> {
   try {
     const quote = await apiFetch<CheckoutQuote>('/checkout/quote', {
@@ -40,7 +45,13 @@ export async function quoteCheckout(
         phone,
         landingPageId,
         stockReport,
-        ...(bump ? { withBump: true, addBump: bump.addBump } : {}),
+        ...(bump
+          ? {
+              withBump: true,
+              addBump: bump.addBump,
+              ...(bump.addBump && bump.choice ? { bumpChoice: bump.choice } : {}),
+            }
+          : {}),
       }),
       cache: 'no-store',
     });

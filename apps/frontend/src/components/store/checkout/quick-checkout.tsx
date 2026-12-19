@@ -4,6 +4,7 @@ import {
   type AreaSuggestion,
   advanceFor,
   applyAreaSuggestion,
+  bumpNote,
   type CheckoutItemInput,
   type CheckoutPaymentMethod,
   type CheckoutQuote,
@@ -15,6 +16,7 @@ import {
   type OnlineMethod,
   ONLINE_METHOD_LABELS,
   type PaymentPlan,
+  type PostOfferChoice,
   suggestAreas,
   TRX_ID_PATTERN,
 } from '@ehans/shared';
@@ -26,6 +28,7 @@ import { quoteCheckout } from '@/lib/checkout-quote';
 import { trackEvent } from '@/lib/tracking';
 import { useStoreSettings } from '../providers/store-settings';
 import { limitMessage, showStoreToast } from '../store-toast';
+import { BumpOptions, useBumpPick } from './bump-picker';
 import { AdvanceNote, OtpBox } from './checkout-guards';
 import { CouponBox } from './coupon-box';
 import { checkoutSessionKey, resetCheckoutSession, saveDraft } from './incomplete';
@@ -209,6 +212,10 @@ export function QuickCheckout({
   const [couponCode, setCouponCode] = useState<string | null>(null);
   const [quotedCode, setQuotedCode] = useState<string | null>(null);
   const [bumpOn, setBumpOn] = useState(false);
+  // the order bump's variant / pack (sent only once it is added)
+  const bumpPicker = useBumpPick(quote?.bump ?? null);
+  const bumpChoice = bumpOn ? (bumpPicker.pick?.choice ?? null) : null;
+  const bumpChoiceKey = bumpChoice ? JSON.stringify(bumpChoice) : '';
   const payments = usePaymentOptions();
   const [pay, setPay] = useState<CheckoutPaymentMethod>('cod');
   const [plan, setPlan] = useState<PaymentPlan>(50);
@@ -277,7 +284,7 @@ export function QuickCheckout({
         quotePhone,
         landingPageId,
         stockReport,
-        { addBump: bumpOn },
+        { addBump: bumpOn, choice: bumpChoiceKey ? (JSON.parse(bumpChoiceKey) as PostOfferChoice) : null },
       );
       if (cancelled) return;
       setQuotedCode(couponCode);
@@ -312,6 +319,7 @@ export function QuickCheckout({
     quotePhone,
     landingPageId,
     bumpOn,
+    bumpChoiceKey,
   ]);
 
   // the order panel's "Incomplete orders" once a valid phone is typed
@@ -339,8 +347,10 @@ export function QuickCheckout({
 
   /* ---------- totals ---------- */
   const bump = quote?.bump ?? null;
+  // the bump's product is never one of the cart's own (the API skips those)
   const isBumpLine = (l: CheckoutQuote['lines'][number]) =>
-    bumpOn && bump !== null && l.productId === bump.productId && l.variantId === bump.variantId;
+    bumpOn && bump !== null && l.productId === bump.productId;
+  const bumpLine = quote?.lines.find(isBumpLine) ?? null;
   const lines = quote?.lines.filter((l) => !isBumpLine(l)) ?? [];
   // the checkout page asks the quote for stock: more than in stock (shown on the line) or above
   // the product's limit (shown as a pop-up)
@@ -469,6 +479,7 @@ export function QuickCheckout({
         advanceOnly: Boolean(adv && gateway),
         otpCode: quote?.otpRequired ? otpCode : null,
         addBump: bumpOn && Boolean(bump),
+        bumpChoice: bumpOn && bump ? bumpChoice : null,
         note: inline ? note.trim() || null : null,
       });
       if ('errors' in r) {
@@ -930,14 +941,26 @@ export function QuickCheckout({
               {bumpOn && bump ? (
                 <div className="it">
                   <span className="th">
-                    {bump.image ? <img src={bump.image} alt="" /> : null}
-                    <span className="q">1</span>
+                    {(bumpPicker.pick?.image ?? bump.image) ? (
+                      <img src={bumpPicker.pick?.image ?? bump.image ?? ''} alt="" />
+                    ) : null}
+                    <span className="q">{bumpLine?.quantity ?? bumpPicker.pick?.quantity ?? 1}</span>
                   </span>
                   <span className="nm">
                     {bump.name}
-                    <small>{['স্পেশাল অফার', bump.variantTitle].filter(Boolean).join(' · ')}</small>
+                    <small>
+                      {['স্পেশাল অফার', bumpLine ? bumpLine.variantTitle : bump.variantTitle]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </small>
                   </span>
-                  <span className="pr num">{tk(bump.price)}</span>
+                  <span className="pr num">
+                    {tk(
+                      bumpLine
+                        ? bumpLine.lineSubtotal - bumpLine.lineDiscount
+                        : (bumpPicker.pick?.price ?? bump.price),
+                    )}
+                  </span>
                   <button
                     type="button"
                     className="rm"
@@ -998,23 +1021,27 @@ export function QuickCheckout({
               <rect x="1" y="1" rx="13" ry="13" />
             </svg>
             <div className="bump-body">
-              {bump.image ? (
+              {(bumpPicker.pick?.image ?? bump.image) ? (
                 <div className="bump-img">
-                  <img src={bump.image} alt={bump.name} />
+                  <img src={bumpPicker.pick?.image ?? bump.image ?? ''} alt={bump.name} />
                 </div>
               ) : null}
               <div>
                 <b>
                   {bump.name}
-                  {bump.variantTitle ? ` (${bump.variantTitle})` : ''}
+                  {bumpPicker.pick?.title ? ` (${bumpPicker.pick.title})` : ''}
                 </b>
                 <div className="bp num">
-                  {bump.compareAt > bump.price ? <s>{tk(bump.compareAt)}</s> : null}
-                  <strong>{tk(bump.price)}</strong>
+                  {(bumpPicker.pick?.compareAt ?? bump.compareAt) >
+                  (bumpPicker.pick?.price ?? bump.price) ? (
+                    <s>{tk(bumpPicker.pick?.compareAt ?? bump.compareAt)}</s>
+                  ) : null}
+                  <strong>{tk(bumpPicker.pick?.price ?? bump.price)}</strong>
                 </div>
-                <small>একই পার্সেলে যাবে — আলাদা ডেলিভারি চার্জ নেই</small>
+                <small>{bumpNote(store.bumpNote)}</small>
               </div>
             </div>
+            <BumpOptions bump={bump} picker={bumpPicker} />
             <div className="bump-act">
               {bumpOn ? (
                 <div className="bump-done fade">

@@ -428,6 +428,7 @@ export class OrderPanelService {
         image: i.productId ? (images.get(i.productId) ?? null) : null,
         unitPrice: i.unitPrice,
         quantity: i.quantity,
+        lineTotal: i.lineTotal,
       })),
       subtotal: o.subtotal,
       delivery: o.shippingFee,

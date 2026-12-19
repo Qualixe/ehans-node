@@ -2,12 +2,16 @@
 
 import {
   applyAreaSuggestion,
+  BUMP_DISCOUNT_PERCENT,
+  bumpNote,
   bundleDisplay,
   DISTRICTS,
   guessDistrict,
   MANUAL_ACCOUNT_KINDS,
   MAX_QUANTITY_PER_ITEM,
-  type OrderBumpOffer,
+  type OrderBump,
+  type PostOfferChoice,
+  postOfferPackPrice,
   type PublicLandingPage,
   type PublicStoreSettings,
   suggestAreas,
@@ -25,7 +29,7 @@ import { placeOrder, sendCheckoutOtp } from '@/lib/checkout-actions';
 import { paymentOptions, quoteCheckout } from '@/lib/checkout-quote';
 import { countLandingView } from '@/lib/landing-actions';
 import { trackEvent } from '@/lib/tracking';
-import { buildLandingDocument, type EmbedConfig } from './checkout-embed';
+import { buildLandingDocument, type EmbedBumpPick, type EmbedConfig } from './checkout-embed';
 import { landingOptions } from './variant-options';
 
 // Dhaka first, then Bangla order (as the design's district list)
@@ -41,7 +45,38 @@ const WALLETS = [
 ] as const;
 const DISTRICT_KEYS = new Set(DISTRICTS.map((d) => d.key));
 
-type Selection = { variantId: string | null; qty: number; upsell: boolean };
+type Selection = {
+  variantId: string | null;
+  qty: number;
+  upsell: boolean;
+  /** the order bump's option and pieces */
+  bv?: string | null;
+  bq?: number;
+};
+
+/** The order bump's options and packs for the frame, with display prices for every pick. */
+function bumpPickOf(bump: OrderBump): EmbedBumpPick | null {
+  const variants = bump.variants ?? [];
+  const packs = bump.packs ?? [];
+  if (variants.length < 2 && !packs.length) return null;
+  const percent = bump.percent ?? BUMP_DISCOUNT_PERCENT;
+  const prices: EmbedBumpPick['prices'] = {};
+  for (const v of variants.length ? variants : [null]) {
+    for (const pack of [null, ...packs]) {
+      const { total, compareAt } = postOfferPackPrice(v?.price ?? bump.compareAt, pack, percent);
+      prices[`${v?.id ?? ''}|${pack?.quantity ?? 1}`] = [total, compareAt];
+    }
+  }
+  return {
+    base: bump.name,
+    variants: variants.map((v) => ({ id: v.id, title: v.title, img: v.image, stock: v.stock })),
+    packs: packs.map((p) => ({ qty: p.quantity, title: p.title || `${p.quantity} পিস` })),
+    single: bump.singleTitle || '১ পিস',
+    prices,
+    variantId: variants.length ? bump.variantId : null,
+    stock: bump.stock ?? 0,
+  };
+}
 type FrameMessage = { t: string; id?: number; [k: string]: unknown };
 
 /**
@@ -58,7 +93,7 @@ export function LandingHtml({
   page: PublicLandingPage;
   store: PublicStoreSettings;
   /** the checkout's recommended product, used when the page has no hand-picked add-on */
-  bump?: OrderBumpOffer | null;
+  bump?: OrderBump | null;
 }) {
   const router = useRouter();
   const frame = useRef<HTMLIFrameElement>(null);
@@ -156,6 +191,7 @@ export function LandingHtml({
             price: page.upsell.price,
             compareAt: page.upsell.compareAtPrice,
             image: page.upsell.image,
+            note: bumpNote(store.bumpNote),
           }
         : autoBump
           ? {
@@ -165,6 +201,8 @@ export function LandingHtml({
               price: autoBump.price,
               compareAt: autoBump.compareAt > autoBump.price ? autoBump.compareAt : null,
               image: autoBump.image,
+              note: bumpNote(store.bumpNote),
+              pick: bumpPickOf(autoBump),
             }
           : null,
       districts: DISTRICT_CHOICES,
@@ -234,8 +272,20 @@ export function LandingHtml({
           : [];
       });
     /** the recommended product ticked in the frame (only when the page has no own add-on) */
-    const bumpOf = (raw: unknown) =>
-      autoBump ? { addBump: (raw as Partial<Selection> | null)?.upsell === true } : null;
+    const bumpOf = (raw: unknown): { addBump: boolean; choice: PostOfferChoice | null } | null => {
+      if (!autoBump) return null;
+      const s = raw as Partial<Selection> | null;
+      // only this offer's own options and packs (the API checks stock and prices it)
+      const variant = autoBump.variants?.find((v) => v.id === s?.bv);
+      const pieces =
+        typeof s?.bq === 'number' && autoBump.packs?.some((p) => p.quantity === s.bq) ? s.bq : 1;
+      const variantId = variant?.id ?? autoBump.variantId;
+      const custom = variantId !== autoBump.variantId || pieces > 1;
+      return {
+        addBump: s?.upsell === true,
+        choice: custom ? { variantId, quantity: pieces } : null,
+      };
+    };
     const district = (v: unknown) => (typeof v === 'string' && DISTRICT_KEYS.has(v) ? v : null);
     const text = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : '');
     /** a coupon code as typed in the frame (the API decides whether it applies) */
@@ -345,6 +395,7 @@ export function LandingHtml({
           trxId: pay === 'cod' ? null : trx,
           otpCode: typeof f.otp === 'string' && /^\d{6}$/.test(f.otp) ? f.otp : null,
           addBump: bumpOf(m.sel)?.addBump ?? false,
+          bumpChoice: bumpOf(m.sel)?.addBump ? (bumpOf(m.sel)?.choice ?? null) : null,
           note: text(f.note, 500).trim() || null,
         });
         if ('errors' in r) {

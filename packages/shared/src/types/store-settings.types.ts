@@ -33,6 +33,8 @@ export interface StoreSettings {
   quickBuy: boolean;
   /** Show the "Buy it now" button on product pages. */
   buyNowButton: boolean;
+  /** The line under the checkout's order bump ("" = DEFAULT_BUMP_NOTE). */
+  bumpNote: string;
 }
 
 /** Branding defaults: the files the shop launched with (bundled in the frontend). */
@@ -59,6 +61,7 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   favicon: DEFAULT_FAVICON,
   quickBuy: true,
   buyNowButton: true,
+  bumpNote: '',
 };
 
 export const publicStoreSettings = ({ aovTarget, ...rest }: StoreSettings): PublicStoreSettings => {

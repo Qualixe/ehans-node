@@ -86,6 +86,7 @@ export class SettingsController {
       aovTarget: body.aovTarget,
       quickBuy: body.quickBuy,
       buyNowButton: body.buyNowButton,
+      bumpNote: body.bumpNote ?? current.bumpNote,
     });
     this.logger.log('store settings saved', { staffId: admin.id, status: saved.status });
     return saved;

@@ -4,6 +4,8 @@ import {
   type AdminProductInput,
   type AdminProductOption,
   type AdminVariantInput,
+  BUMP_PERCENT_BOUNDS,
+  POST_OFFER_PERCENT_BOUNDS,
   MAX_BUNDLE_PIECES,
   MAX_BUNDLES,
   PRODUCT_FAQ_SOURCES,
@@ -318,6 +320,28 @@ export class ProductInputDto implements AdminProductInput {
   @IsOptional()
   @IsUUID('all', { message: 'Pick the checkout offer product again.' })
   checkoutOfferId: string | null;
+
+  @IsOptional()
+  @IsInt({ message: 'The checkout offer discount is a whole percent.' })
+  @Min(BUMP_PERCENT_BOUNDS.min, {
+    message: `The checkout offer discount is ${BUMP_PERCENT_BOUNDS.min}–${BUMP_PERCENT_BOUNDS.max}%.`,
+  })
+  @Max(BUMP_PERCENT_BOUNDS.max, {
+    message: `The checkout offer discount is ${BUMP_PERCENT_BOUNDS.min}–${BUMP_PERCENT_BOUNDS.max}%.`,
+  })
+  checkoutOfferPercent?: number | null;
+
+  @IsOptional()
+  @IsUUID('all', { message: 'Pick the thank-you offer product again.' })
+  postOfferId?: string | null;
+
+  @IsOptional()
+  @IsInt({ message: 'The thank-you offer discount is a whole percent.' })
+  @Min(0, { message: 'The thank-you offer discount can’t be negative.' })
+  @Max(POST_OFFER_PERCENT_BOUNDS.max, {
+    message: `The thank-you offer discount is at most ${POST_OFFER_PERCENT_BOUNDS.max}%.`,
+  })
+  postOfferPercent?: number | null;
 
   @IsOptional()
   @IsString()

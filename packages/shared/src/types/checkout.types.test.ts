@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { postOfferPackPrice } from './catalog.types.ts';
-import { bumpPrice, postOfferBadge, postPurchasePrice, savedPercent } from './checkout.types.ts';
+import {
+  bumpNote,
+  bumpPrice,
+  DEFAULT_BUMP_NOTE,
+  postOfferBadge,
+  postPurchasePrice,
+  savedPercent,
+} from './checkout.types.ts';
 import { cleanTrxId, isManualMethod, TRX_ID_PATTERN } from './payments.types.ts';
 
 test('order bump: 20% off, rounded to 10 taka', () => {
@@ -13,6 +20,31 @@ test('order bump: 20% off, rounded to 10 taka', () => {
 test('order bump: never free, never above the price', () => {
   assert.equal(bumpPrice(10), 10);
   assert.equal(bumpPrice(5), 5);
+});
+
+test("order bump: the product's own percent, same rounding", () => {
+  assert.equal(bumpPrice(480, 20), bumpPrice(480));
+  assert.equal(bumpPrice(420, 20), 340);
+  assert.equal(bumpPrice(480, 50), 240);
+  assert.equal(bumpPrice(990, 10), 890);
+});
+
+test('order bump: one piece priced by postOfferPackPrice equals bumpPrice', () => {
+  for (const [price, percent] of [
+    [480, 20],
+    [420, 15],
+    [990, 35],
+    [10, 20],
+  ] as const) {
+    assert.equal(postOfferPackPrice(price, null, percent).total, bumpPrice(price, percent));
+  }
+});
+
+test('order bump text: the default when empty', () => {
+  assert.equal(bumpNote(''), DEFAULT_BUMP_NOTE);
+  assert.equal(bumpNote('   '), DEFAULT_BUMP_NOTE);
+  assert.equal(bumpNote(null), DEFAULT_BUMP_NOTE);
+  assert.equal(bumpNote(' ফ্রি ডেলিভারি '), 'ফ্রি ডেলিভারি');
 });
 
 test('thank-you offer: 50% off, rounded to 10 taka, never free', () => {

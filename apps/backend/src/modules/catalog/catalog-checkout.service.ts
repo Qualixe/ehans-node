@@ -1,8 +1,10 @@
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import {
+  BUMP_DISCOUNT_PERCENT,
   bumpPrice,
   bundleDiscount,
   type CheckoutItemInput,
+  type OrderBump,
   type OrderBumpOffer,
   type CheckoutLine,
   MAX_BUNDLE_PIECES,
@@ -250,12 +252,13 @@ export class CatalogCheckoutService {
    * Checkout order bump: the "Checkout offer" product set on the cart's products (product form).
    * With several products in the cart, the most expensive one's offer is shown; when that one
    * can't be offered (not set, in the cart, hidden or out of stock) the next most expensive is
-   * tried. Priced at bumpPrice(); products with options offer their first variant in stock.
-   * null when none fits.
+   * tried. Priced at bumpPrice() with the product's Checkout offer discount (`percent` on the
+   * offer), or at `priceOf` when given (the thank-you offer); products with options offer their
+   * first variant in stock. null when none fits.
    */
   async bumpOffer(
     productIds: string[],
-    priceOf: (price: number) => number = bumpPrice,
+    priceOf?: (price: number) => number,
     pricing: OfferPricing = {},
   ): Promise<OrderBumpOffer | null> {
     const ids = [...new Set(productIds)];
@@ -265,16 +268,81 @@ export class CatalogCheckoutService {
       select: {
         price: true,
         createdAt: true,
+        checkoutOfferPercent: true,
         checkoutOffer: { select: { ...OFFER_SELECT, isActive: true } },
       },
     });
     rows.sort((a, b) => b.price - a.price || a.createdAt.getTime() - b.createdAt.getTime());
     for (const row of rows) {
       if (!row.checkoutOffer?.isActive) continue;
-      const offer = offerOf(row.checkoutOffer, priceOf, pricing);
-      if (offer) return offer;
+      if (priceOf) {
+        const offer = offerOf(row.checkoutOffer, priceOf, pricing);
+        if (offer) return offer;
+        continue;
+      }
+      const percent = row.checkoutOfferPercent ?? BUMP_DISCOUNT_PERCENT;
+      const offer = offerOf(row.checkoutOffer, (price) => bumpPrice(price, percent), pricing);
+      if (offer) return { ...offer, percent };
     }
     return null;
+  }
+
+  /**
+   * Product form → Thank-you offer of these (ordered) products: the offer product and its own
+   * percent (null = the store's), most expensive ordered product first, as the checkout offer.
+   * Offers that are among the products themselves are skipped.
+   */
+  async postOfferChoices(
+    productIds: string[],
+  ): Promise<{ productId: string; percent: number | null }[]> {
+    const ids = [...new Set(productIds)];
+    if (!ids.length) return [];
+    const rows = await this.prisma.product.findMany({
+      where: { id: { in: ids }, postOfferId: { not: null, notIn: ids } },
+      select: { price: true, createdAt: true, postOfferId: true, postOfferPercent: true },
+    });
+    rows.sort((a, b) => b.price - a.price || a.createdAt.getTime() - b.createdAt.getTime());
+    return rows.map((r) => ({ productId: r.postOfferId!, percent: r.postOfferPercent }));
+  }
+
+  /**
+   * The order bump with its choices for the checkout card: in-stock variants and the product's
+   * Bundle & Save packs, priced at the bump's percent (as the thank-you offer's card).
+   */
+  async bumpDetails(offer: OrderBumpOffer): Promise<OrderBump> {
+    const details = await this.postOfferDetails(
+      offer,
+      offer.percent ?? BUMP_DISCOUNT_PERCENT,
+      true,
+    );
+    return {
+      ...offer,
+      stock: details.stock,
+      variants: details.variants,
+      packs: details.packs,
+      singleTitle: details.singleTitle ?? null,
+    };
+  }
+
+  /**
+   * The order bump as the shopper picked it (variant, 1 piece or one of its packs), checked and
+   * priced again here like the thank-you offer; no pick = bumpLine().
+   */
+  async bumpChoiceLine(
+    offer: OrderBumpOffer,
+    choice: PostOfferChoice | null | undefined,
+  ): Promise<ResolvedLine> {
+    const variantId = choice?.variantId ?? null;
+    const quantity = choice?.quantity ?? 1;
+    if ((!variantId || variantId === offer.variantId) && quantity === 1) {
+      return this.bumpLine(offer);
+    }
+    return this.postOfferLine(
+      offer,
+      { variantId, quantity },
+      offer.percent ?? BUMP_DISCOUNT_PERCENT,
+      true,
+    );
   }
 
   /**

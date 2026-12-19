@@ -10,6 +10,7 @@ import {
   TRX_ID_PATTERN,
   MAX_BUNDLE_PIECES,
   type PlaceOrderRequest,
+  type PostOfferChoice,
 } from '@ehans/shared';
 import { Transform, Type } from 'class-transformer';
 import {
@@ -105,6 +106,14 @@ export class CheckoutQuoteDto implements CheckoutQuoteRequest {
   @IsOptional()
   @IsBoolean()
   addBump?: boolean;
+
+  @ApiPropertyOptional({
+    description: "The order bump's variant and pieces (default: the offer's variant, 1 piece)",
+  })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => PostOfferChoiceDto)
+  bumpChoice?: PostOfferChoice | null;
 }
 
 /** Checkout "Billing address" (optional). */
@@ -258,6 +267,14 @@ export class PlaceOrderDto implements PlaceOrderRequest {
   @IsOptional()
   @IsBoolean()
   addBump?: boolean;
+
+  @ApiPropertyOptional({
+    description: "The order bump's variant and pieces (default: the offer's variant, 1 piece)",
+  })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => PostOfferChoiceDto)
+  bumpChoice?: PostOfferChoice | null;
 
   @ApiPropertyOptional({
     enum: [50, 75, 100],

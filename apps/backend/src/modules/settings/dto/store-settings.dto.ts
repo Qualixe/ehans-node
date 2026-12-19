@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  BUMP_NOTE_MAX,
   CLARITY_ID,
   FACEBOOK_PIXEL_ID,
   GTM_ID,
@@ -35,7 +36,10 @@ import {
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 
 /** Settings → Store settings (the logo and icon are saved separately, under Branding). */
-export class StoreSettingsDto implements Omit<StoreSettings, 'logo' | 'emailLogo' | 'favicon'> {
+export class StoreSettingsDto implements Omit<
+  StoreSettings,
+  'logo' | 'emailLogo' | 'favicon' | 'bumpNote'
+> {
   @ApiProperty({ example: 'Ehans Mart' })
   @Transform(trim)
   @IsString()
@@ -101,6 +105,18 @@ export class StoreSettingsDto implements Omit<StoreSettings, 'logo' | 'emailLogo
   @ApiProperty({ description: 'Show the Buy it now button on product pages' })
   @IsBoolean()
   buyNowButton: boolean;
+
+  @ApiPropertyOptional({
+    maxLength: BUMP_NOTE_MAX,
+    description: 'The line under the checkout order bump ("" = the default text); left out = kept',
+  })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(BUMP_NOTE_MAX, {
+    message: `The order bump text is at most ${BUMP_NOTE_MAX} characters.`,
+  })
+  bumpNote?: string;
 }
 
 const flag = ({ value }: { value: unknown }) => value === true || value === '1' || value === 'true';

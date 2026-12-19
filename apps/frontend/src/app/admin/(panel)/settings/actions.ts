@@ -35,6 +35,7 @@ export async function saveStoreSettings(
     aovTarget: int(form, 'aovTarget'),
     quickBuy: form.get('quickBuy') === 'on',
     buyNowButton: form.get('buyNowButton') === 'on',
+    bumpNote: text(form, 'bumpNote'),
   };
   try {
     await adminApi<StoreSettings>('/settings/store', { method: 'PUT', body: JSON.stringify(body) });

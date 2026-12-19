@@ -1687,6 +1687,14 @@ body:has(.ehans-sb.show) .wa-float { bottom: 90px; }
 .qx .bump-rm{min-height:42px;padding:0 12px;display:inline-flex;align-items:center;gap:5px;border-radius:10px;border:1px solid #dcdce0;background:#fff;color:#6b7079;font-size:13px}
 .qx .bump-rm:hover{border-color:#c93a39;color:#c93a39}
 .qx .bump-rm svg{width:13px;height:13px}
+/* order bump: option and pack buttons (as the thank-you offer card) */
+.qx .bump-pick{padding:0 12px 10px}
+.qx .bump-opts{display:flex;flex-wrap:wrap;gap:8px}
+.qx .bump-opts+.bump-opts{margin-top:8px}
+.qx .bump-opts button{display:inline-flex;flex-direction:column;align-items:center;gap:1px;min-height:36px;padding:6px 12px;border:1.5px solid #e6dede;border-radius:10px;background:#fff;font-size:13px;font-weight:600;line-height:1.25;color:inherit;cursor:pointer}
+.qx .bump-opts button small{font-size:12px;font-weight:700;color:#c93a39}
+.qx .bump-opts button.on{border-color:#c93a39;background:#fff1f0;box-shadow:0 0 0 1px #c93a39}
+.qx .bump-opts button:disabled{opacity:.45;cursor:not-allowed}
 .qx .pays{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .qx .pay{position:relative;display:flex;align-items:center;gap:10px;min-height:56px;padding:10px 12px;border:1px solid #e4e1de;border-radius:12px;background:#f6f5f4;cursor:pointer}
 .qx .pay.full{grid-column:1/-1}

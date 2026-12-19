@@ -418,6 +418,12 @@ export interface AdminProductInput {
   upsellIds: string[];
   /** Checkout offer: the one product offered at checkout (order bump); null = none. */
   checkoutOfferId: string | null;
+  /** Its percent off (BUMP_PERCENT_BOUNDS); null = BUMP_DISCOUNT_PERCENT. */
+  checkoutOfferPercent?: number | null;
+  /** Thank-you offer: the product offered on the thank-you page after this one; null = automatic. */
+  postOfferId?: string | null;
+  /** Its percent off (0–POST_OFFER_PERCENT_BOUNDS.max); null = the store's thank-you percent. */
+  postOfferPercent?: number | null;
   buyWithTitle: string | null;
   upsellTitle: string | null;
   /** inactive + draft = Draft (not finished), inactive + not draft = Hidden (stopped selling) */
@@ -484,10 +490,12 @@ export interface AdminProductDetail extends Omit<
   | 'buyWithIds'
   | 'upsellIds'
   | 'checkoutOfferId'
+  | 'postOfferId'
 > {
   buyWith: AdminCrossSellItem[];
   upsells: AdminCrossSellItem[];
   checkoutOffer: AdminCrossSellItem | null;
+  postOffer: AdminCrossSellItem | null;
   id: string;
   slug: string;
   sku: string;

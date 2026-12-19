@@ -1,6 +1,6 @@
 'use client';
 
-import type { StoreSettings } from '@ehans/shared';
+import { BUMP_NOTE_MAX, DEFAULT_BUMP_NOTE, type StoreSettings } from '@ehans/shared';
 import { useActionState, useState } from 'react';
 import type { SettingsFormState } from '@/app/admin/(panel)/settings/actions';
 import { FormErrors } from './feedback';
@@ -132,6 +132,24 @@ export function StoreSettingsForm({
                   defaultValue={settings.deliveryOutsideDhaka}
                 />
               </div>
+            </section>
+
+            <section className="admin-card space-y-4 p-6">
+              <div>
+                <h2 className="font-bold text-fg">Order bump</h2>
+                <p className="text-xs text-slate-400">
+                  The recommended product at checkout (each product&apos;s Checkout offer sets the
+                  product and its discount).
+                </p>
+              </div>
+              <Field
+                id="bumpNote"
+                label="Text under the offer"
+                maxLength={BUMP_NOTE_MAX}
+                placeholder={DEFAULT_BUMP_NOTE}
+                defaultValue={settings.bumpNote ?? ''}
+                hint="Shown on the checkout page, the Buy now popup and landing pages. Empty = the text shown here in grey."
+              />
             </section>
           </div>
 
