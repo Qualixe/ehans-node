@@ -4,7 +4,7 @@ import type { AccountTransaction } from '@ehans/shared';
 import { type ReactNode, useState } from 'react';
 import { tk } from '../panel/fmt';
 import { entryDesc } from './ac-bits';
-import { EntriesTable } from './entries-table';
+import { EntriesTable, type EntryEditing } from './entries-table';
 
 export interface CategoryChip {
   key: string;
@@ -25,7 +25,9 @@ export function MonthEntries({
   entries,
   expense,
   manage,
+  edit,
 }: {
+  edit?: EntryEditing;
   summary: ReactNode;
   chips: CategoryChip[];
   total: number;
@@ -102,7 +104,7 @@ export function MonthEntries({
             style={{ width: 220 }}
           />
         </div>
-        <EntriesTable entries={list} manage={manage} />
+        <EntriesTable entries={list} manage={manage} edit={edit} />
       </div>
     </>
   );

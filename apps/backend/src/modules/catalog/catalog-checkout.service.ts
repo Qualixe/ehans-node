@@ -14,7 +14,7 @@ import {
   quantityLimit,
   type PosCatalog,
   type ProductEconomics,
-  type StockChoice,
+  type SupplierProduct,
 } from '@ehans/shared';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
@@ -746,98 +746,43 @@ export class CatalogCheckoutService {
     }
   }
 
-  /** Accounts → Suppliers: every product line that can be bought in, with its cost now. */
-  async stockChoices(): Promise<StockChoice[]> {
+  /** Accounts → Suppliers: every product, with its picture and the cost of its cheapest variant. */
+  async supplierProducts(): Promise<SupplierProduct[]> {
     const rows = await this.prisma.product.findMany({
       orderBy: [{ isActive: 'desc' }, { name: 'asc' }],
       select: {
         id: true,
         name: true,
-        stock: true,
         images: { orderBy: { position: 'asc' }, take: 1, select: { path: true } },
-        options: { select: { id: true }, take: 1 },
-        variants: {
-          orderBy: { position: 'asc' },
-          select: { id: true, title: true, stock: true, costPerItem: true },
-        },
+        variants: { select: { costPerItem: true } },
       },
     });
-    return rows.flatMap((p) => {
-      const image = p.images[0]?.path ?? null;
-      // a product without options sells its single variant (or none)
-      if (!p.options.length)
-        return [
-          {
-            productId: p.id,
-            variantId: p.variants[0]?.id ?? null,
-            name: p.name,
-            image,
-            costPerItem: p.variants[0]?.costPerItem ?? null,
-            stock: p.stock,
-          },
-        ];
-      return p.variants.map((v) => ({
-        productId: p.id,
-        variantId: v.id,
-        name: `${p.name} · ${v.title}`,
-        image,
-        costPerItem: v.costPerItem,
-        stock: v.stock,
-      }));
+    return rows.map((p) => {
+      const costs = p.variants
+        .map((v) => v.costPerItem)
+        .filter((c): c is number => typeof c === 'number' && c > 0);
+      return {
+        id: p.id,
+        name: p.name,
+        image: p.images[0]?.path ?? null,
+        cost: costs.length ? Math.min(...costs) : null,
+      };
     });
   }
 
-  /**
-   * Stock bought in (Accounts → Suppliers): adds the pieces to the variant and the product, and
-   * optionally makes the price paid the cost per item.
-   */
-  async receive(
-    tx: Prisma.TransactionClient,
-    lines: { productId: string; variantId: string | null; quantity: number; unitCost: number }[],
-    { addStock, updateCost }: { addStock: boolean; updateCost: boolean },
-  ): Promise<void> {
-    for (const l of lines) {
-      if (l.variantId && (addStock || updateCost)) {
-        await tx.productVariant.updateMany({
-          where: { id: l.variantId, productId: l.productId },
-          data: {
-            ...(addStock ? { stock: { increment: l.quantity } } : {}),
-            ...(updateCost ? { costPerItem: l.unitCost } : {}),
-          },
-        });
-      }
-      if (addStock) {
-        await tx.product.updateMany({
-          where: { id: l.productId },
-          data: { stock: { increment: l.quantity } },
-        });
-      }
-    }
-  }
-
-  /** Names of products and variants (purchase lines keep the name they were bought under). */
-  async lineNames(
-    lines: { productId: string; variantId: string | null }[],
-  ): Promise<Map<string, string>> {
-    const products = await this.prisma.product.findMany({
-      where: { id: { in: [...new Set(lines.map((l) => l.productId))] } },
-      select: {
-        id: true,
-        name: true,
-        options: { select: { id: true }, take: 1 },
-        variants: { select: { id: true, title: true } },
-      },
+  /** Products named exactly like these (case ignored): lower-case name → { id, name }. */
+  async productsByName(names: string[]): Promise<Map<string, { id: string; name: string }>> {
+    const wanted = [...new Set(names.map((n) => n.trim()).filter(Boolean))];
+    const out = new Map<string, { id: string; name: string }>();
+    if (!wanted.length) return out;
+    const rows = await this.prisma.product.findMany({
+      where: { OR: wanted.map((n) => ({ name: { equals: n, mode: 'insensitive' as const } })) },
+      orderBy: [{ isActive: 'desc' }, { createdAt: 'asc' }],
+      select: { id: true, name: true },
     });
-    const out = new Map<string, string>();
-    for (const l of lines) {
-      const p = products.find((x) => x.id === l.productId);
-      if (!p) continue;
-      const v = l.variantId ? p.variants.find((x) => x.id === l.variantId) : undefined;
-      if (l.variantId && !v) continue;
-      out.set(
-        `${l.productId}:${l.variantId ?? ''}`,
-        p.options.length && v ? `${p.name} · ${v.title}` : p.name,
-      );
+    for (const r of rows) {
+      const key = r.name.trim().toLowerCase();
+      if (!out.has(key)) out.set(key, r);
     }
     return out;
   }

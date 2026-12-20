@@ -1,6 +1,5 @@
 import {
   type AccountsMonth,
-  type ExpenseCategory,
   type PayrollMonth,
   type TransactionsPage,
   canManage,
@@ -17,6 +16,12 @@ import {
   money,
   plural,
 } from '@/components/admin/finance/ac-bits';
+import {
+  CategoriesButton,
+  LoansCard,
+  LockBar,
+  LockButton,
+} from '@/components/admin/finance/ac-extras';
 import { EntriesTable } from '@/components/admin/finance/entries-table';
 import { EntryButton } from '@/components/admin/finance/entry-modal';
 import { FinTabs } from '@/components/admin/finance/fin-tabs';
@@ -73,7 +78,7 @@ export async function LedgerView({ type, sp }: { type?: 'income' | 'expense'; sp
       key,
       label: categoryLabel(type, key),
       amount,
-      budget: income ? undefined : data.plan.budgets[key as ExpenseCategory],
+      budget: income ? undefined : data.plan.budgets[key],
     }))
     .sort((a, b) => b.amount - a.amount);
   const byAccount = data.accounts
@@ -144,6 +149,7 @@ export async function LedgerView({ type, sp }: { type?: 'income' | 'expense'; sp
           />
           {manage ? (
             <div className="row" style={{ gap: 8 }}>
+              <LockButton month={m.key} current={thisMonth} plan={data.plan} />
               {!income && payroll ? (
                 <>
                   <BillsButton
@@ -161,12 +167,17 @@ export async function LedgerView({ type, sp }: { type?: 'income' | 'expense'; sp
                     <Icon name="pulse" />
                     Budgets
                   </BudgetButton>
+                  <CategoriesButton plan={data.plan} use={data.categoryUse} className="btn">
+                    <Icon name="gear" />
+                    Categories
+                  </CategoriesButton>
                 </>
               ) : null}
               <EntryButton
                 kind={type}
                 accounts={data.accounts}
                 today={today}
+                plan={data.plan}
                 className="btn primary"
               >
                 <Icon name="plus" />
@@ -176,6 +187,7 @@ export async function LedgerView({ type, sp }: { type?: 'income' | 'expense'; sp
           ) : null}
         </div>
 
+        <LockBar month={m.key} current={thisMonth} plan={data.plan} />
         {income ? (
           <div className="am-cards">
             <div className="card am-c am-now">
@@ -230,7 +242,11 @@ export async function LedgerView({ type, sp }: { type?: 'income' | 'expense'; sp
           entries={list}
           expense={!income}
           manage={manage}
+          edit={{ accounts: data.accounts, today, plan: data.plan, loans: data.loans }}
         />
+        {income ? (
+          <LoansCard loans={data.loans} accounts={data.accounts} today={today} manage={manage} />
+        ) : null}
       </div>
     </>
   );

@@ -6,6 +6,11 @@ import {
   type BillPaymentInput,
   type EmployeeInput,
   type PayrollPaymentInput,
+  SALARY_ADJUSTMENT_KINDS,
+  type SalaryAdjustmentInput,
+  type SalaryAdjustmentKind,
+  type SalaryAdjustmentsInput,
+  type SalaryChangeInput,
   type SupplierInput,
   type SupplierPaymentInput,
   type SupplierPurchaseInput,
@@ -18,6 +23,7 @@ import {
   IsBoolean,
   IsIn,
   IsInt,
+  IsObject,
   IsOptional,
   IsString,
   IsUUID,
@@ -71,29 +77,55 @@ export class SupplierDto implements SupplierInput {
   @IsString()
   @MaxLength(200)
   note: string | null;
-}
-
-export class PurchaseItemDto {
-  @ApiProperty()
-  @IsUUID()
-  productId: string;
 
   @ApiPropertyOptional({ nullable: true })
   @IsOptional()
-  @IsUUID()
-  variantId: string | null;
+  @Transform(blankToNull)
+  @IsString()
+  @MaxLength(20)
+  whatsapp?: string | null;
 
-  @ApiProperty({ minimum: 1 })
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @Transform(blankToNull)
+  @IsString()
+  @MaxLength(200)
+  website?: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @Transform(blankToNull)
+  @IsString()
+  @MaxLength(300)
+  photo?: string | null;
+
+  @ApiPropertyOptional({ type: [String], description: 'Products they supply (catalog ids)' })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(1000)
+  @IsUUID('all', { each: true })
+  productIds?: string[];
+}
+
+export class PurchaseItemDto {
+  @ApiProperty({ maxLength: 255, description: 'Any product name' })
+  @Transform(trim)
+  @IsString()
+  @MinLength(1, { message: 'Type the product name.' })
+  @MaxLength(255)
+  name: string;
+
+  @ApiProperty({ minimum: 0, description: 'Pieces, 0 = not given' })
   @IsInt({ message: 'Pieces are whole numbers.' })
-  @Min(1, { message: 'Type how many pieces.' })
+  @Min(0)
   @Max(1_000_000)
   quantity: number;
 
-  @ApiProperty({ minimum: 1 })
-  @IsInt({ message: 'Cost is whole taka.' })
-  @Min(1, { message: 'Type the cost per piece.' })
+  @ApiProperty({ minimum: 1, description: 'What the line cost (taka)' })
+  @IsInt({ message: 'Total price is whole taka.' })
+  @Min(1, { message: 'Type the total price.' })
   @Max(MONEY_MAX)
-  unitCost: number;
+  total: number;
 }
 
 export class SupplierPurchaseDto implements SupplierPurchaseInput {
@@ -107,22 +139,15 @@ export class SupplierPurchaseDto implements SupplierPurchaseInput {
 
   @ApiProperty({ type: [PurchaseItemDto] })
   @IsArray()
-  @ArrayMinSize(1, { message: 'Add at least one product.' })
+  @ArrayMinSize(1, { message: 'Type a product name and its total price.' })
   @ArrayMaxSize(100)
   @ValidateNested({ each: true })
   @Type(() => PurchaseItemDto)
   items: PurchaseItemDto[];
 
-  @ApiProperty()
-  @IsInt()
-  @Min(0)
-  @Max(MONEY_MAX)
-  paid: number;
-
-  @ApiPropertyOptional({ nullable: true })
-  @IsOptional()
-  @IsUUID()
-  accountId: string | null;
+  @ApiProperty({ description: 'Paid in full from this account' })
+  @IsUUID('all', { message: 'Choose the account it was paid from.' })
+  accountId: string;
 
   @ApiPropertyOptional({ nullable: true })
   @IsOptional()
@@ -130,14 +155,6 @@ export class SupplierPurchaseDto implements SupplierPurchaseInput {
   @IsString()
   @MaxLength(200)
   note: string | null;
-
-  @ApiProperty()
-  @IsBoolean()
-  addStock: boolean;
-
-  @ApiProperty()
-  @IsBoolean()
-  updateCost: boolean;
 }
 
 export class MoneyOutDto implements SupplierPaymentInput {
@@ -204,6 +221,140 @@ export class EmployeeDto implements EmployeeInput {
   @ApiProperty()
   @IsBoolean()
   isActive: boolean;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @Transform(blankToNull)
+  @IsString()
+  @MaxLength(200)
+  address?: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @Transform(blankToNull)
+  @IsString()
+  @MaxLength(300)
+  photo?: string | null;
+
+  @ApiPropertyOptional({ nullable: true, example: '2026-12-01' })
+  @IsOptional()
+  @Transform(blankToNull)
+  @Matches(DAY, { message: 'Pick the day they left.' })
+  leftOn?: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @Transform(blankToNull)
+  @IsString()
+  @MaxLength(200)
+  leftReason?: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(100_000)
+  nightRate?: number | null;
+}
+
+export class EmployeeOrderDto {
+  @ApiProperty({ type: [String] })
+  @IsArray()
+  @ArrayMaxSize(500)
+  @IsUUID('all', { each: true })
+  ids: string[];
+}
+
+export class SalaryChangeDto implements SalaryChangeInput {
+  @ApiProperty({ example: '2026-12-01' })
+  @Matches(DAY, { message: 'Pick the day it starts.' })
+  date: string;
+
+  @ApiProperty({ minimum: 1 })
+  @IsInt({ message: 'The salary is whole taka.' })
+  @Min(1, { message: 'Type the new monthly salary.' })
+  @Max(MONEY_MAX)
+  salary: number;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @Transform(blankToNull)
+  @IsString()
+  @MaxLength(200)
+  note: string | null;
+}
+
+export class SalaryAdjustmentDto implements SalaryAdjustmentInput {
+  @ApiProperty({ example: '2026-11' })
+  @Matches(MONTH, { message: 'Pick a month.' })
+  month: string;
+
+  @ApiProperty({ enum: SALARY_ADJUSTMENT_KINDS })
+  @IsIn(SALARY_ADJUSTMENT_KINDS)
+  kind: SalaryAdjustmentKind;
+
+  @ApiProperty({ minimum: 0 })
+  @IsInt({ message: 'The amount is whole taka.' })
+  @Min(0)
+  @Max(MONEY_MAX)
+  amount: number;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(100_000)
+  nights?: number | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(100_000)
+  rate?: number | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @Transform(blankToNull)
+  @IsString()
+  @MaxLength(200)
+  note: string | null;
+}
+
+/** night: { nights, rate } or { amount }; bonus / cut: { amount, note } (null = none). */
+export class SalaryAdjustmentsDto implements SalaryAdjustmentsInput {
+  @ApiProperty({ example: '2026-11' })
+  @Matches(MONTH, { message: 'Pick a month.' })
+  month: string;
+
+  @ApiPropertyOptional({ nullable: true, type: Object })
+  @IsOptional()
+  @Transform(({ value }) => checkAdjust(value, ['nights', 'rate', 'amount']))
+  night: SalaryAdjustmentsInput['night'];
+
+  @ApiPropertyOptional({ nullable: true, type: Object })
+  @IsOptional()
+  @Transform(({ value }) => checkAdjust(value, ['amount', 'note']))
+  bonus: SalaryAdjustmentsInput['bonus'];
+
+  @ApiPropertyOptional({ nullable: true, type: Object })
+  @IsOptional()
+  @Transform(({ value }) => checkAdjust(value, ['amount', 'note']))
+  cut: SalaryAdjustmentsInput['cut'];
+}
+
+/** Keeps only known keys: whole numbers 0–100,000,000 and a note of up to 200 letters. */
+function checkAdjust(value: unknown, keys: string[]) {
+  if (value === null || value === undefined) return null;
+  if (typeof value !== 'object') return null;
+  const out: Record<string, number | string | null> = {};
+  for (const k of keys) {
+    const v = (value as Record<string, unknown>)[k];
+    if (v === undefined) continue;
+    if (k === 'note') out.note = typeof v === 'string' ? v.trim().slice(0, 200) || null : null;
+    else if (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= MONEY_MAX) out[k] = v;
+  }
+  return out;
 }
 
 export class PayrollPaymentDto extends MoneyOutDto implements PayrollPaymentInput {
@@ -250,4 +401,24 @@ export class BillPaymentDto extends MoneyOutDto implements BillPaymentInput {
   @ApiProperty({ example: '2026-11' })
   @Matches(MONTH, { message: 'Pick a month.' })
   month: string;
+}
+
+export class SupplierPriceNotesDto {
+  @ApiProperty({
+    type: 'object',
+    additionalProperties: { type: 'string' },
+    example: { 'anti-lost belt': 'Always ৳110, can get ৳105' },
+  })
+  @IsObject()
+  notes: Record<string, string>;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    description: 'Note about this supplier (left as is when absent)',
+  })
+  @IsOptional()
+  @Transform(blankToNull)
+  @IsString()
+  @MaxLength(200)
+  note?: string | null;
 }

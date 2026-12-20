@@ -200,8 +200,7 @@ eCommerce **modular monolith** in a pnpm workspace:
   - **Accounts hub** (tabs as the client's Accounts demo, `FinTabs`: Overview `/admin/accounts`, Cash book
     `/accounts/cash-book` (old `/accounts/bank` redirects), Income `/accounts/income`, Expenses `/accounts/expenses`,
     Suppliers, Salary; all entries stay at `/accounts/transactions` (old `?type=` links redirect), Profit & loss at
-    `/accounts/profit-loss` linked from Overview; `ledger-view.tsx` serves the three ledger routes): suppliers with purchases (add stock + set cost per item) and payments
-    (dues), employees with salary/advances, monthly bills (`SuppliersService`, `PayrollService`). Each money movement
+    `/accounts/profit-loss` linked from Overview; `ledger-view.tsx` serves the three ledger routes): suppliers (see Suppliers below), employees with salary/advances, monthly bills (`SuppliersService`, `PayrollService`). Each money movement
     is also an `account_transactions` row; linked entries can't be deleted from Transactions.
     Screens are being rebuilt to the client's Accounts.html one by one; its CSS is `styles/admin-accounts.css` (scoped
     under `.ehd`, loaded after admin-demo.css). Done: **Overview** (`?month=`, `GET admin/accounts/overview`): total money
@@ -215,8 +214,37 @@ eCommerce **modular monolith** in a pnpm workspace:
     data, category chips (budget bar), account cards, add money / expense / transfer pop-ups (`entry-modal.tsx`, also
     on Overview); **Monthly bills** pop-up lives on Expenses (`?bills=1`, `BillsButton`). **Salary**: sal-sum, owner
     card (withdrawals vs `ownerSalary`), Pay everyone, salary sheet and payslips (print via `ac-print.ts`). Hand cash, Bank, bKash and Nagad (৳0) are created the first time a shop with no money accounts
-    opens Accounts (`ensureDefaultAccounts`, as the demo starts). No bonus /
-    cut / night shift / loans / month locking yet (the demo has them; no data for them).
+    opens Accounts (`ensureDefaultAccounts`, as the demo starts).
+    **Issue 05 rebuild** (migration `accounts_design`, the client's Accounts artifact): **month lock**: past months are
+    locked (`isMonthLocked`, plan `unlocked[]`, `PUT admin/accounts/lock`); `AccountsService.assertOpen` refuses adding,
+    editing or deleting entries, supplier purchases/payments, salary and bill payments dated in a locked month (409).
+    Entries are editable (`PUT admin/accounts/transactions/:id`, not linked ones) with a receipt photo (expenses,
+    `POST admin/accounts/photos`, `uploads/accounts`). **Loans**: income `loan` / expense `loan_repay` need a lender
+    (`account_transactions.party`), summed per lender (case-insensitive) in `AccountsMonth.loans` (Income → Loans card).
+    **Own categories** (`PUT admin/accounts/categories`: plan `customExpenses` → keys `c:<name>`, always P&L;
+    `hiddenExpenses`; used ones can't be removed; `expenseCategoryChoices()`). Overview → Year report
+    (`GET admin/accounts/year`). Cash book "Manage accounts" adds / removes money accounts. **Salary**: drag to reorder
+    (`employees.sort_order`), photos, address, let go (`left_on` / `left_reason`, past employees chips), increments
+    (`salary_changes`: the month's salary = the latest change up to its end), bonus / cut / night shift per month
+    (`salary_adjustments`, `PUT admin/accounts/employees/:id/adjustments` replaces the month's three), total = salary +
+    bonus + night − cut.
+    **Suppliers** (demo acSuppliers, migration `supplier_free_items`): photo, phone, WhatsApp, website, address, note and
+    the products they supply (`suppliers.product_ids`, pop-up checklist from `GET admin/accounts/suppliers/products` =
+    `SupplierProduct`). A purchase is any product names with optional pieces (0 = not given) and a line total
+    (`supplier_purchase_items.line_total`), **always paid in full** from one account, for the shop's own records:
+    website stock and costs are not changed. A name matching a product (case ignored) links it and adds it to the
+    supplier's products. Dues / supplier payments of older purchases still count (Pay button only while due; the
+    Android admin app pays them via `POST admin/accounts/suppliers/:id/payments`). Deletes ask with `DelAsk` (demo delAsk).
+    Also from the demo: **low-balance warning** (`useBalanceGuard`, `.bal-w`: money out of an account holding less →
+    "Save anyway", in the entry, salary, Pay everyone, supplier purchase/payment pop-ups); **owner withdrawal** pop-up
+    (expense `withdrawal`: salary / already taken / left box from `loadOwnerTaken`, "Save anyway" when over);
+    **lock pop-up** (`LockWarn` / `useLockGuard`: edit / delete / pay buttons of a locked month offer "Unlock <Month>");
+    **supplier window** (note about the supplier, tabs Price book / Purchases, `supplierPriceBook()` from purchases by
+    `priceBookKey(name)`, price per piece only when pieces were given, own note per product in `suppliers.price_notes`;
+    Save = `PUT admin/accounts/suppliers/:id/price-notes` with `notes` + `note`; "Last time: ৳X/piece" under each
+    purchase line). No quick-add box and no COD courier picker (the demo shows neither). Overview "This month" counts
+    entries / purchases from `byCategory[].count`. bKash / Nagad cards use the demo wordmarks in
+    `public/assets/accounts/`. `GET admin/accounts/plan` reads the plan.
   - **Couriers** (`/admin/shipments`, tabs Setup / Parcels): default courier + auto-send on confirm
     (`CourierService.savePreferences`, `OrderCourierService.autoSend`; Steadfast or CarryBee). Couriers: Steadfast,
     Pathao, **CarryBee** (merchant API `developers.carrybee.com` / sandbox `stage-sandbox.carrybee.com`, Client-ID /

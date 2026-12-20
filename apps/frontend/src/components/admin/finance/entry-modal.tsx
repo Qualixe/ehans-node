@@ -1,28 +1,42 @@
 'use client';
 
 import {
+  type AccountTransaction,
+  type AccountsPlan,
+  DEFAULT_ACCOUNTS_PLAN,
   EXPENSE_CATEGORIES,
   type ExpenseCategory,
   INCOME_CATEGORIES,
   type IncomeCategory,
+  type LoanRow,
   type MoneyAccount,
+  expenseCategoryChoices,
 } from '@ehans/shared';
 import { useRouter } from 'next/navigation';
-import { type ReactNode, useState, useTransition } from 'react';
-import { recordEntry } from '@/app/admin/(panel)/accounts/actions';
+import { type ReactNode, useEffect, useState, useTransition } from 'react';
+import { recordEntry, removeEntry } from '@/app/admin/(panel)/accounts/actions';
+import { loadOwnerTaken, updateEntry } from '@/app/admin/(panel)/accounts/hub-actions';
 import { Icon, type DemoIconName } from '../demo-icon';
 import { tk } from '../panel/fmt';
 import { Modal, ToastProvider, useToast } from '../panel/panel-ui';
-import { AccLogo } from './ac-bits';
+import { AccLogo, monthLabel } from './ac-bits';
+import { PhotoPick } from './ac-extras';
 import { EXPENSE_META } from './expense-meta';
 
 export type EntryKind = 'income' | 'expense' | 'transfer';
 
 const INCOME_META: Record<IncomeCategory, [DemoIconName, string]> = {
   cod_payout: ['truck', 'Courier sent your COD money'],
+  online_payment: ['phone', 'Customer paid by bKash, Nagad or card'],
+  cash_sale: ['bag', 'Paid in cash at the office'],
   investment: ['wallet', 'Your own money put in'],
+  loan: ['bank', 'Money you borrowed'],
+  refund_received: ['undo', 'Money back from a supplier, courier or ads'],
+  adjustment: ['calc', 'Fix a small mismatch'],
   other: ['plus', 'Anything else'],
 };
+const INCOME_TILES = Object.keys(INCOME_CATEGORIES) as IncomeCategory[];
+const monthName = (m: string) => (/^\d{4}-\d{2}$/.test(m) ? monthLabel(m).split(' ')[0] : '');
 const digits = (v: string) => Number(v.replace(/[^\d]/g, '')) || 0;
 const pickAccount = (accounts: MoneyAccount[], kind: MoneyAccount['kind']) =>
   accounts.find((a) => a.kind === kind)?.id ?? accounts[0]?.id ?? '';
@@ -40,6 +54,7 @@ export function EntryButton({
   amount,
   note,
   title,
+  plan,
   className,
   children,
 }: {
@@ -52,6 +67,8 @@ export function EntryButton({
   amount?: number;
   note?: string;
   title?: string;
+  /** the shop's own / removed expense categories */
+  plan?: AccountsPlan;
   className: string;
   children: ReactNode;
 }) {
@@ -71,6 +88,7 @@ export function EntryButton({
           amount={amount}
           note={note}
           title={title}
+          plan={plan}
           onClose={() => setOpen(false)}
         />
       ) : null}
@@ -87,6 +105,12 @@ export function EntryModal({
   amount,
   note,
   title,
+  subtitle,
+  party,
+  lenders,
+  loanInfo,
+  plan = DEFAULT_ACCOUNTS_PLAN,
+  entry,
   onClose,
 }: {
   kind: EntryKind;
@@ -97,6 +121,16 @@ export function EntryModal({
   amount?: number;
   note?: string;
   title?: string;
+  subtitle?: string;
+  /** lender of a loan / who it is paid back to */
+  party?: string;
+  /** names for the lender box */
+  lenders?: string[];
+  /** Repay loan: what each lender still has to get */
+  loanInfo?: LoanRow[];
+  plan?: AccountsPlan;
+  /** edit this entry */
+  entry?: AccountTransaction;
   onClose: () => void;
 }) {
   const router = useRouter();
@@ -104,25 +138,87 @@ export function EntryModal({
   const [pending, start] = useTransition();
   const [error, setError] = useState('');
   const [acc, setAcc] = useState(
-    account ?? pickAccount(accounts, kind === 'income' ? 'bank' : 'cash'),
+    entry?.account.id ?? account ?? pickAccount(accounts, kind === 'income' ? 'bank' : 'cash'),
   );
   const [to, setTo] = useState(
-    accounts.find((a) => a.id !== (account ?? pickAccount(accounts, 'bank')))?.id ?? '',
+    entry?.toAccount?.id ??
+      accounts.find((a) => a.id !== (account ?? pickAccount(accounts, 'bank')))?.id ??
+      '',
   );
-  const [cat, setCat] = useState(category ?? '');
-  const [amt, setAmt] = useState(amount ? String(amount) : '');
-  const [date, setDate] = useState(today);
-  const [text, setText] = useState(note ?? '');
+  const [cat, setCat] = useState(entry?.category ?? category ?? '');
+  const [amt, setAmt] = useState(entry ? String(entry.amount) : amount ? String(amount) : '');
+  const [date, setDate] = useState(entry?.date ?? today);
+  const [text, setText] = useState(entry?.note ?? note ?? '');
+  const [who, setWho] = useState(entry?.party ?? party ?? '');
+  const [receipt, setReceipt] = useState<string | null>(entry?.receipt ?? null);
+  const [askDelete, setAskDelete] = useState(false);
+  // the account an entry was made on may be switched off since: keep it on the list
+  const list =
+    entry && !accounts.some((a) => a.id === entry.account.id)
+      ? [...accounts, { ...entry.account, kind: 'cash', balance: 0 } as MoneyAccount]
+      : accounts;
+  const loan =
+    (kind === 'income' && cat === 'loan') || (kind === 'expense' && cat === 'loan_repay');
+  // Owner withdrawal (demo openAcWd): no category tiles, the salary / taken / left box
+  const draw = kind === 'expense' && cat === 'withdrawal';
+  const lender = loanInfo?.find((x) => x.name.toLowerCase() === who.trim().toLowerCase());
+  const value = digits(amt);
+  const month = date.slice(0, 7);
+  const [taken, setTaken] = useState<{ month: string; amount: number } | null>(null);
+  useEffect(() => {
+    if (!draw || !/^\d{4}-\d{2}$/.test(month)) return;
+    let live = true;
+    void loadOwnerTaken(month).then((r) => {
+      if (live && r.ok) setTaken({ month, amount: r.data });
+    });
+    return () => {
+      live = false;
+    };
+  }, [draw, month]);
+  const ownerSalary = plan.ownerSalary || 0;
+  // this entry's own amount is already in "taken" when it is in the same month
+  const prevDraw =
+    entry && entry.category === 'withdrawal' && entry.date.slice(0, 7) === month ? entry.amount : 0;
+  const drawTaken = taken && taken.month === month ? taken.amount - prevDraw : null;
+  const drawLeft = drawTaken === null ? 0 : ownerSalary - drawTaken;
+  const drawAfter = drawLeft - value;
+  // money leaving an account: warn when it has less (demo balGuard)
+  const chosen = list.find((a) => a.id === acc);
+  const has =
+    (chosen?.balance ?? 0) +
+    (entry && entry.account.id === acc && entry.type !== 'income' ? entry.amount : 0);
+  const key = `${acc}|${value}|${date}`;
+  const [shown, setShown] = useState('');
+  const overShown = shown === `over|${key}`;
+  const balShown = shown === `bal|${key}`;
+  // expense tiles: the shop's list, plus the entry's own category when it is no longer on it
+  const expenseTiles = expenseCategoryChoices(plan);
+  if (kind === 'expense' && cat && !expenseTiles.some((t) => t.key === cat) && cat !== 'loan_repay')
+    expenseTiles.push({
+      key: cat,
+      label: entry?.categoryLabel ?? EXPENSE_CATEGORIES[cat as ExpenseCategory]?.label ?? cat,
+      custom: !(cat in EXPENSE_CATEGORIES),
+    });
 
   const save = () => {
-    const value = digits(amt);
     if (!value) return setError('Type the amount.');
     if (kind !== 'transfer' && !cat)
       return setError(kind === 'income' ? 'Pick where the money came from.' : 'Pick a category.');
     if (kind === 'transfer' && acc === to) return setError('Pick two different accounts.');
+    if (loan && !who.trim())
+      return setError(kind === 'income' ? 'Who gave the loan?' : 'Who was the loan paid to?');
     setError('');
+    // first click shows the warning, a second click on "Save anyway" saves
+    if (draw && ownerSalary && drawTaken !== null && drawAfter < 0 && !overShown && !balShown) {
+      setShown(`over|${key}`);
+      toast(
+        `This is ${tk(-drawAfter)} over your salary for the month. Click Save anyway to continue.`,
+      );
+      return;
+    }
+    if (kind !== 'income' && value > has && !balShown) return setShown(`bal|${key}`);
     start(async () => {
-      const r = await recordEntry({
+      const body = {
         type: kind,
         date,
         amount: value,
@@ -130,24 +226,42 @@ export function EntryModal({
         toAccountId: kind === 'transfer' ? to : null,
         category: kind === 'transfer' ? null : cat,
         note: text.trim() || null,
-      });
+        party: loan ? who.trim() : null,
+        receipt: kind === 'expense' ? receipt : null,
+      };
+      const r = entry ? await updateEntry(entry.id, body) : await recordEntry(body);
       if (!r.ok) return setError(r.error);
-      const name = (id: string) => accounts.find((a) => a.id === id)?.name ?? '';
+      const name = (id: string) => list.find((a) => a.id === id)?.name ?? '';
       toast(
-        kind === 'income'
-          ? `${tk(value)} added to ${name(acc)}`
-          : kind === 'expense'
-            ? `Expense ${tk(value)} added`
-            : `${tk(value)} moved from ${name(acc)} to ${name(to)}`,
+        entry
+          ? 'Entry saved · balances updated'
+          : kind === 'income'
+            ? `${tk(value)} added to ${name(acc)}`
+            : kind === 'expense'
+              ? loan
+                ? `${tk(value)} paid back to ${who.trim()}`
+                : draw
+                  ? `${tk(value)} withdrawal saved from ${name(acc)}`
+                  : `Expense ${tk(value)} added`
+              : `${tk(value)} moved from ${name(acc)} to ${name(to)}`,
       );
       onClose();
       router.refresh();
     });
   };
+  const remove = () =>
+    entry &&
+    start(async () => {
+      const r = await removeEntry(entry.id);
+      if (!r.ok) return setError(r.error);
+      toast('Entry deleted · balances updated');
+      onClose();
+      router.refresh();
+    });
 
   const tiles = (
     <div className={`am-acc ${kind === 'expense' ? 'ex-acc' : ''}`}>
-      {accounts.map((a) => (
+      {list.map((a) => (
         <button
           type="button"
           key={a.id}
@@ -169,15 +283,29 @@ export function EntryModal({
     </div>
   );
 
-  const heading =
-    title ??
-    (kind === 'income' ? 'Add money' : kind === 'expense' ? 'Add expense' : 'Transfer money');
+  const heading = entry
+    ? kind === 'income'
+      ? 'Edit money added'
+      : kind === 'expense'
+        ? loan
+          ? 'Edit loan repayment'
+          : draw
+            ? 'Edit owner withdrawal'
+            : 'Edit expense'
+        : 'Edit transfer'
+    : (title ??
+      (kind === 'income' ? 'Add money' : kind === 'expense' ? 'Add expense' : 'Transfer money'));
   const sub =
-    kind === 'income'
+    subtitle ??
+    (kind === 'income'
       ? 'Money that came into one of your accounts'
       : kind === 'expense'
-        ? 'Money that went out of one of your accounts'
-        : 'Move money between your accounts · not counted as income or expense';
+        ? loan
+          ? 'Money you paid back · not counted as a business expense'
+          : draw
+            ? 'Money you took from the business for yourself · not counted as a business expense'
+            : 'Money that went out of one of your accounts'
+        : 'Move money between your accounts · not counted as income or expense');
 
   return (
     <Modal
@@ -187,12 +315,57 @@ export function EntryModal({
       onClose={onClose}
       footer={
         <>
+          {entry ? (
+            askDelete ? (
+              <button
+                type="button"
+                className="btn danger-s"
+                style={{ marginRight: 'auto' }}
+                disabled={pending}
+                onClick={remove}
+              >
+                <Icon name="trash" />
+                Yes, delete
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="btn red-t"
+                style={{ marginRight: 'auto' }}
+                onClick={() => setAskDelete(true)}
+              >
+                <Icon name="trash" />
+                Delete
+              </button>
+            )
+          ) : null}
           <button type="button" className="btn" onClick={onClose}>
             Cancel
           </button>
-          <button type="button" className="btn primary" disabled={pending} onClick={save}>
-            <Icon name={kind === 'income' ? 'plus' : 'check'} />
-            {kind === 'income' ? 'Add money' : kind === 'expense' ? 'Add expense' : 'Transfer'}
+          <button
+            type="button"
+            className={`btn primary ${overShown || balShown ? 'warn-b' : ''}`}
+            disabled={pending}
+            onClick={save}
+          >
+            <Icon
+              name={
+                overShown || balShown ? 'alert' : kind === 'income' && !entry ? 'plus' : 'check'
+              }
+            />
+            {overShown || balShown
+              ? 'Save anyway'
+              : entry
+                ? 'Save'
+                : kind === 'income'
+                  ? 'Add money'
+                  : kind === 'expense'
+                    ? loan
+                      ? 'Save repayment'
+                      : draw
+                        ? 'Save withdrawal'
+                        : 'Add expense'
+                    : 'Transfer'}
           </button>
         </>
       }
@@ -203,7 +376,7 @@ export function EntryModal({
             <label className="fl">
               From
               <select className="inp" value={acc} onChange={(e) => setAcc(e.target.value)}>
-                {accounts.map((a) => (
+                {list.map((a) => (
                   <option key={a.id} value={a.id}>
                     {a.name}
                   </option>
@@ -213,7 +386,7 @@ export function EntryModal({
             <label className="fl">
               To
               <select className="inp" value={to} onChange={(e) => setTo(e.target.value)}>
-                {accounts.map((a) => (
+                {list.map((a) => (
                   <option key={a.id} value={a.id}>
                     {a.name}
                   </option>
@@ -223,10 +396,44 @@ export function EntryModal({
           </div>
         ) : (
           <div className="fl">
-            {kind === 'income' ? 'Account *' : 'Paid from *'}
+            {kind === 'income' ? 'Account *' : draw ? 'Taken from *' : 'Paid from *'}
             {tiles}
           </div>
         )}
+        {draw ? (
+          !ownerSalary ? (
+            <div className="wd-h">No salary set for you yet · set it on Overview → Your salary</div>
+          ) : drawTaken === null ? (
+            <div className="wd-h">
+              <span className="muted">Loading your salary for {monthName(month)}…</span>
+            </div>
+          ) : (
+            <div className={`wd-h ${drawAfter < 0 ? 'bad' : ''}`}>
+              <div>
+                <small>Salary for {monthName(month)}</small>
+                <b className="num">{tk(ownerSalary)}</b>
+              </div>
+              <div>
+                <small>Already taken</small>
+                <b className="num">{tk(drawTaken)}</b>
+              </div>
+              <div>
+                <small>Left now</small>
+                <b className="num">{tk(Math.max(0, drawLeft))}</b>
+              </div>
+              <div className="wd-after">
+                <small>{drawAfter < 0 ? 'Over by' : 'Left after this'}</small>
+                <b className="num">{tk(Math.abs(drawAfter))}</b>
+              </div>
+              {drawAfter < 0 ? (
+                <p>
+                  <Icon name="alert" />
+                  This is {tk(-drawAfter)} more than your salary left for the month.
+                </p>
+              ) : null}
+            </div>
+          )
+        ) : null}
         <div className="grid2">
           <label className="fl">
             Amount ৳ *
@@ -234,7 +441,7 @@ export function EntryModal({
               className="inp num"
               inputMode="numeric"
               autoFocus
-              placeholder={kind === 'expense' ? 'e.g. 1500' : 'e.g. 25000'}
+              placeholder={draw ? 'e.g. 10000' : kind === 'expense' ? 'e.g. 1500' : 'e.g. 25000'}
               value={amt}
               onChange={(e) => setAmt(e.target.value)}
             />
@@ -254,12 +461,16 @@ export function EntryModal({
           <div className="fl">
             Source *
             <div className="am-src">
-              {(Object.keys(INCOME_CATEGORIES) as IncomeCategory[]).map((c) => (
+              {INCOME_TILES.filter((c) => c !== 'loan' || !entry || cat === 'loan').map((c) => (
                 <button
                   type="button"
                   key={c}
                   className={`am-s ${cat === c ? 'on' : ''}`}
-                  onClick={() => setCat(c)}
+                  onClick={() => {
+                    // the lender and the courier share one field: start it empty on a switch
+                    if (c !== cat && c === 'loan') setWho('');
+                    setCat(c);
+                  }}
                 >
                   <i>
                     <Icon name={INCOME_META[c][0]} />
@@ -272,44 +483,109 @@ export function EntryModal({
               ))}
             </div>
           </div>
-        ) : kind === 'expense' ? (
+        ) : kind === 'expense' && cat !== 'loan_repay' && !draw ? (
           <div className="fl">
             Category *
             <div className="am-src ex-src">
-              {(Object.keys(EXPENSE_CATEGORIES) as ExpenseCategory[]).map((c) => (
-                <button
-                  type="button"
-                  key={c}
-                  className={`am-s ${cat === c ? 'on' : ''}`}
-                  onClick={() => setCat(c)}
-                >
-                  <i>
-                    <Icon name={EXPENSE_META[c][0]} />
-                  </i>
-                  <span>
-                    <b>{EXPENSE_CATEGORIES[c].label}</b>
-                    <small>{EXPENSE_META[c][1]}</small>
-                  </span>
-                </button>
-              ))}
+              {expenseTiles.map((c) => {
+                const meta = EXPENSE_META[c.key as ExpenseCategory] ?? ['tag', 'Your category'];
+                return (
+                  <button
+                    type="button"
+                    key={c.key}
+                    className={`am-s ${cat === c.key ? 'on' : ''}`}
+                    onClick={() => setCat(c.key)}
+                  >
+                    <i>
+                      <Icon name={meta[0]} />
+                    </i>
+                    <span>
+                      <b>{c.label}</b>
+                      <small>{meta[1]}</small>
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </div>
         ) : null}
-        <label className="fl">
-          Note
-          <input
-            className="inp"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            placeholder={
-              kind === 'income'
-                ? 'e.g. Steadfast payout 3 Dec'
-                : kind === 'expense'
-                  ? 'e.g. Tape and poly bags'
-                  : 'e.g. Cash out from bKash'
-            }
-          />
-        </label>
+        {loan ? (
+          <label className="fl">
+            {kind === 'income' ? 'Who gave the loan? *' : 'Paid to *'}
+            <input
+              className="inp"
+              list="ac-lenders"
+              value={who}
+              onChange={(e) => setWho(e.target.value)}
+              placeholder="e.g. Rahim bhai"
+            />
+            <datalist id="ac-lenders">
+              {[...new Set(lenders ?? [])].map((n) => (
+                <option key={n} value={n} />
+              ))}
+            </datalist>
+            {lender && kind === 'expense' && !entry ? (
+              <small className="muted">
+                Took {tk(lender.got)} · paid back {tk(lender.paid)} · <b>{tk(lender.left)} left</b>
+              </small>
+            ) : null}
+          </label>
+        ) : null}
+        <div
+          className={kind === 'expense' && !loan && !draw ? 'grid2' : undefined}
+          style={{ alignItems: 'end' }}
+        >
+          <label className="fl">
+            Note
+            <input
+              className="inp"
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              placeholder={
+                kind === 'income'
+                  ? 'e.g. Steadfast payout 3 Dec'
+                  : draw
+                    ? 'e.g. Family expense, house rent'
+                    : kind === 'expense'
+                      ? 'e.g. Tape and poly bags'
+                      : 'e.g. Cash out from bKash'
+              }
+            />
+          </label>
+          {kind === 'expense' && !loan && !draw ? (
+            <div className="fl">
+              <span>
+                Receipt photo <small className="muted">(optional)</small>
+              </span>
+              <div className="exp-ph">
+                {receipt ? (
+                  <>
+                    {}
+                    <img src={receipt} alt="Receipt" />
+                    <button type="button" className="btn sm" onClick={() => setReceipt(null)}>
+                      <Icon name="trash" />
+                      Remove
+                    </button>
+                  </>
+                ) : (
+                  <PhotoPick label="Add receipt photo" onPicked={setReceipt} onError={setError} />
+                )}
+              </div>
+            </div>
+          ) : null}
+        </div>
+        {balShown ? (
+          <div className="bal-w" style={{ margin: 0 }}>
+            <Icon name="alert" />
+            <span>
+              <b>
+                {chosen?.name ?? 'This account'} has only {tk(has)}.
+              </b>{' '}
+              After this it will show −{tk(value - has)}. Check the amount or pick another account.
+              If it is right, click <b>Save anyway</b>.
+            </span>
+          </div>
+        ) : null}
         {error ? (
           <div className="cust-hint" style={{ background: 'var(--bad-soft)', color: 'var(--bad)' }}>
             <Icon name="alert" />

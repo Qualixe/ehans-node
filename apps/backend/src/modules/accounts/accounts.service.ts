@@ -11,6 +11,8 @@ import {
   type AccountsMonth,
   type AccountsOverview,
   type AccountsPlan,
+  type AccountsYear,
+  CUSTOM_CATEGORY_MAX,
   DEFAULT_ACCOUNTS_PLAN,
   type CategoryAmount,
   type AdminUser,
@@ -25,7 +27,13 @@ import {
   type TransactionInput,
   type TransactionType,
   type TransactionsPage,
+  type LoanRow,
+  SYSTEM_EXPENSE_CATEGORIES,
   categoryLabel,
+  customCategoryKey,
+  isCustomCategory,
+  isMonthLocked,
+  isPlCategory,
 } from '@ehans/shared';
 import {
   MoneyAccountKind as DbKind,
@@ -76,12 +84,17 @@ const monthLabel = (m: string) => `${MONTHS[Number(m.slice(5, 7)) - 1]} ${m.slic
 const txInclude = {
   account: { select: { id: true, name: true } },
   toAccount: { select: { id: true, name: true } },
+  supplierPurchase: { select: { id: true } },
+  supplierPayment: { select: { id: true } },
+  salaryPayment: { select: { id: true } },
+  billPayment: { select: { id: true } },
 } as const;
 type TxRow = Prisma.AccountTransactionGetPayload<{ include: typeof txInclude }>;
 
-const plExpenseKeys = (Object.keys(EXPENSE_CATEGORIES) as ExpenseCategory[]).filter(
-  (k) => EXPENSE_CATEGORIES[k].pl,
-);
+/** Receipts and photos the Accounts screens upload (POST admin/accounts/photos). */
+export const ACCOUNTS_UPLOAD_PREFIX = '/uploads/accounts/';
+export const isAccountsUpload = (p: string | null | undefined) =>
+  !p || (p.startsWith(ACCOUNTS_UPLOAD_PREFIX) && /^[\w/.-]+$/.test(p) && !p.includes('..'));
 
 /**
  * Accounts & finance: money accounts with live balances, income / expense / transfer entries,
@@ -225,6 +238,8 @@ export class AccountsService {
               { toAccount: { name: { contains: q, mode: 'insensitive' } } },
               ...(amount !== null && amount <= 2_000_000_000 ? [{ amount }] : []),
               ...(cats.length ? [{ category: { in: cats } }] : []),
+              { category: { startsWith: 'c:', contains: q, mode: 'insensitive' } },
+              { party: { contains: q, mode: 'insensitive' } },
             ],
           },
         ]
@@ -267,6 +282,7 @@ export class AccountsService {
 
   async addTransaction(input: TransactionInput, admin: AdminUser): Promise<AccountTransaction> {
     const data = await this.checkTransaction(input);
+    await this.assertOpen(input.date);
     const row = await this.prisma.accountTransaction.create({
       data: { ...data, createdById: admin.id, createdByName: admin.name },
       include: txInclude,
@@ -284,6 +300,7 @@ export class AccountsService {
     const linked = await this.prisma.accountTransaction.findUnique({
       where: { id },
       select: {
+        occurredOn: true,
         supplierPurchase: { select: { id: true } },
         supplierPayment: { select: { id: true } },
         salaryPayment: { select: { id: true } },
@@ -298,8 +315,232 @@ export class AccountsService {
       throw new ConflictException(
         'This entry belongs to a salary or bill payment. Delete it in Salary & bills.',
       );
+    if (linked) await this.assertOpen(dateToDay(linked.occurredOn));
     await this.prisma.accountTransaction.delete({ where: { id } }).catch(notFound('Transaction'));
     this.logger.log('transaction deleted', { transactionId: id, staffId: admin.id });
+  }
+
+  /** Change an entry made in Accounts (Suppliers / Salary entries are changed there). */
+  async updateTransaction(
+    id: string,
+    input: TransactionInput,
+    admin: AdminUser,
+  ): Promise<AccountTransaction> {
+    const old = await this.prisma.accountTransaction.findUnique({
+      where: { id },
+      include: txInclude,
+    });
+    if (!old) throw new NotFoundException('Transaction not found');
+    if (linkOf(old))
+      throw new ConflictException('This entry was made in Suppliers or Salary. Change it there.');
+    const data = await this.checkTransaction(input);
+    await this.assertOpen(dateToDay(old.occurredOn));
+    await this.assertOpen(input.date);
+    const row = await this.prisma.accountTransaction.update({
+      where: { id },
+      data,
+      include: txInclude,
+    });
+    this.logger.log('transaction changed', { transactionId: id, staffId: admin.id });
+    return toTransaction(row);
+  }
+
+  // ---------------------------------------------------------------- month locks
+
+  /**
+   * Past months lock by themselves (the Accounts demo): nothing dated in one can be added, changed
+   * or deleted until it is unlocked. Used by every Accounts write (entries, salary, bills, suppliers).
+   */
+  async assertOpen(day: string, plan?: AccountsPlan): Promise<void> {
+    const month = day.slice(0, 7);
+    const thisMonth = dhakaToday().slice(0, 7);
+    if (month >= thisMonth) return;
+    const { unlocked } = plan ?? (await this.plan());
+    if (isMonthLocked(month, thisMonth, unlocked))
+      throw new ConflictException(
+        `${monthLabel(month)} is locked. Unlock the month first, then make the change.`,
+      );
+  }
+
+  async setLock(month: string, locked: boolean, admin: AdminUser): Promise<AccountsPlan> {
+    const plan = await this.plan();
+    const unlocked = new Set(plan.unlocked);
+    if (locked) unlocked.delete(month);
+    else unlocked.add(month);
+    const thisMonth = dhakaToday().slice(0, 7);
+    // keep only past months (the current one is never locked); newest 24
+    const list = [...unlocked]
+      .filter((m) => m < thisMonth)
+      .sort()
+      .slice(-24);
+    const saved = await this.savePlan({ ...plan, unlocked: list });
+    this.logger.log(locked ? 'month locked' : 'month unlocked', { month, staffId: admin.id });
+    return saved;
+  }
+
+  // ---------------------------------------------------------------- expense categories
+
+  /** Expenses → Categories: add the shop's own, take unused ones off the list. */
+  async setCategories(
+    input: { custom: string[]; hidden: string[] },
+    admin: AdminUser,
+  ): Promise<AccountsPlan> {
+    const plan = await this.plan();
+    const custom: string[] = [];
+    for (const raw of input.custom) {
+      const name = raw.replace(/\s+/g, ' ').trim();
+      if (!name) continue;
+      if (name.length > CUSTOM_CATEGORY_MAX)
+        throw new BadRequestException([
+          `A category name is at most ${CUSTOM_CATEGORY_MAX} letters.`,
+        ]);
+      const builtIn = Object.values(EXPENSE_CATEGORIES).some(
+        (c) => c.label.toLowerCase() === name.toLowerCase(),
+      );
+      if (builtIn || custom.some((c) => c.toLowerCase() === name.toLowerCase()))
+        throw new BadRequestException([`"${name}" is already on the list.`]);
+      custom.push(name);
+    }
+    if (custom.length > 40) throw new BadRequestException(['Up to 40 categories of your own.']);
+    const hidden = [...new Set(input.hidden)].filter(
+      (k): k is ExpenseCategory =>
+        k in EXPENSE_CATEGORIES && !SYSTEM_EXPENSE_CATEGORIES.includes(k as ExpenseCategory),
+    );
+    // a category with entries stays (removed own ones / hidden built-ins must be unused)
+    const gone = [
+      ...(plan.customExpenses ?? [])
+        .filter((c) => !custom.includes(c))
+        .map((c) => customCategoryKey(c)),
+      ...hidden.filter((k) => !(plan.hiddenExpenses ?? []).includes(k)),
+    ];
+    if (gone.length) {
+      const used = await this.prisma.accountTransaction.findFirst({
+        where: { type: DbType.EXPENSE, category: { in: gone } },
+        select: { category: true },
+      });
+      if (used)
+        throw new ConflictException(
+          `"${categoryLabel('expense', used.category)}" has entries, so it can't be removed.`,
+        );
+    }
+    const saved = await this.savePlan({ ...plan, customExpenses: custom, hiddenExpenses: hidden });
+    this.logger.log('expense categories saved', { staffId: admin.id });
+    return saved;
+  }
+
+  // ---------------------------------------------------------------- year report
+
+  /** Accounts Overview → Year report: each month's money in and out and the balance at its end. */
+  async year(year?: number, now = new Date()): Promise<AccountsYear> {
+    const today = dhakaToday(now);
+    const currentYear = Number(today.slice(0, 4));
+    const first = await this.prisma.accountTransaction.findFirst({
+      orderBy: { occurredOn: 'asc' },
+      select: { occurredOn: true },
+    });
+    const firstYear = first
+      ? Math.min(currentYear, first.occurredOn.getUTCFullYear())
+      : currentYear;
+    const y = year && year >= firstYear && year <= currentYear ? year : currentYear;
+    const from = `${y}-01-01`;
+    const to = y === currentYear ? today : `${y}-12-31`;
+    const [accounts, opening, sums] = await Promise.all([
+      this.prisma.moneyAccount.findMany({ select: { id: true, openingBalance: true } }),
+      this.balancesBefore(from),
+      this.prisma.accountTransaction.groupBy({
+        by: ['occurredOn', 'type', 'category'],
+        where: {
+          occurredOn: { gte: dayToDate(from), lte: dayToDate(to) },
+          type: { in: [DbType.INCOME, DbType.EXPENSE] },
+        },
+        _sum: { amount: true },
+      }),
+    ]);
+    let balance = accounts.reduce((n, a) => n + a.openingBalance + (opening.get(a.id) ?? 0), 0);
+    const lastMonth = to.slice(0, 7);
+    const months: AccountsYear['months'] = [];
+    const exp = new Map<string, number>();
+    const inc = new Map<string, number>();
+    for (let k = 1; k <= 12; k++) {
+      const key = `${y}-${pad2(k)}`;
+      if (key > lastMonth) break;
+      const row = {
+        key,
+        label: monthLabel(key),
+        income: 0,
+        expense: 0,
+        stock: 0,
+        salary: 0,
+        withdrawal: 0,
+        repay: 0,
+        balance: 0,
+      };
+      for (const r of sums) {
+        if (dateToDay(r.occurredOn).slice(0, 7) !== key) continue;
+        const amount = r._sum.amount ?? 0;
+        const cat = r.category ?? 'other';
+        if (r.type === DbType.INCOME) {
+          row.income += amount;
+          inc.set(cat, (inc.get(cat) ?? 0) + amount);
+          continue;
+        }
+        if (cat === 'stock') row.stock += amount;
+        else if (cat === 'salary') row.salary += amount;
+        else if (cat === 'withdrawal') row.withdrawal += amount;
+        else if (cat === 'loan_repay') row.repay += amount;
+        else {
+          row.expense += amount;
+          exp.set(cat, (exp.get(cat) ?? 0) + amount);
+        }
+      }
+      balance += row.income - row.expense - row.stock - row.salary - row.withdrawal - row.repay;
+      row.balance = balance;
+      months.push(row);
+    }
+    const list = (m: Map<string, number>, type: 'income' | 'expense') =>
+      [...m]
+        .map(([c, amount]) => ({ label: categoryLabel(type, c), amount }))
+        .filter((x) => x.amount > 0)
+        .sort((a, b) => b.amount - a.amount);
+    return {
+      year: y,
+      firstYear,
+      currentYear,
+      months,
+      expenses: list(exp, 'expense'),
+      incomes: list(inc, 'income'),
+    };
+  }
+
+  /** Every lender: borrowed (income "Loan received") and paid back (expense "Loan repaid"). */
+  async loans(): Promise<LoanRow[]> {
+    const rows = await this.prisma.accountTransaction.groupBy({
+      by: ['type', 'party'],
+      where: {
+        OR: [
+          { type: DbType.INCOME, category: 'loan' },
+          { type: DbType.EXPENSE, category: 'loan_repay' },
+        ],
+      },
+      _sum: { amount: true },
+      _max: { occurredOn: true },
+    });
+    const m = new Map<string, LoanRow>();
+    for (const r of rows) {
+      const name = r.party?.trim() || 'Unnamed';
+      const key = name.toLowerCase();
+      const e = m.get(key) ?? { name, got: 0, paid: 0, left: 0, last: null };
+      const amount = r._sum.amount ?? 0;
+      if (r.type === DbType.INCOME) {
+        e.got += amount;
+        const last = r._max.occurredOn ? dateToDay(r._max.occurredOn) : null;
+        if (last && (!e.last || last > e.last)) e.last = last;
+      } else e.paid += amount;
+      m.set(key, e);
+    }
+    return [...m.values()]
+      .map((e) => ({ ...e, left: e.got - e.paid }))
+      .sort((a, b) => b.left - a.left);
   }
 
   /**
@@ -380,10 +621,16 @@ export class AccountsService {
       if (type === 'income') income += amount;
       else {
         expense += amount;
-        if (plExpenseKeys.includes(s.category as ExpenseCategory)) plExpense += amount;
+        if (isPlCategory('expense', s.category)) plExpense += amount;
       }
       const category = s.category ?? 'other';
-      byCategory.push({ type, category, label: categoryLabel(type, category), amount });
+      byCategory.push({
+        type,
+        category,
+        label: categoryLabel(type, category),
+        amount,
+        count: s._count,
+      });
     }
     byCategory.sort((x, y) => y.amount - x.amount);
     const prevOf = (t: DbType) => prevSums.find((p) => p.type === t)?._sum.amount ?? 0;
@@ -430,30 +677,43 @@ export class AccountsService {
     const prevKey = shiftMonth(key, -1);
     const prevTo = `${prevKey}-${pad2(Math.min(day, monthDays(prevKey)))}`;
     const sparkFrom = dhakaToday(new Date(now.getTime() - 29 * 86_400_000));
-    const [accounts, opening, sparkOpening, rows, sparkRows, prevSums, plan] = await Promise.all([
-      this.accounts(),
-      this.balancesBefore(from),
-      this.balancesBefore(sparkFrom),
-      this.prisma.accountTransaction.findMany({
-        where: { occurredOn: { gte: dayToDate(from), lte: dayToDate(to) } },
-        include: txInclude,
-        orderBy: [{ occurredOn: 'asc' }, { createdAt: 'asc' }],
-        take: 5000,
-      }),
-      this.prisma.accountTransaction.findMany({
-        where: { occurredOn: { gte: dayToDate(sparkFrom), lte: dayToDate(today) } },
-        select: { occurredOn: true, type: true, amount: true, accountId: true, toAccountId: true },
-      }),
-      this.prisma.accountTransaction.groupBy({
-        by: ['type'],
-        where: {
-          occurredOn: { gte: dayToDate(`${prevKey}-01`), lte: dayToDate(prevTo) },
-          type: { in: [DbType.INCOME, DbType.EXPENSE] },
-        },
-        _sum: { amount: true },
-      }),
-      this.plan(),
-    ]);
+    const [accounts, opening, sparkOpening, rows, sparkRows, prevSums, plan, loans, use] =
+      await Promise.all([
+        this.accounts(),
+        this.balancesBefore(from),
+        this.balancesBefore(sparkFrom),
+        this.prisma.accountTransaction.findMany({
+          where: { occurredOn: { gte: dayToDate(from), lte: dayToDate(to) } },
+          include: txInclude,
+          orderBy: [{ occurredOn: 'asc' }, { createdAt: 'asc' }],
+          take: 5000,
+        }),
+        this.prisma.accountTransaction.findMany({
+          where: { occurredOn: { gte: dayToDate(sparkFrom), lte: dayToDate(today) } },
+          select: {
+            occurredOn: true,
+            type: true,
+            amount: true,
+            accountId: true,
+            toAccountId: true,
+          },
+        }),
+        this.prisma.accountTransaction.groupBy({
+          by: ['type'],
+          where: {
+            occurredOn: { gte: dayToDate(`${prevKey}-01`), lte: dayToDate(prevTo) },
+            type: { in: [DbType.INCOME, DbType.EXPENSE] },
+          },
+          _sum: { amount: true },
+        }),
+        this.plan(),
+        this.loans(),
+        this.prisma.accountTransaction.groupBy({
+          by: ['category'],
+          where: { type: DbType.EXPENSE },
+          _count: true,
+        }),
+      ]);
     const last30: Record<string, number[]> = {};
     for (const a of accounts) {
       let balance = a.openingBalance + (sparkOpening.get(a.id) ?? 0);
@@ -489,6 +749,10 @@ export class AccountsService {
       entries: rows.map(toTransaction),
       last30,
       plan,
+      loans,
+      categoryUse: Object.fromEntries(
+        use.filter((u) => u.category).map((u) => [u.category as string, u._count]),
+      ),
     };
   }
 
@@ -519,23 +783,36 @@ export class AccountsService {
 
   // ---------------------------------------------------------------- budgets & owner salary
 
-  plan(): Promise<AccountsPlan> {
-    return this.settings.get(PLAN_KEY, DEFAULT_ACCOUNTS_PLAN);
+  async plan(): Promise<AccountsPlan> {
+    const saved = await this.settings.get(PLAN_KEY, DEFAULT_ACCOUNTS_PLAN);
+    return { ...DEFAULT_ACCOUNTS_PLAN, ...saved };
   }
 
+  private savePlan(plan: AccountsPlan): Promise<AccountsPlan> {
+    return this.settings.set(PLAN_KEY, plan);
+  }
+
+  /** Budgets, owner name / salary / photo and salary day (categories and locks have their own calls). */
   async setPlan(input: AccountsPlan, admin: AdminUser): Promise<AccountsPlan> {
+    const plan = await this.plan();
+    const own = new Set((plan.customExpenses ?? []).map((c) => customCategoryKey(c)));
     const budgets: AccountsPlan['budgets'] = {};
     for (const [k, v] of Object.entries(input.budgets ?? {})) {
-      if (!(k in EXPENSE_CATEGORIES)) throw new BadRequestException(['Unknown budget category.']);
-      if (!Number.isInteger(v) || v < 0 || v > 100_000_000)
+      if (!(k in EXPENSE_CATEGORIES) && !own.has(k))
+        throw new BadRequestException(['Unknown budget category.']);
+      if (typeof v !== 'number' || !Number.isInteger(v) || v < 0 || v > 100_000_000)
         throw new BadRequestException(['A budget is whole taka.']);
-      if (v > 0) budgets[k as ExpenseCategory] = v;
+      if (v > 0) budgets[k] = v;
     }
-    const saved = await this.settings.set(PLAN_KEY, {
+    if (input.ownerPhoto !== undefined && !isAccountsUpload(input.ownerPhoto))
+      throw new BadRequestException(['Upload the photo again.']);
+    const saved = await this.savePlan({
+      ...plan,
       budgets,
       ownerName: input.ownerName.trim(),
       ownerSalary: input.ownerSalary,
       salaryDay: input.salaryDay,
+      ownerPhoto: input.ownerPhoto === undefined ? (plan.ownerPhoto ?? null) : input.ownerPhoto,
     });
     this.logger.log('accounts plan saved', { staffId: admin.id });
     return saved;
@@ -595,9 +872,10 @@ export class AccountsService {
       const m = out.get(day) ?? { ads: 0, expenses: 0, otherIncome: 0 };
       const amount = r._sum.amount ?? 0;
       if (r.type === DbType.EXPENSE && r.category === 'ads') m.ads += amount;
-      else if (r.type === DbType.EXPENSE && plExpenseKeys.includes(r.category as ExpenseCategory)) {
+      else if (r.type === DbType.EXPENSE && isPlCategory('expense', r.category)) {
         m.expenses += amount;
-      } else if (r.type === DbType.INCOME && r.category === 'other') m.otherIncome += amount;
+      } else if (r.type === DbType.INCOME && isPlCategory('income', r.category))
+        m.otherIncome += amount;
       out.set(day, m);
     }
     return out;
@@ -642,9 +920,23 @@ export class AccountsService {
     if (input.date < '2000-01-01') errors.push('Choose a date.');
     const categories: Record<string, unknown> =
       input.type === 'expense' ? EXPENSE_CATEGORIES : INCOME_CATEGORIES;
-    if (input.type !== 'transfer' && !(input.category && input.category in categories)) {
+    const own =
+      input.type === 'expense' && isCustomCategory(input.category)
+        ? ((await this.plan()).customExpenses ?? []).some(
+            (c) => customCategoryKey(c) === input.category,
+          )
+        : false;
+    if (input.type !== 'transfer' && !(input.category && (input.category in categories || own))) {
       errors.push('Choose a category.');
     }
+    const party = input.party?.replace(/\s+/g, ' ').trim() || null;
+    const loan =
+      (input.type === 'income' && input.category === 'loan') ||
+      (input.type === 'expense' && input.category === 'loan_repay');
+    if (loan && !party)
+      errors.push(input.type === 'income' ? 'Who gave the loan?' : 'Who was the loan paid to?');
+    if (party && party.length > 100) errors.push('The name is too long.');
+    if (!isAccountsUpload(input.receipt)) errors.push('Upload the receipt photo again.');
     if (input.type === 'transfer') {
       if (!input.toAccountId) errors.push('Choose the account the money goes to.');
       else if (input.toAccountId === input.accountId) {
@@ -668,6 +960,8 @@ export class AccountsService {
       amount: input.amount,
       category: input.type === 'transfer' ? null : input.category,
       note: input.note?.trim() || null,
+      party: loan || (input.type === 'income' && input.category === 'cod_payout') ? party : null,
+      receipt: input.type === 'expense' ? (input.receipt ?? null) : null,
       occurredOn: dayToDate(input.date),
     };
   }
@@ -685,9 +979,19 @@ function toTransaction(r: TxRow): AccountTransaction {
     category: r.category,
     categoryLabel: categoryLabel(type, r.category),
     note: r.note,
+    party: r.party,
+    receipt: r.receipt,
+    linked: linkOf(r),
     createdBy: r.createdByName,
     createdAt: r.createdAt.toISOString(),
   };
+}
+
+function linkOf(r: TxRow): AccountTransaction['linked'] {
+  if (r.supplierPurchase || r.supplierPayment) return 'supplier';
+  if (r.salaryPayment) return 'salary';
+  if (r.billPayment) return 'bill';
+  return null;
 }
 
 const notFound =

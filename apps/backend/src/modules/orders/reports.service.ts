@@ -3,10 +3,7 @@ import {
   type CashFlowDays,
   type CashFlowPage,
   categoryLabel,
-  EXPENSE_CATEGORIES,
-  type ExpenseCategory,
-  INCOME_CATEGORIES,
-  type IncomeCategory,
+  isPlCategory,
   type PlPeriod,
   type ProfitAndLoss,
   type DashboardOverview,
@@ -371,6 +368,26 @@ export class ReportsService {
       );
   }
 
+  /**
+   * Dashboard "Recovered x/y": checkouts recovered by staff ("Make order") during the period, out
+   * of those plus every checkout still waiting (not contacted / called, any date, as the
+   * Incomplete orders page's "All"), like the open order stages beside it. A recovery counts on
+   * the day it was made; older rows without that time count on the day they started.
+   */
+  private async incompleteFlow(first: Date, end: Date) {
+    const inRange = { gte: first, lt: end };
+    const [waiting, recovered] = await Promise.all([
+      this.prisma.incompleteCheckout.count({ where: { state: { not: 'recovered' } } }),
+      this.prisma.incompleteCheckout.count({
+        where: {
+          state: 'recovered',
+          OR: [{ handledAt: inRange }, { handledAt: null, createdAt: inRange }],
+        },
+      }),
+    ]);
+    return { total: waiting + recovered, recovered };
+  }
+
   async dashboard(
     q: { preset?: DashboardPreset; from?: string; to?: string } = {},
     now = new Date(),
@@ -398,11 +415,7 @@ export class ReportsService {
           _count: { _all: true },
           _sum: { total: true },
         }),
-        this.prisma.incompleteCheckout.groupBy({
-          by: ['state'],
-          where: { createdAt: { gte: first, lt: end } },
-          _count: { _all: true },
-        }),
+        this.incompleteFlow(first, end),
         this.stats.lowStock(8),
         this.prisma.order.aggregate({ where: { status: 'DELIVERED' }, _sum: { total: true } }),
         this.prisma.order.findMany({
@@ -506,12 +519,6 @@ export class ReportsService {
     }
     const active = (rs: DashboardRacer[]) =>
       rs.filter((r) => r.ready || r.confirmed || r.cancelled || r.fake);
-    const incCount = (s?: string) =>
-      sum(
-        incomplete.filter((g) => !s || g.state === s),
-        (g) => g._count._all,
-      );
-
     return {
       range: {
         preset,
@@ -558,7 +565,7 @@ export class ReportsService {
           { key: 'blocked', ...stopped(cur.filter(isBlocked)) },
           { key: 'fake', ...stopped(cur.filter((o) => o.status === 'fake')) },
         ],
-        incomplete: { total: incCount(), recovered: incCount('recovered') },
+        incomplete,
       },
       hours,
       lowStock: lowStock.map((p) => ({ id: p.id, name: p.name, image: p.image, stock: p.stock })),
@@ -634,27 +641,27 @@ export class ReportsService {
       o.grossProfit += order.pl.profit;
     }
 
-    const expenses = (Object.keys(EXPENSE_CATEGORIES) as ExpenseCategory[])
-      .filter((k) => EXPENSE_CATEGORIES[k].pl)
-      .map((category) => ({
+    // every P&L expense category with money in the period (the shop's own categories count too)
+    const plExpenses = new Map<string, number>();
+    for (const t of totals) {
+      const c = t.category;
+      if (t.type === 'expense' && c && isPlCategory('expense', c))
+        plExpenses.set(c, (plExpenses.get(c) ?? 0) + t.amount);
+    }
+    const expenses = [...plExpenses]
+      .map(([category, amount]) => ({
         category,
-        label: EXPENSE_CATEGORIES[category].label,
-        amount: totals
-          .filter((t) => t.type === 'expense' && t.category === category)
-          .reduce((n, t) => n + t.amount, 0),
+        label: categoryLabel('expense', category),
+        amount,
       }))
       .filter((e) => e.amount > 0)
       .sort((a, b) => b.amount - a.amount);
     const totalExpenses = expenses.reduce((n, e) => n + e.amount, 0);
     const otherIncome = totals
-      .filter((t) => t.type === 'income' && t.category === 'other')
+      .filter((t) => t.type === 'income' && isPlCategory('income', t.category))
       .reduce((n, t) => n + t.amount, 0);
     const notInProfit = totals
-      .filter((t) =>
-        t.type === 'expense'
-          ? !EXPENSE_CATEGORIES[t.category as ExpenseCategory]?.pl
-          : !INCOME_CATEGORIES[t.category as IncomeCategory]?.pl,
-      )
+      .filter((t) => !isPlCategory(t.type, t.category))
       .map((t) => ({
         label: `${categoryLabel(t.type, t.category)} (${t.type === 'expense' ? 'out' : 'in'})`,
         amount: t.amount,

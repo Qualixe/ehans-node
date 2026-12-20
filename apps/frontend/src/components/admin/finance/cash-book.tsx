@@ -4,7 +4,11 @@ import type { AccountTransaction, MoneyAccount } from '@ehans/shared';
 import { useRouter } from 'next/navigation';
 import { Fragment, useState, useTransition } from 'react';
 import { recordEntry } from '@/app/admin/(panel)/accounts/actions';
-import { saveOpeningBalances } from '@/app/admin/(panel)/accounts/hub-actions';
+import {
+  addMoneyAccount,
+  removeMoneyAccount,
+  saveOpeningBalances,
+} from '@/app/admin/(panel)/accounts/hub-actions';
 import { Icon } from '../demo-icon';
 import { tk } from '../panel/fmt';
 import { Modal, ToastProvider, useToast } from '../panel/panel-ui';
@@ -258,14 +262,14 @@ export function CsvButton({ filename, days }: { filename: string; days: BookDay[
   );
 }
 
-/** "Opening balances" (demo openAcOpenBal): each account's name and what it began with. */
+/** "Manage accounts" (demo openAcOpenBal): rename, add or delete accounts, set what each began with. */
 export function OpeningButton({ accounts }: { accounts: MoneyAccount[] }) {
   const [open, setOpen] = useState(false);
   return (
     <ToastProvider>
       <button type="button" className="btn sm" onClick={() => setOpen(true)}>
         <Icon name="edit" />
-        Opening balances
+        Manage accounts
       </button>
       {open ? <OpeningModal accounts={accounts} onClose={() => setOpen(false)} /> : null}
     </ToastProvider>
@@ -282,6 +286,38 @@ function OpeningModal({ accounts, onClose }: { accounts: MoneyAccount[]; onClose
   );
   const set = (i: number, patch: Partial<{ name: string; open: string }>) =>
     setRows((r) => r.map((x, k) => (k === i ? { ...x, ...patch } : x)));
+  const [adding, setAdding] = useState<{
+    name: string;
+    kind: MoneyAccount['kind'];
+    open: string;
+  } | null>(null);
+  const add = () =>
+    adding &&
+    start(async () => {
+      if (!adding.name.trim()) return setError('Type the account name.');
+      const r = await addMoneyAccount({
+        name: adding.name.trim(),
+        kind: adding.kind,
+        note: null,
+        openingBalance: Number(adding.open.replace(/[^\d-]/g, '')) || 0,
+        isActive: true,
+      });
+      if (!r.ok) return setError(r.error);
+      setError('');
+      toast(`${adding.name.trim()} added`);
+      setAdding(null);
+      router.refresh();
+      onClose();
+    });
+  const remove = (a: MoneyAccount) =>
+    start(async () => {
+      const r = await removeMoneyAccount(a.id);
+      if (!r.ok) return setError(r.error);
+      setError('');
+      setRows((list) => list.filter((x) => x.a.id !== a.id));
+      toast(`${a.name} deleted`);
+      router.refresh();
+    });
   const save = () =>
     start(async () => {
       const list = rows
@@ -298,14 +334,14 @@ function OpeningModal({ accounts, onClose }: { accounts: MoneyAccount[]; onClose
         }));
       const r = await saveOpeningBalances(list);
       if (!r.ok) return setError(r.error);
-      toast('Opening balances saved');
+      toast('Accounts saved');
       onClose();
       router.refresh();
     });
   return (
     <Modal
-      title="Opening balances"
-      subtitle="The money each account had when you started counting"
+      title="Manage accounts"
+      subtitle="Rename, add or delete an account and set the money you started with"
       onClose={onClose}
       footer={
         <>
@@ -320,6 +356,12 @@ function OpeningModal({ accounts, onClose }: { accounts: MoneyAccount[]; onClose
       }
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div className="ob-r ob-h">
+          <span></span>
+          <small>Account name</small>
+          <small>Opening balance ৳</small>
+          <span></span>
+        </div>
         {rows.map((x, i) => (
           <div className="ob-r" key={x.a.id}>
             <AccIcon a={x.a} />
@@ -336,12 +378,90 @@ function OpeningModal({ accounts, onClose }: { accounts: MoneyAccount[]; onClose
               aria-label="Opening balance"
               onChange={(e) => set(i, { open: e.target.value })}
             />
-            <span className="small muted">{x.a.isActive ? '' : 'Off'}</span>
+            {x.a.transactions ? (
+              <span className="small muted" title="Has entries, so it can't be deleted">
+                {x.a.isActive ? '' : 'Off'}
+              </span>
+            ) : (
+              <button
+                type="button"
+                className="ibtn sm red"
+                aria-label="Delete account"
+                title="Delete account"
+                disabled={pending}
+                onClick={() => remove(x.a)}
+              >
+                <Icon name="trash" />
+              </button>
+            )}
           </div>
         ))}
+        {adding ? (
+          <div
+            className="card"
+            style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 10 }}
+          >
+            <div className="grid2">
+              <label className="fl">
+                Name *
+                <input
+                  className="inp"
+                  autoFocus
+                  value={adding.name}
+                  placeholder="e.g. City Bank"
+                  onChange={(e) => setAdding({ ...adding, name: e.target.value })}
+                />
+              </label>
+              <label className="fl">
+                Type
+                <select
+                  className="inp"
+                  value={adding.kind}
+                  onChange={(e) =>
+                    setAdding({ ...adding, kind: e.target.value as MoneyAccount['kind'] })
+                  }
+                >
+                  <option value="bank">Bank</option>
+                  <option value="mobile">bKash / Nagad / Rocket</option>
+                  <option value="cash">Cash</option>
+                </select>
+              </label>
+            </div>
+            <label className="fl">
+              Opening balance ৳
+              <input
+                className="inp num"
+                inputMode="numeric"
+                value={adding.open}
+                placeholder="e.g. 0"
+                onChange={(e) => setAdding({ ...adding, open: e.target.value })}
+              />
+            </label>
+            <div className="row" style={{ gap: 8, justifyContent: 'flex-end' }}>
+              <button type="button" className="btn sm" onClick={() => setAdding(null)}>
+                Cancel
+              </button>
+              <button type="button" className="btn sm primary" disabled={pending} onClick={add}>
+                <Icon name="check" />
+                Add
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div>
+            <button
+              type="button"
+              className="btn sm"
+              onClick={() => setAdding({ name: '', kind: 'bank', open: '' })}
+            >
+              <Icon name="plus" />
+              Add account
+            </button>
+          </div>
+        )}
         <small className="muted">
-          Changing these updates every balance and statement. Switch an account off or delete it
-          from its own page.
+          Changing these updates every balance and statement. An account that already has entries
+          can&apos;t be deleted.
         </small>
         {error ? (
           <div className="cust-hint" style={{ background: 'var(--bad-soft)', color: 'var(--bad)' }}>
@@ -400,7 +520,7 @@ function CountModal({
         amount: Math.abs(diff),
         accountId: account.id,
         toAccountId: null,
-        category: 'other',
+        category: diff > 0 ? 'adjustment' : 'other',
         note: `Cash count ${tk(total)} (book said ${tk(book)})`,
       });
       if (!r.ok) return setError(r.error);

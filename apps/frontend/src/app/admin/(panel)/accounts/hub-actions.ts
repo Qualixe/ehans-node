@@ -2,15 +2,21 @@
 
 import type {
   AccountsPlan,
+  AccountsYear,
   BillInput,
   BillPaymentInput,
   EmployeeInput,
   MoneyAccountInput,
   PayrollPaymentInput,
+  SalaryAdjustmentInput,
+  SalaryAdjustmentsInput,
+  SalaryChangeInput,
   SupplierDetail,
   SupplierInput,
   SupplierPaymentInput,
   SupplierPurchaseInput,
+  TransactionInput,
+  TransactionsPage,
 } from '@ehans/shared';
 import { errorMessages } from '@/lib/admin/form-errors';
 import { adminApi } from '@/lib/admin/session';
@@ -46,6 +52,14 @@ export async function supplierDetail(id: string) {
   return run(
     () => adminApi<SupplierDetail>(`/accounts/suppliers/${id}`),
     'Could not open the supplier.',
+  );
+}
+
+/** Supplier window Save: price book notes and the note about the supplier. */
+export async function savePriceNotes(id: string, notes: Record<string, string>, note?: string) {
+  return run(
+    () => send(`/accounts/suppliers/${id}/price-notes`, 'PUT', { notes, note }),
+    'Could not save the notes.',
   );
 }
 
@@ -138,4 +152,92 @@ export async function saveOpeningBalances(list: { id: string; input: MoneyAccoun
     for (const a of list) await send(`/accounts/money/${a.id}`, 'PUT', a.input);
     return null;
   }, 'Could not save the opening balances.');
+}
+
+// ---------------------------------------------------------------- Accounts design additions
+
+/** Receipt or profile photo; stored now, used once the form is saved. */
+export async function uploadAccountsPhoto(form: FormData): Promise<Result<string>> {
+  const file = form.get('image');
+  if (!(file instanceof File) || file.size === 0) return { ok: false, error: 'Choose an image.' };
+  return run(async () => {
+    const body = new FormData();
+    body.set('image', file, file.name);
+    const res = await adminApi<{ path: string }>('/accounts/photos', { method: 'POST', body });
+    return res.path;
+  }, 'Could not upload the photo.');
+}
+
+export async function updateEntry(id: string, input: TransactionInput) {
+  return run(() => send(`/accounts/transactions/${id}`, 'PUT', input), 'Could not save.');
+}
+
+/** Unlock a past month, or lock it again. */
+export async function setMonthLock(month: string, locked: boolean) {
+  return run(() => send('/accounts/lock', 'PUT', { month, locked }), 'Could not change the lock.');
+}
+
+export async function saveExpenseCategories(custom: string[], hidden: string[]) {
+  return run(
+    () => send('/accounts/categories', 'PUT', { custom, hidden }),
+    'Could not save the categories.',
+  );
+}
+
+export async function addMoneyAccount(input: MoneyAccountInput) {
+  return run(() => send('/accounts/money', 'POST', input), 'Could not add the account.');
+}
+
+export async function removeMoneyAccount(id: string) {
+  return run(() => send(`/accounts/money/${id}`, 'DELETE'), 'Could not delete the account.');
+}
+
+export async function reorderEmployees(ids: string[]) {
+  return run(() => send('/accounts/employees-order', 'PUT', { ids }), 'Could not move.');
+}
+
+export async function addSalaryChange(id: string, input: SalaryChangeInput) {
+  return run(
+    () => send(`/accounts/employees/${id}/salary-changes`, 'POST', input),
+    'Could not save the new salary.',
+  );
+}
+
+export async function deleteSalaryChange(id: string) {
+  return run(() => send(`/accounts/salary-changes/${id}`, 'DELETE'), 'Could not remove.');
+}
+
+export async function addSalaryAdjustment(id: string, input: SalaryAdjustmentInput) {
+  return run(() => send(`/accounts/employees/${id}/adjustments`, 'POST', input), 'Could not save.');
+}
+
+export async function setSalaryAdjustments(id: string, input: SalaryAdjustmentsInput) {
+  return run(() => send(`/accounts/employees/${id}/adjustments`, 'PUT', input), 'Could not save.');
+}
+
+export async function deleteSalaryAdjustment(id: string) {
+  return run(() => send(`/accounts/salary-adjustments/${id}`, 'DELETE'), 'Could not remove.');
+}
+
+export async function loadYear(year: number) {
+  return run(
+    () => adminApi<AccountsYear>(`/accounts/year?year=${year}`),
+    'Could not load the year report.',
+  );
+}
+
+/** What the owner took in a month (Owner withdrawal pop-up: salary / taken / left). */
+export async function loadOwnerTaken(month: string) {
+  return run(async () => {
+    if (!/^\d{4}-\d{2}$/.test(month)) return 0;
+    const last = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0));
+    const q = new URLSearchParams({
+      type: 'expense',
+      category: 'withdrawal',
+      from: `${month}-01`,
+      to: `${month}-${String(last.getUTCDate()).padStart(2, '0')}`,
+    });
+    const page = await adminApi<TransactionsPage>(`/accounts/transactions?${q}`);
+    return page.totals.expense;
+  }, 'Could not load your withdrawals.');
 }

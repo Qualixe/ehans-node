@@ -5,25 +5,35 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import type {
-  AdminUser,
-  StockChoice,
-  SupplierDetail,
-  SupplierInput,
-  SupplierPaymentInput,
-  SupplierPurchaseInput,
-  SupplierPurchaseRow,
-  SupplierRow,
-  SuppliersPage,
+import {
+  PRICE_NOTE_MAX,
+  PRICE_NOTES_MAX,
+  priceBookKey,
+  type AdminUser,
+  type SupplierDetail,
+  type SupplierInput,
+  type SupplierPaymentInput,
+  type SupplierProduct,
+  type SupplierPurchaseInput,
+  type SupplierPurchaseRow,
+  type SupplierRow,
+  type SuppliersPage,
 } from '@ehans/shared';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { CatalogCheckoutService } from '../catalog/catalog-checkout.service.js';
-import { dateToDay, dayToDate, dhakaToday } from './accounts.service.js';
+import {
+  AccountsService,
+  dateToDay,
+  dayToDate,
+  dhakaToday,
+  isAccountsUpload,
+} from './accounts.service.js';
 
 const purchaseInclude = {
   supplier: { select: { id: true, name: true } },
   items: true,
+  transaction: { select: { account: { select: { name: true } } } },
 } as const satisfies Prisma.SupplierPurchaseInclude;
 type PurchaseRow = Prisma.SupplierPurchaseGetPayload<{ include: typeof purchaseInclude }>;
 
@@ -36,19 +46,31 @@ const toPurchase = (p: PurchaseRow): SupplierPurchaseRow => ({
     name: i.productName,
     quantity: i.quantity,
     unitCost: i.unitCost,
+    total: i.lineTotal,
   })),
   total: p.total,
   paid: p.paid,
+  account: p.transaction?.account.name ?? null,
   note: p.note,
   stockAdded: p.stockAdded,
 });
 
 const blank = (v: string | null | undefined) => v?.trim() || null;
 
+/** price_notes JSON → { key: note }, ignoring anything that isn't text */
+const readNotes = (v: Prisma.JsonValue | undefined): Record<string, string> =>
+  v && typeof v === 'object' && !Array.isArray(v)
+    ? Object.fromEntries(
+        Object.entries(v).filter((e): e is [string, string] => typeof e[1] === 'string'),
+      )
+    : {};
+
 /**
- * Accounts → Suppliers (client's final demo pageSuppliers): who stock is bought from, purchases
- * (which add stock and can set the cost per item) and what is still owed. Money paid is an
- * Accounts expense ("Stock purchase", not profit-and-loss).
+ * Accounts → Suppliers (client's Accounts demo acSuppliers): who products are bought from, the
+ * products they supply, and purchases: any product names with optional pieces and a line total,
+ * paid in full from one account, for the shop's own records (website stock is not changed).
+ * The money is an Accounts expense ("Stock purchase", not profit-and-loss). Dues and supplier
+ * payments of older purchases are still counted (the admin app pays them).
  */
 @Injectable()
 export class SuppliersService {
@@ -57,10 +79,11 @@ export class SuppliersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly catalog: CatalogCheckoutService,
+    private readonly accounts: AccountsService,
   ) {}
 
-  stockChoices(): Promise<StockChoice[]> {
-    return this.catalog.stockChoices();
+  products(): Promise<SupplierProduct[]> {
+    return this.catalog.supplierProducts();
   }
 
   async page(now = new Date()): Promise<SuppliersPage> {
@@ -69,7 +92,7 @@ export class SuppliersService {
       this.rows(),
       this.prisma.supplierPurchase.findMany({
         orderBy: [{ occurredOn: 'desc' }, { createdAt: 'desc' }],
-        take: 30,
+        take: 8,
         include: purchaseInclude,
       }),
       this.prisma.supplierPurchase.findMany({
@@ -95,7 +118,7 @@ export class SuppliersService {
   async detail(id: string): Promise<SupplierDetail> {
     const row = (await this.rows(id))[0];
     if (!row) throw new NotFoundException('That supplier no longer exists.');
-    const [purchases, payments] = await Promise.all([
+    const [purchases, payments, notes] = await Promise.all([
       this.prisma.supplierPurchase.findMany({
         where: { supplierId: id },
         orderBy: [{ occurredOn: 'desc' }, { createdAt: 'desc' }],
@@ -106,9 +129,11 @@ export class SuppliersService {
         orderBy: [{ occurredOn: 'desc' }, { createdAt: 'desc' }],
         include: { transaction: { select: { account: { select: { name: true } } } } },
       }),
+      this.prisma.supplier.findUnique({ where: { id }, select: { priceNotes: true } }),
     ]);
     return {
       ...row,
+      priceNotes: readNotes(notes?.priceNotes),
       purchases: purchases.map(toPurchase),
       payments: payments.map((p) => ({
         id: p.id,
@@ -129,6 +154,31 @@ export class SuppliersService {
     await this.prisma.supplier.update({ where: { id }, data: this.data(input) });
   }
 
+  /** Price book: the owner's note per product (empty notes are dropped); also the supplier note. */
+  async setPriceNotes(
+    id: string,
+    notes: Record<string, unknown>,
+    note?: string | null,
+  ): Promise<void> {
+    await this.find(id);
+    const clean: Record<string, string> = {};
+    for (const [k, v] of Object.entries(notes)) {
+      if (typeof v !== 'string') throw new BadRequestException('Notes must be text.');
+      const key = priceBookKey(k).slice(0, 255);
+      const text = v.trim();
+      if (!key || !text) continue;
+      if (text.length > PRICE_NOTE_MAX)
+        throw new BadRequestException(`Keep each note under ${PRICE_NOTE_MAX} characters.`);
+      clean[key] = text;
+    }
+    if (Object.keys(clean).length > PRICE_NOTES_MAX)
+      throw new BadRequestException(`At most ${PRICE_NOTES_MAX} notes per supplier.`);
+    await this.prisma.supplier.update({
+      where: { id },
+      data: { priceNotes: clean, ...(note !== undefined ? { note: blank(note) } : {}) },
+    });
+  }
+
   async remove(id: string): Promise<void> {
     await this.find(id);
     const used = await this.prisma.supplierPurchase.count({ where: { supplierId: id } });
@@ -141,62 +191,63 @@ export class SuppliersService {
   }
 
   async purchase(input: SupplierPurchaseInput, admin: AdminUser): Promise<void> {
-    await this.find(input.supplierId);
-    const items = input.items.filter((i) => i.quantity > 0);
-    if (!items.length)
-      throw new BadRequestException(['Add at least one product with pieces and cost.']);
-    const total = items.reduce((n, i) => n + i.quantity * i.unitCost, 0);
-    const paid = Math.min(input.paid, total);
-    if (paid > 0) await this.checkAccount(input.accountId);
-    const names = await this.catalog.lineNames(items);
-    const missing = items.find((i) => !names.has(`${i.productId}:${i.variantId ?? ''}`));
-    if (missing) throw new BadRequestException(['A product in this purchase no longer exists.']);
     const supplier = await this.find(input.supplierId);
+    await this.accounts.assertOpen(input.date);
+    const items = input.items
+      .map((i) => ({ name: i.name.trim().slice(0, 255), quantity: i.quantity, total: i.total }))
+      .filter((i) => i.name && i.total > 0);
+    if (!items.length) throw new BadRequestException(['Type a product name and its total price.']);
+    const total = items.reduce((n, i) => n + i.total, 0);
+    await this.checkAccount(input.accountId);
+    // a name that matches a product keeps the product's own spelling and is linked to it
+    const known = await this.catalog.productsByName(items.map((i) => i.name));
+    const lines = items.map((i) => {
+      const p = known.get(i.name.toLowerCase());
+      return {
+        productId: p?.id ?? null,
+        productName: p?.name.slice(0, 255) ?? i.name,
+        quantity: i.quantity,
+        unitCost: i.quantity ? Math.round(i.total / i.quantity) : 0,
+        lineTotal: i.total,
+      };
+    });
+    const linked = [...new Set(lines.map((l) => l.productId).filter((x): x is string => !!x))];
+    const note = blank(input.note);
 
     await this.prisma.$transaction(async (tx) => {
-      const transaction = paid
-        ? await tx.accountTransaction.create({
-            data: {
-              type: 'EXPENSE',
-              accountId: input.accountId!,
-              amount: paid,
-              category: 'stock',
-              note: `${supplier.name} · ${items.length} product${items.length > 1 ? 's' : ''}${total > paid ? ` · ৳${total - paid} due` : ''}`.slice(
-                0,
-                300,
-              ),
-              occurredOn: dayToDate(input.date),
-              createdById: admin.id,
-              createdByName: admin.name,
-            },
-            select: { id: true },
-          })
-        : null;
+      const transaction = await tx.accountTransaction.create({
+        data: {
+          type: 'EXPENSE',
+          accountId: input.accountId,
+          amount: total,
+          category: 'stock',
+          note: `${supplier.name} · ${note ?? 'Paid at purchase'}`.slice(0, 300),
+          occurredOn: dayToDate(input.date),
+          createdById: admin.id,
+          createdByName: admin.name,
+        },
+        select: { id: true },
+      });
       await tx.supplierPurchase.create({
         data: {
           supplierId: input.supplierId,
           occurredOn: dayToDate(input.date),
           total,
-          paid,
-          transactionId: transaction?.id ?? null,
-          stockAdded: input.addStock,
-          note: blank(input.note),
+          paid: total,
+          transactionId: transaction.id,
+          stockAdded: false,
+          note,
           createdByName: admin.name,
-          items: {
-            create: items.map((i) => ({
-              productId: i.productId,
-              variantId: i.variantId,
-              productName: names.get(`${i.productId}:${i.variantId ?? ''}`)!.slice(0, 255),
-              quantity: i.quantity,
-              unitCost: i.unitCost,
-            })),
-          },
+          items: { create: lines },
         },
       });
-      await this.catalog.receive(tx, items, {
-        addStock: input.addStock,
-        updateCost: input.updateCost,
-      });
+      // products bought from them join the products they supply
+      const add = linked.filter((id) => !supplier.productIds.includes(id));
+      if (add.length)
+        await tx.supplier.update({
+          where: { id: supplier.id },
+          data: { productIds: [...supplier.productIds, ...add] },
+        });
     });
     this.logger.log('supplier purchase saved', {
       supplierId: input.supplierId,
@@ -209,6 +260,7 @@ export class SuppliersService {
   async removePurchase(id: string, admin: AdminUser): Promise<void> {
     const row = await this.prisma.supplierPurchase.findUnique({ where: { id } });
     if (!row) throw new NotFoundException('That purchase no longer exists.');
+    await this.accounts.assertOpen(dateToDay(row.occurredOn));
     await this.prisma.$transaction(async (tx) => {
       await tx.supplierPurchase.delete({ where: { id } });
       if (row.transactionId)
@@ -220,6 +272,7 @@ export class SuppliersService {
   async pay(supplierId: string, input: SupplierPaymentInput, admin: AdminUser): Promise<void> {
     const supplier = await this.find(supplierId);
     await this.checkAccount(input.accountId);
+    await this.accounts.assertOpen(input.date);
     const due = (await this.rows(supplierId))[0]?.due ?? 0;
     if (input.amount > due)
       throw new BadRequestException([`You owe ${supplier.name} only ৳${due}.`]);
@@ -255,6 +308,7 @@ export class SuppliersService {
   async removePayment(id: string): Promise<void> {
     const row = await this.prisma.supplierPayment.findUnique({ where: { id } });
     if (!row) throw new NotFoundException('That payment no longer exists.');
+    await this.accounts.assertOpen(dateToDay(row.occurredOn));
     await this.prisma.$transaction(async (tx) => {
       await tx.supplierPayment.delete({ where: { id } });
       await tx.accountTransaction.delete({ where: { id: row.transactionId } });
@@ -266,26 +320,11 @@ export class SuppliersService {
       where: id ? { id } : undefined,
       orderBy: { name: 'asc' },
       include: {
-        purchases: {
-          select: {
-            total: true,
-            paid: true,
-            occurredOn: true,
-            items: { select: { productId: true } },
-          },
-        },
+        purchases: { select: { total: true, paid: true, occurredOn: true } },
         payments: { select: { amount: true } },
       },
     });
-    const productIds = [
-      ...new Set(
-        suppliers.flatMap((s) =>
-          s.purchases.flatMap((p) =>
-            p.items.map((i) => i.productId).filter((x): x is string => !!x),
-          ),
-        ),
-      ),
-    ];
+    const productIds = [...new Set(suppliers.flatMap((s) => s.productIds))];
     const products = await this.prisma.product.findMany({
       where: { id: { in: productIds } },
       select: {
@@ -302,7 +341,6 @@ export class SuppliersService {
         .reduce((n, p) => n + p.total, 0);
       const paid =
         s.purchases.reduce((n, p) => n + p.paid, 0) + s.payments.reduce((n, p) => n + p.amount, 0);
-      const ids = [...new Set(s.purchases.flatMap((p) => p.items.map((i) => i.productId)))];
       const last = s.purchases.reduce<Date | null>(
         (m, p) => (!m || p.occurredOn > m ? p.occurredOn : m),
         null,
@@ -313,15 +351,19 @@ export class SuppliersService {
         phone: s.phone,
         address: s.address,
         note: s.note,
+        whatsapp: s.whatsapp,
+        website: s.website,
+        photo: s.photo,
         bought,
         monthBought,
         paid,
         due: Math.max(0, bought - paid),
         lastPurchase: last ? dateToDay(last) : null,
-        products: products
-          .filter((p) => ids.includes(p.id))
-          .slice(0, 6)
-          .map((p) => ({ id: p.id, name: p.name, image: p.images[0]?.path ?? null })),
+        productIds: s.productIds,
+        products: s.productIds.flatMap((id) => {
+          const p = products.find((x) => x.id === id);
+          return p ? [{ id: p.id, name: p.name, image: p.images[0]?.path ?? null }] : [];
+        }),
       };
     });
   }
@@ -344,6 +386,18 @@ export class SuppliersService {
       phone: blank(i.phone),
       address: blank(i.address),
       note: blank(i.note),
+      ...(i.whatsapp !== undefined ? { whatsapp: blank(i.whatsapp) } : {}),
+      ...(i.website !== undefined ? { website: blank(i.website) } : {}),
+      ...(i.productIds !== undefined ? { productIds: [...new Set(i.productIds)] } : {}),
+      ...(i.photo !== undefined
+        ? {
+            photo: (() => {
+              if (!isAccountsUpload(i.photo))
+                throw new BadRequestException(['Upload the photo again.']);
+              return i.photo || null;
+            })(),
+          }
+        : {}),
     };
   }
 }

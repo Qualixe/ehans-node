@@ -1327,3 +1327,53 @@
 :where(.ehd) input[type='search']::-webkit-search-decoration {
   appearance: none;
 }
+
+/* order popup: "Add a product" search with its suggestion list */
+:where(.ehd) .search.pick {
+  min-width: 0;
+}
+:where(.ehd) .pick-list {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 40;
+  max-height: 280px;
+  overflow: auto;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: var(--shadow-lg);
+}
+:where(.ehd) .pick-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 9px;
+  border-radius: 7px;
+  font-size: 13px;
+  line-height: 1.35;
+  cursor: pointer;
+}
+:where(.ehd) .pick-list li.on {
+  background: var(--surface-2);
+}
+:where(.ehd) .pick-list li.out {
+  color: var(--muted);
+}
+:where(.ehd) .pick-list li.empty {
+  cursor: default;
+  color: var(--muted);
+}
+:where(.ehd) .pick-list img,
+:where(.ehd) .pick-list .ph {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
+  object-fit: cover;
+  background: var(--surface-2);
+}

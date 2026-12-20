@@ -114,6 +114,7 @@ export class UploadsService {
       | 'blog'
       | 'home'
       | 'avatars'
+      | 'accounts'
       | 'product-video-posters'
       | 'library',
     maxBytes = MAX_IMAGE_BYTES,

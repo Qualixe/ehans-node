@@ -15,8 +15,8 @@ import { ApiNoContentResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nes
 import type {
   AdminUser,
   PayrollMonth,
-  StockChoice,
   SupplierDetail,
+  SupplierProduct,
   SuppliersPage,
 } from '@ehans/shared';
 import { AdminOnly, CurrentAdmin } from '../auth/admin.guard.js';
@@ -24,10 +24,15 @@ import {
   BillDto,
   BillPaymentDto,
   EmployeeDto,
+  EmployeeOrderDto,
   MonthQueryDto,
+  SalaryAdjustmentDto,
+  SalaryAdjustmentsDto,
+  SalaryChangeDto,
   MoneyOutDto,
   PayrollPaymentDto,
   SupplierDto,
+  SupplierPriceNotesDto,
   SupplierPurchaseDto,
 } from './dto/payroll.dto.js';
 import { PayrollService } from './payroll.service.js';
@@ -54,9 +59,9 @@ export class PayrollController {
   }
 
   @Get('suppliers/products')
-  @ApiOperation({ summary: 'Products and variants that can be bought in' })
-  stockChoices(): Promise<StockChoice[]> {
-    return this.suppliers.stockChoices();
+  @ApiOperation({ summary: 'Products a supplier can supply, with picture and cost' })
+  products(): Promise<SupplierProduct[]> {
+    return this.suppliers.products();
   }
 
   @Get('suppliers/:id')
@@ -79,6 +84,14 @@ export class PayrollController {
     return this.suppliers.update(id, body);
   }
 
+  @Put('suppliers/:id/price-notes')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Save the price book notes (and the note) of a supplier' })
+  @ApiNoContentResponse()
+  setPriceNotes(@Param('id', Id()) id: string, @Body() body: SupplierPriceNotesDto): Promise<void> {
+    return this.suppliers.setPriceNotes(id, body.notes, body.note);
+  }
+
   @Delete('suppliers/:id')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiNoContentResponse()
@@ -88,7 +101,9 @@ export class PayrollController {
 
   @Post('purchases')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({ summary: 'Record a stock purchase (adds stock, pays now, the rest is due)' })
+  @ApiOperation({
+    summary: 'Record a product purchase, paid in full (website stock is not changed)',
+  })
   @ApiNoContentResponse()
   purchase(@Body() body: SupplierPurchaseDto, @CurrentAdmin() admin: AdminUser): Promise<void> {
     return this.suppliers.purchase(body, admin);
@@ -141,6 +156,64 @@ export class PayrollController {
   @ApiNoContentResponse()
   updateEmployee(@Param('id', Id()) id: string, @Body() body: EmployeeDto): Promise<void> {
     return this.payroll.updateEmployee(id, body);
+  }
+
+  @Put('employees-order')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Salary list order' })
+  @ApiNoContentResponse()
+  reorderEmployees(@Body() body: EmployeeOrderDto): Promise<void> {
+    return this.payroll.reorder(body.ids);
+  }
+
+  @Post('employees/:id/salary-changes')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'A raise (new monthly salary from a day on)' })
+  @ApiNoContentResponse()
+  addSalaryChange(
+    @Param('id', Id()) id: string,
+    @Body() body: SalaryChangeDto,
+    @CurrentAdmin() admin: AdminUser,
+  ): Promise<void> {
+    return this.payroll.addSalaryChange(id, body, admin);
+  }
+
+  @Delete('salary-changes/:id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiNoContentResponse()
+  removeSalaryChange(@Param('id', Id()) id: string): Promise<void> {
+    return this.payroll.removeSalaryChange(id);
+  }
+
+  @Post('employees/:id/adjustments')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Add night shift, a bonus or a cut to a month' })
+  @ApiNoContentResponse()
+  addAdjustment(
+    @Param('id', Id()) id: string,
+    @Body() body: SalaryAdjustmentDto,
+    @CurrentAdmin() admin: AdminUser,
+  ): Promise<void> {
+    return this.payroll.addAdjustment(id, body, admin);
+  }
+
+  @Put('employees/:id/adjustments')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: "Replace a month's night shift, bonus and cut" })
+  @ApiNoContentResponse()
+  setAdjustments(
+    @Param('id', Id()) id: string,
+    @Body() body: SalaryAdjustmentsDto,
+    @CurrentAdmin() admin: AdminUser,
+  ): Promise<void> {
+    return this.payroll.setAdjustments(id, body, admin);
+  }
+
+  @Delete('salary-adjustments/:id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiNoContentResponse()
+  removeAdjustment(@Param('id', Id()) id: string): Promise<void> {
+    return this.payroll.removeAdjustment(id);
   }
 
   @Delete('employees/:id')

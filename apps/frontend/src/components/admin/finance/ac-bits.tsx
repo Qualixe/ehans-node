@@ -72,13 +72,13 @@ export function AccLogo({ a }: { a: Pick<MoneyAccount, 'kind' | 'name'> }) {
   if (a.kind === 'mobile' && /bkash|bikash/i.test(a.name))
     return (
       <span className="lg lg-img">
-        <img src="/assets/payments/bkash.png" alt={a.name} />
+        <img src="/assets/accounts/bkash.png" alt={a.name} />
       </span>
     );
   if (a.kind === 'mobile' && /nagad/i.test(a.name))
     return (
       <span className="lg lg-img">
-        <img src="/assets/payments/nagad.png" alt={a.name} />
+        <img src="/assets/accounts/nagad.png" alt={a.name} />
       </span>
     );
   if (a.kind === 'bank')
@@ -194,7 +194,9 @@ export const entryDesc = (t: AccountTransaction) =>
     ? `Transfer ${t.account.name} → ${t.toAccount?.name ?? ''}`
     : t.category === 'stock'
       ? 'Product purchase'
-      : t.categoryLabel;
+      : t.party
+        ? `${t.categoryLabel} · ${t.party}`
+        : t.categoryLabel;
 
 export const ENTRY_TYPE: Record<AccountTransaction['type'], string> = {
   income: 'Income',

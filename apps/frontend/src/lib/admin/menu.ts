@@ -150,7 +150,7 @@ export function buildMenu(counts: AdminNavigation['counts']): MenuItem[] {
       icon: 'bank',
       href: '/admin/accounts',
       active: ['/admin/accounts'],
-      subtitle: 'Income, expenses, suppliers, salary, bank & cash and profit in one place',
+      subtitle: 'Income, expenses, suppliers, salary and cash in one place',
     },
     {
       label: 'Profit calculator',

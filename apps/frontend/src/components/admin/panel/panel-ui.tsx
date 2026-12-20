@@ -163,6 +163,7 @@ export function Modal({
   onClose,
   children,
   footer,
+  bare,
 }: {
   title: ReactNode;
   subtitle?: ReactNode;
@@ -170,6 +171,8 @@ export function Modal({
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
+  /** no header bar and no body padding: the children draw their own (demo `.lw` pop-ups) */
+  bare?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -184,17 +187,27 @@ export function Modal({
       onClose={onClose}
       onClick={(e) => e.target === e.currentTarget && onClose()}
     >
-      <div className={cls} role="document">
-        <div className="m-head">
-          <div className="grow">
-            <h3>{title}</h3>
-            {subtitle ? <div className="small muted">{subtitle}</div> : null}
-          </div>
-          <button type="button" className="ibtn" aria-label="Close" onClick={onClose}>
-            <Icon name="x" />
-          </button>
-        </div>
-        <div className="m-body">{children}</div>
+      <div
+        className={cls}
+        role="document"
+        aria-label={bare && typeof title === 'string' ? title : undefined}
+      >
+        {bare ? (
+          children
+        ) : (
+          <>
+            <div className="m-head">
+              <div className="grow">
+                <h3>{title}</h3>
+                {subtitle ? <div className="small muted">{subtitle}</div> : null}
+              </div>
+              <button type="button" className="ibtn" aria-label="Close" onClick={onClose}>
+                <Icon name="x" />
+              </button>
+            </div>
+            <div className="m-body">{children}</div>
+          </>
+        )}
         {footer ? <div className="m-foot">{footer}</div> : null}
       </div>
     </dialog>

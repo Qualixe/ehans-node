@@ -1,4 +1,10 @@
-import { canManage, type MoneyAccount, type StockChoice, type SuppliersPage } from '@ehans/shared';
+import {
+  type AccountsPlan,
+  canManage,
+  type MoneyAccount,
+  type SupplierProduct,
+  type SuppliersPage,
+} from '@ehans/shared';
 import type { Metadata } from 'next';
 import { ReadOnlyNotice } from '@/components/admin/feedback';
 import { FinTabs } from '@/components/admin/finance/fin-tabs';
@@ -10,16 +16,17 @@ const dhakaToday = () => new Date(Date.now() + 6 * 3600_000).toISOString().slice
 
 export const metadata: Metadata = { title: 'Suppliers' };
 
-/** Accounts → Suppliers: who stock is bought from, purchases and dues. */
+/** Accounts → Suppliers: who products are bought from, what they supply and purchases. */
 export default async function SuppliersRoute({
   searchParams,
 }: PageProps<'/admin/accounts/suppliers'>) {
   const sp = await searchParams;
-  const [user, page, choices, accounts] = await Promise.all([
+  const [user, page, products, accounts, plan] = await Promise.all([
     getCurrentAdmin(),
     adminApi<SuppliersPage>('/accounts/suppliers'),
-    adminApi<StockChoice[]>('/accounts/suppliers/products'),
+    adminApi<SupplierProduct[]>('/accounts/suppliers/products'),
     adminApi<MoneyAccount[]>('/accounts/money'),
+    adminApi<AccountsPlan>('/accounts/plan'),
   ]);
   const manage = canManage(user, 'accounts');
   const today = dhakaToday();
@@ -29,9 +36,10 @@ export default async function SuppliersRoute({
       {manage ? null : <ReadOnlyNotice />}
       <SuppliersScreen
         page={page}
-        choices={choices}
+        products={products}
         accounts={accounts}
         today={today}
+        plan={plan}
         manage={manage}
         openBuy={sp.buy === '1'}
       />

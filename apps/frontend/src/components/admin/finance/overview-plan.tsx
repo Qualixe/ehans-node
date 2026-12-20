@@ -1,15 +1,15 @@
 'use client';
 
-import { type AccountsPlan, EXPENSE_CATEGORIES, type ExpenseCategory } from '@ehans/shared';
+import { type AccountsPlan, type ExpenseCategory, expenseCategoryChoices } from '@ehans/shared';
 import { useRouter } from 'next/navigation';
 import { type ReactNode, useState, useTransition } from 'react';
 import { saveAccountsPlan } from '@/app/admin/(panel)/accounts/hub-actions';
 import { Icon } from '@/components/admin/demo-icon';
-import { Avatar, Modal } from '@/components/admin/panel/panel-ui';
+import { Modal } from '@/components/admin/panel/panel-ui';
 import { tk } from '@/components/admin/panel/fmt';
+import { PersonPhoto, PhotoPick } from './ac-extras';
 import { EXPENSE_META } from './expense-meta';
 
-const CATS = Object.keys(EXPENSE_CATEGORIES) as ExpenseCategory[];
 const digits = (v: string) => Number(v.replace(/[^\d]/g, '')) || 0;
 
 function useSave(onDone: () => void) {
@@ -46,6 +46,8 @@ export function BudgetButton({
   const [open, setOpen] = useState(false);
   const [values, setValues] = useState<Record<string, string>>({});
   const { pending, error, save } = useSave(() => setOpen(false));
+  const cats = expenseCategoryChoices(plan);
+  const CATS = cats.map((c) => c.key);
   const show = () => {
     setValues(
       Object.fromEntries(CATS.map((c) => [c, plan.budgets[c] ? String(plan.budgets[c]) : ''])),
@@ -53,7 +55,10 @@ export function BudgetButton({
     setOpen(true);
   };
   const submit = () => {
-    const budgets: AccountsPlan['budgets'] = {};
+    // budgets of categories not on the list (e.g. Salaries set before) are kept
+    const budgets: AccountsPlan['budgets'] = Object.fromEntries(
+      Object.entries(plan.budgets).filter(([k]) => !CATS.includes(k)),
+    );
     for (const c of CATS) {
       const v = digits(values[c] ?? '');
       if (v) budgets[c] = v;
@@ -89,13 +94,13 @@ export function BudgetButton({
           }
         >
           <div className="bd-list">
-            {CATS.map((c) => (
+            {cats.map(({ key: c, label }) => (
               <label className="bd-r" key={c}>
                 <i>
-                  <Icon name={EXPENSE_META[c][0]} />
+                  <Icon name={(EXPENSE_META[c as ExpenseCategory] ?? ['tag'])[0]} />
                 </i>
                 <span>
-                  <b>{EXPENSE_CATEGORIES[c].label}</b>
+                  <b>{label}</b>
                   <small>
                     Spent {tk(spent[c] ?? 0)} in {monthName}
                   </small>
@@ -134,8 +139,11 @@ export function OwnerButton({
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(plan.ownerName);
   const [salary, setSalary] = useState(plan.ownerSalary ? String(plan.ownerSalary) : '');
+  const [photo, setPhoto] = useState(plan.ownerPhoto ?? null);
+  const [upErr, setUpErr] = useState('');
   const { pending, error, save } = useSave(() => setOpen(false));
-  const submit = () => save({ ...plan, ownerName: name.trim(), ownerSalary: digits(salary) });
+  const submit = () =>
+    save({ ...plan, ownerName: name.trim(), ownerSalary: digits(salary), ownerPhoto: photo });
   return (
     <>
       <button
@@ -146,6 +154,8 @@ export function OwnerButton({
         onClick={() => {
           setName(plan.ownerName);
           setSalary(plan.ownerSalary ? String(plan.ownerSalary) : '');
+          setPhoto(plan.ownerPhoto ?? null);
+          setUpErr('');
           setOpen(true);
         }}
       >
@@ -158,9 +168,9 @@ export function OwnerButton({
           onClose={() => setOpen(false)}
           footer={
             <>
-              {error ? (
+              {error || upErr ? (
                 <span className="small" style={{ color: 'var(--bad)', marginRight: 'auto' }}>
-                  {error}
+                  {error || upErr}
                 </span>
               ) : null}
               <button type="button" className="btn" onClick={() => setOpen(false)}>
@@ -175,7 +185,21 @@ export function OwnerButton({
         >
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <div className="row" style={{ gap: 14, alignItems: 'center' }}>
-              <Avatar name={name || 'Owner'} size={64} />
+              <PersonPhoto name={name || 'Owner'} photo={photo} size={64} />
+              <PhotoPick
+                label={photo ? 'Change photo' : 'Add profile photo'}
+                onPicked={(p) => {
+                  setUpErr('');
+                  setPhoto(p);
+                }}
+                onError={setUpErr}
+              />
+              {photo ? (
+                <button type="button" className="btn sm" onClick={() => setPhoto(null)}>
+                  <Icon name="trash" />
+                  Remove
+                </button>
+              ) : null}
             </div>
             <div className="grid2">
               <label className="fl">

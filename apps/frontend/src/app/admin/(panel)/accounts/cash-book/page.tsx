@@ -25,6 +25,7 @@ import {
   OpeningButton,
   PrintBookButton,
 } from '@/components/admin/finance/cash-book';
+import { LockBar, LockButton } from '@/components/admin/finance/ac-extras';
 import { EntriesTable } from '@/components/admin/finance/entries-table';
 import { EntryButton } from '@/components/admin/finance/entry-modal';
 import { FinTabs } from '@/components/admin/finance/fin-tabs';
@@ -115,6 +116,7 @@ export default async function CashBookPage({
                 aria-label="Search all entries"
               />
             </form>
+            {manage ? <LockButton month={m.key} current={thisMonth} plan={data.plan} /> : null}
             <CsvButton filename={`cash-book-${m.key}-${slug}.csv`} days={days} />
             <PrintBookButton />
           </div>
@@ -145,10 +147,6 @@ export default async function CashBookPage({
                 Transfer
               </EntryButton>
               <OpeningButton accounts={data.accounts} />
-              <Link className="btn sm" href="/admin/accounts/money/new">
-                <Icon name="plus" />
-                Add account
-              </Link>
               {acc?.kind === 'cash' || (!acc && cash) ? (
                 <CountCashButton account={acc ?? cash!} today={today} />
               ) : null}
@@ -156,6 +154,7 @@ export default async function CashBookPage({
           ) : null}
         </div>
 
+        {q ? null : <LockBar month={m.key} current={thisMonth} plan={data.plan} />}
         {q ? (
           <div className="card dc" style={{ padding: 0 }}>
             <div className="dc-h" style={{ padding: '14px 20px 4px' }}>
@@ -176,7 +175,11 @@ export default async function CashBookPage({
                 </Link>
               </div>
             </div>
-            <EntriesTable entries={found?.items ?? []} manage={manage} />
+            <EntriesTable
+              entries={found?.items ?? []}
+              manage={manage}
+              edit={{ accounts: data.accounts, today, plan: data.plan, loans: data.loans }}
+            />
           </div>
         ) : (
           <>

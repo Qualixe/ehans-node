@@ -1,16 +1,30 @@
 'use client';
 
-import type { AccountTransaction } from '@ehans/shared';
+import type { AccountTransaction, AccountsPlan, LoanRow, MoneyAccount } from '@ehans/shared';
 import { useRouter } from 'next/navigation';
-import { useState, useTransition } from 'react';
+import { useState } from 'react';
 import { removeEntry } from '@/app/admin/(panel)/accounts/actions';
 import { Icon } from '../demo-icon';
 import { tk } from '../panel/fmt';
-import { Modal, ToastProvider, useToast } from '../panel/panel-ui';
+import { ToastProvider, useToast } from '../panel/panel-ui';
 import { ENTRY_TYPE, dayLong, dayShort, entryDesc } from './ac-bits';
+import { DelAsk, ReceiptModal, useLockGuard } from './ac-extras';
+import { EntryModal } from './entry-modal';
 
-/** The demo's entry list (acRows): date, what, account, note, amount, delete. */
-export function EntriesTable(props: { entries: AccountTransaction[]; manage: boolean }) {
+/** What the edit pop-up needs (accounts to pick, today, the shop's categories). */
+export interface EntryEditing {
+  accounts: MoneyAccount[];
+  today: string;
+  plan: AccountsPlan;
+  loans?: LoanRow[];
+}
+
+/** The demo's entry list (acRows): date, what, account, note, amount, receipt, edit, delete. */
+export function EntriesTable(props: {
+  entries: AccountTransaction[];
+  manage: boolean;
+  edit?: EntryEditing;
+}) {
   return (
     <ToastProvider>
       <Table {...props} />
@@ -18,8 +32,19 @@ export function EntriesTable(props: { entries: AccountTransaction[]; manage: boo
   );
 }
 
-function Table({ entries, manage }: { entries: AccountTransaction[]; manage: boolean }) {
+function Table({
+  entries,
+  manage,
+  edit,
+}: {
+  entries: AccountTransaction[];
+  manage: boolean;
+  edit?: EntryEditing;
+}) {
   const [ask, setAsk] = useState<AccountTransaction | null>(null);
+  const [editing, setEditing] = useState<AccountTransaction | null>(null);
+  const [photo, setPhoto] = useState<AccountTransaction | null>(null);
+  const lock = useLockGuard(edit?.today ?? '', edit?.plan);
   if (!entries.length) return <div className="empty">Nothing here yet.</div>;
   const right = { textAlign: 'right' } as const;
   return (
@@ -67,25 +92,60 @@ function Table({ entries, manage }: { entries: AccountTransaction[]; manage: boo
                 </b>
               </td>
               <td>
-                {manage ? (
-                  <div className="acts" style={{ justifyContent: 'flex-end' }}>
+                <div className="acts" style={{ justifyContent: 'flex-end' }}>
+                  {t.receipt ? (
+                    <button
+                      type="button"
+                      className="ibtn sm"
+                      aria-label="Receipt"
+                      title="Receipt"
+                      onClick={() => setPhoto(t)}
+                    >
+                      <Icon name="image" />
+                    </button>
+                  ) : null}
+                  {manage && edit && !t.linked ? (
+                    <button
+                      type="button"
+                      className="ibtn sm"
+                      aria-label="Edit"
+                      title="Edit"
+                      onClick={() => lock.guard(t.date, () => setEditing(t))}
+                    >
+                      <Icon name="edit" />
+                    </button>
+                  ) : null}
+                  {manage ? (
                     <button
                       type="button"
                       className="ibtn sm red"
                       aria-label="Delete"
                       title="Delete"
-                      onClick={() => setAsk(t)}
+                      onClick={() => lock.guard(t.date, () => setAsk(t))}
                     >
                       <Icon name="trash" />
                     </button>
-                  </div>
-                ) : null}
+                  ) : null}
+                </div>
               </td>
             </tr>
           ))}
         </tbody>
       </table>
       {ask ? <DeleteEntry t={ask} onClose={() => setAsk(null)} /> : null}
+      {lock.warn}
+      {photo ? <ReceiptModal t={photo} onClose={() => setPhoto(null)} /> : null}
+      {editing && edit ? (
+        <EntryModal
+          kind={editing.type}
+          entry={editing}
+          accounts={edit.accounts.filter((a) => a.isActive)}
+          today={edit.today}
+          plan={edit.plan}
+          lenders={edit.loans?.map((x) => x.name)}
+          onClose={() => setEditing(null)}
+        />
+      ) : null}
     </div>
   );
 }
@@ -94,8 +154,6 @@ function Table({ entries, manage }: { entries: AccountTransaction[]; manage: boo
 export function DeleteEntry({ t, onClose }: { t: AccountTransaction; onClose: () => void }) {
   const router = useRouter();
   const toast = useToast();
-  const [pending, start] = useTransition();
-  const [error, setError] = useState('');
   const rows: [string, string][] = [
     ['What', entryDesc(t)],
     ['Date', dayLong(t.date)],
@@ -107,54 +165,20 @@ export function DeleteEntry({ t, onClose }: { t: AccountTransaction; onClose: ()
     ...(t.note ? [['Note', t.note] as [string, string]] : []),
   ];
   return (
-    <Modal
+    <DelAsk
       title="Delete this entry?"
-      size="sm"
+      text={`The balance of ${t.account.name} will be updated.`}
+      rows={rows}
+      button="Delete entry"
       onClose={onClose}
-      footer={
-        <>
-          <button type="button" className="btn" onClick={onClose}>
-            Cancel
-          </button>
-          <button
-            type="button"
-            className="btn danger-s"
-            disabled={pending}
-            onClick={() =>
-              start(async () => {
-                const r = await removeEntry(t.id);
-                if (!r.ok) return setError(r.error);
-                toast('Entry deleted · balances updated');
-                onClose();
-                router.refresh();
-              })
-            }
-          >
-            <Icon name="trash" />
-            Delete entry
-          </button>
-        </>
-      }
-    >
-      <div className="lw" style={{ padding: 0, textAlign: 'left' }}>
-        <p>The balance of {t.account.name} will be updated.</p>
-        <div className="dl-box">
-          {rows.map(([k, v]) => (
-            <div key={k}>
-              <span>{k}</span>
-              <b className={v.startsWith('৳') ? 'num' : undefined}>{v}</b>
-            </div>
-          ))}
-        </div>
-        {error ? (
-          <div className="cust-hint" style={{ background: 'var(--bad-soft)', color: 'var(--bad)' }}>
-            <Icon name="alert" />
-            <span>{error}</span>
-          </div>
-        ) : (
-          <p className="small muted">This can&apos;t be undone.</p>
-        )}
-      </div>
-    </Modal>
+      run={async () => {
+        const r = await removeEntry(t.id);
+        if (!r.ok) return r.error;
+        toast('Entry deleted · balances updated');
+        onClose();
+        router.refresh();
+        return null;
+      }}
+    />
   );
 }

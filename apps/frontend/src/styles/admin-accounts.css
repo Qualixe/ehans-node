@@ -481,6 +481,9 @@
 :where(.ehd) .bdc-all{background:var(--surface-2);border-color:var(--surface-2);justify-content:center}
 :where(.ehd) #byItems2{display:flex;flex-direction:column;gap:10px}
 :where(.ehd) #byItems2>small{margin-top:2px}
+:where(.ehd) .by-row{display:grid;grid-template-columns:1fr 110px 140px 28px;gap:8px;align-items:center}
+:where(.ehd) .by-hd{font-size:11.5px;color:var(--muted);font-weight:700}
+:where(.ehd) .by-hd small{font-weight:500}
 :where(.ehd) .by-last{grid-column:1/-1;font-size:11.5px;color:var(--muted);margin-top:-4px}
 :where(.ehd) .by-last:empty{display:none}
 :where(.ehd) .by-last b{color:var(--ink)}

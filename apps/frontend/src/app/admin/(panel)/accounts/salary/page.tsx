@@ -43,6 +43,7 @@ export default async function SalaryRoute({ searchParams }: PageProps<'/admin/ac
         plan={entries.plan}
         ownerTaken={ownerTaken}
         storeName={store.name}
+        ownerFallback={user.role === 'owner' ? user.name : 'Owner'}
       />
     </>
   );

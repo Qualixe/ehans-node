@@ -138,6 +138,8 @@ export function OrderFormModal({
   const [note, setNote] = useState('');
   const [catalog, setCatalog] = useState<PosCatalog | null>(null);
   const [adding, setAdding] = useState('');
+  /** the text typed in the "Add a product" search box */
+  const [addQuery, setAddQuery] = useState('');
   /** the Bundle & Save offer picked for the product being added ('' = single pieces) */
   const [addingBundle, setAddingBundle] = useState('');
   const [hint, setHint] = useState<CustomerHint | null>(null);
@@ -295,6 +297,7 @@ export function OrderFormModal({
     });
     setAdding('');
     setAddingBundle('');
+    setAddQuery('');
   };
   const addingLine = options.find((o) => o.key === adding)?.line ?? null;
 
@@ -688,22 +691,22 @@ export function OrderFormModal({
               </tbody>
             </table>
             <div className="row">
-              <select
-                className="inp"
-                aria-label="Add a product"
-                value={adding}
-                onChange={(e) => {
-                  setAdding(e.target.value);
+              <ProductSearch
+                options={options}
+                loading={!catalog}
+                query={addQuery}
+                picked={adding}
+                onQuery={(q) => {
+                  setAddQuery(q);
+                  setAdding('');
                   setAddingBundle('');
                 }}
-              >
-                <option value="">{catalog ? 'Add a product…' : 'Loading products…'}</option>
-                {options.map((o) => (
-                  <option key={o.key} value={o.key}>
-                    {o.label}
-                  </option>
-                ))}
-              </select>
+                onPick={(o) => {
+                  setAddQuery(o.label);
+                  setAdding(o.key);
+                  setAddingBundle('');
+                }}
+              />
               {addingLine && bundlesOf(addingLine).length ? (
                 <select
                   className="inp"
@@ -876,6 +879,125 @@ export function CustomerHintLine({ phone, hint }: { phone: string; hint: Custome
     <div className="cust-hint" style={{ background: 'var(--info-soft)', color: 'var(--info)' }}>
       <Icon name="users" />
       New customer. No earlier orders with this number.
+    </div>
+  );
+}
+
+type AddOption = { key: string; label: string; line: FormLine };
+
+/**
+ * "Add a product": type part of the name or option (every word must match, any order); up to 50
+ * matches show under the box. Click or Enter picks one; the bundle and Add buttons stay as before.
+ */
+function ProductSearch({
+  options,
+  loading,
+  query,
+  picked,
+  onQuery,
+  onPick,
+}: {
+  options: AddOption[];
+  loading: boolean;
+  query: string;
+  picked: string;
+  onQuery: (q: string) => void;
+  onPick: (o: AddOption) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [at, setAt] = useState(0);
+  const words = picked ? [] : query.toLowerCase().split(/\s+/).filter(Boolean);
+  const hits = (
+    words.length
+      ? options.filter((o) => {
+          const l = o.label.toLowerCase();
+          return words.every((w) => l.includes(w));
+        })
+      : options
+  ).slice(0, 50);
+  const show = open && !loading && !picked;
+  const choose = (o: AddOption) => {
+    onPick(o);
+    setOpen(false);
+  };
+
+  return (
+    <div className="search has-x pick">
+      <Icon name="search" />
+      <input
+        type="search"
+        className="inp"
+        aria-label="Add a product"
+        placeholder={loading ? 'Loading products…' : 'Search a product to add…'}
+        autoComplete="off"
+        role="combobox"
+        aria-expanded={show}
+        aria-controls="add-product-list"
+        value={query}
+        disabled={loading}
+        onChange={(e) => {
+          onQuery(e.target.value);
+          setAt(0);
+          setOpen(true);
+        }}
+        onFocus={() => setOpen(true)}
+        // let a click on the list land before it closes
+        onBlur={() => window.setTimeout(() => setOpen(false), 150)}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            setOpen(true);
+            setAt((i) => Math.min(i + 1, hits.length - 1));
+          } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            setAt((i) => Math.max(i - 1, 0));
+          } else if (e.key === 'Enter') {
+            e.preventDefault();
+            const o = hits[at];
+            if (show && o) choose(o);
+          } else if (e.key === 'Escape' && show) {
+            e.stopPropagation();
+            setOpen(false);
+          }
+        }}
+      />
+      <button
+        type="button"
+        className="search-x"
+        aria-label="Clear search"
+        title="Clear search"
+        hidden={!query}
+        onClick={() => {
+          onQuery('');
+          setOpen(true);
+        }}
+      >
+        <Icon name="x" />
+      </button>
+      {show ? (
+        <ul id="add-product-list" className="pick-list" role="listbox">
+          {hits.length ? (
+            hits.map((o, i) => (
+              <li
+                key={o.key}
+                role="option"
+                aria-selected={i === at}
+                className={[i === at ? 'on' : '', (o.line.stock ?? 1) <= 0 ? 'out' : '']
+                  .filter(Boolean)
+                  .join(' ')}
+                onMouseDown={(e) => e.preventDefault()}
+                onMouseEnter={() => setAt(i)}
+                onClick={() => choose(o)}
+              >
+                {o.line.image ? <img src={o.line.image} alt="" /> : <span className="ph" />}
+                <span>{o.label}</span>
+              </li>
+            ))
+          ) : (
+            <li className="empty">No product matches “{query}”</li>
+          )}
+        </ul>
+      ) : null}
     </div>
   );
 }

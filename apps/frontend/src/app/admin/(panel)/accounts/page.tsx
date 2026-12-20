@@ -3,13 +3,16 @@ import {
   type AccountsOverview,
   canManage,
   EXPENSE_CATEGORIES,
-  type ExpenseCategory,
   type MoneyAccount,
+  categoryLabel,
+  isCustomCategory,
   type PayrollMonth,
   type TransactionsPage,
 } from '@ehans/shared';
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { YearReportButton } from '@/components/admin/finance/ac-extras';
+import { getStoreSettings } from '@/lib/store-settings';
 import { Icon } from '@/components/admin/demo-icon';
 import { ReadOnlyNotice } from '@/components/admin/feedback';
 import { EntryButton } from '@/components/admin/finance/entry-modal';
@@ -49,7 +52,9 @@ const outGroup = (category: string) =>
       ? 'salary'
       : category === 'withdrawal'
         ? 'draw'
-        : 'expense';
+        : category === 'loan_repay'
+          ? 'repay'
+          : 'expense';
 
 function Delta({ now, before, good }: { now: number; before: number; good: boolean }) {
   if (!before) return null;
@@ -112,6 +117,7 @@ export default async function AccountsOverviewPage({ searchParams }: PageProps<'
   const asked = typeof sp.month === 'string' && MONTH_RE.test(sp.month) ? sp.month : null;
   const user = await getCurrentAdmin();
   const o = await adminApi<AccountsOverview>(`/accounts/overview${asked ? `?month=${asked}` : ''}`);
+  const store = await getStoreSettings();
   const m = o.month;
   const from = `${m.key}-01`;
   const to = `${m.key}-${String(m.day).padStart(2, '0')}`;
@@ -137,16 +143,21 @@ export default async function AccountsOverviewPage({ searchParams }: PageProps<'
     m.byCategory
       .filter((c) => c.type === 'expense' && outGroup(c.category) === g)
       .reduce((n, c) => n + c.amount, 0);
+  const countBy = (g: string) =>
+    m.byCategory
+      .filter((c) => c.type === 'expense' && outGroup(c.category) === g)
+      .reduce((n, c) => n + c.count, 0);
   const exM = outBy('expense');
   const buyM = outBy('buy');
   const salM = outBy('salary');
   const wdM = outBy('draw');
+  const rpM = outBy('repay');
 
   // budgets
   const spent: Partial<Record<string, number>> = {};
   for (const c of m.byCategory) if (c.type === 'expense') spent[c.category] = c.amount;
-  const budgets = (Object.entries(o.plan.budgets) as [ExpenseCategory, number][])
-    .filter(([c, v]) => v > 0 && c in EXPENSE_CATEGORIES)
+  const budgets = (Object.entries(o.plan.budgets) as [string, number][])
+    .filter(([c, v]) => v > 0 && (c in EXPENSE_CATEGORIES || isCustomCategory(c)))
     .map(([c, bud]) => ({ c, bud, sp: spent[c] ?? 0 }))
     .sort((x, y) => y.sp / y.bud - x.sp / x.bud);
   const tb = budgets.reduce((n, x) => n + x.bud, 0);
@@ -226,7 +237,13 @@ export default async function AccountsOverviewPage({ searchParams }: PageProps<'
                 <Icon name="plus" />
                 Add money
               </EntryButton>
-              <EntryButton kind="expense" accounts={o.accounts} today={today} className="btn">
+              <EntryButton
+                kind="expense"
+                accounts={o.accounts}
+                today={today}
+                plan={o.plan}
+                className="btn"
+              >
                 <Icon name="plus" />
                 Expense
               </EntryButton>
@@ -234,6 +251,10 @@ export default async function AccountsOverviewPage({ searchParams }: PageProps<'
                 <Icon name="undo" />
                 Transfer
               </EntryButton>
+              <YearReportButton storeName={store.name} className="btn">
+                <Icon name="print" />
+                Year report
+              </YearReportButton>
               <Link className="btn" href="/admin/accounts/profit-loss">
                 <Icon name="pulse" />
                 Profit &amp; loss
@@ -310,13 +331,13 @@ export default async function AccountsOverviewPage({ searchParams }: PageProps<'
               </div>
               <div className="pl-r">
                 <span>
-                  Expenses<small>Ads, rent, bills, packaging and more</small>
+                  Expenses<small>{plural(countBy('expense'), 'entry', 'entries')}</small>
                 </span>
                 <b className="num">−{tk(exM)}</b>
               </div>
               <div className="pl-r">
                 <span>
-                  Product purchase<small>Stock bought from suppliers</small>
+                  Product purchase<small>{plural(countBy('buy'), 'purchase', 'purchases')}</small>
                 </span>
                 <b className="num">−{tk(buyM)}</b>
               </div>
@@ -330,6 +351,14 @@ export default async function AccountsOverviewPage({ searchParams }: PageProps<'
                     Owner withdrawal<small>Taken for personal use</small>
                   </span>
                   <b className="num">−{tk(wdM)}</b>
+                </div>
+              ) : null}
+              {rpM ? (
+                <div className="pl-r">
+                  <span>
+                    Loan repaid<small>Money paid back</small>
+                  </span>
+                  <b className="num">−{tk(rpM)}</b>
                 </div>
               ) : null}
               <div className="pl-r sub">
@@ -374,7 +403,7 @@ export default async function AccountsOverviewPage({ searchParams }: PageProps<'
                   return (
                     <div className={`bdc ${st}`} key={x.c}>
                       <div className="bdc-h">
-                        <b>{EXPENSE_CATEGORIES[x.c].label}</b>
+                        <b>{categoryLabel('expense', x.c)}</b>
                         {st === 'over' ? (
                           <em className="bdc-tag">
                             <Icon name="alert" />
@@ -384,7 +413,9 @@ export default async function AccountsOverviewPage({ searchParams }: PageProps<'
                           <em className="bdc-tag nr">Almost</em>
                         ) : (
                           <i>
-                            <Icon name={EXPENSE_META[x.c][0]} />
+                            <Icon
+                              name={(EXPENSE_META[x.c as keyof typeof EXPENSE_META] ?? ['tag'])[0]}
+                            />
                           </i>
                         )}
                       </div>
@@ -419,8 +450,8 @@ export default async function AccountsOverviewPage({ searchParams }: PageProps<'
               <div className="bg-empty">
                 <b>No budgets yet</b>
                 <span>
-                  Set a monthly limit for categories like Ads, Packaging or Transport. You&apos;ll
-                  see here how much is used.
+                  Set a monthly limit for categories like Accessories, Employee snacks or Office
+                  setup. You&apos;ll see here how much is used.
                 </span>
                 {manage ? (
                   <BudgetButton
@@ -451,6 +482,7 @@ export default async function AccountsOverviewPage({ searchParams }: PageProps<'
                         kind="expense"
                         category="withdrawal"
                         title="Owner withdrawal"
+                        plan={o.plan}
                         accounts={o.accounts}
                         today={today}
                         className="btn sm dark-b"

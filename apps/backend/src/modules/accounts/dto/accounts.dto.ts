@@ -15,6 +15,8 @@ import {
 } from '@ehans/shared';
 import { Transform, Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  IsArray,
   IsBoolean,
   IsIn,
   IsInt,
@@ -102,6 +104,62 @@ export class TransactionDto implements TransactionInput {
   @IsString()
   @MaxLength(300)
   note: string | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    description: 'Loans: the lender; COD payouts: the courier',
+  })
+  @IsOptional()
+  @Transform(blankToNull)
+  @IsString()
+  @MaxLength(100)
+  party?: string | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    description: 'Receipt photo from POST admin/accounts/photos',
+  })
+  @IsOptional()
+  @Transform(blankToNull)
+  @IsString()
+  @MaxLength(300)
+  receipt?: string | null;
+}
+
+export class MonthLockDto {
+  @ApiProperty({ example: '2026-11' })
+  @Matches(/^\d{4}-(0[1-9]|1[0-2])$/, { message: 'Pick a month.' })
+  month: string;
+
+  @ApiProperty()
+  @IsBoolean()
+  locked: boolean;
+}
+
+export class ExpenseCategoriesDto {
+  @ApiProperty({ type: [String], description: "the shop's own categories" })
+  @IsArray()
+  @ArrayMaxSize(40)
+  @IsString({ each: true })
+  @MaxLength(40, { each: true })
+  custom: string[];
+
+  @ApiProperty({ type: [String], description: 'built-in categories taken off the list' })
+  @IsArray()
+  @ArrayMaxSize(40)
+  @IsString({ each: true })
+  @MaxLength(30, { each: true })
+  hidden: string[];
+}
+
+export class YearQueryDto {
+  @ApiPropertyOptional({ example: 2026 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(2000)
+  @Max(2100)
+  year?: number;
 }
 
 export class TransactionFiltersDto implements TransactionFilters {
@@ -191,4 +249,27 @@ export class AccountsPlanDto implements AccountsPlan {
   @Min(1)
   @Max(28, { message: 'Pick a day from 1 to 28.' })
   salaryDay: number;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @Transform(blankToNull)
+  @IsString()
+  @MaxLength(300)
+  ownerPhoto?: string | null;
+
+  // set through their own calls (PUT categories / lock); accepted and ignored here
+  @ApiPropertyOptional({ type: [String] })
+  @IsOptional()
+  @IsArray()
+  customExpenses?: string[];
+
+  @ApiPropertyOptional({ type: [String] })
+  @IsOptional()
+  @IsArray()
+  hiddenExpenses?: string[];
+
+  @ApiPropertyOptional({ type: [String] })
+  @IsOptional()
+  @IsArray()
+  unlocked?: string[];
 }
