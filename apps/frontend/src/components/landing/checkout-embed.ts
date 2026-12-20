@@ -89,7 +89,7 @@ const STYLE =
 
 /** The order form (plain JS in the frame; talks to the parent page by postMessage). */
 const SCRIPT = String.raw`(function(){
-var C=window.__EHC,P=window.parent,seq=0,wait={};
+var C=window.__EHC,P=window.parent,seq=0,wait={},PCS=0;
 function ask(m,cb){m.id=++seq;wait[m.id]=cb;P.postMessage(m,'*')}
 window.addEventListener('message',function(e){if(e.source!==P)return;var d=e.data;if(d&&d.t==='ehc:reply'&&wait[d.id]){var cb=wait[d.id];delete wait[d.id];cb(d)}});
 // links leave the frame for the real tab (the frame is a sandbox); #anchors scroll in place
@@ -175,8 +175,9 @@ function drawCoupon(){if(!el.cpn)return;var a=cApplied(),checking=!!S.coupon&&S.
  if(!S.cOpen){el.cpn.innerHTML='<button type="button" class="qcp-toggle" data-c-open><span class="qcp-ic">'+TAG+'</span>কুপন কোড আছে?</button>';return}
  el.cpn.innerHTML='<div class="qcp"><div class="qcp-row'+(err?' bad':'')+'"><span class="qcp-ic">'+TAG+'</span><input name="coupon" aria-label="কুপন কোড" placeholder="কুপন কোড লিখুন" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="30" value="'+esc(S.cIn)+'"><button type="button" class="qcp-x" data-c-x aria-label="বন্ধ করুন">'+XS+'</button><button type="button" class="qcp-apply" data-c-apply'+(checking||!S.cIn.trim()?' disabled':'')+'>'+(checking?'…':'Apply')+'</button></div>'+(err?'<p class="qcp-err" role="alert">'+esc(err)+'</p>':'')+'</div>'}
 function cApply(){var c=S.cIn.trim().toUpperCase();if(!c)return;S.coupon=c;drawCoupon();quote()}
-// a bundle's name with its pieces ("Buy 3 (3 পিস)"), alone when it already says them ("2 Pcs …")
-function pcsName(t,n){t=(t||'').trim();if(!t)return n+' পিস';return new RegExp('(^|[^0-9])'+n+'\\s*(pcs?|pieces?|পিস|টি|টা)','i').test(en(t))?t:t+' ('+n+' পিস)'}
+// a bundle's name with its pieces ("Buy 3 (3 পিস)"), alone when it already names a count ("2 Pcs …");
+// the pieces are hidden for now (PCS=0, as SHOW_BUNDLE_PIECES in cart-store.ts): just the name
+function pcsName(t,n){t=(t||'').trim();if(!t)return n+' পিস';if(!PCS)return t;return /(^|[^0-9])[0-9]+\s*(pcs?|pieces?|পিস|টি|টা)/i.test(en(t))?t:t+' ('+n+' পিস)'}
 function drawSum(){var x=prices(),p=pack(),h='';
  var sub=[C.bundles?(p&&pcsName(p.title,p.qty)):C.packs.length>1?(p&&p.title):null,C.bundles&&S.variantId?(C.variants.filter(function(v){return v.id===S.variantId})[0]||{}).title:null].filter(Boolean).join(' · ')||(sel().qty+' পিস');
  var line=function(img,q,name,s,price,rm){return'<div class="it"><span class="th">'+(img?'<img src="'+esc(img)+'" alt="">':'')+'<span class="q">'+q+'</span></span><span class="nm">'+esc(name)+'<small>'+esc(s)+'</small></span><span class="pr num">'+tk(price)+'</span><button type="button" class="rm'+(rm?'" data-rm aria-label="অফারটা সরান"':' ghost" tabindex="-1" aria-hidden="true"')+'>'+XS+'</button></div>'};

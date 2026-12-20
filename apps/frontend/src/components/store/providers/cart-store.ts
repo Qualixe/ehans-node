@@ -33,23 +33,32 @@ export function piecesOf(item: Pick<CartItem, 'qty' | 'pack'>): number {
   return item.qty * (item.pack ?? 1);
 }
 
+/**
+ * Show the pieces next to a bundle's name ("Buy 3 · 3 pcs", "Buy 3 (3 পিস)") in the cart and the
+ * checkouts. Hidden for now at the owner's request; a bundle without a name still shows its pieces.
+ */
+export const SHOW_BUNDLE_PIECES = false;
+
 /** "Buy 3 · 3 pcs" under a bundle line's name, null for single pieces. */
 export function packLabel(item: Pick<CartItem, 'pack' | 'packTitle'>): string | null {
   const title = item.packTitle?.trim();
   // a one-piece bundle ("1 Pcs বেল্ট"): just its name
   if (!item.pack) return title || null;
-  return title ? `${title} · ${item.pack} pcs` : `Pack of ${item.pack}`;
+  if (!title) return `Pack of ${item.pack}`;
+  return SHOW_BUNDLE_PIECES ? `${title} · ${item.pack} pcs` : title;
 }
 
 /**
  * A bundle's name with its pieces for the checkout ("Buy 3 (3 পিস)"); the name alone when it
- * already says them ("2 Pcs বেবি ক্যাপ"), just "3 পিস" without a name.
+ * already names a piece count ("2 Pcs বেবি ক্যাপ", also "12 Pcs …" sold as 4 packs of 3: the
+ * shopper's count wins), just "3 পিস" without a name.
  */
 export function bundlePiecesName(title: string | null | undefined, pieces: number): string {
   const t = title?.trim();
   if (!t) return `${pieces} পিস`;
+  if (!SHOW_BUNDLE_PIECES) return t;
   const latin = t.replace(/[০-৯]/g, (d) => String(d.charCodeAt(0) - 0x09e6));
-  const says = new RegExp(`(^|[^0-9])${pieces}\\s*(pcs?|pieces?|পিস|টি|টা)`, 'i').test(latin);
+  const says = /(^|[^0-9])[0-9]+\s*(pcs?|pieces?|পিস|টি|টা)/i.test(latin);
   return says ? t : `${t} (${pieces} পিস)`;
 }
 

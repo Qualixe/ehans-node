@@ -355,6 +355,10 @@ export function QuickCheckout({
     bumpOn && bump !== null && l.productId === bump.productId;
   const bumpLine = quote?.lines.find(isBumpLine) ?? null;
   const lines = quote?.lines.filter((l) => !isBumpLine(l)) ?? [];
+  // bundle name under a line; a product without options has no variant in the cart or the
+  // Buy now popup, while the quote names its single "Default Title" variant
+  const labelOf = (l: CheckoutQuote['lines'][number]) =>
+    lineLabels[`${l.productId}:${l.variantId ?? ''}`] ?? lineLabels[`${l.productId}:`];
   // the checkout page asks the quote for stock: more than in stock (shown on the line) or above
   // the product's limit (shown as a pop-up)
   const problemOf = (l: CheckoutQuote['lines'][number]) =>
@@ -890,12 +894,8 @@ export function QuickCheckout({
                   </span>
                   <span className="nm">
                     {l.name}
-                    {l.variantTitle || lineLabels[`${l.productId}:${l.variantId ?? ''}`] ? (
-                      <small>
-                        {[l.variantTitle, lineLabels[`${l.productId}:${l.variantId ?? ''}`]]
-                          .filter(Boolean)
-                          .join(' · ')}
-                      </small>
+                    {l.variantTitle || labelOf(l) ? (
+                      <small>{[l.variantTitle, labelOf(l)].filter(Boolean).join(' · ')}</small>
                     ) : null}
                     {problemOf(l) ? <small className="stock-bad">{problemOf(l)}</small> : null}
                     {onQuantity ? (
