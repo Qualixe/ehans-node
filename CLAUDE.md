@@ -362,7 +362,7 @@ eCommerce **modular monolith** in a pnpm workspace:
   `sms_campaigns` really sent through BulkSMSBD in the background (one at a time, confirmed count, blocked numbers skipped).
 - **Settings → Pixels & tracking** (`/admin/settings/tracking`, section `marketing`; app_settings key `tracking`,
   public `GET /store/tracking`): Meta Pixel, Google tag (G-/AW-) and TikTok pixel IDs (format-checked again before they
-  go into a script). The storefront loads only the configured ones (`components/store/tracking`) and sends events via
+  go into a script). The storefront loads only the configured ones (`components/store/tracking`). The Meta base snippet is also an inline `<script>` in the server HTML (with `window.__ehansPixels` and a preconnect), so it starts while the page loads (≈1.5 s on slow 4G instead of 6–8 s after hydration); the afterInteractive copy stays for client-side layout changes, `window.__ehansMeta` makes it run once and sends events via
   `lib/tracking.ts`: PageView, ViewContent (product page), AddToCart, InitiateCheckout (first quote in checkout / Buy
   now), Purchase (confirmation page, once per order, event id = order number; TikTok `PlaceAnOrder`).
 - **Products & stock** (demo pageProducts): Products list shows buy price (`cost_per_item` of the cheapest variant), margin,

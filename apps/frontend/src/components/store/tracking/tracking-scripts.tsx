@@ -9,12 +9,25 @@ import {
 import Script from 'next/script';
 import { connection } from 'next/server';
 import { Suspense } from 'react';
+import { preconnect } from 'react-dom';
 import { getTrackingSettings } from '@/lib/store-settings';
 import { PixelPageViews } from './pixel-page-views';
 
 /**
- * The official base snippets of each pixel (Meta, Google tag, TikTok), loaded after the page is
- * interactive. IDs are re-checked against their format before they go into a script.
+ * Meta's official base snippet, run at most once per page (the inline copy in the HTML and the
+ * next/script copy can both reach it), with the first PageView.
+ */
+const metaBoot = (id: string) =>
+  `if(!window.__ehansMeta){window.__ehansMeta=1;!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init','${id}');fbq('track','PageView');}`;
+
+/**
+ * The official base snippets of each pixel (Meta, Google tag, TikTok, GTM, Clarity). IDs are
+ * re-checked against their format before they go into a script.
+ *
+ * Meta starts from an inline <script> in the HTML, so it runs while the page is still loading
+ * (a plain HTML site's timing): next/script's afterInteractive waits for the whole app to load
+ * (6–24 s on a slow phone), and visitors who left before that were never counted. The
+ * afterInteractive copy stays for pages React adds without a full load (e.g. shop → landing page).
  */
 function Pixels({ ids }: { ids: PublicTrackingSettings }) {
   const facebook =
@@ -33,14 +46,19 @@ function Pixels({ ids }: { ids: PublicTrackingSettings }) {
     // Marketing → Tracking event delay: the server sends Meta's Purchase later
     metaPurchaseDelayed: !!facebook && ids.metaPurchaseDelayed,
   });
+  // the browser opens the connection to Facebook while the page is still arriving
+  if (facebook) preconnect('https://connect.facebook.net');
+  const early = `window.__ehansPixels=${flags};${facebook ? metaBoot(facebook) : ''}`;
   return (
     <>
+      {/* runs as soon as the browser reads it (an inline script in the server HTML) */}
+      <script dangerouslySetInnerHTML={{ __html: early }} />
       <Script id="ehans-pixels" strategy="afterInteractive">
         {`window.__ehansPixels=${flags};`}
       </Script>
       {facebook ? (
         <Script id="meta-pixel" strategy="afterInteractive">
-          {`!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init','${facebook}');fbq('track','PageView');`}
+          {metaBoot(facebook)}
         </Script>
       ) : null}
       {google ? (
