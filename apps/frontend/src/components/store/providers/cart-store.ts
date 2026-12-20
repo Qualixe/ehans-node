@@ -42,15 +42,27 @@ export function packLabel(item: Pick<CartItem, 'pack' | 'packTitle'>): string | 
 }
 
 /**
- * Checkout "Your order" text per product + variant ("Buy 3", "Buy 3 × 2"), from the cart's bundle
- * lines; keyed `productId:variantId` like the quote's lines.
+ * A bundle's name with its pieces for the checkout ("Buy 3 (3 পিস)"); the name alone when it
+ * already says them ("2 Pcs বেবি ক্যাপ"), just "3 পিস" without a name.
+ */
+export function bundlePiecesName(title: string | null | undefined, pieces: number): string {
+  const t = title?.trim();
+  if (!t) return `${pieces} পিস`;
+  const latin = t.replace(/[০-৯]/g, (d) => String(d.charCodeAt(0) - 0x09e6));
+  const says = new RegExp(`(^|[^0-9])${pieces}\\s*(pcs?|pieces?|পিস|টি|টা)`, 'i').test(latin);
+  return says ? t : `${t} (${pieces} পিস)`;
+}
+
+/**
+ * Checkout "Your order" text per product + variant ("Buy 3 (3 পিস)", "Buy 3 (3 পিস) × 2"), from
+ * the cart's bundle lines; keyed `productId:variantId` like the quote's lines.
  */
 export function bundleLabels(items: CartItem[]): Record<string, string> {
   const out: Record<string, string[]> = {};
   for (const i of items) {
     const title = i.packTitle?.trim();
     if (!i.productId || (!i.pack && !title)) continue;
-    const name = title || `${i.pack} pcs`;
+    const name = bundlePiecesName(title, i.pack ?? 1);
     (out[`${i.productId}:${i.variantId ?? ''}`] ??= []).push(
       i.qty > 1 ? `${name} × ${i.qty}` : name,
     );

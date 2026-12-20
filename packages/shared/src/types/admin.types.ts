@@ -21,9 +21,11 @@ export const ADMIN_SECTIONS = [
 export type AdminSection = (typeof ADMIN_SECTIONS)[number];
 
 export const ADMIN_SECTION_INFO: Record<AdminSection, { label: string; description: string }> = {
+  // the dashboard is open to every staff member; this section is the Reports page only
   analytics: {
-    label: 'Dashboard & reports',
-    description: 'Sales figures, revenue charts and the sales report.',
+    label: 'Reports',
+    description:
+      'The sales report: profit, products, day by day and team. Everyone sees the dashboard.',
   },
   orders: {
     label: 'Orders',
@@ -420,6 +422,8 @@ export interface AdminProductInput {
   checkoutOfferId: string | null;
   /** Its percent off (BUMP_PERCENT_BOUNDS); null = BUMP_DISCOUNT_PERCENT. */
   checkoutOfferPercent?: number | null;
+  /** The line under that offer at checkout (BUMP_NOTE_MAX); null = the store's text. */
+  checkoutOfferNote?: string | null;
   /** Thank-you offer: the product offered on the thank-you page after this one; null = automatic. */
   postOfferId?: string | null;
   /** Its percent off (0–POST_OFFER_PERCENT_BOUNDS.max); null = the store's thank-you percent. */

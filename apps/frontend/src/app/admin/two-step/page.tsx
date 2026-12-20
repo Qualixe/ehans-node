@@ -11,14 +11,14 @@ export const metadata: Metadata = { title: 'Set up two-step login' };
 /** Shown instead of the panel while Fraud & security requires two-step login and it isn't set up. */
 async function Setup() {
   const user = await getCurrentAdmin();
-  if (!user.twoFactorSetupNeeded) redirect(adminHomePath(user));
+  if (!user.twoFactorSetupNeeded) redirect(adminHomePath());
   return (
     <>
       <p className="mb-4 text-sm text-slate-400">
         Hi {user.name}. The store now asks staff to use two-step login. Set it up once to open the
         admin.
       </p>
-      <TwoStepCard enabled={false} required onDone={adminHomePath(user)} />
+      <TwoStepCard enabled={false} required onDone={adminHomePath()} />
     </>
   );
 }

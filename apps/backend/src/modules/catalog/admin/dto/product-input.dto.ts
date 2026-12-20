@@ -4,6 +4,7 @@ import {
   type AdminProductInput,
   type AdminProductOption,
   type AdminVariantInput,
+  BUMP_NOTE_MAX,
   BUMP_PERCENT_BOUNDS,
   POST_OFFER_PERCENT_BOUNDS,
   MAX_BUNDLE_PIECES,
@@ -330,6 +331,13 @@ export class ProductInputDto implements AdminProductInput {
     message: `The checkout offer discount is ${BUMP_PERCENT_BOUNDS.min}–${BUMP_PERCENT_BOUNDS.max}%.`,
   })
   checkoutOfferPercent?: number | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(BUMP_NOTE_MAX, {
+    message: `The text under the checkout offer is at most ${BUMP_NOTE_MAX} characters.`,
+  })
+  checkoutOfferNote?: string | null;
 
   @IsOptional()
   @IsUUID('all', { message: 'Pick the thank-you offer product again.' })

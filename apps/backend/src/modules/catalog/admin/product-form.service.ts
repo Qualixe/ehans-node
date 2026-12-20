@@ -225,6 +225,7 @@ export class ProductFormService {
           }
         : null,
       checkoutOfferPercent: p.checkoutOfferPercent,
+      checkoutOfferNote: p.checkoutOfferNote,
       postOffer: p.postOffer
         ? {
             id: p.postOffer.id,
@@ -441,6 +442,7 @@ export class ProductFormService {
       upsellTitle: blankToNull(input.upsellTitle),
       checkoutOfferId,
       checkoutOfferPercent: input.checkoutOfferPercent ?? null,
+      checkoutOfferNote: blankToNull(input.checkoutOfferNote),
       postOfferId,
       postOfferPercent: input.postOfferPercent ?? null,
       // a draft is never live

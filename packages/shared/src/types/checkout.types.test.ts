@@ -47,6 +47,13 @@ test('order bump text: the default when empty', () => {
   assert.equal(bumpNote(' ফ্রি ডেলিভারি '), 'ফ্রি ডেলিভারি');
 });
 
+test("order bump text: the product's own first, else the store's", () => {
+  assert.equal(bumpNote('দোকানের লেখা', ' পণ্যের লেখা '), 'পণ্যের লেখা');
+  assert.equal(bumpNote('দোকানের লেখা', '  '), 'দোকানের লেখা');
+  assert.equal(bumpNote('দোকানের লেখা', null), 'দোকানের লেখা');
+  assert.equal(bumpNote('', null), DEFAULT_BUMP_NOTE);
+});
+
 test('thank-you offer: 50% off, rounded to 10 taka, never free', () => {
   assert.equal(postPurchasePrice(350), 180);
   assert.equal(postPurchasePrice(990), 500);

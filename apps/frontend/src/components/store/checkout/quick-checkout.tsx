@@ -284,7 +284,10 @@ export function QuickCheckout({
         quotePhone,
         landingPageId,
         stockReport,
-        { addBump: bumpOn, choice: bumpChoiceKey ? (JSON.parse(bumpChoiceKey) as PostOfferChoice) : null },
+        {
+          addBump: bumpOn,
+          choice: bumpChoiceKey ? (JSON.parse(bumpChoiceKey) as PostOfferChoice) : null,
+        },
       );
       if (cancelled) return;
       setQuotedCode(couponCode);
@@ -944,7 +947,9 @@ export function QuickCheckout({
                     {(bumpPicker.pick?.image ?? bump.image) ? (
                       <img src={bumpPicker.pick?.image ?? bump.image ?? ''} alt="" />
                     ) : null}
-                    <span className="q">{bumpLine?.quantity ?? bumpPicker.pick?.quantity ?? 1}</span>
+                    <span className="q">
+                      {bumpLine?.quantity ?? bumpPicker.pick?.quantity ?? 1}
+                    </span>
                   </span>
                   <span className="nm">
                     {bump.name}
@@ -1038,7 +1043,7 @@ export function QuickCheckout({
                   ) : null}
                   <strong>{tk(bumpPicker.pick?.price ?? bump.price)}</strong>
                 </div>
-                <small>{bumpNote(store.bumpNote)}</small>
+                <small>{bumpNote(store.bumpNote, bump.note)}</small>
               </div>
             </div>
             <BumpOptions bump={bump} picker={bumpPicker} />

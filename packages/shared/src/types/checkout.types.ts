@@ -19,9 +19,12 @@ export const bumpPrice = (price: number, percent: number = BUMP_DISCOUNT_PERCENT
 /** The line under the order bump (Settings → Store settings `bumpNote`; empty = this). */
 export const DEFAULT_BUMP_NOTE = 'একই পার্সেলে যাবে — আলাদা ডেলিভারি চার্জ নেই';
 export const BUMP_NOTE_MAX = 120;
-/** The bump's line as shown: the store's text, else the default. */
-export const bumpNote = (note: string | null | undefined): string =>
-  note?.trim() || DEFAULT_BUMP_NOTE;
+/**
+ * The bump's line as shown: the offering product's own text (product form → Checkout offer),
+ * else the store's text, else the default.
+ */
+export const bumpNote = (note: string | null | undefined, productNote?: string | null): string =>
+  productNote?.trim() || note?.trim() || DEFAULT_BUMP_NOTE;
 
 /**
  * Thank-you page offer: one related product added to the same (still pending) order at this much
@@ -138,6 +141,8 @@ export interface OrderBumpOffer {
   blurb?: string | null;
   /** order bump: the percent off set on the product (its Checkout offer discount) */
   percent?: number;
+  /** order bump: the line under it set on the product; null = the store's text (bumpNote()) */
+  note?: string | null;
 }
 
 /**

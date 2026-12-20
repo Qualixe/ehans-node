@@ -7,11 +7,12 @@ import { ReportsService } from './reports.service.js';
 
 @ApiTags('admin: reports')
 @Controller('admin/reports')
-@AdminOnly('analytics')
 export class ReportsController {
   constructor(private readonly reports: ReportsService) {}
 
+  /** Every staff member sees the dashboard; the sales report needs the Reports section. */
   @Get('dashboard')
+  @AdminOnly()
   @ApiOperation({
     summary: 'Dashboard for a date range: KPIs vs the period before, order flow, charts, team race',
   })
@@ -21,6 +22,7 @@ export class ReportsController {
   }
 
   @Get()
+  @AdminOnly('analytics')
   @ApiOperation({
     summary:
       'Sales report: orders → sold → profit → delivery balance → final profit, by product and day',

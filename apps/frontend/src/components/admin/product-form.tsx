@@ -2,7 +2,9 @@
 
 import {
   BUMP_DISCOUNT_PERCENT,
+  BUMP_NOTE_MAX,
   BUMP_PERCENT_BOUNDS,
+  DEFAULT_BUMP_NOTE,
   POST_OFFER_PERCENT_BOUNDS,
   type AdminCrossSellItem,
   type AdminProductDetail,
@@ -112,6 +114,7 @@ export function ProductForm({
     upsellTitle: product?.upsellTitle ?? '',
     checkoutOfferPercent:
       product?.checkoutOfferPercent == null ? '' : String(product.checkoutOfferPercent),
+    checkoutOfferNote: product?.checkoutOfferNote ?? '',
     postOfferPercent: product?.postOfferPercent == null ? '' : String(product.postOfferPercent),
     lowStockAlert: product?.lowStockAlert === null || !product ? '' : String(product.lowStockAlert),
     maxPerOrder: product?.maxPerOrder === null || !product ? '' : String(product.maxPerOrder),
@@ -202,6 +205,7 @@ export function ProductForm({
       upsellIds: upsells.map((p) => p.id),
       checkoutOfferId: checkoutOffer[0]?.id ?? null,
       checkoutOfferPercent: f.checkoutOfferPercent === '' ? null : Number(f.checkoutOfferPercent),
+      checkoutOfferNote: f.checkoutOfferNote.trim() || null,
       postOfferId: postOffer[0]?.id ?? null,
       postOfferPercent: f.postOfferPercent === '' ? null : Number(f.postOfferPercent),
       buyWithTitle: f.buyWithTitle || null,
@@ -631,6 +635,24 @@ export function ProductForm({
                   {BUMP_PERCENT_BOUNDS.min}–{BUMP_PERCENT_BOUNDS.max}%. Empty ={' '}
                   {BUMP_DISCOUNT_PERCENT}%. Packs (Bundle &amp; Save) get the same % off their
                   bundle price.
+                </p>
+              </div>
+              <div>
+                <label htmlFor="checkoutOfferNote" className={label}>
+                  Text under the offer
+                </label>
+                <input
+                  id="checkoutOfferNote"
+                  className="admin-input"
+                  placeholder={DEFAULT_BUMP_NOTE}
+                  maxLength={BUMP_NOTE_MAX}
+                  disabled={disabled}
+                  value={f.checkoutOfferNote}
+                  onChange={(e) => set('checkoutOfferNote', e.target.value)}
+                />
+                <p className="mt-1 text-xs text-slate-500">
+                  Shown under this offer on the checkout page, the Buy now popup and landing pages.
+                  Empty = the text in Settings → Store settings (Order bump).
                 </p>
               </div>
               {checkoutOffer[0] && !checkoutOffer[0].isActive ? (

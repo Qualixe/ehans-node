@@ -3,6 +3,7 @@
 import { type CheckoutItemInput, MAX_BUNDLE_PIECES } from '@ehans/shared';
 import { useState } from 'react';
 import { QuickCheckout } from '../checkout/quick-checkout';
+import { bundlePiecesName } from '../providers/cart-store';
 import { useProduct } from './product-context';
 
 /**
@@ -32,7 +33,7 @@ export function BuyNowPopup() {
 
   // the Bundle & Save card chosen on the page, shown under that line while its pieces match
   const bundle = product.bundles.find((b) => b.quantity === bundleQty);
-  const bundleName = bundle ? bundle.title?.trim() || `${bundle.quantity} pcs` : null;
+  const bundleName = bundle ? bundlePiecesName(bundle.title, bundle.quantity) : null;
   const labels: Record<string, string> = {};
   for (const i of items)
     if (bundleName && i.variantId === (variant?.id ?? null) && i.quantity === bundleQty)

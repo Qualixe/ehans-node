@@ -48,7 +48,9 @@ eCommerce **modular monolith** in a pnpm workspace:
   Every non-COD order row in `/admin/orders` shows the method, payment status, TrxID (copy), the wallet it came from and
   "Check payment →" / "Payment details →" to `/admin/orders/<n>` (the payment box with these buttons).
   **Order bump** (cart checkout only): `CatalogCheckoutService.bumpOffer()` = the product form's **Checkout offer**
-  (`products.checkout_offer_id`, one product) of the most expensive cart product (next one when it can't be offered:
+  (`products.checkout_offer_id`, one product; its own percent `checkout_offer_percent` and line under the offer
+  `checkout_offer_note`, sent as `OrderBumpOffer.note`, shown by `bumpNote(store.bumpNote, note)`: empty = Store settings'
+  text) of the most expensive cart product (next one when it can't be offered:
   hidden, out of stock or in the cart); the migration started each product with its first cross-sell; at `bumpPrice()` (`BUMP_DISCOUNT_PERCENT` 20 %, rounded to
   10 taka); quote `withBump` returns `bump`, `addBump` adds the line; `place` with `addBump` prices it again.
   **Thank-you page** (`/orders/<n>?t=`, `thank-you-view.tsx`, client's storefront demo pageThanks, `.dco .thanks` /
@@ -172,7 +174,9 @@ eCommerce **modular monolith** in a pnpm workspace:
   `DEFAULT_HOME_CONTENT` / `DEFAULT_FOOTER`; the storefront reads them through `lib/content.ts` (tags `store-settings`, `home-content`, `footer`). **Never fake a success
   screen** for an action that wasn't performed.
 
-- **Dashboard + Reports** (client's final demo `ehans-mart-panel-final.html`; `ReportsService`, section `analytics`):
+- **Dashboard + Reports** (client's final demo `ehans-mart-panel-final.html`; `ReportsService`): the dashboard is open to
+  every staff member (`GET admin/reports/dashboard` `@AdminOnly()`, every admin lands on `/admin`); the section `analytics`
+  (labelled "Reports") gates only the Reports page (`GET admin/reports`; the page sends others to `/admin`):
   `/admin?preset&from&to` (`GET /admin/reports/dashboard`, `DASHBOARD_PRESETS`): sales hero + KPIs vs the same-length
   period before, order flow, daily sales / orders-by-hour line charts (`panel/line-chart.tsx`), low stock, top
   performer + monthly race (credits = order events via `classifyActivity()`, ranked by orders made Ready), top

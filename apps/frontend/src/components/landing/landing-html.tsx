@@ -133,6 +133,8 @@ export function LandingHtml({
             compareAt: show.compareAt,
             img:
               b.image ?? firstVariant?.imageUrl ?? images[i % Math.max(1, images.length)] ?? null,
+            // no package picture of its own: follows the chosen option's picture
+            vImg: !b.image,
             soldOut: false,
           };
         })
@@ -178,6 +180,7 @@ export function LandingHtml({
         title: v.title,
         stock: v.stock,
         opts: v.options,
+        img: v.imageUrl ?? null,
       })),
       options: variants.length ? landingOptions(product.options, variants) : [],
       optionNames: variants.length ? product.options.map((o) => o.name) : [],
@@ -201,7 +204,7 @@ export function LandingHtml({
               price: autoBump.price,
               compareAt: autoBump.compareAt > autoBump.price ? autoBump.compareAt : null,
               image: autoBump.image,
-              note: bumpNote(store.bumpNote),
+              note: bumpNote(store.bumpNote, autoBump.note),
               pick: bumpPickOf(autoBump),
             }
           : null,

@@ -22,6 +22,8 @@ export interface EmbedPack {
   price: number;
   compareAt: number | null;
   img: string | null;
+  /** bundles without a package picture of their own: show the chosen option's picture when it has one */
+  vImg?: boolean;
   soldOut: boolean;
 }
 
@@ -51,7 +53,7 @@ export interface EmbedConfig {
   /** the card picked first */
   packKey: string;
   /** bundles on a product with options: the option buttons above the fields */
-  variants: { id: string; title: string; stock: number; opts: string[] }[];
+  variants: { id: string; title: string; stock: number; opts: string[]; img?: string | null }[];
   /** per option its values, shown as buttons, colours or pictures (as the product page) */
   options: LandingOptionValue[][];
   /** the options' names: each row gets its own heading when there is more than one */
@@ -131,10 +133,12 @@ function prices(){var q=S.quote,p=pack();
  var zone=S.district&&q?q.zone:null;
  return{packPrice:packPrice,subtotal:subtotal,other:q?q.discount-q.bundleDiscount:0,zone:zone,ship:zone?q.shipping:null,total:q?q.total:subtotal,adv:q?q.advanceRequired:null}}
 /* ---------- pieces ---------- */
-function drawPacks(){var h='';
- if(C.packs.length){h+='<p class="lbl">প্যাকেজ বেছে নিন</p><div class="packs">';C.packs.forEach(function(p){var on=p.key===S.pack;
+// the chosen option's own picture (bundles on a product with options), else null
+function vImg(){if(!C.bundles||!S.variantId)return null;var v=C.variants.filter(function(x){return x.id===S.variantId})[0];return(v&&v.img)||null}
+function drawPacks(){var h='',vi=vImg();
+ if(C.packs.length){h+='<p class="lbl">প্যাকেজ বেছে নিন</p><div class="packs">';C.packs.forEach(function(p){var on=p.key===S.pack,img=(p.vImg&&vi)||p.img;
   h+='<button type="button" class="pack'+(on?' on':'')+'" data-k="'+esc(p.key)+'" aria-pressed="'+on+'"'+(p.soldOut?' disabled':'')+'>'+(p.badge?'<span class="ptag">'+(/^[\p{L}\p{N}]/u.test(p.badge)?BOLT:'')+esc(p.badge)+'</span>':'')
-  +'<span class="dot"></span>'+(p.img?'<img src="'+esc(p.img)+'" alt="">':'')+'<span class="t"><span class="nm">'+esc(p.title)+'</span>'+(p.soldOut?'<span class="sub">স্টক শেষ</span>':p.sub?'<span class="sub num">'+esc(p.sub)+'</span>':'')+'</span>'
+  +'<span class="dot"></span>'+(img?'<img src="'+esc(img)+'" alt="">':'')+'<span class="t"><span class="nm">'+esc(p.title)+'</span>'+(p.soldOut?'<span class="sub">স্টক শেষ</span>':p.sub?'<span class="sub num">'+esc(p.sub)+'</span>':'')+'</span>'
   +'<span class="p num">'+(p.compareAt&&p.compareAt>p.price?'<s>'+tk(p.compareAt)+'</s>':'')+'<b>'+tk(p.price)+'</b></span></button>'});h+='</div>'}
  if(C.bundles&&C.variants.length){var cur=C.variants.filter(function(v){return v.id===S.variantId})[0]||C.variants[0];var many=C.options.length>1;if(!many)h+='<p class="lbl">অপশন</p>';
   // each option as the product page shows it: buttons, colours or pictures (variant-options.ts)
@@ -171,10 +175,12 @@ function drawCoupon(){if(!el.cpn)return;var a=cApplied(),checking=!!S.coupon&&S.
  if(!S.cOpen){el.cpn.innerHTML='<button type="button" class="qcp-toggle" data-c-open><span class="qcp-ic">'+TAG+'</span>কুপন কোড আছে?</button>';return}
  el.cpn.innerHTML='<div class="qcp"><div class="qcp-row'+(err?' bad':'')+'"><span class="qcp-ic">'+TAG+'</span><input name="coupon" aria-label="কুপন কোড" placeholder="কুপন কোড লিখুন" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="30" value="'+esc(S.cIn)+'"><button type="button" class="qcp-x" data-c-x aria-label="বন্ধ করুন">'+XS+'</button><button type="button" class="qcp-apply" data-c-apply'+(checking||!S.cIn.trim()?' disabled':'')+'>'+(checking?'…':'Apply')+'</button></div>'+(err?'<p class="qcp-err" role="alert">'+esc(err)+'</p>':'')+'</div>'}
 function cApply(){var c=S.cIn.trim().toUpperCase();if(!c)return;S.coupon=c;drawCoupon();quote()}
+// a bundle's name with its pieces ("Buy 3 (3 পিস)"), alone when it already says them ("2 Pcs …")
+function pcsName(t,n){t=(t||'').trim();if(!t)return n+' পিস';return new RegExp('(^|[^0-9])'+n+'\\s*(pcs?|pieces?|পিস|টি|টা)','i').test(en(t))?t:t+' ('+n+' পিস)'}
 function drawSum(){var x=prices(),p=pack(),h='';
- var sub=[C.bundles||C.packs.length>1?(p&&p.title):null,C.bundles&&S.variantId?(C.variants.filter(function(v){return v.id===S.variantId})[0]||{}).title:null].filter(Boolean).join(' · ')||(sel().qty+' পিস');
+ var sub=[C.bundles?(p&&pcsName(p.title,p.qty)):C.packs.length>1?(p&&p.title):null,C.bundles&&S.variantId?(C.variants.filter(function(v){return v.id===S.variantId})[0]||{}).title:null].filter(Boolean).join(' · ')||(sel().qty+' পিস');
  var line=function(img,q,name,s,price,rm){return'<div class="it"><span class="th">'+(img?'<img src="'+esc(img)+'" alt="">':'')+'<span class="q">'+q+'</span></span><span class="nm">'+esc(name)+'<small>'+esc(s)+'</small></span><span class="pr num">'+tk(price)+'</span><button type="button" class="rm'+(rm?'" data-rm aria-label="অফারটা সরান"':' ghost" tabindex="-1" aria-hidden="true"')+'>'+XS+'</button></div>'};
- h=line(p&&p.img,sel().qty,C.productName,sub,x.packPrice,false)+(S.upsell&&C.upsell?(function(b){return line(b.image,b.qty,b.name,'স্পেশাল অফার',b.price,true)})(ub()):'');
+ h=line(vImg()||(p&&p.img),sel().qty,C.productName,sub,x.packPrice,false)+(S.upsell&&C.upsell?(function(b){return line(b.image,b.qty,b.name,'স্পেশাল অফার',b.price,true)})(ub()):'');
  el.items.innerHTML=h;
  h='<div class="row"><span>Subtotal</span><span class="num">'+tk(x.subtotal)+'</span></div>';
  if(x.other>0)h+='<div class="row"><span>'+(S.quote&&S.quote.coupon?'Coupon ('+esc(S.quote.coupon.code)+')':'Discount')+'</span><span class="num">−'+tk(x.other)+'</span></div>';

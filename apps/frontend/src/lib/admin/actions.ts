@@ -48,7 +48,7 @@ export async function signIn(prev: LoginState, form: FormData): Promise<LoginSta
   }
   if ('twoFactor' in session) return { ...state, ticket: session.ticket };
   await keepSession(session, remember);
-  redirect(adminHomePath(session.user));
+  redirect(adminHomePath());
 }
 
 /** Sign-in step 2: the 6-digit code from the authenticator app. */
@@ -76,7 +76,7 @@ async function twoStep(prev: LoginState, ticket: string, code: string): Promise<
     return { ...state, errors: { code: 'Sign-in is unavailable right now. Please try again.' } };
   }
   await keepSession(session, prev.remember);
-  redirect(adminHomePath(session.user));
+  redirect(adminHomePath());
 }
 
 async function keepSession(session: AdminLoginResponse, remember: boolean): Promise<void> {

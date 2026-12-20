@@ -152,6 +152,22 @@ describe('CatalogCheckoutService order bump percent and pick', () => {
     expect([o?.price, o?.percent]).toEqual([250, 50]);
   });
 
+  it("sends the product's own text under the offer (none = the store's)", async () => {
+    const own = service([
+      {
+        price: 900,
+        createdAt: at(1),
+        checkoutOfferNote: 'একসাথে নিলে সুবিধা',
+        checkoutOffer: offerProduct('x'),
+      },
+    ]);
+    expect((await own.svc.bumpOffer(['a']))?.note).toBe('একসাথে নিলে সুবিধা');
+    const none = service([
+      { price: 900, createdAt: at(1), checkoutOfferNote: null, checkoutOffer: offerProduct('x') },
+    ]);
+    expect((await none.svc.bumpOffer(['a']))?.note).toBeNull();
+  });
+
   it("keeps the thank-you offer's own pricing when it passes one", async () => {
     const { svc } = service([
       { price: 900, createdAt: at(1), checkoutOfferPercent: 50, checkoutOffer: offerProduct('x') },

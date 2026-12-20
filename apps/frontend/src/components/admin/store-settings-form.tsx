@@ -148,7 +148,7 @@ export function StoreSettingsForm({
                 maxLength={BUMP_NOTE_MAX}
                 placeholder={DEFAULT_BUMP_NOTE}
                 defaultValue={settings.bumpNote ?? ''}
-                hint="Shown on the checkout page, the Buy now popup and landing pages. Empty = the text shown here in grey."
+                hint="Shown on the checkout page, the Buy now popup and landing pages for every product that has no text of its own (product form → Checkout offer → Text under the offer). Empty = the text shown here in grey."
               />
             </section>
           </div>

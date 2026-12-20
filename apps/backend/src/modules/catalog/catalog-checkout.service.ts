@@ -269,6 +269,7 @@ export class CatalogCheckoutService {
         price: true,
         createdAt: true,
         checkoutOfferPercent: true,
+        checkoutOfferNote: true,
         checkoutOffer: { select: { ...OFFER_SELECT, isActive: true } },
       },
     });
@@ -282,7 +283,8 @@ export class CatalogCheckoutService {
       }
       const percent = row.checkoutOfferPercent ?? BUMP_DISCOUNT_PERCENT;
       const offer = offerOf(row.checkoutOffer, (price) => bumpPrice(price, percent), pricing);
-      if (offer) return { ...offer, percent };
+      // the product's own line under the offer (null = the store's text)
+      if (offer) return { ...offer, percent, note: row.checkoutOfferNote };
     }
     return null;
   }

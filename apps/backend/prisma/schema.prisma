@@ -105,6 +105,8 @@ model Product {
   checkoutOfferId      String?  @map("checkout_offer_id") @db.Uuid
   /// Its percent off at checkout (1–90); null = BUMP_DISCOUNT_PERCENT (20)
   checkoutOfferPercent Int?     @map("checkout_offer_percent")
+  /// The line under that offer at checkout; null = the store's text (Store settings bumpNote)
+  checkoutOfferNote    String?  @map("checkout_offer_note") @db.VarChar(120)
   /// Thank-you offer: the product offered on the thank-you page after ordering this one;
   /// null = the store's automatic pick (Marketing → Discounts → Thank-you offer)
   postOfferId          String?  @map("post_offer_id") @db.Uuid

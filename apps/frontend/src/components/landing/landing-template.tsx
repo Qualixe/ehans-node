@@ -41,6 +41,7 @@ import {
 import { BumpOptions, useBumpPick } from '@/components/store/checkout/bump-picker';
 import { CouponBox } from '@/components/store/checkout/coupon-box';
 import { PayBrand, WalletLogo } from '@/components/store/checkout/payment-choice';
+import { bundlePiecesName } from '@/components/store/providers/cart-store';
 import { placeOrder } from '@/lib/checkout-actions';
 import { paymentOptions, quoteCheckout } from '@/lib/checkout-quote';
 import { countLandingView } from '@/lib/landing-actions';
@@ -605,7 +606,8 @@ export function LandingTemplate({
   const wa = store.whatsapp.replace(/\D/g, '');
   const waText = encodeURIComponent(`আসসালামু আলাইকুম, আমি ${product.name} অর্ডার করতে চাই।`);
   const packCards = choices.length > 0; // the file always shows the package cards
-  const lineImg = chosen.img ?? hero;
+  // the order line shows the chosen option's own picture, else the card's
+  const lineImg = variant?.imageUrl ?? chosen.img ?? hero;
 
   return (
     <div ref={root} className="lpd">
@@ -1259,7 +1261,10 @@ export function LandingTemplate({
                     <span className="nm">
                       {product.name}
                       <small>
-                        {[bundles.length ? chosen.title : null, variant?.title]
+                        {[
+                          bundles.length ? bundlePiecesName(chosen.title, chosen.qty) : null,
+                          variant?.title,
+                        ]
                           .filter(Boolean)
                           .join(' · ') || `${pieces} পিস`}
                       </small>
@@ -1346,7 +1351,7 @@ export function LandingTemplate({
                           {offer.compareAt ? <s>{tk(offer.compareAt)}</s> : null}
                           <strong>{tk(offer.price)}</strong>
                         </div>
-                        <small>{bumpNote(store.bumpNote)}</small>
+                        <small>{bumpNote(store.bumpNote, page.upsell ? null : bump?.note)}</small>
                       </div>
                     </div>
                     {bump && !page.upsell ? <BumpOptions bump={bump} picker={bumpPicker} /> : null}

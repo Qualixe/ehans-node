@@ -25,7 +25,7 @@ async function SignedInRedirect() {
   } catch (error) {
     if (!(error instanceof ApiError)) throw error; // expired/revoked session: show the form
   }
-  if (user) redirect(adminHomePath(user));
+  if (user) redirect(adminHomePath());
   return null;
 }
 

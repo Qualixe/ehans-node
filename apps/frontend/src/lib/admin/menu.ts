@@ -52,7 +52,7 @@ export function buildMenu(counts: AdminNavigation['counts']): MenuItem[] {
     {
       label: 'Dashboard',
       group: 'Overview',
-      can: 'analytics',
+      // every staff member (Reports below needs the Reports section)
       icon: 'grid',
       href: '/admin',
       active: ['/admin'],
@@ -346,19 +346,7 @@ export function activeChild(children: MenuChild[], pathname: string): MenuChild 
   );
 }
 
-/** Where an admin lands after signing in (glowy User::adminHomeRoute). */
-export function adminHomePath(user: AdminUser): string {
-  if (canView(user, 'analytics')) return '/admin';
-  const sections: [AdminSection, string][] = [
-    ['orders', '/admin/orders'],
-    ['pos', '/admin/pos'],
-    ['products', '/admin/products'],
-    ['inventory', '/admin/inventory'],
-    ['customers', '/admin/customers'],
-    ['content', '/admin/home-content'],
-    ['marketing', '/admin/coupons'],
-    ['shipping', soon('shipping')],
-    ['settings', '/admin/settings'],
-  ];
-  return sections.find(([section]) => canView(user, section))?.[1] ?? '/admin';
+/** Where an admin lands after signing in: the dashboard, which every staff member may open. */
+export function adminHomePath(): string {
+  return '/admin';
 }

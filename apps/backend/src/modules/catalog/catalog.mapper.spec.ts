@@ -44,6 +44,7 @@ function cardRecord(overrides: Partial<ProductCardRecord> = {}): ProductCardReco
     faqSource: 'default',
     checkoutOfferId: null,
     checkoutOfferPercent: null,
+    checkoutOfferNote: null,
     postOfferId: null,
     postOfferPercent: null,
     videoUrl: null,
