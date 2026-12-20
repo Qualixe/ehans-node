@@ -209,28 +209,68 @@ export function QuickView() {
           </div>
 
           {showPicker ? (
+            // laid out as the product page's options (product-info.tsx): name above the chips,
+            // buttons, colour swatches or variant images
             <div className="qa-opts">
               {options.map((option, i) => (
-                <div key={option.name} className="opt-line">
-                  <span className="opt-name">{option.name}:</span>
+                <div key={option.name} className={`opt-line opt-${option.display ?? 'buttons'}`}>
+                  <span className="opt-name">
+                    {option.name}:
+                    {option.display === 'color' || option.display === 'image' ? (
+                      <b className="opt-picked"> {chosen[i]}</b>
+                    ) : null}
+                  </span>
                   <div className="chips" role="radiogroup" aria-label={option.name}>
                     {option.values.map((value) => {
                       const values = [...chosen];
                       values[i] = value;
                       const on = chosen[i] === value;
-                      const inStock =
-                        (findVariant(values)?.stock ?? 0) > 0 || Boolean(detail?.preorder);
+                      const exact = findVariant(values);
+                      const inStock = (exact?.stock ?? 0) > 0 || Boolean(detail?.preorder);
+                      const colour =
+                        option.display === 'color' ? (option.swatches?.[value] ?? null) : null;
+                      const picture =
+                        option.display === 'image'
+                          ? (variants.find((v) => v.options[i] === value && v.imageUrl)?.imageUrl ??
+                            null)
+                          : null;
+                      const look = colour ? ' chip-color' : picture ? ' chip-image' : '';
                       return (
                         <button
                           key={value}
                           type="button"
                           role="radio"
                           aria-checked={on}
-                          className={`chip-opt${on ? ' on' : ''}${inStock ? '' : ' out'}`}
-                          title={inStock ? undefined : 'Sold out'}
-                          onClick={() => setChosen(values)}
+                          aria-label={colour || picture ? value : undefined}
+                          className={`chip-opt${look}${on ? ' on' : ''}${inStock ? '' : ' out'}`}
+                          title={
+                            inStock
+                              ? colour || picture
+                                ? value
+                                : undefined
+                              : `${value} · Sold out`
+                          }
+                          onClick={() => {
+                            // that combination, else the first variant with this value (as the
+                            // product page)
+                            const next =
+                              exact ??
+                              variants.find(
+                                (v) =>
+                                  v.options[i] === value &&
+                                  (v.stock > 0 || Boolean(detail?.preorder)),
+                              ) ??
+                              variants.find((v) => v.options[i] === value);
+                            setChosen(next ? next.options : values);
+                          }}
                         >
-                          {value}
+                          {colour ? (
+                            <span className="sw" style={{ background: colour }}></span>
+                          ) : picture ? (
+                            <img src={picture} alt="" loading="lazy" />
+                          ) : (
+                            value
+                          )}
                         </button>
                       );
                     })}

@@ -915,15 +915,23 @@ html.quick-checkout-open { overflow: hidden; }
 .ehans-qa .qa-price s { color: var(--brand-color); font-size: 13px; }
 .ehans-qa .qa-soldout { font-size: 12px; font-weight: 600; color: #b42318; }
 .ehans-qa .qa-link { font-size: 12px; color: var(--brand-color); font-weight: 600; text-decoration: none; }
-.ehans-qa .opt-line { display: grid; grid-template-columns: 60px minmax(0, 1fr); gap: 12px; align-items: start; padding: 10px 0; }
+.ehans-qa .opt-line { display: flex; flex-direction: column; gap: 8px; padding: 12px 0; }
 .ehans-qa .opt-line:first-child { padding-top: 4px; }
 .ehans-qa .opt-line + .opt-line { border-top: 1px dashed rgb(33 25 19 / .16); }
-.ehans-qa .opt-name { font-weight: 500; font-size: 14px; line-height: 34px; }
+.ehans-qa .opt-name { font-weight: 500; font-size: 15px; line-height: 1.3; color: #211913; }
+.ehans-qa .opt-picked { font-weight: 400; color: rgb(33 25 19 / .7); }
 .ehans-qa .chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.ehans-qa .chip-opt { display: inline-flex; align-items: center; justify-content: center; height: 34px; padding: 0 11px; border: 1px solid rgb(33 25 19 / .25); border-radius: 6px; background: #fff; font-size: 13px; color: #211913; cursor: pointer; font-family: inherit; }
+.ehans-qa .chip-opt { display: inline-flex; align-items: center; justify-content: center; height: 38px; padding: 0 14px; border: 1px solid rgb(33 25 19 / .25); border-radius: 6px; background: #fff; font-size: 13px; color: #211913; cursor: pointer; font-family: inherit; }
 .ehans-qa .chip-opt:hover { border-color: #211913; }
 .ehans-qa .chip-opt.on { background: #211913; border-color: #211913; color: #fff; }
 .ehans-qa .chip-opt.out:not(.on) { color: rgb(33 25 19 / .4); text-decoration: line-through; }
+.ehans-qa .chip-opt.chip-color { width: 38px; height: 38px; padding: 3px; border-radius: 50%; background: #fff; }
+.ehans-qa .chip-color .sw { display: block; width: 100%; height: 100%; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(33 25 19 / .12); }
+.ehans-qa .chip-opt.chip-color.on { background: #fff; border: 2px solid #211913; padding: 2px; }
+.ehans-qa .chip-opt.chip-image { width: 60px; height: 60px; padding: 2px; overflow: hidden; }
+.ehans-qa .chip-image img { width: 100%; height: 100%; object-fit: cover; border-radius: 4px; display: block; }
+.ehans-qa .chip-opt.chip-image.on { background: #fff; border: 2px solid #211913; padding: 1px; }
+.ehans-qa .chip-color.out:not(.on), .ehans-qa .chip-image.out:not(.on) { opacity: .4; }
 .ehans-qa .qa-bundle-title { text-align: center; position: relative; margin: 12px 0 14px; font-size: 16px; font-weight: 500; }
 .ehans-qa .qa-bundle-title::before, .ehans-qa .qa-bundle-title::after { content: ""; position: absolute; top: 50%; width: calc(50% - 72px); height: 1px; background: rgb(33 25 19 / .1); }
 .ehans-qa .qa-bundle-title::before { left: 0; }
@@ -953,7 +961,10 @@ html.quick-checkout-open { overflow: hidden; }
 @media (max-width: 640px) {
   .ehans-qa { padding: 12px; }
   .ehans-qa .qty-step { grid-template-columns: 34px 48px 34px; }
-  .ehans-qa .opt-line { grid-template-columns: 56px minmax(0, 1fr); }
+  .ehans-qa .opt-name { font-size: 14px; }
+  .ehans-qa .chip-opt { height: 36px; padding: 0 11px; }
+  .ehans-qa .chip-opt.chip-color { width: 34px; height: 34px; padding: 3px; }
+  .ehans-qa .chip-opt.chip-image { width: 54px; height: 54px; }
   .ehans-qa .qa-head, .ehans-qa .qa-body { padding-inline: 16px; }
   .ehans-qa .qa-foot { padding: 14px 16px 16px; }
 }
