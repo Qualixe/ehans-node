@@ -99,7 +99,7 @@ eCommerce **modular monolith** in a pnpm workspace:
   popup, block list (also refused at checkout), **Trash** ("Move to trash" in the row menu / bulk bar; `OrderTrashService`:
   the order + items, notes, history and coupon use are kept as JSON in `trashed_orders` and the `orders` row is removed, so
   lists and reports never see it; open orders put stock back; `/admin/orders/trash` restores (stock taken again, links to
-  removed staff/products dropped) or deletes forever; `GET admin/order-panel/trash`, `POST …/trash/restore|delete`), duplicates = open orders with the same phone/IP within 72 h, invoices
+  removed staff/products dropped) or deletes forever; `GET admin/order-panel/trash`, `POST …/trash/restore|delete`) ("Delete forever" is hidden for now: `SHOW_DELETE_FOREVER` in `trash-panel.tsx`), duplicates = open orders with the same phone/IP within 72 h, invoices
   and slips at `/admin/print` (default slip = the client's 3 × 4 in packing slip, `@page` 3in 4in, one per page, QR of the
   courier consignment ID else the order number from `qrMatrix()` in `@ehans/shared`, no external script). `/admin/orders/incomplete`: storefront drafts saved once a valid phone is typed
   (`incomplete_checkouts`; "recovered" only when staff make the order from it with "Make order" (that popup has no
@@ -365,7 +365,7 @@ eCommerce **modular monolith** in a pnpm workspace:
   go into a script). The storefront loads only the configured ones (`components/store/tracking`). The Meta base snippet is also an inline `<script>` in the server HTML (with `window.__ehansPixels` and a preconnect), so it starts while the page loads (≈1.5 s on slow 4G instead of 6–8 s after hydration); the afterInteractive copy stays for client-side layout changes, `window.__ehansMeta` makes it run once and sends events via
   `lib/tracking.ts`: PageView, ViewContent (product page), AddToCart, InitiateCheckout (first quote in checkout / Buy
   now), Purchase (confirmation page, once per order, event id = order number; TikTok `PlaceAnOrder`).
-- **Products & stock** (demo pageProducts): Products list shows buy price (`cost_per_item` of the cheapest variant), margin,
+- **Products & stock** (demo pageProducts): the list's search follows as you type (`SearchBox instant`); **Duplicate** (row icon and the edit page, `POST admin/products/:id/duplicate`, `ProductFormService.duplicate`) makes "<name> (copy)" as a Draft with stock 0, its own URL/SKU and the same photos (same files), options, variants, bundles, collections, cross-sells, offers, FAQs and videos (no reviews/orders/sold count). Products list shows buy price (`cost_per_item` of the cheapest variant), margin,
   sold and stock with −1/+10/+50 (`PATCH /admin/inventory/:kind/:id`, mode `add`/`remove`/`set`; add/remove are atomic
   in the database and remove never goes below zero). Stock levels, Categories and Reviews use the demo list style.
 - **Content → Files** (`/admin/media`, section `content`; Shopify-style media library): `media_files` (uploads module,

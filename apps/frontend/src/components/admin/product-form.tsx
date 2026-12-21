@@ -65,6 +65,7 @@ export function ProductForm({
   suggestions,
   action,
   deleteAction,
+  duplicateAction,
   searchProducts,
   readOnly,
   defaultFaqs,
@@ -74,6 +75,8 @@ export function ProductForm({
   suggestions: AdminProductSuggestions;
   action: (prev: ProductFormState, form: FormData) => Promise<ProductFormState>;
   deleteAction?: () => Promise<void>;
+  /** Edit page: Shopify's "Duplicate" (a Draft copy, then its edit page). */
+  duplicateAction?: () => Promise<void>;
   /** Catalog search for the cross-sell pickers. */
   searchProducts: (q: string, page?: number) => Promise<AdminCrossSellItem[]>;
   readOnly: boolean;
@@ -1187,6 +1190,27 @@ export function ProductForm({
                 : 'New product'}
         </p>
         <div className="flex gap-2">
+          {editing && duplicateAction && !readOnly ? (
+            <button
+              type="button"
+              className="admin-btn-secondary"
+              disabled={pending}
+              onClick={() => {
+                // the copy is made from the saved product
+                if (
+                  dirty &&
+                  !window.confirm('Unsaved changes are not copied. Duplicate the saved product?')
+                ) {
+                  return;
+                }
+                startTransition(() => {
+                  void duplicateAction();
+                });
+              }}
+            >
+              Duplicate
+            </button>
+          ) : null}
           {editing && deleteAction && !readOnly ? (
             <button
               type="button"

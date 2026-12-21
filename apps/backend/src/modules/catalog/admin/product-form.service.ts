@@ -312,6 +312,172 @@ export class ProductFormService {
     };
   }
 
+  /**
+   * Shopify's "Duplicate": a copy named "<name> (copy)" as a Draft with its own URL and SKU, the
+   * same photos (same files), options, variants, bundles, collections, cross-sells, offers, FAQs and
+   * videos. Stock starts at 0 (the copy is not more goods on the shelf); variant SKUs/barcodes are
+   * left empty; reviews, orders and the sold count are not copied.
+   */
+  async duplicate(id: string): Promise<{ id: string }> {
+    const p = await this.prisma.product.findUnique({
+      where: { id },
+      include: {
+        images: { orderBy: { position: 'asc' } },
+        options: { orderBy: { position: 'asc' } },
+        variants: { orderBy: { position: 'asc' } },
+        bundles: { orderBy: { quantity: 'asc' } },
+        relations: { orderBy: { position: 'asc' } },
+        collections: true,
+      },
+    });
+    if (!p) throw new NotFoundException('Product not found');
+
+    const base = slugify(`${p.slug}-copy`) || 'product-copy';
+    let slug = base;
+    for (let n = 2; await this.prisma.product.count({ where: { slug } }); n++)
+      slug = `${base}-${n}`;
+    let number = (await this.prisma.product.count()) + 1001;
+    const skuOf = (n: number) => `EHM-${String(n).padStart(5, '0')}`;
+    while (await this.prisma.product.count({ where: { sku: skuOf(number) } })) number++;
+    const json = (v: Prisma.JsonValue | null) =>
+      v === null ? Prisma.DbNull : (v as Prisma.InputJsonValue);
+
+    const copyId = await this.prisma.$transaction(async (tx) => {
+      const copy = await tx.product.create({
+        data: {
+          categoryId: p.categoryId,
+          name: `${p.name} (copy)`,
+          slug,
+          sku: skuOf(number),
+          brand: p.brand,
+          productType: p.productType,
+          tags: p.tags,
+          shortDescription: p.shortDescription,
+          description: p.description,
+          specifications: json(p.specifications),
+          price: p.price,
+          compareAtPrice: p.compareAtPrice,
+          stock: 0,
+          isFeatured: false,
+          buyWithTitle: p.buyWithTitle,
+          upsellTitle: p.upsellTitle,
+          bundlesEnabled: p.bundlesEnabled,
+          variantPickerEnabled: p.variantPickerEnabled,
+          isActive: false,
+          isDraft: true,
+          metaTitle: p.metaTitle,
+          metaDescription: p.metaDescription,
+          lowStockAlert: p.lowStockAlert,
+          maxPerOrder: p.maxPerOrder,
+          allowPreorder: p.allowPreorder,
+          faqs: json(p.faqs),
+          faqSource: p.faqSource,
+          videoUrl: p.videoUrl,
+          videos: json(p.videos),
+          focusKeyword: p.focusKeyword,
+          imageAlt: p.imageAlt,
+          checkoutOfferId: p.checkoutOfferId,
+          checkoutOfferPercent: p.checkoutOfferPercent,
+          checkoutOfferNote: p.checkoutOfferNote,
+          postOfferId: p.postOfferId,
+          postOfferPercent: p.postOfferPercent,
+        },
+        select: { id: true },
+      });
+      // the same files; each variant keeps its photo
+      const imageIds = new Map<string, string>();
+      for (const img of p.images) {
+        const made = await tx.productImage.create({
+          data: {
+            productId: copy.id,
+            path: img.path,
+            alt: img.alt,
+            width: img.width,
+            height: img.height,
+            position: img.position,
+          },
+          select: { id: true },
+        });
+        imageIds.set(img.id, made.id);
+      }
+      if (p.options.length) {
+        await tx.productOption.createMany({
+          data: p.options.map((o) => ({
+            productId: copy.id,
+            name: o.name,
+            position: o.position,
+            values: o.values,
+            swatches: json(o.swatches),
+            display: o.display,
+          })),
+        });
+      }
+      if (p.variants.length) {
+        await tx.productVariant.createMany({
+          data: p.variants.map((v) => ({
+            productId: copy.id,
+            imageId: v.imageId ? (imageIds.get(v.imageId) ?? null) : null,
+            title: v.title,
+            option1: v.option1,
+            option2: v.option2,
+            option3: v.option3,
+            price: v.price,
+            compareAtPrice: v.compareAtPrice,
+            costPerItem: v.costPerItem,
+            stock: 0,
+            weightGrams: v.weightGrams,
+            position: v.position,
+          })),
+        });
+      }
+      if (p.bundles.length) {
+        await tx.productBundle.createMany({
+          data: p.bundles.map((b) => ({
+            productId: copy.id,
+            quantity: b.quantity,
+            title: b.title,
+            discountPercent: b.discountPercent,
+            price: b.price,
+            compareAtPrice: b.compareAtPrice,
+            cost: b.cost,
+            perPieceText: b.perPieceText,
+            image: b.image,
+            badge: b.badge,
+            freeDelivery: b.freeDelivery,
+            isDefault: b.isDefault,
+          })),
+        });
+      }
+      if (p.relations.length) {
+        await tx.productRelation.createMany({
+          data: p.relations.map((r) => ({
+            productId: copy.id,
+            relatedProductId: r.relatedProductId,
+            type: r.type,
+            position: r.position,
+          })),
+        });
+      }
+      // listed in the same collections, after their current products
+      for (const c of p.collections) {
+        const last = await tx.productCategory.aggregate({
+          where: { categoryId: c.categoryId },
+          _max: { position: true },
+        });
+        await tx.productCategory.create({
+          data: {
+            productId: copy.id,
+            categoryId: c.categoryId,
+            position: (last._max.position ?? 0) + 1,
+          },
+        });
+      }
+      return copy.id;
+    });
+    this.logger.log('product duplicated', { productId: id, copyId });
+    return { id: copyId };
+  }
+
   async create(input: ProductInputDto, files: UploadedImage[]): Promise<{ id: string }> {
     return this.save(null, input, files);
   }

@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { type ReactNode, useState, useTransition } from 'react';
+import { type ReactNode, useEffect, useRef, useState, useTransition } from 'react';
 import { type DemoIconName, Icon } from '../demo-icon';
 import { ConfirmModal } from '../panel/order-modals';
 import { pageWindow } from '../pagination';
@@ -24,16 +24,22 @@ export function Thumb({ src, icon = 'box' }: { src: string | null; icon?: DemoIc
   );
 }
 
-/** Demo search box with a clear button; submits the surrounding GET form. */
+/**
+ * Demo search box with a clear button; submits the surrounding GET form. With `instant` the list
+ * follows as you type (the form's fields, page 1, a moment after the last key).
+ */
 export function SearchBox({
   q,
   placeholder,
   clearHref,
+  instant = false,
 }: {
   q: string;
   placeholder: string;
   clearHref: string;
+  instant?: boolean;
 }) {
+  if (instant) return <InstantSearchBox q={q} placeholder={placeholder} clearHref={clearHref} />;
   return (
     <div className="search has-x">
       <Icon name="search" />
@@ -49,6 +55,68 @@ export function SearchBox({
       />
       {q ? (
         <Link href={clearHref} className="search-x" aria-label="Clear search" title="Clear search">
+          <Icon name="x" />
+        </Link>
+      ) : null}
+    </div>
+  );
+}
+
+function InstantSearchBox({
+  q,
+  placeholder,
+  clearHref,
+}: {
+  q: string;
+  placeholder: string;
+  clearHref: string;
+}) {
+  const router = useRouter();
+  const [text, setText] = useState(q);
+  const [, startTransition] = useTransition();
+  const timer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  const follow = (input: HTMLInputElement) => {
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => {
+      const form = input.form;
+      if (!form) return;
+      const params = new URLSearchParams();
+      for (const [k, v] of new FormData(form)) {
+        if (typeof v === 'string' && v.trim() && k !== 'page') params.set(k, v.trim());
+      }
+      const path = form.getAttribute('action') || window.location.pathname;
+      startTransition(() => router.replace(params.size ? `${path}?${params}` : path));
+    }, 300);
+  };
+
+  return (
+    <div className="search has-x">
+      <Icon name="search" />
+      <input
+        className="inp"
+        name="q"
+        value={text}
+        maxLength={100}
+        placeholder={placeholder}
+        autoComplete="off"
+        onChange={(e) => {
+          setText(e.target.value);
+          follow(e.currentTarget);
+        }}
+      />
+      {text ? (
+        <Link
+          href={clearHref}
+          className="search-x"
+          aria-label="Clear search"
+          title="Clear search"
+          onClick={() => {
+            window.clearTimeout(timer.current);
+            setText('');
+          }}
+        >
           <Icon name="x" />
         </Link>
       ) : null}

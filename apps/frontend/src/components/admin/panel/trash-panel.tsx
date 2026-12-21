@@ -9,6 +9,12 @@ import { Icon } from '../demo-icon';
 import { ConfirmModal } from './order-modals';
 import { ago, clock, fmtPhone, STATUS_PILL, tk, ToastProvider, useToast } from './panel-ui';
 
+/**
+ * "Delete forever" in the Trash (row and bulk). Hidden for now at the owner's request: orders in
+ * the trash can only be restored. The API route stays (`POST admin/order-panel/trash/delete`).
+ */
+const SHOW_DELETE_FOREVER = false;
+
 /** Order panel → Trash: orders moved here by "Move to trash"; restore or delete for good. */
 export function TrashPanel(props: { rows: TrashedOrderRow[]; manage: boolean }) {
   return (
@@ -67,10 +73,12 @@ function Panel({ rows, manage }: { rows: TrashedOrderRow[]; manage: boolean }) {
             <Icon name="undo" />
             Restore
           </button>
-          <button type="button" className="btn sm" onClick={() => setPurge([...selected])}>
-            <Icon name="trash" />
-            Delete forever
-          </button>
+          {SHOW_DELETE_FOREVER ? (
+            <button type="button" className="btn sm" onClick={() => setPurge([...selected])}>
+              <Icon name="trash" />
+              Delete forever
+            </button>
+          ) : null}
           <button type="button" className="btn sm" onClick={() => setSelected(new Set())}>
             <Icon name="x" />
             Clear
@@ -157,15 +165,17 @@ function Panel({ rows, manage }: { rows: TrashedOrderRow[]; manage: boolean }) {
                             <Icon name="undo" />
                             Restore
                           </button>
-                          <button
-                            type="button"
-                            className="ibtn sm red"
-                            title="Delete forever"
-                            aria-label={`Delete #${r.number} forever`}
-                            onClick={() => setPurge([r.number])}
-                          >
-                            <Icon name="trash" />
-                          </button>
+                          {SHOW_DELETE_FOREVER ? (
+                            <button
+                              type="button"
+                              className="ibtn sm red"
+                              title="Delete forever"
+                              aria-label={`Delete #${r.number} forever`}
+                              onClick={() => setPurge([r.number])}
+                            >
+                              <Icon name="trash" />
+                            </button>
+                          ) : null}
                         </div>
                       </td>
                     ) : null}

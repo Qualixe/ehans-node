@@ -21,7 +21,7 @@ import {
 } from '@/components/admin/products/list-ui';
 import { QuickStock, StockPill } from '@/components/admin/products/stock-controls';
 import { adminApi, getCurrentAdmin } from '@/lib/admin/session';
-import { deleteProduct } from './actions';
+import { deleteProduct, duplicateProduct } from './actions';
 
 export const metadata: Metadata = { title: 'Products & stock' };
 
@@ -62,6 +62,7 @@ export default async function ProductsPage({ searchParams }: PageProps<'/admin/p
           q={q}
           placeholder="Search name, SKU or brand"
           clearHref={`/admin/products?${withoutQ.toString()}`}
+          instant
         />
         {category ? <input type="hidden" name="category" value={category} /> : null}
         {status ? <input type="hidden" name="status" value={status} /> : null}
@@ -222,6 +223,21 @@ export default async function ProductsPage({ searchParams }: PageProps<'/admin/p
                         >
                           <Icon name="edit" />
                         </Link>
+                        {manage ? (
+                          <form
+                            action={duplicateProduct.bind(null, p.id)}
+                            style={{ display: 'contents' }}
+                          >
+                            <button
+                              type="submit"
+                              className="ibtn"
+                              title="Duplicate"
+                              aria-label={`Duplicate “${p.name}”`}
+                            >
+                              <Icon name="copy" />
+                            </button>
+                          </form>
+                        ) : null}
                         {manage ? (
                           <RemoveButton
                             action={deleteProduct.bind(null, p.id, returnTo)}

@@ -10,7 +10,7 @@ const MAX_DEFAULT = 6;
 
 /**
  * Picks the products shown in one product-page section ("Buy it with" or "Complete your …"):
- * the search box and "Browse" open Shopify's "Add products" window (`ProductPickerModal`); picked
+ * one button opens Shopify's "Add products" window (`ProductPickerModal`, search there); picked
  * products can be reordered and removed, and their names open the product in a new tab.
  */
 export function CrossSellPicker({
@@ -106,39 +106,23 @@ export function CrossSellPicker({
           ))}
         </ul>
       ) : null}
-      <div className="flex gap-2">
-        <div className="relative flex-1">
-          <AdminIcon
-            name="search"
-            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-500"
-          />
-          <input
-            type="search"
-            className="admin-input pl-9"
-            placeholder={full && MAX > 1 ? `Up to ${MAX} products` : 'Search products'}
-            value=""
-            disabled={disabled}
-            // typing or clicking opens the window with the search in it
-            onChange={(e) => setBrowse(e.target.value)}
-            onClick={() => setBrowse('')}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                setBrowse('');
-              }
-            }}
-            aria-label={`Search products for ${label}`}
-          />
-        </div>
-        <button
-          type="button"
-          className="rounded-xl px-3.5 text-[13px] font-medium text-slate-200 ring-1 ring-ink-600 hover:bg-ink-800 disabled:opacity-50"
-          disabled={disabled}
-          onClick={() => setBrowse('')}
-        >
-          Browse
-        </button>
-      </div>
+      {/* one button opens the "Add products" window (search and pick there) */}
+      <button
+        type="button"
+        className="inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-[13px] font-medium text-slate-200 ring-1 ring-ink-600 hover:bg-ink-800 disabled:opacity-50"
+        disabled={disabled}
+        onClick={() => setBrowse('')}
+        aria-label={`${MAX === 1 ? 'Select product' : 'Add products'} for ${label}`}
+      >
+        <AdminIcon name="plus" className="size-4" />
+        {MAX === 1
+          ? value.length
+            ? 'Change product'
+            : 'Select product'
+          : full
+            ? 'Change products'
+            : 'Add products'}
+      </button>
       {browse !== null ? (
         <ProductPickerModal
           title={MAX === 1 ? 'Select product' : 'Add products'}

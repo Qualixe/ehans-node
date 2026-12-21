@@ -159,6 +159,13 @@ export class ProductsAdminController {
     return this.form.update(id, await this.form.parse(body.data), images);
   }
 
+  @Post(':id/duplicate')
+  @ApiOperation({ summary: 'Duplicate a product as a Draft "(copy)" with stock 0' })
+  @ApiOkResponse({ description: '{ id } of the copy' })
+  duplicate(@Param() { id }: IdParamDto): Promise<{ id: string }> {
+    return this.form.duplicate(id);
+  }
+
   @Delete(':id')
   @ApiOperation({ summary: 'Delete a product and its uploaded images' })
   @ApiOkResponse({ description: '{ name }' })

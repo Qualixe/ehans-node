@@ -11,7 +11,7 @@ import { ProductForm } from '@/components/admin/product-form';
 import { ApiError } from '@/lib/api-client';
 import { adminApi, getCurrentAdmin } from '@/lib/admin/session';
 import { getDefaultProductFaqs } from '@/lib/content';
-import { deleteProduct } from '../../actions';
+import { deleteProduct, duplicateProduct } from '../../actions';
 import { findCrossSellProducts, saveProduct } from '../../form-actions';
 
 export const metadata: Metadata = { title: 'Edit product' };
@@ -44,6 +44,7 @@ export default async function EditProductPage({ params }: PageProps<'/admin/prod
         suggestions={suggestions}
         action={saveProduct.bind(null, product.id)}
         deleteAction={deleteProduct.bind(null, product.id, '/admin/products')}
+        duplicateAction={duplicateProduct.bind(null, product.id)}
         searchProducts={findCrossSellProducts}
         readOnly={readOnly}
         defaultFaqs={defaultFaqs}
