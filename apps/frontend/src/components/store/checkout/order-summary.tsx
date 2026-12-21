@@ -63,7 +63,9 @@ export async function OrderSummary({ order }: { order: OrderConfirmation }) {
               <div className="buy-now-popup-product-info">
                 <p className="buy-now-popup-product-title">
                   {item.name}
-                  {item.variantTitle ? ` (${item.variantTitle})` : ''}
+                  {item.variantTitle || item.bundleTitle
+                    ? ` (${[item.variantTitle, item.bundleTitle].filter(Boolean).join(' · ')})`
+                    : ''}
                 </p>
               </div>
               <p className="buy-now-popup-product-price">{formatPrice(item.lineTotal)}</p>

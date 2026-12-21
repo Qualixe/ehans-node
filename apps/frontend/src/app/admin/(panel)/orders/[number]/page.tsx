@@ -143,6 +143,7 @@ export default async function OrderPage({
                     )}
                     <p className="text-xs text-slate-500">
                       {item.variantTitle ? `${item.variantTitle} · ` : ''}
+                      {item.bundleTitle ? `${item.bundleTitle} · ` : ''}
                       {money(item.unitPrice)} × {item.quantity}
                     </p>
                   </div>

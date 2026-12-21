@@ -425,6 +425,7 @@ export class OrderPanelService {
         variantId: i.variantId,
         name: i.productName,
         variantTitle: i.variantTitle,
+        bundleTitle: i.bundleTitle,
         image: i.productId ? (images.get(i.productId) ?? null) : null,
         unitPrice: i.unitPrice,
         quantity: i.quantity,
@@ -657,6 +658,15 @@ export class OrderPanelService {
       if (releases(from) !== releases(to))
         await this.coupons.setReleased(tx, order.id, releases(to));
 
+      // a line the edit kept as it was (same product, variant and pieces) keeps its bundle name
+      const keptTitle = (l: (typeof lines)[number]) =>
+        order.items.find(
+          (i) =>
+            i.productId === l.productId &&
+            i.variantId === l.variantId &&
+            i.quantity === l.quantity &&
+            i.bundleTitle,
+        )?.bundleTitle ?? null;
       await tx.orderItem.deleteMany({ where: { orderId: order.id } });
       await tx.order.update({
         where: { id: order.id },
@@ -672,7 +682,7 @@ export class OrderPanelService {
           paymentMethod: input.payment,
           assignedToId: input.assignedToId || null,
           ...totals,
-          items: { create: lines.map((l) => this.itemData(l)) },
+          items: { create: lines.map((l) => this.itemData(l, keptTitle(l))) },
         },
       });
       const events: Prisma.OrderEventCreateManyInput[] = [];
@@ -1176,21 +1186,26 @@ export class OrderPanelService {
     };
   }
 
-  private itemData(l: {
-    productId: string;
-    variantId: string | null;
-    name: string;
-    variantTitle: string | null;
-    unitPrice: number;
-    quantity: number;
-    lineSubtotal: number;
-    lineDiscount: number;
-  }) {
+  private itemData(
+    l: {
+      productId: string;
+      variantId: string | null;
+      name: string;
+      variantTitle: string | null;
+      bundleTitle?: string | null;
+      unitPrice: number;
+      quantity: number;
+      lineSubtotal: number;
+      lineDiscount: number;
+    },
+    keptBundleTitle: string | null = null,
+  ) {
     return {
       productId: l.productId,
       variantId: l.variantId,
       productName: l.name,
       variantTitle: l.variantTitle,
+      bundleTitle: l.bundleTitle ?? keptBundleTitle,
       unitPrice: l.unitPrice,
       quantity: l.quantity,
       // as storefront orders: the line after its bundle discount

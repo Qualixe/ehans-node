@@ -8,7 +8,12 @@ import type {
   ProductImageDto,
   ProductSpecification,
 } from '@ehans/shared';
-import { PRODUCT_OPTION_DISPLAYS, type ProductOptionDisplay, quantityLimit } from '@ehans/shared';
+import {
+  bundleDisplay,
+  PRODUCT_OPTION_DISPLAYS,
+  type ProductOptionDisplay,
+  quantityLimit,
+} from '@ehans/shared';
 import { Prisma } from '../../generated/prisma/client.js';
 import { PRODUCT_VIDEO_PATH, PRODUCT_VIDEO_POSTER_PATH } from '../uploads/uploads.service.js';
 
@@ -24,7 +29,17 @@ export const productCardInclude = {
   images: { orderBy: { position: 'asc' }, take: 2, select: { path: true, alt: true } },
   category: { select: categorySummarySelect },
   options: { select: { id: true }, take: 1 },
-  bundles: { select: { id: true }, where: { quantity: { gt: 1 } }, take: 1 },
+  // the two smallest offers (quantities are unique per product): enough to know whether one is
+  // more than one piece (hasBundles) and to price the first one on the card
+  bundles: {
+    select: { id: true, quantity: true, price: true, compareAtPrice: true, discountPercent: true },
+    orderBy: { quantity: 'asc' },
+    take: 2,
+  },
+  variants: {
+    orderBy: { position: 'asc' },
+    select: { price: true, compareAtPrice: true, stock: true },
+  },
 } satisfies Prisma.ProductInclude;
 
 export type ProductCardRecord = Prisma.ProductGetPayload<{ include: typeof productCardInclude }>;
@@ -81,7 +96,32 @@ const toCategorySummary = (c: CategorySummary): CategorySummary => ({
   image: c.image,
 });
 
+/**
+ * What a card shows instead of the one-piece price: the first Bundle & Save offer (priced as the
+ * product page prices it: its set price) when it is more than one piece or costs other than one
+ * piece, else the first in-stock variant (the product page's default). Null = keep `price` /
+ * `compareAtPrice`.
+ */
+function cardPrice(p: ProductCardRecord): { price: number; compareAtPrice: number | null } | null {
+  const variant =
+    p.options.length > 0 ? (p.variants.find((v) => v.stock > 0) ?? p.variants[0]) : undefined;
+  const unitPrice = variant?.price ?? p.price;
+  const first = p.bundlesEnabled ? p.bundles[0] : undefined;
+  if (first) {
+    const shown = bundleDisplay(unitPrice, first);
+    // a one-piece offer at the one-piece price changes nothing (keeps the product's "was" price)
+    if (first.quantity > 1 || shown.total !== unitPrice) {
+      return { price: shown.total, compareAtPrice: shown.compareAt };
+    }
+  }
+  // same price as the product (its cheapest variant): nothing to change
+  if (!variant || variant.price === p.price) return null;
+  const was = variant.compareAtPrice;
+  return { price: variant.price, compareAtPrice: was && was > variant.price ? was : null };
+}
+
 export function toProductCard(p: ProductCardRecord): ProductCard {
+  const shown = cardPrice(p);
   return {
     id: p.id,
     slug: p.slug,
@@ -97,7 +137,8 @@ export function toProductCard(p: ProductCardRecord): ProductCard {
     inStock: p.stock > 0 || p.allowPreorder,
     category: toCategorySummary(p.category),
     hasVariants: p.options.length > 0,
-    hasBundles: p.bundlesEnabled && p.bundles.length > 0,
+    hasBundles: p.bundlesEnabled && p.bundles.some((b) => b.quantity > 1),
+    ...(shown ? { cardPrice: shown.price, cardCompareAtPrice: shown.compareAtPrice } : {}),
   };
 }
 
@@ -198,6 +239,8 @@ export function toProductDetail(p: ProductDetailRecord, related: ProductCard[]):
 
   return {
     ...card,
+    // as before: any offer counts on the product's own page
+    hasBundles: p.bundlesEnabled && p.bundles.length > 0,
     sku: p.sku,
     brand: p.brand,
     tags: p.tags,

@@ -2,6 +2,8 @@
 
 import {
   bundleDiscount,
+  bundleSurcharge,
+  bundleTotal,
   type CustomerHint,
   DISTRICTS,
   ORDER_FROM_SOURCES,
@@ -45,7 +47,8 @@ const moneyOf = (p: PosProduct, l: Line) => {
     l.bundle !== null && l.quantity === l.bundle
       ? (p.bundles.find((b) => b.quantity === l.bundle) ?? null)
       : null;
-  const full = price * l.quantity;
+  // a bundle set above its pieces one by one sells at its own price (as the API)
+  const full = price * l.quantity + (bundle ? bundleSurcharge(price, l.quantity, bundle) : 0);
   const off = bundle ? bundleDiscount(price, l.quantity, bundle) : 0;
   return { price, bundle, full, off, total: full - off };
 };
@@ -381,9 +384,7 @@ function Screen({
                             {[null, ...p.bundles].map((b) => {
                               const pieces = b?.quantity ?? 1;
                               const on = b ? m.bundle?.quantity === b.quantity : !m.bundle;
-                              const price = b
-                                ? u.price * pieces - bundleDiscount(u.price, pieces, b)
-                                : u.price;
+                              const price = b ? bundleTotal(u.price, pieces, b) : u.price;
                               return (
                                 <button
                                   key={pieces}

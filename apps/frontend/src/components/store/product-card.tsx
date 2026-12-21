@@ -30,13 +30,21 @@ export function ProductCard({ product }: { product: ProductCardData }) {
   // once the product is in the cart the card offers "View cart" (after the "Added ✓" flash)
   const pieces = items.reduce((n, i) => (i.productId === product.id ? n + piecesOf(i) : n), 0);
   const showViewCart = pieces > 0 && state !== 'added';
+  // shown price: the first bundle / variant when the API sends one (display only; adding to
+  // cart still uses `price`, and products with bundles or options open quick view anyway)
+  const hasCardPrice = typeof product.cardPrice === 'number';
+  const shownPrice = hasCardPrice ? product.cardPrice! : product.price;
+  const shownWas = hasCardPrice ? (product.cardCompareAtPrice ?? null) : product.compareAtPrice;
+  const shownOff = hasCardPrice
+    ? shownWas && shownWas > shownPrice
+      ? Math.floor(((shownWas - shownPrice) / shownWas) * 100)
+      : null
+    : product.discountPercent;
 
   return (
     <div className="product-card">
       <div className="card-image-wrap">
-        {product.discountPercent ? (
-          <span className="card-badge">-{product.discountPercent}%</span>
-        ) : null}
+        {shownOff ? <span className="card-badge">-{shownOff}%</span> : null}
         <RevealMedia
           className="card-img"
           src={product.image?.url ?? null}
@@ -58,15 +66,14 @@ export function ProductCard({ product }: { product: ProductCardData }) {
           </Link>
         </div>
         <div className="card-price-wrap">
-          {product.compareAtPrice && product.compareAtPrice > product.price ? (
+          {shownWas && shownWas > shownPrice ? (
             <p className="previous-price">
-              <span className="visually-hidden">Regular price</span>{' '}
-              <s>{formatPrice(product.compareAtPrice)}</s>
+              <span className="visually-hidden">Regular price</span> <s>{formatPrice(shownWas)}</s>
             </p>
           ) : null}
           <p className="latest-price">
             <span className="visually-hidden">Sale price</span>
-            {formatPrice(product.price)}
+            {formatPrice(shownPrice)}
           </p>
         </div>
         {/* live ehansmart.com card buttons: add (or options → quick view), then "View cart" */}

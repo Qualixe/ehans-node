@@ -125,7 +125,12 @@ async function Invoice({ params }: { params: PageProps<'/admin/invoice/[number]'
               <tr key={item.id}>
                 <td>
                   {item.name}
-                  {item.variantTitle ? <span className="muted"> ({item.variantTitle})</span> : null}
+                  {item.variantTitle || item.bundleTitle ? (
+                    <span className="muted">
+                      {' '}
+                      ({[item.variantTitle, item.bundleTitle].filter(Boolean).join(' · ')})
+                    </span>
+                  ) : null}
                 </td>
                 <td className="num">{money(item.unitPrice)}</td>
                 <td className="num">{item.quantity}</td>

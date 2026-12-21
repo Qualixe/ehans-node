@@ -1,3 +1,4 @@
+import { bundleDiscount, bundleDisplay, bundleSurcharge, bundleTotal } from '@ehans/shared';
 import { Prisma } from '../../generated/prisma/client.js';
 import {
   discountPercent,
@@ -60,6 +61,7 @@ function cardRecord(overrides: Partial<ProductCardRecord> = {}): ProductCardReco
     category,
     options: [],
     bundles: [],
+    variants: [],
     ...overrides,
   };
 }
@@ -94,11 +96,89 @@ describe('catalog mapper', () => {
     expect(card.hasVariants).toBe(true);
   });
 
+  const bundle = (quantity: number, price: number, compareAtPrice: number | null = null) => ({
+    id: `b${quantity}`,
+    quantity,
+    price,
+    compareAtPrice,
+    discountPercent: 0,
+  });
+
   it('flags Bundle & Save products (unless bundles are switched off)', () => {
-    const bundles = [{ id: 'b1' }] as ProductCardRecord['bundles'];
+    const bundles = [bundle(2, 500)];
     expect(toProductCard(cardRecord()).hasBundles).toBe(false);
     expect(toProductCard(cardRecord({ bundles })).hasBundles).toBe(true);
     expect(toProductCard(cardRecord({ bundles, bundlesEnabled: false })).hasBundles).toBe(false);
+    // a one-piece offer alone is not Bundle & Save on the card
+    expect(toProductCard(cardRecord({ bundles: [bundle(1, 290)] })).hasBundles).toBe(false);
+    expect(
+      toProductCard(cardRecord({ bundles: [bundle(1, 290), bundle(2, 500)] })).hasBundles,
+    ).toBe(true);
+  });
+
+  it('shows the first bundle (more than one piece) or the default variant on the card', () => {
+    // no bundles, no options: the card keeps price / compareAtPrice
+    expect(toProductCard(cardRecord()).cardPrice).toBeUndefined();
+    // first offer is 3 pieces: its total and its own "was" price
+    const three = toProductCard(cardRecord({ bundles: [bundle(3, 550, 870), bundle(6, 980)] }));
+    expect(three).toMatchObject({ price: 290, cardPrice: 550, cardCompareAtPrice: 870 });
+    // switched off: back to one piece
+    expect(
+      toProductCard(cardRecord({ bundles: [bundle(3, 550)], bundlesEnabled: false })).cardPrice,
+    ).toBeUndefined();
+    // first offer is one piece: the one-piece price (the variant's for products with options)
+    expect(toProductCard(cardRecord({ bundles: [bundle(1, 290), bundle(2, 500)] })).cardPrice).toBe(
+      undefined,
+    );
+    const options = [{ id: 'o1' }] as ProductCardRecord['options'];
+    const variants = [
+      { price: 300, compareAtPrice: 400, stock: 0 },
+      { price: 320, compareAtPrice: 400, stock: 5 },
+    ];
+    expect(toProductCard(cardRecord({ options, variants }))).toMatchObject({
+      price: 290,
+      cardPrice: 320,
+      cardCompareAtPrice: 400,
+    });
+    // the default variant costs the product's price: the card keeps price / compareAtPrice
+    expect(
+      toProductCard(
+        cardRecord({ options, variants: [{ price: 290, compareAtPrice: null, stock: 3 }] }),
+      ).cardPrice,
+    ).toBeUndefined();
+    // bundles are priced from that variant, as on the product page
+    const priced = toProductCard(
+      cardRecord({
+        options,
+        variants,
+        bundles: [{ ...bundle(2, 0), price: null, discountPercent: 10 }],
+      }),
+    );
+    expect(priced).toMatchObject({ cardPrice: 576, cardCompareAtPrice: 640 });
+  });
+
+  it('shows a one-piece offer priced other than one piece at its own price', () => {
+    // "1 Pcs" offer at ৳300 on a ৳290 product: the card shows ৳300, as the product page
+    expect(toProductCard(cardRecord({ bundles: [bundle(1, 300), bundle(2, 560)] }))).toMatchObject({
+      cardPrice: 300,
+      cardCompareAtPrice: null,
+    });
+  });
+
+  it('sells a fixed-price bundle at its set price, above or below its pieces', () => {
+    const above = { quantity: 3, price: 550, discountPercent: 0 };
+    // 3 × ৳183 = ৳549: the bundle still costs ৳550 (৳1 more, never a negative discount)
+    expect(bundleDiscount(183, 3, above)).toBe(0);
+    expect(bundleSurcharge(183, 3, above)).toBe(1);
+    expect(bundleTotal(183, 3, above)).toBe(550);
+    expect(bundleTotal(183, 6, above)).toBe(1100);
+    expect(bundleDisplay(183, { ...above, compareAtPrice: null }).total).toBe(550);
+    // below: the discount as before, no surcharge
+    const below = { quantity: 3, price: 999, discountPercent: 0 };
+    expect(bundleSurcharge(400, 3, below)).toBe(0);
+    expect(bundleTotal(400, 3, below)).toBe(999);
+    // older percent bundles never add anything
+    expect(bundleTotal(400, 3, { quantity: 3, price: null, discountPercent: 10 })).toBe(1080);
   });
 
   it('maps product detail with relations, specs and breadcrumbs', () => {

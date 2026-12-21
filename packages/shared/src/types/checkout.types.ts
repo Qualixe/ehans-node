@@ -175,6 +175,8 @@ export interface CheckoutLine {
   /** the product page's slug (storefront links the name); older APIs leave it out */
   slug?: string;
   variantTitle: string | null;
+  /** Bundle & Save offer this line is priced at (its title; null = none). Older APIs leave it out. */
+  bundleTitle?: string | null;
   image: string | null;
   /** Catalog price per unit (before the bundle discount). */
   unitPrice: number;
@@ -320,6 +322,8 @@ export interface OrderConfirmation {
     productId: string | null;
     name: string;
     variantTitle: string | null;
+    /** Bundle & Save offer the line was priced at (null = none, or an older order) */
+    bundleTitle?: string | null;
     image: string | null;
     unitPrice: number;
     quantity: number;

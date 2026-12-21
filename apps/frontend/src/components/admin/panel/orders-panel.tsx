@@ -1246,7 +1246,12 @@ function Row({
               <div className="thumb">{i.image ? <img src={i.image} alt="" /> : null}</div>
               <div className="nm">
                 {i.name}
-                {i.variantTitle ? <span className="muted"> ({i.variantTitle})</span> : null}
+                {i.variantTitle || i.bundleTitle ? (
+                  <span className="muted">
+                    {' '}
+                    ({[i.variantTitle, i.bundleTitle].filter(Boolean).join(' · ')})
+                  </span>
+                ) : null}
                 <div className="small muted num">
                   {i.quantity} × {tk(i.unitPrice)}
                 </div>

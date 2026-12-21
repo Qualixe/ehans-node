@@ -2,6 +2,8 @@
 
 import {
   bundleDiscount,
+  bundleSurcharge,
+  bundleTotal,
   type CustomerHint,
   DISTRICTS,
   ORDER_PAYMENTS,
@@ -164,7 +166,6 @@ export function OrderFormModal({
   }, [f.phone, phoneOk, number]);
 
   const set = <K extends keyof FormSeed>(k: K, v: FormSeed[K]) => setF((s) => ({ ...s, [k]: v }));
-  const sub = f.items.reduce((n, i) => n + i.unitPrice * i.quantity, 0);
   const qty = f.items.reduce((n, i) => n + i.quantity, 0);
 
   const options = useMemo(
@@ -240,6 +241,12 @@ export function OrderFormModal({
     const t = tierOf(l);
     return t ? bundleDiscount(l.unitPrice, l.quantity, t) : 0;
   };
+  // a bundle set above its pieces one by one sells at its own price (as the API)
+  const bundleExtra = (l: FormLine) => {
+    if (typeof l.bundle !== 'number') return 0;
+    const t = tierOf(l);
+    return t ? bundleSurcharge(l.unitPrice, l.quantity, t) : 0;
+  };
   /** the offer the line's dropdown shows ('' = no bundle) */
   const shownBundle = (l: FormLine) => {
     if (typeof l.bundle === 'number') return String(tierOf(l)?.quantity ?? '');
@@ -268,6 +275,7 @@ export function OrderFormModal({
       ),
     }));
   };
+  const sub = f.items.reduce((n, i) => n + i.unitPrice * i.quantity + bundleExtra(i), 0);
   const bundleSave = f.items.reduce((n, i) => n + bundleOff(i), 0);
   const total = Math.max(0, sub + f.delivery - f.discount - bundleSave);
   const due = Math.max(0, total - f.advance);
@@ -617,8 +625,7 @@ export function OrderFormModal({
                               const cp = catalogPrice(it);
                               return (
                                 <option key={b.quantity} value={String(b.quantity)}>
-                                  {b.title} ·{' '}
-                                  {tk(cp * b.quantity - bundleDiscount(cp, b.quantity, b))}
+                                  {b.title} · {tk(bundleTotal(cp, b.quantity, b))}
                                 </option>
                               );
                             })}
@@ -662,7 +669,7 @@ export function OrderFormModal({
                         className="num"
                         style={{ textAlign: 'right', fontWeight: 700, minWidth: 70 }}
                       >
-                        {tk(it.unitPrice * it.quantity - bundleOff(it))}
+                        {tk(it.unitPrice * it.quantity + bundleExtra(it) - bundleOff(it))}
                       </td>
                       <td>
                         <button
@@ -720,7 +727,7 @@ export function OrderFormModal({
                     const cp = addingLine.unitPrice;
                     return (
                       <option key={b.quantity} value={String(b.quantity)}>
-                        {b.title} · {tk(cp * b.quantity - bundleDiscount(cp, b.quantity, b))}
+                        {b.title} · {tk(bundleTotal(cp, b.quantity, b))}
                       </option>
                     );
                   })}

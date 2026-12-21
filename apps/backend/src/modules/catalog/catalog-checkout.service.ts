@@ -3,6 +3,7 @@ import {
   BUMP_DISCOUNT_PERCENT,
   bumpPrice,
   bundleDiscount,
+  bundleSurcharge,
   type CheckoutItemInput,
   type OrderBump,
   type OrderBumpOffer,
@@ -120,6 +121,18 @@ export interface ResolvedLine extends CheckoutLine {
  * "product, variant, quantity" into lines priced from the catalog, and reserves stock.
  * Exported for the orders module, which never reads catalog tables itself.
  */
+/**
+ * The name of the Bundle & Save offer a line is priced at, kept on the order line ("3 Pcs মাউস
+ * ট্র্যাপ", "… × 2" for two packs). Null when the offer has no name or the pieces are not whole
+ * packs of it (then no single offer describes the line).
+ */
+export function bundleTitleOf(tier: { quantity: number; title: string | null }, quantity: number) {
+  const title = tier.title?.trim();
+  if (!title || tier.quantity < 1 || quantity % tier.quantity !== 0) return null;
+  const packs = quantity / tier.quantity;
+  return packs > 1 ? `${title} × ${packs}` : title;
+}
+
 @Injectable()
 export class CatalogCheckoutService {
   constructor(private readonly prisma: PrismaService) {}
@@ -169,7 +182,13 @@ export class CatalogCheckoutService {
           },
         },
         bundles: {
-          select: { quantity: true, discountPercent: true, price: true, freeDelivery: true },
+          select: {
+            quantity: true,
+            discountPercent: true,
+            price: true,
+            freeDelivery: true,
+            title: true,
+          },
         },
       },
     });
@@ -228,7 +247,10 @@ export class CatalogCheckoutService {
       const tier = (bundles && product.bundlesEnabled ? product.bundles : [])
         .filter((b) => b.quantity <= item.quantity)
         .sort((a, b) => b.quantity - a.quantity)[0];
-      const lineSubtotal = unitPrice * item.quantity;
+      // a fixed-price bundle set above its pieces one by one still sells at its own price: the
+      // difference goes on the line (never a negative discount)
+      const lineSubtotal =
+        unitPrice * item.quantity + (tier ? bundleSurcharge(unitPrice, item.quantity, tier) : 0);
       // whole taka, like every money value in the shop
       const lineDiscount = tier ? bundleDiscount(unitPrice, item.quantity, tier) : 0;
       const discountPercent = lineSubtotal ? Math.round((lineDiscount / lineSubtotal) * 100) : 0;
@@ -238,6 +260,7 @@ export class CatalogCheckoutService {
         name: product.name,
         slug: product.slug,
         variantTitle: hasOptions && variant ? variant.title : null,
+        bundleTitle: tier ? bundleTitleOf(tier, item.quantity) : null,
         image: variant?.image?.path ?? product.images[0]?.path ?? null,
         unitPrice,
         quantity: item.quantity,
@@ -559,6 +582,8 @@ export class CatalogCheckoutService {
       variantId: variant?.id ?? null,
       name: p.name,
       variantTitle: hasOptions && variant ? variant.title : null,
+      // a Bundle & Save pack keeps its name on the order line
+      bundleTitle: pack ? bundleTitleOf(pack, quantity) : null,
       image: variant?.image?.path ?? p.images[0]?.path ?? null,
       unitPrice: perPiece,
       quantity,

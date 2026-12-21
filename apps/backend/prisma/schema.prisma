@@ -547,6 +547,8 @@ model OrderItem {
   productName  String   @map("product_name")
   /// Variant title at the time of the order ("size" in glowy).
   variantTitle String?  @map("variant_title")
+  /// Bundle & Save offer the line was priced at ("3 Pcs মাউস ট্র্যাপ"); null = none or older orders.
+  bundleTitle  String?  @map("bundle_title")
   unitPrice    Int      @map("unit_price")
   quantity     Int
   lineTotal    Int      @map("line_total")

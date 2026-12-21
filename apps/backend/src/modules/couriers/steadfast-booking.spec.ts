@@ -83,7 +83,8 @@ describe('Steadfast booking', () => {
       recipient_address: 'House 1, Road 2, Dhaka',
       cod_amount: 1250,
       item_description: 'Belt x2',
-      total_lot: 2,
+      // two pieces, one packet
+      total_lot: 1,
       note: 'Call first',
     });
   });

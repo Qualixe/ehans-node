@@ -1,7 +1,7 @@
 'use client';
 
 import {
-  bundleDiscount,
+  bundleTotal,
   type CrossSellCard,
   type CrossSellVariant,
   type ProductBundleDto,
@@ -134,7 +134,7 @@ export function ProductProvider({
         };
     const totalFor = (quantity: number) => {
       const offer = offerFor(quantity);
-      return unit.price * quantity - (offer ? bundleDiscount(unit.price, quantity, offer) : 0);
+      return offer ? bundleTotal(unit.price, quantity, offer) : unit.price * quantity;
     };
     return {
       product,

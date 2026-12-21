@@ -429,7 +429,13 @@ eCommerce **modular monolith** in a pnpm workspace:
   the image grid) gives each new video a cover from a random frame (browser canvas), with "Random frame" / "Upload
   cover" (`POST admin/products/video-posters`, `uploads/product-video-posters`); no cover = a product photo.
   **Bundles** are fixed-price (`product_bundles.price` / `compare_at_price` / `cost` / `per_piece_text` / `image`, product form
-  "Bundle offers"); `bundleDiscount()` in `@ehans/shared` prices them everywhere; older bundles without a price stay "N% off".
+  "Bundle offers"); `bundleTotal()` in `@ehans/shared` prices them everywhere: always the set price, also when it is above
+  its pieces one by one (`bundleSurcharge()`, added to the line subtotal, never a negative discount; else `bundleDiscount()`);
+  older bundles without a price stay "N% off".
+  Order lines keep the name of the offer they were priced at (`order_items.bundle_title`, `CheckoutLine.bundleTitle`,
+  `bundleTitleOf()`: the tier's title, "… × 2" for two packs, null when the pieces aren't whole packs); shown next to the
+  variant on the thank-you page, account orders, invoices, slips, the orders list and order page. Staff edits keep it
+  for unchanged lines; older orders have none.
 - Admin forms submit with `onSubmit={submitKeepingValues(formAction)}` (`lib/admin/submit-keeping-values.ts`): React 19
   otherwise empties the form after the action even when the save failed. `adminApi()` awaits `connection()` itself.
 - Don't run `pnpm build` while `pnpm dev` is running: both write `apps/frontend/.next` and the dev server then
@@ -563,6 +569,9 @@ Run the full verification line before saying a change is done.
   on it), the cards' "View cart" button with the pieces of that product in the cart, and the round WhatsApp button
   (`layout/whatsapp-float.tsx`, `.wa-float`, Store settings WhatsApp; moves up while the product sticky bar shows).
 - Listings filter by collection **membership** (`product_categories`); `sort=manual` = the collection's own order.
+- Product cards show `ProductCard.cardPrice` / `cardCompareAtPrice` when sent (display only, `toProductCard`): the first
+  Bundle & Save offer when it is more than one piece or priced other than one piece (`bundleDisplay`, as the product
+  page), else the first in-stock variant when its price differs from `price`; `price` itself is unchanged.
 - `<img>` is used on purpose in store components (template markup); the lint rule is disabled there.
 
 ### Admin (`/admin`): Tailwind 4 port of glowy's admin

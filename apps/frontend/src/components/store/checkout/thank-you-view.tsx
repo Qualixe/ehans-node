@@ -324,7 +324,8 @@ export function ThankYouView({
                     {[
                       i.postPurchase ? 'Special offer' : null,
                       i.variantTitle,
-                      i.quantity > 1 ? `× ${i.quantity}` : null,
+                      // the bundle's own name already says the pieces
+                      i.bundleTitle || (i.quantity > 1 ? `× ${i.quantity}` : null),
                     ]
                       .filter(Boolean)
                       .join(' · ') || '1 Pc'}

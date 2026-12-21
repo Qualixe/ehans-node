@@ -40,6 +40,14 @@ export interface ProductCard {
   hasVariants: boolean;
   /** True when the product has Bundle & Save offers (the card's Add to cart opens quick view to pick one). */
   hasBundles?: boolean;
+  /**
+   * The price product cards show instead of `price`: the first Bundle & Save offer's total when
+   * it is more than one piece, else the first in-stock variant's price when it differs from
+   * `price` (what the product page opens with). Absent = show `price` / `compareAtPrice`.
+   * Display only: never used for totals.
+   */
+  cardPrice?: number;
+  cardCompareAtPrice?: number | null;
 }
 
 /** A variant of a cross-sell product (picked in its row on the product page). */
@@ -121,6 +129,30 @@ export function bundleDiscount(unitPrice: number, quantity: number, bundle: Bund
 }
 
 /**
+ * Taka added to `quantity` pieces when a fixed-price bundle costs more than its pieces one by
+ * one (3 for ৳550 at ৳183 each = ৳1 more): the bundle always sells at the price set in the
+ * admin. Zero for every other bundle (then `bundleDiscount` applies).
+ */
+export function bundleSurcharge(
+  unitPrice: number,
+  quantity: number,
+  bundle: BundlePricing,
+): number {
+  if (bundle.price === null) return 0;
+  const overPerBundle = Math.max(0, bundle.price - unitPrice * bundle.quantity);
+  return Math.round((overPerBundle * quantity) / bundle.quantity);
+}
+
+/** `quantity` pieces at `unitPrice` sold under `bundle`: its set price (whole taka). */
+export function bundleTotal(unitPrice: number, quantity: number, bundle: BundlePricing): number {
+  return (
+    unitPrice * quantity -
+    bundleDiscount(unitPrice, quantity, bundle) +
+    bundleSurcharge(unitPrice, quantity, bundle)
+  );
+}
+
+/**
  * Thank-you offer for a pack (one of the product's Bundle & Save offers) or one piece: the
  * regular price of those pieces (the bundle's price for a pack) at `percent` off. A pack is
  * priced per piece in whole taka, so the order line is pieces × price exactly.
@@ -163,7 +195,7 @@ export function bundleDisplay(
   bundle: BundlePricing & Pick<ProductBundleDto, 'compareAtPrice'>,
 ): { total: number; compareAt: number | null; savePercent: number } {
   const full = unitPrice * bundle.quantity;
-  const total = full - bundleDiscount(unitPrice, bundle.quantity, bundle);
+  const total = bundleTotal(unitPrice, bundle.quantity, bundle);
   const was =
     bundle.price === null ? (bundle.discountPercent ? full : null) : bundle.compareAtPrice;
   const compareAt = was !== null && was > total ? was : null;

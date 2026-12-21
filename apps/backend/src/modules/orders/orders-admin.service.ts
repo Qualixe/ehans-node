@@ -127,6 +127,7 @@ export class OrdersAdminService {
         productId: i.productId,
         name: i.productName,
         variantTitle: i.variantTitle,
+        bundleTitle: i.bundleTitle,
         image: i.productId ? (images.get(i.productId) ?? null) : null,
         unitPrice: i.unitPrice,
         quantity: i.quantity,

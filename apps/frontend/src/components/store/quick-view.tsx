@@ -1,6 +1,6 @@
 'use client';
 
-import { bundleDiscount, bundleDisplay, type ProductDetail } from '@ehans/shared';
+import { bundleDisplay, bundleTotal, type ProductDetail } from '@ehans/shared';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getPublicEnv } from '@/lib/env';
@@ -101,7 +101,7 @@ export function QuickView() {
   const qty = Math.min(quantity, maxQty);
   const pieces = usesBundles ? bundleQty : qty;
   // same rule as the product page and checkout (whole taka)
-  const total = price * pieces - (bundle ? bundleDiscount(price, pieces, bundle) : 0);
+  const total = bundle ? bundleTotal(price, pieces, bundle) : price * pieces;
   const ready = Boolean(product && detail && (!hasOptions || selected));
 
   const addToCart = () => {

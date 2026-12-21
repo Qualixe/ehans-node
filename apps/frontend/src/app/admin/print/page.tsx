@@ -177,7 +177,12 @@ function Invoice({
             <tr key={k}>
               <td>
                 {i.name}
-                {i.variantTitle ? <span className="muted"> ({i.variantTitle})</span> : null}
+                {i.variantTitle || i.bundleTitle ? (
+                  <span className="muted">
+                    {' '}
+                    ({[i.variantTitle, i.bundleTitle].filter(Boolean).join(' · ')})
+                  </span>
+                ) : null}
               </td>
               <td className="num">{tk(i.unitPrice)}</td>
               <td className="num">{i.quantity}</td>
@@ -388,7 +393,9 @@ function PackingSlip({ o, store }: { o: PanelOrderDetail; store: PublicStoreSett
             <div className="row" key={k}>
               <div className="in">
                 <b>{i.name}</b>
-                {i.variantTitle ? <small>{i.variantTitle}</small> : null}
+                {i.variantTitle || i.bundleTitle ? (
+                  <small>{[i.variantTitle, i.bundleTitle].filter(Boolean).join(' · ')}</small>
+                ) : null}
               </div>
               <span className="q">{i.quantity}</span>
               <span className="p">{tk(i.unitPrice * i.quantity)}</span>

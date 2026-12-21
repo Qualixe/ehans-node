@@ -605,7 +605,8 @@ export class CourierService implements OnModuleInit {
       recipient_address: p.address.slice(0, 247),
       cod_amount: p.cod,
       item_description: p.itemDescription.slice(0, 250),
-      total_lot: p.quantity,
+      // one packet per order: the pieces are in item_description ("Belt x2"), not separate lots
+      total_lot: 1,
       delivery_type: 0,
       ...(p.note ? { note: p.note.slice(0, 250) } : {}),
     });
