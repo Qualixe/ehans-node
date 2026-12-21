@@ -131,6 +131,8 @@ export interface OrderBumpOffer {
   productId: string;
   variantId: string | null;
   name: string;
+  /** the product page's slug (storefront links the name); older APIs leave it out */
+  slug?: string;
   variantTitle: string | null;
   image: string | null;
   /** catalog price */
@@ -170,6 +172,8 @@ export interface CheckoutLine {
   productId: string;
   variantId: string | null;
   name: string;
+  /** the product page's slug (storefront links the name); older APIs leave it out */
+  slug?: string;
   variantTitle: string | null;
   image: string | null;
   /** Catalog price per unit (before the bundle discount). */

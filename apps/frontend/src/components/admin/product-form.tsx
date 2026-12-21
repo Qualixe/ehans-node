@@ -75,7 +75,7 @@ export function ProductForm({
   action: (prev: ProductFormState, form: FormData) => Promise<ProductFormState>;
   deleteAction?: () => Promise<void>;
   /** Catalog search for the cross-sell pickers. */
-  searchProducts: (q: string) => Promise<AdminCrossSellItem[]>;
+  searchProducts: (q: string, page?: number) => Promise<AdminCrossSellItem[]>;
   readOnly: boolean;
   /** Content → FAQs, Products topic: what the FAQ tab shows when the product's FAQ is "Default". */
   defaultFaqs: { question: string; answer: string }[];

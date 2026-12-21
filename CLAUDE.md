@@ -51,7 +51,7 @@ eCommerce **modular monolith** in a pnpm workspace:
   (`products.checkout_offer_id`, one product; its own percent `checkout_offer_percent` and line under the offer
   `checkout_offer_note`, sent as `OrderBumpOffer.note`, shown by `bumpNote(store.bumpNote, note)`: empty = Store settings'
   text) of the most expensive cart product (next one when it can't be offered:
-  hidden, out of stock or in the cart); the migration started each product with its first cross-sell; at `bumpPrice()` (`BUMP_DISCOUNT_PERCENT` 20 %, rounded to
+  hidden, out of stock or in the cart); the migration started each product with its first cross-sell; product names on checkout lines and the bump link to the product page in a new tab (`CheckoutLine.slug` / `OrderBumpOffer.slug`); the product form's pickers (cross-sells, Checkout offer, Thank-you offer) choose through Shopify's "Add products" window (`product-picker-modal.tsx`, search or browse every product, 20 per page); at `bumpPrice()` (`BUMP_DISCOUNT_PERCENT` 20 %, rounded to
   10 taka); quote `withBump` returns `bump`, `addBump` adds the line; `place` with `addBump` prices it again.
   **Thank-you page** (`/orders/<n>?t=`, `thank-you-view.tsx`, client's storefront demo pageThanks, `.dco .thanks` /
   `.post-up` / `.pu-*` styles): "Thank you, {first name}!", Payment / Deliver to, items, totals, Continue shopping,

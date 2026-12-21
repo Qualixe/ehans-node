@@ -25,6 +25,7 @@ import { type FormEvent, type ReactNode, useEffect, useRef, useState, useTransit
 import { myCheckoutDetails } from '@/lib/account/actions';
 import { placeOrder } from '@/lib/checkout-actions';
 import { quoteCheckout } from '@/lib/checkout-quote';
+import { productUrl } from '@/lib/format';
 import { trackEvent } from '@/lib/tracking';
 import { useStoreSettings } from '../providers/store-settings';
 import { limitMessage, showStoreToast } from '../store-toast';
@@ -64,6 +65,16 @@ interface Details {
   district: string;
 }
 const EMPTY: Details = { name: '', phone: '', address: '', district: '' };
+
+/** A product's name as a link to its page, in a new tab so the checkout stays open. */
+function ProductLink({ slug, children }: { slug?: string; children: ReactNode }) {
+  if (!slug) return <>{children}</>;
+  return (
+    <a className="qx-pl" href={productUrl(slug)} target="_blank" rel="noopener">
+      {children}
+    </a>
+  );
+}
 
 function remembered(): Details {
   for (const key of [QC_KEY, CHECKOUT_KEY]) {
@@ -893,7 +904,7 @@ export function QuickCheckout({
                     <span className="q">{l.quantity}</span>
                   </span>
                   <span className="nm">
-                    {l.name}
+                    <ProductLink slug={l.slug}>{l.name}</ProductLink>
                     {l.variantTitle || labelOf(l) ? (
                       <small>{[l.variantTitle, labelOf(l)].filter(Boolean).join(' · ')}</small>
                     ) : null}
@@ -952,7 +963,7 @@ export function QuickCheckout({
                     </span>
                   </span>
                   <span className="nm">
-                    {bump.name}
+                    <ProductLink slug={bump.slug}>{bump.name}</ProductLink>
                     <small>
                       {['স্পেশাল অফার', bumpLine ? bumpLine.variantTitle : bump.variantTitle]
                         .filter(Boolean)
@@ -1033,7 +1044,7 @@ export function QuickCheckout({
               ) : null}
               <div>
                 <b>
-                  {bump.name}
+                  <ProductLink slug={bump.slug}>{bump.name}</ProductLink>
                   {bumpPicker.pick?.title ? ` (${bumpPicker.pick.title})` : ''}
                 </b>
                 <div className="bp num">

@@ -1,15 +1,17 @@
 'use client';
 
 import type { AdminCrossSellItem } from '@ehans/shared';
-import { useEffect, useRef, useState, useTransition } from 'react';
+import { useState } from 'react';
 import { money } from '@/lib/admin/format';
 import { AdminIcon } from './icon';
+import { ProductPickerModal } from './product-picker-modal';
 
 const MAX_DEFAULT = 6;
 
 /**
  * Picks the products shown in one product-page section ("Buy it with" or "Complete your …"):
- * search the catalog, add, reorder, remove.
+ * the search box and "Browse" open Shopify's "Add products" window (`ProductPickerModal`); picked
+ * products can be reordered and removed, and their names open the product in a new tab.
  */
 export function CrossSellPicker({
   label,
@@ -23,35 +25,14 @@ export function CrossSellPicker({
   label: string;
   value: AdminCrossSellItem[];
   onChange: (next: AdminCrossSellItem[]) => void;
-  search: (q: string) => Promise<AdminCrossSellItem[]>;
+  search: (q: string, page?: number) => Promise<AdminCrossSellItem[]>;
   excludeId?: string;
   disabled?: boolean;
   /** How many products can be picked (default 6). */
   max?: number;
 }) {
-  const [q, setQ] = useState('');
-  const [results, setResults] = useState<AdminCrossSellItem[]>([]);
-  const [searched, setSearched] = useState('');
-  const [pending, startTransition] = useTransition();
-  const timer = useRef<number | undefined>(undefined);
-
-  // debounced search while typing
-  useEffect(() => {
-    window.clearTimeout(timer.current);
-    const term = q.trim();
-    if (!term) return;
-    timer.current = window.setTimeout(() => {
-      startTransition(async () => {
-        const found = await search(term);
-        setResults(found);
-        setSearched(term);
-      });
-    }, 300);
-    return () => window.clearTimeout(timer.current);
-  }, [q, search]);
-
-  const picked = new Set(value.map((v) => v.id));
-  const available = q.trim() ? results.filter((r) => !picked.has(r.id) && r.id !== excludeId) : [];
+  // the "Add products" window: open with what was typed in the box
+  const [browse, setBrowse] = useState<string | null>(null);
   const full = value.length >= MAX;
   const move = (from: number, to: number) => {
     const next = [...value];
@@ -80,7 +61,15 @@ export function CrossSellPicker({
                 </span>
               )}
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm text-slate-100">{item.name}</p>
+                <a
+                  href={`/admin/products/${item.id}/edit`}
+                  target="_blank"
+                  rel="noopener"
+                  className="block truncate text-sm text-slate-100 hover:underline"
+                  title="Open this product in a new tab"
+                >
+                  {item.name}
+                </a>
                 <p className="text-xs text-slate-500">
                   {money(item.price)}
                   {item.isActive ? '' : ' · hidden from the store'}
@@ -117,53 +106,50 @@ export function CrossSellPicker({
           ))}
         </ul>
       ) : null}
-      <div className="relative">
-        <AdminIcon
-          name="search"
-          className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-500"
-        />
-        <input
-          type="search"
-          className="admin-input pl-9"
-          placeholder={full ? `Up to ${MAX} products` : 'Search products to add…'}
-          value={q}
-          disabled={disabled || full}
-          onChange={(e) => setQ(e.target.value)}
-          aria-label={`Search products for ${label}`}
-        />
+      <div className="flex gap-2">
+        <div className="relative flex-1">
+          <AdminIcon
+            name="search"
+            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-500"
+          />
+          <input
+            type="search"
+            className="admin-input pl-9"
+            placeholder={full && MAX > 1 ? `Up to ${MAX} products` : 'Search products'}
+            value=""
+            disabled={disabled}
+            // typing or clicking opens the window with the search in it
+            onChange={(e) => setBrowse(e.target.value)}
+            onClick={() => setBrowse('')}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                setBrowse('');
+              }
+            }}
+            aria-label={`Search products for ${label}`}
+          />
+        </div>
+        <button
+          type="button"
+          className="rounded-xl px-3.5 text-[13px] font-medium text-slate-200 ring-1 ring-ink-600 hover:bg-ink-800 disabled:opacity-50"
+          disabled={disabled}
+          onClick={() => setBrowse('')}
+        >
+          Browse
+        </button>
       </div>
-      {q.trim() ? (
-        <ul className="mt-1 max-h-60 divide-y divide-ink-700 overflow-y-auto rounded-xl border border-ink-600 bg-ink-850">
-          {available.map((item) => (
-            <li key={item.id}>
-              <button
-                type="button"
-                className="flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-ink-800"
-                disabled={disabled || full}
-                onClick={() => {
-                  onChange([...value, item]);
-                  setQ('');
-                  setResults([]);
-                }}
-              >
-                {item.image ? (
-                  <img
-                    src={item.image}
-                    alt=""
-                    className="size-8 shrink-0 rounded-lg object-cover"
-                  />
-                ) : null}
-                <span className="min-w-0 flex-1 truncate text-sm text-slate-200">{item.name}</span>
-                <span className="text-xs text-slate-400">{money(item.price)}</span>
-              </button>
-            </li>
-          ))}
-          {!available.length ? (
-            <li className="px-3 py-3 text-center text-xs text-slate-500">
-              {pending || searched !== q.trim() ? 'Searching…' : 'No matching products.'}
-            </li>
-          ) : null}
-        </ul>
+      {browse !== null ? (
+        <ProductPickerModal
+          title={MAX === 1 ? 'Select product' : 'Add products'}
+          max={MAX}
+          value={value}
+          search={search}
+          excludeId={excludeId}
+          initialQuery={browse}
+          onPick={onChange}
+          onClose={() => setBrowse(null)}
+        />
       ) : null}
     </div>
   );

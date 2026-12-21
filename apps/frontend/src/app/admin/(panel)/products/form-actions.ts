@@ -7,6 +7,13 @@ import { errorMessages } from '@/lib/admin/form-errors';
 import { refreshStorefront } from '@/lib/admin/refresh-storefront';
 import { adminApi } from '@/lib/admin/session';
 
+/** A product in the "Add products" window (the cross-sell item plus what the list shows). */
+export interface PickerProduct extends AdminCrossSellItem {
+  isDraft?: boolean;
+  stock?: number;
+  variantCount?: number;
+}
+
 export interface ProductFormState {
   errors?: string[];
 }
@@ -39,19 +46,25 @@ export async function saveProduct(
   redirect(`/admin/products/${savedId}/edit`);
 }
 
-/** Product search for the cross-sell pickers (name, SKU or brand; up to 20). */
-export async function findCrossSellProducts(q: string): Promise<AdminCrossSellItem[]> {
+/**
+ * Products for the pickers' "Add products" window: a search (name, SKU or brand) or, with no
+ * search, every product; 20 per page (`page` from 1). Also gives stock and draft for the list.
+ */
+export async function findCrossSellProducts(q: string, page = 1): Promise<PickerProduct[]> {
   const term = q.trim().slice(0, 100);
-  if (!term) return [];
-  const page = await adminApi<AdminPage<AdminProductRow>>(
-    `/products?q=${encodeURIComponent(term)}`,
-  );
-  return page.items.map((p) => ({
+  const params = new URLSearchParams();
+  if (term) params.set('q', term);
+  if (page > 1) params.set('page', String(Math.min(500, Math.floor(page))));
+  const found = await adminApi<AdminPage<AdminProductRow>>(`/products?${params}`);
+  return found.items.map((p) => ({
     id: p.id,
     name: p.name,
     price: p.price,
     image: p.image,
     isActive: p.isActive,
+    isDraft: p.isDraft,
+    stock: p.stock,
+    variantCount: p.variantCount,
   }));
 }
 
