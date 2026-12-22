@@ -658,15 +658,14 @@ export class OrderPanelService {
       if (releases(from) !== releases(to))
         await this.coupons.setReleased(tx, order.id, releases(to));
 
-      // a line the edit kept as it was (same product, variant and pieces) keeps its bundle name
-      const keptTitle = (l: (typeof lines)[number]) =>
-        order.items.find(
-          (i) =>
-            i.productId === l.productId &&
-            i.variantId === l.variantId &&
-            i.quantity === l.quantity &&
-            i.bundleTitle,
-        )?.bundleTitle ?? null;
+      // the bundle the customer picked stays on the line through staff edits (other pieces or
+      // price too); a line priced at a bundle here is named after that bundle instead
+      const keptTitle = (l: (typeof lines)[number]) => {
+        const named = order.items.filter(
+          (i) => i.productId === l.productId && i.variantId === l.variantId && i.bundleTitle,
+        );
+        return (named.find((i) => i.quantity === l.quantity) ?? named[0])?.bundleTitle ?? null;
+      };
       await tx.orderItem.deleteMany({ where: { orderId: order.id } });
       await tx.order.update({
         where: { id: order.id },

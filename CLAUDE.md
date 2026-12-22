@@ -435,7 +435,8 @@ eCommerce **modular monolith** in a pnpm workspace:
   Order lines keep the name of the offer they were priced at (`order_items.bundle_title`, `CheckoutLine.bundleTitle`,
   `bundleTitleOf()`: the tier's title, "… × 2" for two packs, null when the pieces aren't whole packs); shown next to the
   variant on the thank-you page, account orders, invoices, slips, the orders list and order page. Staff edits keep it
-  for unchanged lines; older orders have none.
+  on the same product/variant line even when the pieces or price change (`keptTitle` in `OrderPanelService.update`);
+  orders placed before it were filled by the `order_item_bundle_title_backfill` migration (same tier rule).
 - Admin forms submit with `onSubmit={submitKeepingValues(formAction)}` (`lib/admin/submit-keeping-values.ts`): React 19
   otherwise empties the form after the action even when the save failed. `adminApi()` awaits `connection()` itself.
 - Don't run `pnpm build` while `pnpm dev` is running: both write `apps/frontend/.next` and the dev server then
