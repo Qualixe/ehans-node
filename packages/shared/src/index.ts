@@ -30,3 +30,4 @@ export * from './types/media.types.js';
 export * from './types/email.types.js';
 export * from './types/push.types.js';
 export * from './qr.js';
+export * from './types/catalog-feed.types.js';

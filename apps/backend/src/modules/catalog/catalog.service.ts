@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { HOME_GRID_PAGE_SIZE } from '@ehans/shared';
+import { HOME_GRID_PAGE_SIZE, htmlToPlainText } from '@ehans/shared';
 import type {
+  CatalogFeedItem,
   CategoryNode,
   HomeCatalog,
   ProductCard,
@@ -215,6 +216,51 @@ export class CatalogService {
     });
     const cards = new Map(rows.map((r) => [r.slug, toProductCard(r)]));
     return slugs.flatMap((s) => cards.get(s) ?? []);
+  }
+
+  /**
+   * Every shop-visible product for the Meta catalog feed (/feeds/meta-catalog.csv), newest
+   * first. Brand falls back to the store name; the description to the short / SEO description.
+   */
+  async feed(): Promise<CatalogFeedItem[]> {
+    const [rows, store] = await Promise.all([
+      this.prisma.product.findMany({
+        where: { isActive: true },
+        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+        select: {
+          id: true,
+          slug: true,
+          name: true,
+          brand: true,
+          description: true,
+          shortDescription: true,
+          metaDescription: true,
+          price: true,
+          compareAtPrice: true,
+          stock: true,
+          allowPreorder: true,
+          images: { orderBy: { position: 'asc' }, select: { path: true } },
+          category: { select: { name: true } },
+        },
+      }),
+      this.settings.store(),
+    ]);
+    return rows.map((p) => ({
+      id: p.id,
+      slug: p.slug,
+      title: p.name,
+      description:
+        [p.description, p.shortDescription, p.metaDescription]
+          .map((text) => htmlToPlainText(text ?? ''))
+          .find(Boolean) ?? '',
+      price: p.price,
+      compareAtPrice: p.compareAtPrice,
+      // pre-order products stay orderable when out of stock (as on the product cards)
+      inStock: p.stock > 0 || p.allowPreorder,
+      images: p.images.map((i) => i.path),
+      brand: p.brand?.trim() || store.name,
+      category: p.category.name,
+    }));
   }
 
   /** Product detail by id (landing pages store the id); null when missing or inactive. */

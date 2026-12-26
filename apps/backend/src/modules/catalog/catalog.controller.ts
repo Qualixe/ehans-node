@@ -1,6 +1,7 @@
 import { Controller, Get, Header, Param, Query } from '@nestjs/common';
 import { ApiNotFoundResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type {
+  CatalogFeedItem,
   CategoryNode,
   HomeCatalog,
   ProductCard,
@@ -41,6 +42,14 @@ export class CatalogController {
   @ApiNotFoundResponse({ description: 'Unknown category slug' })
   products(@Query() query: ListProductsQueryDto): Promise<ProductListResponse> {
     return this.catalog.listProducts(query);
+  }
+
+  @Get('feed')
+  @Header('Cache-Control', PUBLIC_CACHE)
+  @ApiOperation({ summary: 'Every shop-visible product for the Meta catalog feed' })
+  @ApiOkResponse({ description: 'CatalogFeedItem[]' })
+  feed(): Promise<CatalogFeedItem[]> {
+    return this.catalog.feed();
   }
 
   @Get('search')

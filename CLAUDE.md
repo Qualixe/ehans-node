@@ -368,6 +368,11 @@ eCommerce **modular monolith** in a pnpm workspace:
 - **Marketing** (`/admin/marketing`, section `marketing`; `modules/marketing`, demo pageMarketing): KPIs (ads from Accounts, orders
   from ad sources), a read-only Facebook campaign history from `ad_campaigns` (no adding, editing or pausing in the admin; Meta Ads is not connected; orders counted from the linked landing page) and
   `sms_campaigns` really sent through BulkSMSBD in the background (one at a time, confirmed count, blocked numbers skipped).
+- **Meta catalog feed** (`/feeds/meta-catalog.csv`, route handler; data from public `GET /catalog/feed` =
+  `CatalogService.feed()`, CSV by `metaCatalogCsv()` in `@ehans/shared` `catalog-feed.types.ts`): every active product
+  with a picture, `id` = product id (= the pixel's `content_ids`), price / sale_price from compare-at, links on
+  `NEXT_PUBLIC_SITE_URL`, brand falls back to the store name. Meta Commerce Manager reads it by URL on a schedule;
+  the route answers 503 (never an empty file) when the API fails.
 - **Settings → Pixels & tracking** (`/admin/settings/tracking`, section `marketing`; app_settings key `tracking`,
   public `GET /store/tracking`): Meta Pixel, Google tag (G-/AW-) and TikTok pixel IDs (format-checked again before they
   go into a script). The storefront loads only the configured ones (`components/store/tracking`). The Meta base snippet is also an inline `<script>` in the server HTML (with `window.__ehansPixels` and a preconnect), so it starts while the page loads (≈1.5 s on slow 4G instead of 6–8 s after hydration); the afterInteractive copy stays for client-side layout changes, `window.__ehansMeta` makes it run once and sends events via
@@ -619,7 +624,9 @@ integer money, explicit relations and indexes, expand → migrate → contract f
   deploy" → Run workflow): `.github/workflows/deploy.yml` runs lint, typecheck and tests, then
   SSHes to the VPS (`deploy` user, key limited to `/usr/local/bin/ehans-deploy` = `infrastructure/scripts/ci-deploy.sh`)
   which fast-forwards `/opt/ehans` and runs `deploy.sh` (builds on the VPS). Run the full verification before pushing.
-  Live at `https://ehans.io` (API `https://api.ehans.io`, `www` redirects; DNS at Hostinger). Any other
+  Live at `https://ehansmart.com` (API `https://api.ehansmart.com`, `www` redirects; DNS at Cloudflare, records
+  "DNS only" because Nginx takes the client IP from the connection). Since 2026-12-26; `ehans.io` / `api.ehans.io`
+  still serve the same app (the mobile apps call `api.ehans.io`; keep it). Any other
   host name or the bare IP is refused by a catch-all Nginx server (`00-default.conf`).
 - App ports bind to `127.0.0.1`. PostgreSQL publishes no port and sits on an `internal` network. Keep it that way.
 - Containers run as non-root with `no-new-privileges` and `cap_drop: ALL`. The backend has a read-only root FS.
