@@ -18,6 +18,8 @@ import { CourierWebhookService } from './courier-webhook.service.js';
 import { CheckoutService } from './checkout.service.js';
 import { CustomersAdminController } from './customers-admin.controller.js';
 import { CustomersAdminService } from './customers-admin.service.js';
+import { LegacyCustomersController } from './legacy-customers.controller.js';
+import { LegacyCustomersService } from './legacy-customers.service.js';
 import { OrderAudienceService } from './order-audience.service.js';
 import { OrderStatsService } from './order-stats.service.js';
 import { IncompleteAdminController } from './incomplete-admin.controller.js';
@@ -72,6 +74,7 @@ import { OrderPaymentsService } from './order-payments.service.js';
     IncompleteAdminController,
     OpsController,
     CustomersAdminController,
+    LegacyCustomersController,
     PosAdminController,
     ReportsController,
     ProfitLossController,
@@ -88,6 +91,7 @@ import { OrderPaymentsService } from './order-payments.service.js';
     CourierWebhookService,
     OrdersAdminService,
     OrderPanelService,
+    LegacyCustomersService,
     OrderTrashService,
     MetaPurchaseEvents,
     OrderPresenceService,

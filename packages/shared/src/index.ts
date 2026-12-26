@@ -10,6 +10,7 @@ export * from './types/checkout.types.js';
 export * from './types/admin-orders.types.js';
 export * from './types/account.types.js';
 export * from './types/order-panel.types.js';
+export * from './types/legacy-customers.types.js';
 export * from './types/ops.types.js';
 export * from './types/reports.types.js';
 export * from './types/coupons.types.js';

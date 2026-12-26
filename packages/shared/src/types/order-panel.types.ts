@@ -2,6 +2,7 @@ import type { MetaPurchaseTrigger } from './tracking.types.js';
 import type { CourierChoice } from './couriers.types.js';
 import type { AdminPage, OrderStatusName } from './admin.types.js';
 import type { FraudCheckDto } from './admin-orders.types.js';
+import type { CustomerHistory } from './legacy-customers.types.js';
 
 // ---------------------------------------------------------------- order panel (orders, incomplete, manual orders)
 
@@ -187,6 +188,8 @@ export interface PanelOrderRow {
   metaPurchaseSentAt: string | null;
   /** who sent it: a staff name, null = sent automatically; the whole field null = not recorded */
   metaPurchaseBy: { name: string | null } | null;
+  /** earlier orders of this number (here + old website), for the New / Returning badge */
+  history?: CustomerHistory;
 }
 
 export interface PanelKpis {
@@ -311,6 +314,8 @@ export interface BlockedContactDto {
 export interface CustomerHint {
   blocked: { reason: string | null } | null;
   previous: number;
+  /** orders this number had on the old website (Customers → Import old customers) */
+  oldSite?: number;
   openOrders: string[];
 }
 

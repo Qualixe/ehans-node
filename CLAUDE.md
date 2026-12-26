@@ -290,6 +290,14 @@ eCommerce **modular monolith** in a pnpm workspace:
     merchant keys, small lookup quota) / Pathao (merchant API customer success, undocumented: counts read
     defensively, a rating-only answer is refused, `fraud/courier-sources.ts`). RedX and "Other fraud API" have no API. **On/off switch** (both tabs, settings manage; `bdcourier.on`, `PUT admin/fraud-key/on`, `FraudService.setOn`): off = `enabled` false and `check()` refuses, so no lookups on the orders list ("Fraud check off"), order page, Fraud checker page, auto-check or the risky-customer advance; saved results stay.
   - **Invoice note** (Settings → Store settings, `PanelSettings.invoiceNote`): printed at the bottom of invoices.
+- **Old website customers** (Customers page box, section `customers`; `LegacyCustomersService`, `legacy_customers`,
+  `GET/POST/DELETE admin/legacy-customers`): the old WooCommerce site's users / orders / customers CSV is read in the
+  browser (`legacyCustomersFromCsv()` in `@ehans/shared`: phone column, Bangla digits and +88 cleaned by
+  `normalizeBdMobile()`, staff roles skipped, one row = one order unless an Orders column or Order ID says otherwise) and
+  only phone + order count + newest date are sent in batches of `LEGACY_IMPORT_CHUNK`; re-importing sets the counts
+  again. The orders table shows "N orders" (this one included; nothing on a first order) (`PanelOrderRow.history`, `customerBadge()`): orders of
+  the number placed before this one here (not cancelled / fake) + its old-site count; the order popup's hint adds
+  `CustomerHint.oldSite`.
 - **Coupons** (Marketing → Coupons, section `marketing`; `modules/coupons`, `/admin/coupons`): percent (optional taka
   cap), fixed taka or free delivery; minimum products total, total and per-phone limits, start/end dates (Dhaka time),
   on/off. The shopper types the code in the cart checkout, the Buy now popup or a landing page (built-in and custom HTML forms); `POST /checkout/quote` returns `coupon` /

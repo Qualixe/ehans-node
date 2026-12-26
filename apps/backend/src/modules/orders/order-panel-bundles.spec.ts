@@ -39,6 +39,7 @@ function setup() {
     {} as never,
     {} as never,
     {} as never,
+    {} as never,
   ) as unknown as Internals;
   return { service, resolve };
 }

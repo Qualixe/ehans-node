@@ -5,6 +5,8 @@ import {
   fraudRisk,
   ORDER_SOURCES,
   ORDER_STATUS_LABELS,
+  customerBadge,
+  type CustomerHistory,
   ORDER_STATUSES,
   type OrderStatusName,
   type OrderViewer,
@@ -1185,6 +1187,7 @@ function Row({
           <button type="button" className="cname-link" title="Open and edit order" onClick={onEdit}>
             {o.customerName}
           </button>
+          {o.history ? <CustomerTag history={o.history} /> : null}
           {o.blocked ? (
             <span className="tag blocked">
               <Icon name="ban" />
@@ -1466,5 +1469,26 @@ function Row({
         ) : null}
       </td>
     </tr>
+  );
+}
+
+/**
+ * Returning customers only: "3 orders" = this order with the number's earlier ones here (not
+ * cancelled or fake) and on the old website. A first order shows nothing.
+ */
+function CustomerTag({ history }: { history: CustomerHistory }) {
+  const { returning, previous } = customerBadge(history);
+  if (!returning) return null;
+  const parts = [
+    history.oldSite ? `${history.oldSite} on the old website` : '',
+    history.here ? `${history.here} here` : '',
+  ].filter(Boolean);
+  return (
+    <span
+      className="tag prev"
+      title={`Returning customer: order ${previous + 1} from this number (${previous} earlier: ${parts.join(', ')})`}
+    >
+      {previous + 1} orders
+    </span>
   );
 }

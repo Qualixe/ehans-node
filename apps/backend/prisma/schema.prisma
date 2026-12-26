@@ -658,6 +658,20 @@ model BlockedContact {
   @@map("blocked_contacts")
 }
 
+/// Customers of the old website (WooCommerce), imported from its CSV export: only the mobile
+/// number and its order count, so the order table can tell first-time from returning customers.
+model LegacyCustomer {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  /// 01XXXXXXXXX
+  phone       String    @unique @db.VarChar(11)
+  ordersCount Int       @map("orders_count")
+  lastSeenAt  DateTime? @map("last_seen_at") @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("legacy_customers")
+}
+
 /// A checkout the shopper started (typed a valid phone) but did not finish ("Incomplete orders").
 model IncompleteCheckout {
   id          String    @id @default(uuid(7)) @db.Uuid

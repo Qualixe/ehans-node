@@ -863,12 +863,16 @@ export function CustomerHintLine({ phone, hint }: { phone: string; hint: Custome
       </div>
     );
   }
-  if (hint.previous) {
+  const oldSite = hint.oldSite ?? 0;
+  if (hint.previous || oldSite) {
     return (
       <div className="cust-hint" style={{ background: 'var(--ok-soft)', color: 'var(--ok)' }}>
         <Icon name="hist" />
         <span>
-          <b>Returning customer · {hint.previous} previous orders.</b>
+          <b>
+            Returning customer · {hint.previous + oldSite} previous orders
+            {oldSite ? ` (${oldSite} on the old website)` : ''}.
+          </b>
           {hint.openOrders.length ? (
             <>
               <br />

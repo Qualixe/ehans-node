@@ -33,6 +33,7 @@ import {
 } from '@ehans/shared';
 import { OrderChannel, OrderStatus, Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { LegacyCustomersService } from './legacy-customers.service.js';
 import { CatalogCheckoutService, type StockLine } from '../catalog/catalog-checkout.service.js';
 import { CouponsService } from '../coupons/coupons.service.js';
 import { FraudService } from '../fraud/fraud.service.js';
@@ -138,6 +139,7 @@ export class OrderPanelService {
     private readonly coupons: CouponsService,
     private readonly sms: SmsService,
     private readonly metaEvents: MetaPurchaseEvents,
+    private readonly legacy: LegacyCustomersService,
   ) {}
 
   // ---------------------------------------------------------------- list
@@ -203,17 +205,22 @@ export class OrderPanelService {
     ]) as Record<PanelTab, number>;
     for (const c of statusCounts) tabs[fromDb(c.status)] = c._count._all;
 
-    const [images, fraudChecks] = await Promise.all([
+    const [images, fraudChecks, histories] = await Promise.all([
       this.catalog.mainImages(
         rows.flatMap((o) => o.items.map((i) => i.productId)).filter((id): id is string => !!id),
       ),
       this.fraud.saved(rows.map((o) => o.phone)),
+      // New / Returning badge: earlier orders here and on the old website
+      this.legacy.histories(rows),
     ]);
     const dupsOf = new Map<string, string[]>();
     for (const p of dupPairs) dupsOf.set(p.id, [...(dupsOf.get(p.id) ?? []), p.other_number]);
 
     return {
-      items: rows.map((o) => this.toRow(o, images, dupsOf.get(o.id) ?? [], blocked)),
+      items: rows.map((o) => ({
+        ...this.toRow(o, images, dupsOf.get(o.id) ?? [], blocked),
+        history: histories.get(o.id),
+      })),
       page,
       pageSize,
       total,
@@ -539,7 +546,7 @@ export class OrderPanelService {
 
   /** Under the phone field of the order forms: blocked? returning? still-open orders? */
   async customerHint(phone: string, excludeNumber?: string): Promise<CustomerHint> {
-    const [block, previous] = await Promise.all([
+    const [block, previous, oldSite] = await Promise.all([
       this.prisma.blockedContact.findUnique({
         where: { kind_value: { kind: 'phone', value: phone } },
         select: { reason: true },
@@ -548,10 +555,12 @@ export class OrderPanelService {
         where: { phone, ...(excludeNumber ? { number: { not: excludeNumber } } : {}) },
         select: { number: true, status: true },
       }),
+      this.legacy.counts([phone]),
     ]);
     return {
       blocked: block ? { reason: block.reason } : null,
       previous: previous.length,
+      oldSite: oldSite.get(phone) ?? 0,
       openOrders: previous.filter((p) => OPEN_DB.includes(p.status)).map((p) => p.number),
     };
   }

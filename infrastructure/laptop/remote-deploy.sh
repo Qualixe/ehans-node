@@ -117,6 +117,8 @@ fi
 
 echo "--> Starting the app"
 compose up -d --remove-orphans backend frontend proxy </dev/null 2>&1 | grep -Ei "error|started|recreated|created" || true
+# nginx keeps the old containers' addresses after backend/frontend are recreated (502): restart it
+compose restart proxy </dev/null 2>&1 | grep -Ei "error|started" || true
 
 # ---------------------------------------------------------------- 4. health
 echo "--> Checking health"

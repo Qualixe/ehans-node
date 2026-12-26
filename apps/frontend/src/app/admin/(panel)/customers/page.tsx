@@ -1,11 +1,19 @@
-import { type AdminCustomerRow, type AdminPage, type CustomerSort, fraudRisk } from '@ehans/shared';
+import {
+  type AdminCustomerRow,
+  type AdminPage,
+  canManage,
+  type CustomerSort,
+  fraudRisk,
+  type LegacyCustomersSummary,
+} from '@ehans/shared';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Icon } from '@/components/admin/demo-icon';
 import { fmtPhone, tk } from '@/components/admin/panel/fmt';
 import { FilterSelect, Pager, SearchBox } from '@/components/admin/products/list-ui';
 import { timeAgo } from '@/lib/admin/format';
-import { adminApi } from '@/lib/admin/session';
+import { LegacyCustomersImport } from '@/components/admin/legacy-customers-import';
+import { adminApi, getCurrentAdmin } from '@/lib/admin/session';
 
 export const metadata: Metadata = { title: 'Customers' };
 
@@ -28,10 +36,15 @@ export default async function CustomersPage({ searchParams }: PageProps<'/admin/
     ...(sort === 'spent' ? { sort } : {}),
   };
   const query = new URLSearchParams({ sort, ...(q ? { q } : {}), page: String(page) });
-  const customers = await adminApi<AdminPage<AdminCustomerRow>>(`/customers?${query.toString()}`);
+  const [customers, legacy, user] = await Promise.all([
+    adminApi<AdminPage<AdminCustomerRow>>(`/customers?${query.toString()}`),
+    adminApi<LegacyCustomersSummary>('/legacy-customers'),
+    getCurrentAdmin(),
+  ]);
 
   return (
     <>
+      <LegacyCustomersImport summary={legacy} manage={canManage(user, 'customers')} />
       <form method="get" action="/admin/customers" className="toolbar">
         <SearchBox
           q={q}
